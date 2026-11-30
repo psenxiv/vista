@@ -62,7 +62,7 @@ public class SlateTests
         Assert.Equal(SlatePhase.StartFlash, slate.Phase);
         Assert.Equal(0, slate.Count);
         Assert.True(slate.Holding);
-        Assert.Equal(SlateCue.Flash, slate.TakeCue());
+        Assert.Equal(SlateCue.StartFlash, slate.TakeCue());
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class SlateTests
     {
         var slate = Counting(ThreeSeconds);
         // As it begins at 3 s, then at 2.5, 2, 1.5, 1 and 0.5 s left, then at the flash.
-        SlateCue?[] cues = [SlateCue.Tick, null, SlateCue.Tick, null, SlateCue.Tick, null, SlateCue.Flash];
+        SlateCue?[] cues = [SlateCue.Tick, null, SlateCue.Tick, null, SlateCue.Tick, null, SlateCue.StartFlash];
 
         foreach (var cue in cues)
         {
@@ -107,7 +107,7 @@ public class SlateTests
         }
 
         slate.BeginEnd(ThreeSeconds);
-        Assert.Equal(SlateCue.Flash, slate.TakeCue());
+        Assert.Equal(SlateCue.EndFlash, slate.TakeCue());
         Assert.Null(slate.TakeCue());
         slate.Advance(0.05f);
         Assert.Null(slate.TakeCue());

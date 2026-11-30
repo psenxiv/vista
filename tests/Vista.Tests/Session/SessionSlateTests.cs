@@ -471,7 +471,7 @@ public class SessionSlateTests
         HoldsFor(state, 0f);
         Assert.Null(state.Slate.TakeCue());
         HoldsFor(state, 1f);
-        Assert.Equal(SlateCue.Flash, state.Slate.TakeCue());
+        Assert.Equal(SlateCue.StartFlash, state.Slate.TakeCue());
     }
 
     [Fact]

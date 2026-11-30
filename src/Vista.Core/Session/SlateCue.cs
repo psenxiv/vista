@@ -6,6 +6,9 @@ public enum SlateCue
     /// <summary>A count-in number appeared.</summary>
     Tick,
 
-    /// <summary>A flash began.</summary>
-    Flash,
+    /// <summary>The start flash began.</summary>
+    StartFlash,
+
+    /// <summary>The end flash began.</summary>
+    EndFlash,
 }
