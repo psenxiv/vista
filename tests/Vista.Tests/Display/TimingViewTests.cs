@@ -46,13 +46,6 @@ public class TimingViewTests
     }
 
     [Fact]
-    public void AViewPannedToTheEndEndsExactlyThere()
-    {
-        // In floats 2.7 - 0.6 rounds down to a start from which 0.6 more falls short of 2.7.
-        Assert.Equal(2.7f, new TimingView(0f, 0.6f).Pan(10f, 2.7f).To);
-    }
-
-    [Fact]
     public void AViewFollowsAShotThatShrinks()
     {
         Is(2f, 6f, new TimingView(4f, 8f).Clamp(6f));

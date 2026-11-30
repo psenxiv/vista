@@ -169,6 +169,14 @@ public class PlaylistScrubTests
             new(timeline, scene, scene.Playlists[0].Id, new TimingView(from, to));
         Assert.Equal(2.60000002384185791015625, View(1.6f, 2.6f).TimeAt(1f));
         Assert.Equal(1.5, View(0.5f, 1.5f).TimeAt(1f));
+
+        // A wheel zoom can leave the view's end a float step or two short of the float end: 2.5999994 is two under 2.5999999.
+        Assert.Equal(2.60000002384185791015625, View(1.6f, 2.5999994f).TimeAt(1f));
+
+        // The head there shows, and one past a view that ends earlier doesn't.
+        Assert.True(whole.Shows(timeline.Total));
+        Assert.True(View(1.6f, 2.5999994f).Shows(timeline.Total));
+        Assert.False(View(0.5f, 1.5f).Shows(1.6));
     }
 
     [Theory]
