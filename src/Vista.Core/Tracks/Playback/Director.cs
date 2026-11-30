@@ -28,6 +28,9 @@ public sealed class Director : IPlayingShot
     /// <summary>Where the current shot's camera is in the playing entry; 0 before going live.</summary>
     public double ShotTime => _playback?.ShotTime ?? 0.0;
 
+    /// <summary>True while the current shot is on the first entry's first frame and hasn't moved from it.</summary>
+    public bool AtStart => _playback?.AtStart ?? false;
+
     /// <summary>The playlist being played, or null before going live.</summary>
     public PlaylistPlayback? Playlist => _playback;
 

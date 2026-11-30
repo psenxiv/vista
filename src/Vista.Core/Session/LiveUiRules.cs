@@ -28,6 +28,14 @@ public static class LiveUiRules
     /// <summary>True when Vista stops drawing its own windows: only for <see cref="LiveUi.HideAll"/>, and only while Vista is what hid the game's UI.</summary>
     public static bool HidesWindows(LiveUi ui, bool hiddenByVista) => ui == LiveUi.HideAll && hiddenByVista;
 
+    /// <summary>True when Vista must go on drawing though the game's UI is hidden: its windows stay up, or a slate can show.</summary>
+    public static bool KeepsDrawing(LiveUi ui, bool hiddenByVista, bool slateReady) =>
+        KeepsWindows(ui, hiddenByVista) || slateReady;
+
+    /// <summary>True when Vista draws its own windows, which drawing only for a slate doesn't bring back.</summary>
+    public static bool DrawsWindows(LiveUi ui, bool hiddenByVista, bool gameUiHidden, bool slateReady) =>
+        !HidesWindows(ui, hiddenByVista) && (KeepsWindows(ui, hiddenByVista) || !(gameUiHidden && slateReady));
+
     /// <summary>The choice that matches the setting from before there were three: hiding hid everything.</summary>
     public static LiveUi FromLegacy(bool hide) => hide ? LiveUi.HideAll : LiveUi.ShowAll;
 }

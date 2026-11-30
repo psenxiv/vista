@@ -18,15 +18,22 @@ public sealed class SessionState
     private readonly EvaluatorCache liveStartEvaluator = new();
     private readonly SwitchboardPlayer live;
     private readonly Director playlistDirector;
+    private readonly Func<SlateSettings> slateSettings;
+    private bool slateUnseen;
     private EditSnapshot? liveEditStart;
     private CameraState? heldFrame;
     private Scene openScene = SceneEditing.New();
 
-    /// <summary>A session; <paramref name="groundBelow"/> finds the ground's height under a world point, or null when it can't, and <paramref name="aimTargets"/> finds watched or followed characters.</summary>
-    public SessionState(Func<Vector3, float?>? groundBelow = null, NearbyCharacters? aimTargets = null)
+    /// <summary>A session; <paramref name="groundBelow"/> finds the ground's height under a world point, or null when it can't, <paramref name="aimTargets"/> finds watched or followed characters, and <paramref name="slateSettings"/> reads the slate's settings, all off without it.</summary>
+    public SessionState(
+        Func<Vector3, float?>? groundBelow = null,
+        NearbyCharacters? aimTargets = null,
+        Func<SlateSettings>? slateSettings = null
+    )
     {
         this.groundBelow = groundBelow ?? (_ => null);
         this.aimTargets = aimTargets;
+        this.slateSettings = slateSettings ?? (() => default);
         live = new SwitchboardPlayer(
             this,
             new Director(aimTargets),
@@ -65,6 +72,12 @@ public sealed class SessionState
 
     /// <summary>The selected playlist as Live plays it, for its scrub bar; null unless in Live with the scene not using its switchboard.</summary>
     public IPlayingShot? LivePlaylist => Mode == CameraMode.Live && !UsesBoard ? playlistDirector : null;
+
+    /// <summary>The slate Live's playlist waits for and ends on.</summary>
+    public Slate Slate { get; } = new();
+
+    /// <summary>True in Live, not using the switchboard, with either slate on.</summary>
+    public bool SlateReady => LivePlaylist is not null && slateSettings() is { Start: true } or { End: true };
 
     /// <summary>The selected playlist's entry Live is playing; null unless in Live with the scene not using its switchboard.</summary>
     public PlaylistEntry? PlayingEntry =>
@@ -133,9 +146,10 @@ public sealed class SessionState
     /// <summary>True in Off and View, where the game has its camera.</summary>
     public bool Released => Mode is CameraMode.Off or CameraMode.View;
 
-    /// <summary>True while a preview is running in Edit, or Live's shot is running and neither paused nor finished.</summary>
+    /// <summary>True while a preview is running in Edit, or Live's shot is running and neither paused nor finished, or held by the slate.</summary>
     public bool IsPlaying =>
-        Transport.Previewing || (Mode == CameraMode.Live && (UsesBoard ? live.IsPlaying : playlistDirector.IsPlaying));
+        Transport.Previewing
+        || (Mode == CameraMode.Live && (UsesBoard ? live.IsPlaying : playlistDirector.IsPlaying || Slate.Holding));
 
     /// <summary>True while editing with a step to undo.</summary>
     public bool CanUndo => Mode == CameraMode.Editing && history.CanUndo;
@@ -289,7 +303,7 @@ public sealed class SessionState
             if (UsesBoard)
                 live.Play();
             else
-                playlistDirector.Play();
+                PlayPlaylist();
             return finished ? PlayOutcome.Started : PlayOutcome.Resumed;
         }
 
@@ -298,7 +312,7 @@ public sealed class SessionState
         EnterLive(start);
         if (!UsesBoard)
         {
-            playlistDirector.Resume();
+            PlayPlaylist();
             return PlayOutcome.StartedFromGame;
         }
 
@@ -318,8 +332,40 @@ public sealed class SessionState
         if (UsesBoard)
             live.Restart();
         else
-            playlistDirector.Restart();
+            RestartPlaylist();
         return PlayOutcome.Started;
+    }
+
+    /// <summary>Plays Live's playlist on, or from its start once finished.</summary>
+    private void PlayPlaylist()
+    {
+        if (playlistDirector.IsFinished)
+            RestartPlaylist();
+        else
+            StartPlaylist();
+    }
+
+    /// <summary>Plays Live's playlist from its start.</summary>
+    private void RestartPlaylist()
+    {
+        playlistDirector.Restart();
+        StartPlaylist();
+    }
+
+    /// <summary>Plays Live's playlist from where it is, ending any slate; on its first frame the start slate holds it first, when on.</summary>
+    private void StartPlaylist()
+    {
+        Slate.Cancel();
+        if (playlistDirector.AtStart && slateSettings() is { Start: true } settings)
+        {
+            playlistDirector.Pause();
+            Slate.BeginStart(settings);
+            slateUnseen = true;
+        }
+        else
+        {
+            playlistDirector.Resume();
+        }
     }
 
     /// <summary>True when the mode's switchboard has a shot on Program, so its Play/Pause and Restart can act.</summary>
@@ -373,7 +419,11 @@ public sealed class SessionState
         if (UsesBoard)
             live.Pause();
         else
+        {
+            Slate.Cancel();
             playlistDirector.Pause();
+        }
+
         return true;
     }
 
@@ -403,9 +453,28 @@ public sealed class SessionState
     {
         if (Mode != CameraMode.Live)
             return null;
-        if ((UsesBoard ? live.Tick(dt) : playlistDirector.Tick(dt)) is { } frame)
+        if ((UsesBoard ? live.Tick(dt) : PlaylistFrame(dt)) is { } frame)
             heldFrame = frame;
         return heldFrame;
+    }
+
+    /// <summary>The playlist's frame, with the slate moved on.</summary>
+    private CameraState? PlaylistFrame(float dt)
+    {
+        if (playlistDirector.Scrubbing || (Slate.Holding && !playlistDirector.AtStart))
+            Slate.Cancel();
+
+        // Play can come earlier in this same game frame, so a start slate is shown once before it moves on.
+        var startFlashEnded = Slate.Advance(slateUnseen ? 0f : dt);
+        slateUnseen = false;
+
+        var wasFinished = playlistDirector.IsFinished;
+        var frame = playlistDirector.Tick(dt);
+        if (startFlashEnded)
+            playlistDirector.Resume();
+        else if (!wasFinished && playlistDirector.IsFinished && slateSettings() is { End: true } settings)
+            Slate.BeginEnd(settings);
+        return frame;
     }
 
     /// <summary>Enters Live holding <paramref name="start"/>, paused: the selected playlist at its start, or the Program shot restored.</summary>
@@ -430,9 +499,10 @@ public sealed class SessionState
         Mode = CameraMode.Live;
     }
 
-    /// <summary>Stops what Live played: takes the playlist offline, or stores where the Program shot had got to.</summary>
+    /// <summary>Stops what Live played, with any slate: takes the playlist offline, or stores where the Program shot had got to.</summary>
     private void LeaveLive()
     {
+        Slate.Cancel();
         if (UsesBoard)
             live.Store();
         else

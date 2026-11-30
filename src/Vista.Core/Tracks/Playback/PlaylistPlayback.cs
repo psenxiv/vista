@@ -13,6 +13,7 @@ public sealed class PlaylistPlayback
     private double clock;
     private bool shownFirstFrame;
     private bool atPassEnd;
+    private bool moved;
 
     /// <summary>Plays <paramref name="items"/> from the first, wrapping at the end when <paramref name="loops"/>; <paramref name="targets"/> finds watched or followed characters. Refused when empty.</summary>
     public PlaylistPlayback(IReadOnlyList<PlaylistItem> items, bool loops = false, NearbyCharacters? targets = null)
@@ -37,6 +38,9 @@ public sealed class PlaylistPlayback
 
     /// <summary>True once the last entry has finished; its last frame holds.</summary>
     public bool IsFinished { get; private set; }
+
+    /// <summary>True on the first entry's first frame, until time moves on from it.</summary>
+    public bool AtStart => Index == 0 && clock == 0.0 && !moved;
 
     /// <summary>The playing entry's track length in seconds.</summary>
     public double ShotLength => evaluators[Index].Duration;
@@ -65,7 +69,10 @@ public sealed class PlaylistPlayback
         if (!IsFinished)
             clock += step;
         if (step > 0f)
+        {
             atPassEnd = false;
+            moved = true;
+        }
 
         var wrapped = false;
         var cut = false;
@@ -127,6 +134,7 @@ public sealed class PlaylistPlayback
         clock = (position.Pass * Cycle) + position.Time;
         atPassEnd = position.Time >= Cycle;
         IsFinished = !loops && Index == items.Count - 1 && clock >= Total;
+        moved = false;
         aim.Reset();
     }
 
@@ -138,6 +146,7 @@ public sealed class PlaylistPlayback
         IsFinished = false;
         shownFirstFrame = false;
         atPassEnd = false;
+        moved = false;
         aim.Reset();
     }
 

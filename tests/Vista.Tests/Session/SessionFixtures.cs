@@ -2,6 +2,7 @@ using System.Numerics;
 using Vista.Core.Session;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
+using Xunit;
 using static Vista.Tests.Fixtures;
 
 namespace Vista.Tests.Session;
@@ -60,6 +61,22 @@ internal static class SessionFixtures
         state.AssignSlot(2, TrackId(state, 2));
         state.AssignSlot(3, state.Scene.Playlists[0].Id);
         state.LoadScene(state.Scene);
+        return state;
+    }
+
+    /// <summary>Editing <see cref="Fixtures.EditingTwoPoints"/>, its 2 s track in the playlist, with the slate set by <paramref name="settings"/>.</summary>
+    internal static SessionState EditingWithSlate(Func<SlateSettings> settings)
+    {
+        var state = EditingTwoPoints(settings);
+        state.AddToPlaylist([state.EditedTrackId]);
+        return state;
+    }
+
+    /// <summary><see cref="EditingWithSlate"/>, then cued: in Live, paused on the first frame.</summary>
+    internal static SessionState CuedWithSlate(Func<SlateSettings> settings)
+    {
+        var state = EditingWithSlate(settings);
+        Assert.Equal(PlayOutcome.Cued, state.Cue());
         return state;
     }
 

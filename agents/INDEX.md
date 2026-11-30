@@ -19,7 +19,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 - `Input`: the key, modifier and hotkey types, the table naming every hotkey Vista binds, and which hotkey a press or held keys resolve to.
 - `Scenes`: scenes, playlists, switchboards and presets as data, their edits and names, their place in the world, and their files.
 - `SelfTest`: the rules that decide whether each `/vista selftest` check passed, and its report lines.
-- `Session`: the mode, selection, undo history, what Live plays (the selected playlist, or the switchboard when the scene uses it), what playing in Live hides (`LiveUi` and its rules), the Edit previews (the edited track's and Edit's throwaway switchboard's) and scrub head, the switchboard player that cuts Live or Edit between slots and has the Director play the one on Program, and the scene's tracks in the world.
+- `Session`: the mode, selection, undo history, what Live plays (the selected playlist, or the switchboard when the scene uses it), what playing in Live hides (`LiveUi` and its rules), the slate that holds Live's playlist for a count-in and flashes as it starts and finishes, with its settings' limits, the Edit previews (the edited track's and Edit's throwaway switchboard's) and scrub head, the switchboard player that cuts Live or Edit between slots and has the Director play the one on Program, and the scene's tracks in the world.
 - `Tracks`: the track and its control points and anchor, editing its points and timing, and evaluating it at a moment.
 - `Tracks/Aiming`: where the camera looks and which way is up: recorded aim (with roll and field of view, blended by distance along the path), direction of travel, Look At, watched and followed characters, and smoothing.
 - `Tracks/Playback`: the Director, playing, pausing and scrubbing a track or a playlist frame by frame, what a scrub bar draws from (`IPlayingShot`), and the playlist laid end to end as Live's timeline.
@@ -61,6 +61,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Limits
 
 - `Editing/EditLimits`: the range of each pose field (pitch, angle, FoV, coordinates): a value that isn't finite changes nothing, a finite one is clamped or wrapped; and an angle in degrees as the fields show it.
+- `Session/SlateLimits`: the count-in's and the flash's default and range, and clamping to it.
 - `Tracks/TrackEditing`: each track setting's default and range (speed, seconds, aim height, look ahead, smoothing), applied by its setter; whether an index is a point, leg or key; whether a track has a point to play.
 
 ### Names
@@ -161,7 +162,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Fixtures`: what's used across test areas: control points and tracks through them, Guard and the tracks watching them, going Live through the playlist or by a switchboard cut, a scene with one playlist and the selected playlist's entries, a new scene and a new session with the playlist emptied, a scene with two tracks and two playlists and one with slots on air, resume lists, switchboard and Live assertions, generators (points, path tracks, target settings, frame steps), finite-difference slopes, the counterexample printer, the well-formed frame assertion, a well-formed frame value, and vector assertions.
 - `PathShapes`: the path shapes the movement sweep and the camera regression scene play, as positions, and the field of view their points are recorded at.
 - `TrackRuns`: playing a track, or hand-made motion, and measuring it: a run's frame at a time, length and point arrive and depart times; clocks (fixed steps, and the evaluator, a playback or the Director stepped within a frame budget); and measures: steps and snaps, picture twist, the largest change or value over samples and when, world turn rate, speed, and well-formed on every frame.
-- `Session/SessionFixtures`: the sessions the session tests start from, track and entry ids by index, and a control point at head height.
+- `Session/SessionFixtures`: the sessions the session tests start from, ones with the slate on included, track and entry ids by index, and a control point at head height.
 - `Tracks/Timing/TimingFixtures`: key times, key drags, and asserting a track's key times within tolerance.
 - `Tracks/Playback/PlaybackFixtures`: the tracks and playlist items the playback tests play, and generated played tracks and playlist scenes.
 - `Scenes/SceneFixtures` and `TempFolder`: scenes told apart by name, format 1 scene and preset files, and a scene folder in a temporary directory, which can block its backups.

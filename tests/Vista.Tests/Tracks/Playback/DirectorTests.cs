@@ -367,6 +367,58 @@ public class DirectorTests
     }
 
     [Fact]
+    public void AtStartOnlyOnTheFirstEntrysFirstFrameBeforeItMoves()
+    {
+        var director = new Director();
+        Assert.False(director.AtStart);
+
+        director.GoLive(new PlaylistShot([Item(StraightTrack()), Item(StraightTrack())]));
+        Assert.True(director.AtStart);
+
+        director.Tick(0f);
+        Assert.True(director.AtStart);
+        director.Tick(0.5f);
+        Assert.False(director.AtStart);
+
+        director.ScrubTo(0.0);
+        Assert.True(director.AtStart);
+        director.ScrubTo(3.0);
+        Assert.False(director.AtStart);
+        director.Restart();
+        Assert.True(director.AtStart);
+
+        // Two 10 s entries: 10 s through is the second entry's start.
+        director.ScrubTo(10.0);
+        Assert.Equal(1, director.EntryIndex);
+        Assert.Equal(0.0, director.ShotTime, 1e-9);
+        Assert.False(director.AtStart);
+
+        director.Restart();
+        director.GoOffline();
+        Assert.False(director.AtStart);
+    }
+
+    [Fact]
+    public void ALoopingPlaylistIsNotAtItsStartOnceItHasMoved()
+    {
+        var director = new Director();
+
+        // A 10 s shot ticked 10 s wraps exactly onto its first frame.
+        director.GoLive(new PlaylistShot([Item(StraightTrack())], Loops: true));
+        director.Tick(10f);
+        Assert.Equal(0.0, director.Head, 1e-9);
+        Assert.False(director.AtStart);
+
+        // A one-point track has no length, so its head is always 0; its first frame is shown before time moves.
+        director.GoLive(new PlaylistShot([Item(TrackThrough([Point(0f)]))], Loops: true));
+        director.Tick(0.5f);
+        Assert.True(director.AtStart);
+        director.Tick(0.5f);
+        Assert.Equal(0.0, director.Head, 1e-9);
+        Assert.False(director.AtStart);
+    }
+
+    [Fact]
     public void PlayResumesAPausedShot()
     {
         var director = new Director();

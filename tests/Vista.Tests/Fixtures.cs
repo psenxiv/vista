@@ -179,9 +179,12 @@ internal static class Fixtures
     }
 
     /// <summary>A new session, Off, with <see cref="EmptyPlaylistScene"/> open and no undo history.</summary>
-    internal static SessionState EmptyPlaylistSession(NearbyCharacters? aimTargets = null)
+    internal static SessionState EmptyPlaylistSession(
+        NearbyCharacters? aimTargets = null,
+        Func<SlateSettings>? slateSettings = null
+    )
     {
-        var state = new SessionState(null, aimTargets);
+        var state = new SessionState(null, aimTargets, slateSettings);
         Assert.Null(state.LoadScene(EmptyPlaylistScene()));
         return state;
     }
@@ -298,9 +301,9 @@ internal static class Fixtures
     }
 
     /// <summary>Editing an <see cref="EmptyPlaylistSession"/> whose track has points at x = 0 and 10: one 2 s leg at the default speed.</summary>
-    internal static SessionState EditingTwoPoints()
+    internal static SessionState EditingTwoPoints(Func<SlateSettings>? slateSettings = null)
     {
-        var state = EmptyPlaylistSession();
+        var state = EmptyPlaylistSession(slateSettings: slateSettings);
         state.Edit();
         state.ChangeTrack(WithTwoPoints);
         return state;
