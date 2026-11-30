@@ -8,13 +8,13 @@ Framing guides are lines and masks drawn over the game to help you line up a sho
 
 | Choice | For |
 |---|---|
-| **None** | The whole screen. |
-| **2.39:1** | Widescreen film. |
-| **1.85:1** | Film a little taller than that. |
-| **16:9** | Most videos and streams. |
-| **9:16** | Upright videos, such as Shorts and TikToks. |
-| **Custom ratio** | A shape of your own, set by **Ratio**. |
-| **Custom bars** | Bars along the top and bottom, as tall as **Bar height**. |
+| **None** | The whole screen, with no frame. |
+| **2.39:1** | The very wide shape of big cinema films. |
+| **1.85:1** | The standard cinema shape. |
+| **16:9** | TV, YouTube and streams. |
+| **9:16** | Upright phone videos, such as Shorts and TikToks. |
+| **Custom ratio** | A shape of your own, set with **Ratio**. |
+| **Custom bars** | Bars along the top and bottom, sized with **Bar height**. |
 
 ## The guides
 
