@@ -1,6 +1,6 @@
 # Changelog
 
-## X.Y.Z.N
+## 0.16.0.1
 
 - The new Monitor menu has framing guides for filming.
 - Clean feed hides the guides and track drawings.
