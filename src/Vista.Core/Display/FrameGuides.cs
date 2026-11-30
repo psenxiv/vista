@@ -108,9 +108,6 @@ public static class FrameGuides
         {
             var span = side.To - side.From;
             var length = span.Length();
-            if (length <= 0f)
-                continue;
-
             var direction = span / length;
             for (var start = 0f; start < length; start += DashLength + DashGap)
             {
