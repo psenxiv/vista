@@ -13,7 +13,6 @@ namespace Vista.Plugin.Ui.Windows;
 /// <summary>The User Guide: a topic tree on the left and the chosen page on the right, drawn from Markdown embedded in the plugin.</summary>
 internal sealed class GuideWindow : Window, IDisposable
 {
-    private const float TreeWidth = 210f;
     private const string Resources = "Vista.Guide.";
 
     private static readonly float[] HeadingScales = [1.5f, 1.25f, 1.1f];
@@ -43,9 +42,9 @@ internal sealed class GuideWindow : Window, IDisposable
     public GuideWindow(IFontAtlas atlas)
         : base("User Guide###vista-guide")
     {
-        Size = new Vector2(760f, 520f);
+        Size = new Vector2(820f, 520f);
         SizeCondition = ImGuiCond.FirstUseEver;
-        SizeConstraints = Layout.AtLeast(new Vector2(480f, 300f));
+        SizeConstraints = Layout.AtLeast(new Vector2(540f, 300f));
         // The same font as the body, built larger, so headings stay crisp rather than scaled.
         headings = HeadingScales
             .Select(scale =>
@@ -84,7 +83,7 @@ internal sealed class GuideWindow : Window, IDisposable
             shown = topics.Count > 0 ? topics[0].File : null;
         }
 
-        if (ImGui.BeginChild("guide-topics", new Vector2(TreeWidth, 0f), true))
+        if (ImGui.BeginChild("guide-topics", new Vector2(TreeWidth(), 0f), true))
             DrawTopics(topics);
         ImGui.EndChild();
 
@@ -114,6 +113,25 @@ internal sealed class GuideWindow : Window, IDisposable
             files.Add(topic.File);
             AddFiles(topic.Children);
         }
+    }
+
+    /// <summary>The tree's width: its widest title, with room for the scrollbar.</summary>
+    private float TreeWidth()
+    {
+        var style = ImGui.GetStyle();
+        return TitlesWidth(topics, 0f) + (style.WindowPadding.X * 2f) + style.ScrollbarSize;
+    }
+
+    /// <summary>The width of the widest title in <paramref name="list"/>, indented by <paramref name="indent"/>, or below it in the tree.</summary>
+    private static float TitlesWidth(IReadOnlyList<GuideTopic> list, float indent)
+    {
+        var label = indent + ImGui.GetTreeNodeToLabelSpacing();
+        var deeper = indent + ImGui.GetStyle().IndentSpacing;
+        return list.Select(topic =>
+                MathF.Max(label + ImGui.CalcTextSize(topic.Title).X, TitlesWidth(topic.Children, deeper))
+            )
+            .DefaultIfEmpty(0f)
+            .Max();
     }
 
     /// <summary>The tree, open by default; clicking an entry, not its arrow, shows its page.</summary>
