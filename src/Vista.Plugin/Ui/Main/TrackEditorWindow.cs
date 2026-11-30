@@ -120,6 +120,11 @@ internal sealed class TrackEditorWindow : Window
         config.HierarchyWidth = PanelWidth.Clamp(config.HierarchyWidth);
         config.PlaylistWidth = PanelWidth.Clamp(config.PlaylistWidth);
         config.TrackNameScale = TrackNameSize.Clamp(config.TrackNameScale);
+        config.Aspect = ActiveFrame.Known(config.Aspect);
+        config.FrameRatio = ActiveFrame.ClampRatio(config.FrameRatio);
+        config.FrameBars = ActiveFrame.ClampBars(config.FrameBars);
+        config.MaskOpacity = FrameGuides.ClampOpacity(config.MaskOpacity);
+        config.GuideThickness = FrameGuides.ClampThickness(config.GuideThickness);
         this.fields = fields;
         commands = new EditCommands(game, fields);
         this.timing = timing;

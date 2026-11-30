@@ -28,11 +28,11 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 
 ### Plugin
 
-- `Editor`: what's drawn over the game in Edit and View: the overlay, the point and anchor gizmos, editor keys and colours.
+- `Editor`: what's drawn over the game: in Edit and View the overlay and the point and anchor gizmos, and in View, Edit and Live the framing guides; editor keys and colours.
 - `Game`: reading and writing the game: the camera and its hook, the free-cam, input blocking, movement lock, the UI toggle, ground and nearby characters, and faults.
 - `SelfTest`: running `/vista selftest` in the game.
 - `Session`: carrying the session's mode changes out in the game, and the save folder and scene files.
-- `Ui/Main`: the main Vista window, with its menu bar, its Hierarchy and Playlist panels, its point list, and the scrub bar over the edited track or, in Live, the playlist it plays.
+- `Ui/Main`: the main Vista window, with its menu bar (the Monitor menu in a class of its own), its Hierarchy and Playlist panels, its point list, and the scrub bar over the edited track or, in Live, the playlist it plays.
 - `Ui/Widgets`: the ImGui pieces the windows share.
 - `Ui/Windows`: every other window: Camera, Point, Timing, Target, Watch and Follow Target, Switchboard (with the Use switchboard toggle and the scrub bar over its Program shot), User Guide, Setup, Welcome and the scene, preset and playlist picker, with one source per kind it lists.
 - `Guide` and `Demo` hold the User Guide's Markdown pages and the demo scene, embedded in the plugin.
@@ -117,7 +117,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Ui/Widgets/WindowStyle`: a window's spacing, popup style and selected-row colours, or the popup style alone.
 - `Ui/Widgets/ScrubBar`: what the scrub bars share: their smaller grab and zooming with the wheel.
 - `Ui/Widgets/PlaylistBar`: the scrub bar over a playing shot, drawn by the Switchboard window for its Program shot and by the Vista window for Live's playlist.
-- `Ui/Widgets/Tooltip` and `Menu`: a tooltip on the item just drawn, shown even while disabled, and a menu's items: plain, ticked, with an icon, and a labelled slider.
+- `Ui/Widgets/Tooltip` and `Menu`: a tooltip on the item just drawn, shown even while disabled, and a menu's items: plain, ticked, one of several choices, with an icon, and a labelled slider or colour.
 - `Ui/Widgets/LiveUiMenu`: the choice of what playing in Live hides: its three icons and its menu, shared by the top row's button and the View menu.
 - `Ui/Main/AddPointItems`: the three ways to add a point at the camera as menu items, shared by the Edit menu and the track row's add menu.
 - `Ui/Widgets/PoseGrid`: the Point and Camera windows' shared layout and fields.
@@ -132,7 +132,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Colours
 
 - `Ui/Widgets/UiColours`: the Vista window's colours, selected rows included.
-- `Editor/EditorColours`: the overlay's colours.
+- `Editor/EditorColours`: the overlay's colours and the framing guides' shadow.
 
 ### Gizmos
 

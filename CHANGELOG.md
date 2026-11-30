@@ -1,5 +1,10 @@
 # Changelog
 
+## X.Y.Z.N
+
+- The new Monitor menu has framing guides for filming.
+- Clean feed hides the guides and track drawings.
+
 ## 0.15.0.1
 
 - A scene can now hold several playlists, and a new scene's playlist starts with its first track in it.

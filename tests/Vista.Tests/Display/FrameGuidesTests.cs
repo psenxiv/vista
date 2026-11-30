@@ -110,6 +110,74 @@ public class FrameGuidesTests
         Assert.Equal(expected, FrameGuides.ClampOpacity(opacity), 1e-6f);
 
     [Theory]
+    [InlineData(0f, 0f)]
+    [InlineData(0.25f, 25f)]
+    [InlineData(1f, 100f)]
+    public void TheSliderShowsTheOpacityAsAPercentage(float opacity, float expected) =>
+        Assert.Equal(expected, FrameGuides.Percent(opacity), 1e-4f);
+
+    [Theory]
+    [InlineData(0f, 0f)]
+    [InlineData(25f, 0.25f)]
+    [InlineData(100f, 1f)]
+    [InlineData(-10f, 0f)]
+    [InlineData(150f, 1f)]
+    [InlineData(float.NaN, 0.5f)]
+    public void APercentageGivesAnOpacityWithinRange(float percent, float expected) =>
+        Assert.Equal(expected, FrameGuides.FromPercent(percent), 1e-6f);
+
+    [Fact]
+    public void NothingIsDrawnWithNoAspectRatioAndNoGuides() =>
+        Assert.Empty(FrameGuides.Lines(Frame, AspectChoice.None, thirds: false, crosshair: false, safeArea: false));
+
+    [Theory]
+    [InlineData(AspectChoice.Cinema)]
+    [InlineData(AspectChoice.Flat)]
+    [InlineData(AspectChoice.Wide)]
+    [InlineData(AspectChoice.Tall)]
+    [InlineData(AspectChoice.CustomRatio)]
+    [InlineData(AspectChoice.CustomBars)]
+    public void EveryAspectRatioButNoneDrawsTheBorder(AspectChoice choice)
+    {
+        // The border is the frame's four sides, from the top one at y = 0 to the left one at x = 0.
+        var lines = FrameGuides.Lines(Frame, choice, thirds: false, crosshair: false, safeArea: false);
+        Assert.Equal(4, lines.Count);
+        AssertLine(lines[0], 0f, 0f, 900f, 0f);
+        AssertLine(lines[3], 0f, 600f, 0f, 0f);
+    }
+
+    [Fact]
+    public void AnUnknownAspectRatioDrawsNoBorder() =>
+        Assert.Empty(FrameGuides.Lines(Frame, (AspectChoice)99, thirds: false, crosshair: false, safeArea: false));
+
+    [Fact]
+    public void EachGuideShowsWithoutAnAspectRatio()
+    {
+        // Thirds start at 900 / 3 = 300; each arm is 0.025 * 600 = 15 from the centre (450, 300); 5% of (900, 600) is (45, 30).
+        var thirds = FrameGuides.Lines(Frame, AspectChoice.None, thirds: true, crosshair: false, safeArea: false);
+        Assert.Equal(4, thirds.Count);
+        AssertLine(thirds[0], 300f, 0f, 300f, 600f);
+
+        var crosshair = FrameGuides.Lines(Frame, AspectChoice.None, thirds: false, crosshair: true, safeArea: false);
+        Assert.Equal(2, crosshair.Count);
+        AssertLine(crosshair[0], 435f, 300f, 465f, 300f);
+
+        var safeArea = FrameGuides.Lines(Frame, AspectChoice.None, thirds: false, crosshair: false, safeArea: true);
+        AssertLine(safeArea[0], 45f, 30f, 53f, 30f);
+    }
+
+    [Fact]
+    public void TheBorderAndEveryGuideAreDrawnTogether()
+    {
+        // 4 + 4 + 2, then the safe area's dashes every 14 px on sides of 810 and 540: 58 (57 * 14 = 798 < 810) and 39 (38 * 14 = 532 < 540), each twice.
+        var lines = FrameGuides.Lines(Frame, AspectChoice.Cinema, thirds: true, crosshair: true, safeArea: true);
+        Assert.Equal(10 + (2 * (58 + 39)), lines.Count);
+        AssertLine(lines[4], 300f, 0f, 300f, 600f);
+        AssertLine(lines[8], 435f, 300f, 465f, 300f);
+        AssertLine(lines[10], 45f, 30f, 53f, 30f);
+    }
+
+    [Theory]
     [InlineData(0f, 0x00000000u)]
     [InlineData(1f, 0xFF000000u)]
     // 0.5 * 255 = 127.5, which rounds away from zero to 128 = 0x80.

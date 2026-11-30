@@ -15,11 +15,9 @@ using static Vista.Plugin.Ui.Widgets.Refusal;
 
 namespace Vista.Plugin.Ui.Main;
 
-/// <summary>The Vista window's menu bar: Scene, Edit, View, Preview and Help.</summary>
+/// <summary>The Vista window's menu bar: Scene, Edit, View, Preview, Monitor and Help.</summary>
 internal sealed class MainMenu
 {
-    private const float SliderWidth = 120f;
-
     private readonly GameSession game;
     private readonly SessionState session;
     private readonly Configuration config;
@@ -34,6 +32,7 @@ internal sealed class MainMenu
     private readonly SetupWindow setup;
     private readonly FilePickerWindow picker;
     private readonly PresetSave presetSave;
+    private readonly MonitorMenu monitor;
     private readonly NamePrompt namePrompt = new("scene");
     private readonly DeleteConfirm deleteConfirm = new("scene");
 
@@ -67,6 +66,7 @@ internal sealed class MainMenu
         this.setup = setup;
         this.picker = picker;
         this.presetSave = presetSave;
+        monitor = new MonitorMenu(game, config);
     }
 
     /// <summary>Draws the menu bar; View's Hierarchy and Playlist items flip <paramref name="showHierarchy"/> and <paramref name="showPlaylist"/>.</summary>
@@ -81,6 +81,7 @@ internal sealed class MainMenu
                 DrawEdit(editing);
                 DrawView(editing, ref showHierarchy, ref showPlaylist);
                 DrawPreview(editing);
+                monitor.Draw();
                 DrawHelp();
             }
         }
@@ -225,8 +226,7 @@ internal sealed class MainMenu
                 ref percent,
                 TrackNameSize.Percent(TrackNameSize.Min),
                 TrackNameSize.Percent(TrackNameSize.Max),
-                "%.0f%%",
-                SliderWidth
+                "%.0f%%"
             )
         )
             config.TrackNameScale = TrackNameSize.FromPercent(percent);
@@ -286,7 +286,6 @@ internal sealed class MainMenu
                 Transport.MinPlaybackRate,
                 Transport.MaxPlaybackRate,
                 "%.2fx",
-                SliderWidth,
                 editing
             )
         )

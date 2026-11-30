@@ -84,6 +84,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly EditorKeys editorKeys = new();
     private readonly PointGizmo pointGizmo = new();
     private readonly EditorLayer editorLayer;
+    private readonly GuideOverlay guides;
 
     private readonly WindowSystem windows = new("Vista");
     private readonly SetupWindow setupWindow;
@@ -121,6 +122,7 @@ public sealed class Plugin : IDalamudPlugin
         sceneFiles = new SceneFiles(config, game);
         fields = new PendingEdit<float>(() => game.State.Mode == CameraMode.Editing);
         editorLayer = new EditorLayer(game, config, pointGizmo);
+        guides = new GuideOverlay(config);
 
         setupWindow = new SetupWindow(sceneFiles, OpenTrackEditor);
         pointWindow = new PointWindow(game, pointGizmo);
@@ -384,6 +386,8 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         editorLayer.Draw();
+        if (game.State.GuidesShown)
+            guides.Draw();
         windows.Draw();
     }
 

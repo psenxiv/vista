@@ -53,6 +53,17 @@ The menu bar along the top of the **Vista** window holds the actions and setting
 | **Ghost camera** | Plays the track on a camera outline in the world while you keep your own view. See [Playing a track](tracks-playing.md). |
 | **Playback speed** | Sets how fast the track plays in Edit. See [Playing a track](tracks-playing.md). |
 
+## Monitor
+
+| Item | Does |
+|---|---|
+| **Clean feed** | Hides the guides and track drawings ({key:CleanFeed}). See [Framing guides](framing.md). |
+| **Aspect ratio** | Frames your shot for the shape of your video. |
+| **Rule of thirds** | Shows or hides lines at thirds of the frame. |
+| **Centre crosshair** | Shows or hides a cross at the middle of the frame. |
+| **Action safe area** | Shows or hides a dashed box to keep the action inside. |
+| **Guide style** | Sets how the guides look. |
+
 ## Help
 
 | Item | Does |

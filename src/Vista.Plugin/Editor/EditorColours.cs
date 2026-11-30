@@ -32,4 +32,5 @@ internal static class EditorColours
     public const uint SceneAnchor = 0xF0FF60C0;
     public const uint NamePlate = 0xC0000000;
     public const uint NameText = 0xFFFFFFFF;
+    public const uint GuideShadow = 0x99000000;
 }

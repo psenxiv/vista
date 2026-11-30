@@ -21,5 +21,6 @@
   - [Presets](presets.md)
 - [Playlist](playlist.md)
 - [Switchboard](switchboard.md)
+- [Framing guides](framing.md)
 - [The menu bar](menu-bar.md)
 - [Hotkeys](hotkeys.md)

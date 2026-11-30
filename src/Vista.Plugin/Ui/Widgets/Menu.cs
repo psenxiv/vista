@@ -8,6 +8,8 @@ namespace Vista.Plugin.Ui.Widgets;
 /// <summary>Entries in Vista's menus.</summary>
 internal static class Menu
 {
+    private const float SliderWidth = 120f;
+
     /// <summary>A menu item with no tick, greyed out unless <paramref name="enabled"/>, showing <paramref name="shortcut"/> at its right; true when chosen.</summary>
     public static bool Item(string label, bool enabled = true, string shortcut = "") =>
         ImGui.MenuItem(label, shortcut, false, enabled);
@@ -15,6 +17,9 @@ internal static class Menu
     /// <summary>A menu item ticked while <paramref name="on"/>, which choosing flips; greyed out unless <paramref name="enabled"/>; true when chosen.</summary>
     public static bool Check(string label, ref bool on, bool enabled = true, string shortcut = "") =>
         ImGui.MenuItem(label, shortcut, ref on, enabled);
+
+    /// <summary>A menu item for one of several choices, ticked while <paramref name="selected"/>; true when chosen.</summary>
+    public static bool Choice(string label, bool selected) => ImGui.MenuItem(label, string.Empty, selected);
 
     /// <summary>A menu item with <paramref name="icon"/> before its <paramref name="label"/>, highlighted while <paramref name="selected"/>, hovered and chosen as one item across the menu's width; true when chosen.</summary>
     public static bool IconItem(string id, FontAwesomeIcon icon, string label, bool selected = false)
@@ -37,22 +42,32 @@ internal static class Menu
         return chosen;
     }
 
-    /// <summary>A labelled slider in a menu, <paramref name="width"/> wide, greyed out unless <paramref name="enabled"/>; true when moved or typed.</summary>
-    public static bool Slider(
-        string label,
-        ref float value,
-        float min,
-        float max,
-        string format,
-        float width,
-        bool enabled = true
-    )
+    /// <summary>A labelled slider in a menu, greyed out unless <paramref name="enabled"/>; true when moved or typed.</summary>
+    public static bool Slider(string label, ref float value, float min, float max, string format, bool enabled = true)
     {
         using var disabled = ImRaii.Disabled(!enabled);
+        Label(label);
+        ImGui.SetNextItemWidth(SliderWidth);
+        return ImGui.SliderFloat($"##{label}", ref value, min, max, format, ImGuiSliderFlags.AlwaysClamp);
+    }
+
+    /// <summary>A labelled colour in a menu, as ImGui ABGR, with a picker that leaves its alpha alone; true when changed.</summary>
+    public static bool Colour(string label, ref uint colour)
+    {
+        Label(label);
+        var value = ImGui.ColorConvertU32ToFloat4(colour);
+        var rgb = new Vector3(value.X, value.Y, value.Z);
+        var flags = ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoTooltip | ImGuiColorEditFlags.NoDragDrop;
+        if (!ImGui.ColorEdit3($"##{label}", ref rgb, flags))
+            return false;
+        colour = ImGui.ColorConvertFloat4ToU32(new Vector4(rgb, value.W));
+        return true;
+    }
+
+    private static void Label(string label)
+    {
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(label);
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(width);
-        return ImGui.SliderFloat($"##{label}", ref value, min, max, format, ImGuiSliderFlags.AlwaysClamp);
     }
 }

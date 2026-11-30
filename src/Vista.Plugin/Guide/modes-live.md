@@ -31,7 +31,7 @@ Choosing Live opens the **Switchboard** window and brings back the Program shot 
 |---|---|---|
 | {icon:Eye} | **Show all UI** | Hides nothing. |
 | {icon:LowVision} | **Hide game UI** | Hides the game's UI and leaves Vista's windows. |
-| {icon:EyeSlash} | **Hide all UI** | Hides the game's UI and Vista's windows. |
+| {icon:EyeSlash} | **Hide all UI** | Hides the game's UI, Vista's windows and the [framing guides](framing.md). |
 
 With the switchboard, cutting doesn't hide anything. Choose **Hide game UI** to keep the **Switchboard** window while you film.
 

@@ -11,9 +11,6 @@ Load an audio track, show its waveform under a playlist-wide scrubber, and snap 
 ### Starting characters with the camera
 When Live starts, unfreeze chosen actors through Brio, so the camera and their animation begin together on every take. Brio's actor speed could also give slow motion under a moving camera.
 
-### Frame guides
-Toggleable overlays for framing a recorded shot: 9:16, 16:9 and 2.39:1 masks, and a rule-of-thirds grid. Aimed at creators filming Shorts and TikToks.
-
 ### Shaping the path
 Widen or tighten the curve through a point without adding points, as with tension or handles in Unreal, Blender and After Effects. Today the path is a Catmull-Rom spline, shaped only by where the points are.
 

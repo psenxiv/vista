@@ -43,6 +43,36 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>The track names' size, as a multiple of the font size.</summary>
     public float TrackNameScale { get; set; } = TrackNameSize.Default;
 
+    /// <summary>The shape of the active frame.</summary>
+    public AspectChoice Aspect { get; set; } = AspectChoice.None;
+
+    /// <summary>The active frame's width over its height while <see cref="Aspect"/> is the custom ratio.</summary>
+    public float FrameRatio { get; set; } = ActiveFrame.DefaultRatio;
+
+    /// <summary>The height of each bar while <see cref="Aspect"/> is the custom bars, in pixels.</summary>
+    public float FrameBars { get; set; } = ActiveFrame.DefaultBars;
+
+    /// <summary>True to show the rule of thirds.</summary>
+    public bool ShowThirds { get; set; }
+
+    /// <summary>True to show the centre crosshair.</summary>
+    public bool ShowCrosshair { get; set; }
+
+    /// <summary>True to show the action safe area.</summary>
+    public bool ShowSafeArea { get; set; }
+
+    /// <summary>How dark the masks outside the active frame are, from 0 to 1.</summary>
+    public float MaskOpacity { get; set; } = FrameGuides.DefaultOpacity;
+
+    /// <summary>The guides' colour, as ImGui ABGR.</summary>
+    public uint GuideColour { get; set; } = 0xFFFFFFFF;
+
+    /// <summary>The guides' line thickness, in pixels.</summary>
+    public float GuideThickness { get; set; } = FrameGuides.DefaultThickness;
+
+    /// <summary>True to draw a shadow under the guides.</summary>
+    public bool GuideShadow { get; set; } = true;
+
     /// <summary>Writes the settings to disk.</summary>
     public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
 }

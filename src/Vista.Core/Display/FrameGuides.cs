@@ -35,6 +35,33 @@ public static class FrameGuides
     public static float ClampOpacity(float opacity) =>
         float.IsFinite(opacity) ? Math.Clamp(opacity, MinOpacity, MaxOpacity) : DefaultOpacity;
 
+    /// <summary><paramref name="opacity"/> as a percentage, as the opacity slider shows it.</summary>
+    public static float Percent(float opacity) => opacity * 100f;
+
+    /// <summary>The opacity <paramref name="percent"/> gives, clamped as <see cref="ClampOpacity"/> does.</summary>
+    public static float FromPercent(float percent) => ClampOpacity(percent / 100f);
+
+    /// <summary>Every line drawn over <paramref name="frame"/>: its border unless <paramref name="choice"/> is None, then the guides turned on.</summary>
+    public static IReadOnlyList<FrameLine> Lines(
+        FrameRect frame,
+        AspectChoice choice,
+        bool thirds,
+        bool crosshair,
+        bool safeArea
+    )
+    {
+        var lines = new List<FrameLine>();
+        if (ActiveFrame.Known(choice) != AspectChoice.None)
+            lines.AddRange(Border(frame));
+        if (thirds)
+            lines.AddRange(Thirds(frame));
+        if (crosshair)
+            lines.AddRange(Crosshair(frame));
+        if (safeArea)
+            lines.AddRange(SafeArea(frame));
+        return lines;
+    }
+
     /// <summary>Two upright and two level lines at thirds of <paramref name="frame"/>.</summary>
     public static IReadOnlyList<FrameLine> Thirds(FrameRect frame)
     {
