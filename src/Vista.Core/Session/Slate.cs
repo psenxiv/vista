@@ -33,14 +33,14 @@ public sealed class Slate
         if (countIn > 0)
             Show(SlatePhase.CountIn, countIn, SlateCue.Tick);
         else
-            Show(SlatePhase.StartFlash, flashSeconds, SlateCue.StartFlash);
+            Show(SlatePhase.StartFlash, flashSeconds, SlateCue.Flash);
     }
 
     /// <summary>Begins the end flash.</summary>
     public void BeginEnd(SlateSettings settings)
     {
         Keep(settings);
-        Show(SlatePhase.EndFlash, flashSeconds, SlateCue.EndFlash);
+        Show(SlatePhase.EndFlash, flashSeconds, SlateCue.Flash);
     }
 
     /// <summary>Shows nothing, and drops a waiting cue.</summary>
@@ -67,7 +67,7 @@ public sealed class Slate
 
         if (Phase == SlatePhase.CountIn)
         {
-            Show(SlatePhase.StartFlash, flashSeconds, SlateCue.StartFlash);
+            Show(SlatePhase.StartFlash, flashSeconds, SlateCue.Flash);
             return false;
         }
 

@@ -7,18 +7,9 @@ namespace Vista.Plugin.Game;
 internal static class Chimes
 {
     // Chat sound effects, as numbered in <se.1> to <se.16>.
-    private const uint Tick = 1;
-    private const uint StartFlash = 12;
-    private const uint EndFlash = 4;
+    private const uint Tick = 12;
+    private const uint Flash = 4;
 
     /// <summary>Plays <paramref name="cue"/>'s chime; call on the game's thread.</summary>
-    public static void Play(SlateCue cue) =>
-        UIGlobals.PlayChatSoundEffect(
-            cue switch
-            {
-                SlateCue.StartFlash => StartFlash,
-                SlateCue.EndFlash => EndFlash,
-                _ => Tick,
-            }
-        );
+    public static void Play(SlateCue cue) => UIGlobals.PlayChatSoundEffect(cue == SlateCue.Tick ? Tick : Flash);
 }
