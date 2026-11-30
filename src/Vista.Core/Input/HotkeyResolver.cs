@@ -59,11 +59,13 @@ public static class HotkeyResolver
         return entry switch
         {
             _ when entry == HotkeyTable.Play || entry == HotkeyTable.Restart => owned ? new(entry, true, true) : null,
-            _ when entry == HotkeyTable.GizmoToggle => editing ? new(entry, context.GizmoTarget, true) : null,
+            _ when entry == HotkeyTable.GizmoToggle => editing
+                ? new(entry, context.GizmoTarget && !context.CleanFeed, true)
+                : null,
             _ when entry == HotkeyTable.ColourByTurnSpeed => context.OverlayShown ? new(entry, true, editing) : null,
             _ when entry == HotkeyTable.CleanFeed => context.Mode != CameraMode.Off ? new(entry, true, true) : null,
             _ when entry == HotkeyTable.DeleteSelectedPoints => editing && context.PointsSelected
-                ? new(entry, true, true)
+                ? new(entry, !context.CleanFeed, true)
                 : null,
             _ when entry == HotkeyTable.RestoreGameUi => context.Mode == CameraMode.Live
                 ? new(entry, true, false)

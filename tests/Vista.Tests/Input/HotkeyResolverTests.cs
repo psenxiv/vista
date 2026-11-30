@@ -163,6 +163,47 @@ public class HotkeyResolverTests
         }
     }
 
+    [Theory]
+    [InlineData(Key.R)]
+    [InlineData(Key.Delete)]
+    [InlineData(Key.Backspace)]
+    public void UnderCleanFeedKeysForWhatItHidesDoNothingAndStayHidden(Key key)
+    {
+        var context = Edit with { PointsSelected = true, GizmoTarget = true };
+        Assert.True(HotkeyResolver.Resolve(key, Modifiers.None, context)?.Acts);
+
+        var press = HotkeyResolver.Resolve(key, Modifiers.None, context with { CleanFeed = true });
+        Assert.Equal((false, true), (press?.Acts, press?.Hidden));
+    }
+
+    [Fact]
+    public void UnderCleanFeedPointsCanStillBeAddedAndOverwritten()
+    {
+        var context = Edit with { PointsSelected = true, CleanFeed = true };
+        foreach (
+            var (modifiers, entry) in new[]
+            {
+                (Modifiers.None, HotkeyTable.AddToEnd),
+                (Modifiers.Alt, HotkeyTable.AddAfterSelected),
+                (Modifiers.Ctrl, HotkeyTable.OverwriteSelected),
+            }
+        )
+            Assert.Equal(
+                new HotkeyPress(entry, Acts: true, Hidden: true),
+                HotkeyResolver.Resolve(Key.Backtick, modifiers, context)
+            );
+    }
+
+    [Fact]
+    public void TheContextReadsCleanFeedFromTheSession()
+    {
+        var state = new SessionState();
+        Assert.False(HotkeyContext.Of(state).CleanFeed);
+
+        state.CleanFeed = true;
+        Assert.True(HotkeyContext.Of(state).CleanFeed);
+    }
+
     [Fact]
     public void GTogglesColourWhileTheOverlayShowsAndIsHiddenOnlyInEdit()
     {
