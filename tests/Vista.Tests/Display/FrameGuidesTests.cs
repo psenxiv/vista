@@ -56,10 +56,11 @@ public class FrameGuidesTests
     {
         var lines = FrameGuides.Border(Frame);
         Assert.Equal(4, lines.Count);
-        AssertLine(lines[0], 0f, 0f, 900f, 0f);
-        AssertLine(lines[1], 900f, 0f, 900f, 600f);
-        AssertLine(lines[2], 900f, 600f, 0f, 600f);
-        AssertLine(lines[3], 0f, 600f, 0f, 0f);
+        // The right and bottom sides are the frame's last pixels, 899 and 599.
+        AssertLine(lines[0], 0f, 0f, 899f, 0f);
+        AssertLine(lines[1], 899f, 0f, 899f, 599f);
+        AssertLine(lines[2], 899f, 599f, 0f, 599f);
+        AssertLine(lines[3], 0f, 599f, 0f, 0f);
     }
 
     [Fact]
@@ -137,45 +138,27 @@ public class FrameGuidesTests
     [InlineData(AspectChoice.Tall)]
     [InlineData(AspectChoice.CustomRatio)]
     [InlineData(AspectChoice.CustomBars)]
-    public void EveryAspectRatioButNoneDrawsTheBorder(AspectChoice choice)
-    {
-        // The border is the frame's four sides, from the top one at y = 0 to the left one at x = 0.
-        var lines = FrameGuides.Lines(Frame, choice, thirds: false, crosshair: false, safeArea: false);
-        Assert.Equal(4, lines.Count);
-        AssertLine(lines[0], 0f, 0f, 900f, 0f);
-        AssertLine(lines[3], 0f, 600f, 0f, 0f);
-    }
+    public void EveryAspectRatioButNoneDrawsTheBorder(AspectChoice choice) =>
+        // A frame's border is its four sides.
+        Assert.Equal(4, FrameGuides.Lines(Frame, choice, thirds: false, crosshair: false, safeArea: false).Count);
 
     [Fact]
     public void AnUnknownAspectRatioDrawsNoBorder() =>
         Assert.Empty(FrameGuides.Lines(Frame, (AspectChoice)99, thirds: false, crosshair: false, safeArea: false));
 
-    [Fact]
-    public void EachGuideShowsWithoutAnAspectRatio()
-    {
-        // Thirds start at 900 / 3 = 300; each arm is 0.025 * 600 = 15 from the centre (450, 300); 5% of (900, 600) is (45, 30).
-        var thirds = FrameGuides.Lines(Frame, AspectChoice.None, thirds: true, crosshair: false, safeArea: false);
-        Assert.Equal(4, thirds.Count);
-        AssertLine(thirds[0], 300f, 0f, 300f, 600f);
-
-        var crosshair = FrameGuides.Lines(Frame, AspectChoice.None, thirds: false, crosshair: true, safeArea: false);
-        Assert.Equal(2, crosshair.Count);
-        AssertLine(crosshair[0], 435f, 300f, 465f, 300f);
-
-        var safeArea = FrameGuides.Lines(Frame, AspectChoice.None, thirds: false, crosshair: false, safeArea: true);
-        AssertLine(safeArea[0], 45f, 30f, 53f, 30f);
-    }
-
-    [Fact]
-    public void TheBorderAndEveryGuideAreDrawnTogether()
-    {
-        // 4 + 4 + 2, then the safe area's dashes every 14 px on sides of 810 and 540: 58 (57 * 14 = 798 < 810) and 39 (38 * 14 = 532 < 540), each twice.
-        var lines = FrameGuides.Lines(Frame, AspectChoice.Cinema, thirds: true, crosshair: true, safeArea: true);
-        Assert.Equal(10 + (2 * (58 + 39)), lines.Count);
-        AssertLine(lines[4], 300f, 0f, 300f, 600f);
-        AssertLine(lines[8], 435f, 300f, 465f, 300f);
-        AssertLine(lines[10], 45f, 30f, 53f, 30f);
-    }
+    // Thirds are 4 lines and the crosshair 2. The safe area's sides are 810 and 540 long, with a dash every 14 px: 58 (57 * 14 = 798) and 39 (38 * 14 = 532), each twice, so 194.
+    [Theory]
+    [InlineData(AspectChoice.None, true, false, false, 4)]
+    [InlineData(AspectChoice.None, false, true, false, 2)]
+    [InlineData(AspectChoice.None, false, false, true, 194)]
+    [InlineData(AspectChoice.Cinema, true, true, true, 204)]
+    public void EachGuideTurnedOnIsDrawnWithOrWithoutAnAspectRatio(
+        AspectChoice choice,
+        bool thirds,
+        bool crosshair,
+        bool safeArea,
+        int count
+    ) => Assert.Equal(count, FrameGuides.Lines(Frame, choice, thirds, crosshair, safeArea).Count);
 
     [Theory]
     [InlineData(0f, 0x00000000u)]

@@ -61,6 +61,8 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Limits
 
 - `Editing/EditLimits`: the range of each pose field (pitch, angle, FoV, coordinates): a value that isn't finite changes nothing, a finite one is clamped or wrapped; and an angle in degrees as the fields show it.
+- `Display/ActiveFrame` and `FrameGuides`: the custom frame's and the guides' defaults and ranges, and clamping to them.
+- `Display/SettingRange`: a saved setting kept in its range, or its default when it isn't finite.
 - `Session/SlateLimits`: the count-in's and the flash's default and range, clamping to it, and the whole number nearest a slider's value.
 - `Tracks/TrackEditing`: each track setting's default and range (speed, seconds, aim height, look ahead, smoothing), applied by its setter; whether an index is a point, leg or key; whether a track has a point to play.
 

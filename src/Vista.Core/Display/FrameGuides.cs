@@ -29,11 +29,11 @@ public static class FrameGuides
 
     /// <summary><paramref name="thickness"/> within range; a value that isn't finite gives <see cref="DefaultThickness"/>.</summary>
     public static float ClampThickness(float thickness) =>
-        float.IsFinite(thickness) ? Math.Clamp(thickness, MinThickness, MaxThickness) : DefaultThickness;
+        SettingRange.Hold(thickness, MinThickness, MaxThickness, DefaultThickness);
 
     /// <summary><paramref name="opacity"/> within range; a value that isn't finite gives <see cref="DefaultOpacity"/>.</summary>
     public static float ClampOpacity(float opacity) =>
-        float.IsFinite(opacity) ? Math.Clamp(opacity, MinOpacity, MaxOpacity) : DefaultOpacity;
+        SettingRange.Hold(opacity, MinOpacity, MaxOpacity, DefaultOpacity);
 
     /// <summary><paramref name="opacity"/> as a percentage, as the opacity slider shows it.</summary>
     public static float Percent(float opacity) => opacity * 100f;
@@ -95,8 +95,9 @@ public static class FrameGuides
         ];
     }
 
-    /// <summary>The four sides of <paramref name="frame"/>, clockwise from the top left.</summary>
-    public static IReadOnlyList<FrameLine> Border(FrameRect frame) => Sides(frame);
+    /// <summary>The four sides of <paramref name="frame"/>, clockwise from the top left, along its outermost pixels.</summary>
+    public static IReadOnlyList<FrameLine> Border(FrameRect frame) =>
+        Sides(frame with { Max = frame.Max - Vector2.One });
 
     /// <summary>The dashes of a rectangle <see cref="SafeShare"/> of <paramref name="frame"/> wide and high, centred in it.</summary>
     public static IReadOnlyList<FrameLine> SafeArea(FrameRect frame)

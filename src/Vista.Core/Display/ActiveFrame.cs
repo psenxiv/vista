@@ -46,12 +46,10 @@ public static class ActiveFrame
     public static AspectChoice Known(AspectChoice choice) => Enum.IsDefined(choice) ? choice : AspectChoice.None;
 
     /// <summary><paramref name="ratio"/> within range; a value that isn't finite gives <see cref="DefaultRatio"/>.</summary>
-    public static float ClampRatio(float ratio) =>
-        float.IsFinite(ratio) ? Math.Clamp(ratio, MinRatio, MaxRatio) : DefaultRatio;
+    public static float ClampRatio(float ratio) => SettingRange.Hold(ratio, MinRatio, MaxRatio, DefaultRatio);
 
     /// <summary><paramref name="bars"/> within range; a value that isn't finite gives <see cref="DefaultBars"/>.</summary>
-    public static float ClampBars(float bars) =>
-        float.IsFinite(bars) ? Math.Clamp(bars, MinBars, MaxBars) : DefaultBars;
+    public static float ClampBars(float bars) => SettingRange.Hold(bars, MinBars, MaxBars, DefaultBars);
 
     /// <summary>The frame <paramref name="choice"/> makes on a screen of <paramref name="screen"/> pixels, its edges whole pixels.</summary>
     public static FrameRect Of(AspectChoice choice, float ratio, float bars, Vector2 screen)

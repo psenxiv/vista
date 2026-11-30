@@ -11,7 +11,7 @@ public static class TrackNameSize
     public const float Default = 1.5f;
 
     /// <summary><paramref name="size"/> within range; a value that isn't finite gives <see cref="Default"/>.</summary>
-    public static float Clamp(float size) => float.IsFinite(size) ? Math.Clamp(size, Min, Max) : Default;
+    public static float Clamp(float size) => SettingRange.Hold(size, Min, Max, Default);
 
     /// <summary><paramref name="size"/> as a percentage of <see cref="Default"/>, as the size slider shows it.</summary>
     public static float Percent(float size) => size / Default * 100f;
