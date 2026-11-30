@@ -23,10 +23,10 @@ public static class LiveUiRules
     public static bool HidesGameUi(LiveUi ui) => ui != LiveUi.ShowAll;
 
     /// <summary>True when Vista's windows stay up though the game's UI is hidden: only for <see cref="LiveUi.HideGame"/>, and only while Vista is what hid it.</summary>
-    public static bool KeepsWindows(LiveUi ui, bool hiddenByVista) => ui == LiveUi.HideGame && hiddenByVista;
+    private static bool KeepsWindows(LiveUi ui, bool hiddenByVista) => ui == LiveUi.HideGame && hiddenByVista;
 
     /// <summary>True when Vista stops drawing its own windows: only for <see cref="LiveUi.HideAll"/>, and only while Vista is what hid the game's UI.</summary>
-    public static bool HidesWindows(LiveUi ui, bool hiddenByVista) => ui == LiveUi.HideAll && hiddenByVista;
+    private static bool HidesWindows(LiveUi ui, bool hiddenByVista) => ui == LiveUi.HideAll && hiddenByVista;
 
     /// <summary>True when Vista must go on drawing though the game's UI is hidden: its windows stay up, or a slate can show.</summary>
     public static bool KeepsDrawing(LiveUi ui, bool hiddenByVista, bool slateReady) =>

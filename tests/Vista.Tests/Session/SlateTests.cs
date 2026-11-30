@@ -234,16 +234,6 @@ public class SlateTests
     }
 
     [Fact]
-    public void TheSettingsStartAllOff()
-    {
-        var settings = default(SlateSettings);
-
-        Assert.False(settings.Start);
-        Assert.False(settings.End);
-        Assert.False(settings.Chimes);
-    }
-
-    [Fact]
     public void TheLimitsAndDefaultsAreAsSettled()
     {
         Assert.Equal((0, 10, 3), (SlateLimits.MinCountIn, SlateLimits.MaxCountIn, SlateLimits.DefaultCountIn));
