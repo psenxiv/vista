@@ -165,6 +165,7 @@ public class HotkeyResolverTests
 
     [Theory]
     [InlineData(Key.R)]
+    [InlineData(Key.G)]
     [InlineData(Key.Delete)]
     [InlineData(Key.Backspace)]
     public void UnderCleanFeedKeysForWhatItHidesDoNothingAndStayHidden(Key key)
@@ -172,7 +173,8 @@ public class HotkeyResolverTests
         var context = Edit with { PointsSelected = true, GizmoTarget = true };
         Assert.True(HotkeyResolver.Resolve(key, Modifiers.None, context)?.Acts);
 
-        var press = HotkeyResolver.Resolve(key, Modifiers.None, context with { CleanFeed = true });
+        var clean = context with { OverlayShown = false, CleanFeed = true };
+        var press = HotkeyResolver.Resolve(key, Modifiers.None, clean);
         Assert.Equal((false, true), (press?.Acts, press?.Hidden));
     }
 

@@ -62,7 +62,9 @@ public static class HotkeyResolver
             _ when entry == HotkeyTable.GizmoToggle => editing
                 ? new(entry, context.GizmoTarget && !context.CleanFeed, true)
                 : null,
-            _ when entry == HotkeyTable.ColourByTurnSpeed => context.OverlayShown ? new(entry, true, editing) : null,
+            _ when entry == HotkeyTable.ColourByTurnSpeed => context.OverlayShown ? new(entry, true, editing)
+            : editing && context.CleanFeed ? new(entry, false, true)
+            : null,
             _ when entry == HotkeyTable.CleanFeed => context.Mode != CameraMode.Off ? new(entry, true, true) : null,
             _ when entry == HotkeyTable.DeleteSelectedPoints => editing && context.PointsSelected
                 ? new(entry, !context.CleanFeed, true)
