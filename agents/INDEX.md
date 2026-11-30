@@ -63,7 +63,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Editing/EditLimits`: the range of each pose field (pitch, angle, FoV, coordinates): a value that isn't finite changes nothing, a finite one is clamped or wrapped; and an angle in degrees as the fields show it.
 - `Display/ActiveFrame` and `FrameGuides`: the custom frame's and the guides' defaults and ranges, and clamping to them.
 - `Display/SettingRange`: a saved setting kept in its range, or its default when it isn't finite.
-- `Session/SlateLimits`: the count-in's and the flash's default and range, clamping to it, and the whole number nearest a slider's value.
+- `Session/SlateLimits`: the count-in's and the flash's default and range, clamping to it, and the whole number nearest a field's value.
 - `Tracks/TrackEditing`: each track setting's default and range (speed, seconds, aim height, look ahead, smoothing), applied by its setter; whether an index is a point, leg or key; whether a track has a point to play.
 
 ### Names
@@ -119,7 +119,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Ui/Widgets/WindowStyle`: a window's spacing, popup style and selected-row colours, or the popup style alone.
 - `Ui/Widgets/ScrubBar`: what the scrub bars share: their smaller grab and zooming with the wheel.
 - `Ui/Widgets/PlaylistBar`: the scrub bar over a playing shot, drawn by the Switchboard window for its Program shot and by the Vista window for Live's playlist.
-- `Ui/Widgets/Tooltip` and `Menu`: a tooltip on the item just drawn, shown even while disabled, and a menu's items: plain, ticked, one of several choices, with an icon, and a labelled slider or colour.
+- `Ui/Widgets/Tooltip` and `Menu`: a tooltip on the item just drawn, shown even while disabled, and a menu's items: plain, ticked, one of several choices, with an icon, and a labelled slider, number field or colour; and a menu ignoring the mouse while one is held.
 - `Ui/Widgets/LiveUiMenu`: the choice of what playing in Live hides: its three icons and its menu, shared by the top row's button and the View menu.
 - `Ui/Main/AddPointItems`: the three ways to add a point at the camera as menu items, shared by the Edit menu and the track row's add menu.
 - `Ui/Widgets/PoseGrid`: the Point and Camera windows' shared layout and fields.

@@ -270,7 +270,7 @@ public class SlateTests
     [InlineData(1e20f, 10)]
     [InlineData(float.NaN, 3)]
     [InlineData(float.PositiveInfinity, 3)]
-    public void ASliderGivesAWholeCountIn(float seconds, int whole)
+    public void AFieldGivesAWholeCountIn(float seconds, int whole)
     {
         Assert.Equal(whole, SlateLimits.CountInFrom(seconds));
     }
@@ -283,7 +283,7 @@ public class SlateTests
     [InlineData(1e20f, 1000)]
     [InlineData(float.NaN, 100)]
     [InlineData(float.PositiveInfinity, 100)]
-    public void ASliderGivesAWholeFlashLength(float milliseconds, int whole)
+    public void AFieldGivesAWholeFlashLength(float milliseconds, int whole)
     {
         Assert.Equal(whole, SlateLimits.FlashFrom(milliseconds));
     }
