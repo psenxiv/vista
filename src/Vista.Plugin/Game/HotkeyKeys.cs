@@ -33,6 +33,7 @@ internal static class HotkeyKeys
             Key.Q => VirtualKey.Q,
             Key.R => VirtualKey.R,
             Key.G => VirtualKey.G,
+            Key.C => VirtualKey.C,
             Key.Z => VirtualKey.Z,
             Key.Y => VirtualKey.Y,
             Key.Space => VirtualKey.SPACE,

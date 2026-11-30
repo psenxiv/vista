@@ -222,10 +222,19 @@ public sealed class SessionState
 
     /// <summary>True in Edit while no preview is on the game camera: none plays, or the edited track's plays on the ghost. The overlay takes clicks and shows the gizmo.</summary>
     public bool OverlayEditable =>
-        Mode == CameraMode.Editing && !Transport.BoardPreviewing && (Transport.Ghost || !Transport.Previewing);
+        Mode == CameraMode.Editing
+        && !CleanFeed
+        && !Transport.BoardPreviewing
+        && (Transport.Ghost || !Transport.Previewing);
 
-    /// <summary>True when the tracks are drawn over the game: in View, and in Edit while no preview is on the game camera.</summary>
-    public bool OverlayShown => Mode == CameraMode.View || OverlayEditable;
+    /// <summary>True when the tracks are drawn over the game: in View, and in Edit while no preview is on the game camera, unless clean feed is on.</summary>
+    public bool OverlayShown => (Mode == CameraMode.View && !CleanFeed) || OverlayEditable;
+
+    /// <summary>True while the guides and track drawings are hidden; not saved, so it starts off.</summary>
+    public bool CleanFeed { get; set; }
+
+    /// <summary>True when the framing guides draw: in View, Edit and Live, unless clean feed is on.</summary>
+    public bool GuidesShown => Mode != CameraMode.Off && !CleanFeed;
 
     /// <summary>Why a point can't be taken from the camera now, or null.</summary>
     public string? AddPointRefusal =>

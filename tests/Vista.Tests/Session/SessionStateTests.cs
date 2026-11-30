@@ -628,6 +628,66 @@ public class SessionStateTests
     }
 
     [Fact]
+    public void CleanFeedHidesTheOverlayInViewAndEditAndComesBackWhenOff()
+    {
+        var state = new SessionState();
+        state.Release(CameraMode.View);
+        state.CleanFeed = true;
+        Assert.False(state.OverlayShown);
+
+        state.CleanFeed = false;
+        Assert.True(state.OverlayShown);
+
+        state.Edit();
+        state.ChangeTrack(WithTwoPoints);
+        state.CleanFeed = true;
+        Assert.False(state.OverlayShown);
+        Assert.False(state.OverlayEditable);
+
+        state.CleanFeed = false;
+        Assert.True(state.OverlayShown);
+        Assert.True(state.OverlayEditable);
+    }
+
+    [Fact]
+    public void CleanFeedStartsOffAndSurvivesModeChanges()
+    {
+        var state = new SessionState();
+        Assert.False(state.CleanFeed);
+
+        state.CleanFeed = true;
+        state.Release(CameraMode.View);
+        Assert.True(state.CleanFeed);
+        state.Edit();
+        Assert.True(state.CleanFeed);
+        state.Release();
+        Assert.True(state.CleanFeed);
+    }
+
+    [Theory]
+    [InlineData(CameraMode.Off, false)]
+    [InlineData(CameraMode.View, true)]
+    [InlineData(CameraMode.Editing, true)]
+    [InlineData(CameraMode.Live, true)]
+    public void GuidesShowInEveryModeButOffWhileCleanFeedIsOff(CameraMode mode, bool expected)
+    {
+        var state = mode switch
+        {
+            CameraMode.Off => new SessionState(),
+            CameraMode.View => new SessionState(),
+            CameraMode.Editing => EditingTwoPoints(),
+            _ => LiveTwoPoints(),
+        };
+        if (mode == CameraMode.View)
+            state.Release(CameraMode.View);
+
+        Assert.Equal(expected, state.GuidesShown);
+
+        state.CleanFeed = true;
+        Assert.False(state.GuidesShown);
+    }
+
+    [Fact]
     public void TheOverlayStaysShownAndEditableWhileAPreviewPlaysOnTheGhost()
     {
         var state = new SessionState();

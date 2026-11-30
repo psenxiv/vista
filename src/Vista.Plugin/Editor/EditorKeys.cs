@@ -79,6 +79,8 @@ internal sealed class EditorKeys
             gizmo.Toggle();
         else if (entry == HotkeyTable.ColourByTurnSpeed)
             layer.Heat = !layer.Heat;
+        else if (entry == HotkeyTable.CleanFeed)
+            session.CleanFeed = !session.CleanFeed;
         else if (entry == HotkeyTable.DeleteSelectedPoints)
             Report(session.DeleteSelected());
     }

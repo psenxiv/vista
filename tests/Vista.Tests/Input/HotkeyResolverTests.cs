@@ -128,6 +128,42 @@ public class HotkeyResolverTests
     }
 
     [Fact]
+    public void AltCTogglesCleanFeedAndIsHiddenInViewEditAndLive()
+    {
+        var expected = new HotkeyPress(HotkeyTable.CleanFeed, Acts: true, Hidden: true);
+
+        Assert.Equal(expected, HotkeyResolver.Resolve(Key.C, Modifiers.Alt, View));
+        Assert.Equal(expected, HotkeyResolver.Resolve(Key.C, Modifiers.Alt, Edit));
+        Assert.Equal(expected, HotkeyResolver.Resolve(Key.C, Modifiers.Alt, Live));
+        Assert.Equal(expected, HotkeyResolver.Resolve(Key.C, Modifiers.Alt | Modifiers.Shift, Edit));
+    }
+
+    [Fact]
+    public void AltCStillTogglesCleanFeedWhileTheOverlayIsHidden()
+    {
+        Assert.Equal(
+            HotkeyTable.CleanFeed,
+            HotkeyResolver.Resolve(Key.C, Modifiers.Alt, Edit with { OverlayShown = false })?.Entry
+        );
+    }
+
+    [Fact]
+    public void AltCIsTheGamesInOff()
+    {
+        Assert.Null(HotkeyResolver.Resolve(Key.C, Modifiers.Alt, Off));
+    }
+
+    [Fact]
+    public void PlainCAndCtrlAltCAreTheGamesEverywhere()
+    {
+        foreach (var context in new[] { Off, View, Edit, Live })
+        {
+            Assert.Null(HotkeyResolver.Resolve(Key.C, Modifiers.None, context));
+            Assert.Null(HotkeyResolver.Resolve(Key.C, Modifiers.Ctrl | Modifiers.Alt, context));
+        }
+    }
+
+    [Fact]
     public void GTogglesColourWhileTheOverlayShowsAndIsHiddenOnlyInEdit()
     {
         Assert.Equal(

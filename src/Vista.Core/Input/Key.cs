@@ -11,6 +11,7 @@ public enum Key
     Q,
     R,
     G,
+    C,
     Z,
     Y,
     Space,

@@ -17,6 +17,7 @@ public static class HotkeyResolver
         HotkeyTable.LevelRoll,
         HotkeyTable.GizmoToggle,
         HotkeyTable.ColourByTurnSpeed,
+        HotkeyTable.CleanFeed,
         HotkeyTable.DeleteSelectedPoints,
         HotkeyTable.Undo,
         HotkeyTable.Redo,
@@ -60,6 +61,7 @@ public static class HotkeyResolver
             _ when entry == HotkeyTable.Play || entry == HotkeyTable.Restart => owned ? new(entry, true, true) : null,
             _ when entry == HotkeyTable.GizmoToggle => editing ? new(entry, context.GizmoTarget, true) : null,
             _ when entry == HotkeyTable.ColourByTurnSpeed => context.OverlayShown ? new(entry, true, editing) : null,
+            _ when entry == HotkeyTable.CleanFeed => context.Mode != CameraMode.Off ? new(entry, true, true) : null,
             _ when entry == HotkeyTable.DeleteSelectedPoints => editing && context.PointsSelected
                 ? new(entry, true, true)
                 : null,

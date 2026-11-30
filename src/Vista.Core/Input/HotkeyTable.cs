@@ -26,6 +26,7 @@ public static class HotkeyTable
     );
     public static readonly HotkeyEntry GizmoToggle = new(nameof(GizmoToggle), new Hotkey(Key.R));
     public static readonly HotkeyEntry ColourByTurnSpeed = new(nameof(ColourByTurnSpeed), new Hotkey(Key.G));
+    public static readonly HotkeyEntry CleanFeed = new(nameof(CleanFeed), new Hotkey(Key.C, Modifiers.Alt));
     public static readonly HotkeyEntry DeleteSelectedPoints = new(
         nameof(DeleteSelectedPoints),
         new Hotkey(Key.Delete, Alternate: Key.Backspace)
@@ -56,6 +57,7 @@ public static class HotkeyTable
         OverwriteSelected,
         GizmoToggle,
         ColourByTurnSpeed,
+        CleanFeed,
         DeleteSelectedPoints,
         Undo,
         Redo,

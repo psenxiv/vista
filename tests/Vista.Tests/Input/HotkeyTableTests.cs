@@ -26,6 +26,7 @@ public class HotkeyTableTests
         Assert.Equal("Ctrl + Backtick", HotkeyTable.OverwriteSelected.Hotkey.DisplayName);
         Assert.Equal("R", HotkeyTable.GizmoToggle.Hotkey.DisplayName);
         Assert.Equal("G", HotkeyTable.ColourByTurnSpeed.Hotkey.DisplayName);
+        Assert.Equal("Alt + C", HotkeyTable.CleanFeed.Hotkey.DisplayName);
         Assert.Equal("Delete / Backspace", HotkeyTable.DeleteSelectedPoints.Hotkey.DisplayName);
         Assert.Equal("Ctrl + Z", HotkeyTable.Undo.Hotkey.DisplayName);
         Assert.Equal("Ctrl + Y", HotkeyTable.Redo.Hotkey.DisplayName);
