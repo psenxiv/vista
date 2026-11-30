@@ -10,8 +10,8 @@ Press {key:Play} during the count-in to cancel it. Press {key:Restart} to count 
 
 | Setting | Does |
 |---|---|
-| **Count-in** | Sets how many seconds it counts. |
-| **Start colour** | Sets the colour of the flash. |
+| **Count-in** | Sets how many seconds the countdown lasts. |
+| **Start colour** | Sets the colour of the flash after the countdown. |
 
 ## The end slate
 
@@ -24,6 +24,6 @@ Turn on **End slate** to flash the screen when the playlist finishes.
 | Setting | Does |
 |---|---|
 | **Flash length** | Sets how long each flash lasts. |
-| **Chimes** | Plays a sound with each number and each flash. |
+| **Chimes** | Plays a sound with each countdown number and each flash. |
 
 The slate shows over everything, whatever **When Live** or **Clean feed** hides. It only runs when Live plays the playlist, and never with the [switchboard](switchboard.md).
