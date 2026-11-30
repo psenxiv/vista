@@ -138,9 +138,21 @@ public class FrameGuidesTests
     [InlineData(AspectChoice.Tall)]
     [InlineData(AspectChoice.CustomRatio)]
     [InlineData(AspectChoice.CustomBars)]
-    public void EveryAspectRatioButNoneDrawsTheBorder(AspectChoice choice) =>
-        // A frame's border is its four sides.
-        Assert.Equal(4, FrameGuides.Lines(Frame, choice, thirds: false, crosshair: false, safeArea: false).Count);
+    public void EveryAspectRatioButNoneDrawsTheBorder(AspectChoice choice)
+    {
+        // A frame's border is its four sides, the top one first.
+        var lines = FrameGuides.Lines(Frame, choice, thirds: false, crosshair: false, safeArea: false);
+        Assert.Equal(4, lines.Count);
+        AssertLine(lines[0], 0f, 0f, 899f, 0f);
+    }
+
+    [Fact]
+    public void ThirdsTurnedOnAloneAreTheThirds()
+    {
+        // The first is a third of the way across, 900 / 3.
+        var lines = FrameGuides.Lines(Frame, AspectChoice.None, thirds: true, crosshair: false, safeArea: false);
+        AssertLine(lines[0], 300f, 0f, 300f, 600f);
+    }
 
     [Fact]
     public void AnUnknownAspectRatioDrawsNoBorder() =>
