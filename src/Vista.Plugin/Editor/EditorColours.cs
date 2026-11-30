@@ -33,4 +33,6 @@ internal static class EditorColours
     public const uint NamePlate = 0xC0000000;
     public const uint NameText = 0xFFFFFFFF;
     public const uint GuideShadow = 0x99000000;
+    public const uint SlateNumber = 0xFFFFFFFF;
+    public const uint SlateOutline = 0xFF000000;
 }

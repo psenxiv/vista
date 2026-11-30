@@ -13,7 +13,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 ### Core
 
 - `Camera`: the camera's pose (`CameraState`), angle and rotation maths, free-cam motion and fly speed, screen projection, and the rules every frame written must keep.
-- `Display`: what the editor draws, as numbers: the camera glyph, track paths and turn heat, marker hit tests, the timing graph and its view, a view's zoom kept between frames, tick spacing, row text fitting, edge scrolling, panel widths, the track name size, the scrub bar over a playing track or playlist, the Playlist panel's heading while Live plays the playlist, and the active frame with its aspect choices, masks and guide lines.
+- `Display`: what the editor draws, as numbers: the camera glyph, track paths and turn heat, marker hit tests, the timing graph and its view, a view's zoom kept between frames, tick spacing, row text fitting, edge scrolling, panel widths, the track name size, the scrub bar over a playing track or playlist, the Playlist panel's heading while Live plays the playlist, the active frame with its aspect choices, masks and guide lines, and where the slate's number goes and the colour of its flashes.
 - `Editing`: turning input into edits: pose field limits, gizmo matrices and drags, clicks on markers and list rows, block moves of dragged rows, wheel notches, and field values held until let go.
 - `Guide`: reading the User Guide's Markdown pages and index into blocks and topics.
 - `Input`: the key, modifier and hotkey types, the table naming every hotkey Vista binds, and which hotkey a press or held keys resolve to.
@@ -28,8 +28,8 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 
 ### Plugin
 
-- `Editor`: what's drawn over the game: in Edit and View the overlay and the point and anchor gizmos, and in View, Edit and Live the framing guides; editor keys and colours.
-- `Game`: reading and writing the game: the camera and its hook, the free-cam, input blocking, movement lock, the UI toggle, ground and nearby characters, and faults.
+- `Editor`: what's drawn over the game: in Edit and View the overlay and the point and anchor gizmos, in View, Edit and Live the framing guides, and in Live the slate; editor keys and colours.
+- `Game`: reading and writing the game: the camera and its hook, the free-cam, input blocking, movement lock, the UI toggle, the slate's chimes, ground and nearby characters, and faults.
 - `SelfTest`: running `/vista selftest` in the game.
 - `Session`: carrying the session's mode changes out in the game, and the save folder and scene files.
 - `Ui/Main`: the main Vista window, with its menu bar (the Monitor menu in a class of its own), its Hierarchy and Playlist panels, its point list, and the scrub bar over the edited track or, in Live, the playlist it plays.
@@ -61,7 +61,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Limits
 
 - `Editing/EditLimits`: the range of each pose field (pitch, angle, FoV, coordinates): a value that isn't finite changes nothing, a finite one is clamped or wrapped; and an angle in degrees as the fields show it.
-- `Session/SlateLimits`: the count-in's and the flash's default and range, and clamping to it.
+- `Session/SlateLimits`: the count-in's and the flash's default and range, clamping to it, and the whole number nearest a slider's value.
 - `Tracks/TrackEditing`: each track setting's default and range (speed, seconds, aim height, look ahead, smoothing), applied by its setter; whether an index is a point, leg or key; whether a track has a point to play.
 
 ### Names
@@ -132,7 +132,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Colours
 
 - `Ui/Widgets/UiColours`: the Vista window's colours, selected rows included.
-- `Editor/EditorColours`: the overlay's colours and the framing guides' shadow.
+- `Editor/EditorColours`: the overlay's colours, the framing guides' shadow, and the slate's number.
 
 ### Gizmos
 

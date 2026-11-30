@@ -85,6 +85,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly PointGizmo pointGizmo = new();
     private readonly EditorLayer editorLayer;
     private readonly GuideOverlay guides;
+    private readonly SlateOverlay slate;
 
     private readonly WindowSystem windows = new("Vista");
     private readonly SetupWindow setupWindow;
@@ -123,6 +124,7 @@ public sealed class Plugin : IDalamudPlugin
         fields = new PendingEdit<float>(() => game.State.Mode == CameraMode.Editing);
         editorLayer = new EditorLayer(game, config, pointGizmo);
         guides = new GuideOverlay(config);
+        slate = new SlateOverlay(game.State.Slate, config, PluginInterface.UiBuilder.FontAtlas);
 
         setupWindow = new SetupWindow(sceneFiles, OpenTrackEditor);
         pointWindow = new PointWindow(game, pointGizmo);
@@ -318,6 +320,8 @@ public sealed class Plugin : IDalamudPlugin
         sceneFiles.Tick();
         editorKeys.Update(game, pointGizmo, editorLayer);
         game.RefreshCharacters();
+        if (game.State.Slate.TakeCue() is { } cue)
+            Faults.Attempt("playing a slate chime", () => Chimes.Play(cue));
 
         // Escape while live brings back a UI we hid, so nobody needs a Toggle UI key bound.
         // The game's own Escape handling is held off while we hide its UI, and until that
@@ -338,7 +342,7 @@ public sealed class Plugin : IDalamudPlugin
         escapeWasDown = escape;
         blockEscape = GameUi.HiddenByUs || (blockEscape && escape);
         // Dalamud stops drawing a plugin while the game UI is hidden unless the plugin says otherwise.
-        PluginInterface.UiBuilder.DisableUserUiHide = game.KeepsWindows;
+        PluginInterface.UiBuilder.DisableUserUiHide = game.KeepsDrawing;
     }
 
     /// <summary>Opens the Vista window, or Setup in its place while there is no save folder.</summary>
@@ -364,11 +368,20 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
-    /// <summary>Steps fly speed with the scroll wheel while editing, then draws the windows; nothing while Vista has hidden all UI.</summary>
+    /// <summary>Draws Vista's windows unless they're hidden, then the slate over them.</summary>
     private void Draw()
     {
-        if (game.HidesWindows)
-            return;
+        if (game.DrawsWindows)
+            DrawWindows();
+        else
+            // A scrub bar that has stopped drawing can't end its own scrub, which would cancel each count-in.
+            game.State.LivePlaylist?.EndScrub();
+        slate.Draw();
+    }
+
+    /// <summary>Steps fly speed with the scroll wheel while editing, then draws the track drawings, the guides and the windows.</summary>
+    private void DrawWindows()
+    {
         var io = ImGui.GetIO();
         escapeIsUis = io.WantTextInput || ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopup);
         if (game.State.Mode == CameraMode.Editing && !io.WantCaptureMouse)
@@ -408,6 +421,7 @@ public sealed class Plugin : IDalamudPlugin
         Faults.Attempt("closing the windows", windows.RemoveAllWindows);
         Faults.Attempt("disposing the User Guide", guideWindow.Dispose);
         Faults.Attempt("disposing the Switchboard", switchboardWindow.Dispose);
+        Faults.Attempt("disposing the slate", slate.Dispose);
         Faults.Attempt("releasing", () => game?.Release("plugin unload"));
         Faults.Attempt("saving", () => sceneFiles?.SaveBeforeUnload());
         Faults.Attempt("disposing the movement lock", () => Movement?.Dispose());

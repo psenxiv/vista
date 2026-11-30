@@ -63,6 +63,7 @@ The menu bar along the top of the **Vista** window holds the actions and setting
 | **Centre crosshair** | Shows or hides a cross at the middle of the frame. |
 | **Action safe area** | Shows or hides a dashed box to keep the action inside. |
 | **Guide style** | Sets how the guides look. |
+| **Slate** | Counts in and flashes the start and end of a take in Live. See [The slate](slate.md). |
 
 ## Help
 

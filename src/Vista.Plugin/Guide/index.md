@@ -22,5 +22,6 @@
 - [Playlist](playlist.md)
 - [Switchboard](switchboard.md)
 - [Framing guides](framing.md)
+- [The slate](slate.md)
 - [The menu bar](menu-bar.md)
 - [Hotkeys](hotkeys.md)

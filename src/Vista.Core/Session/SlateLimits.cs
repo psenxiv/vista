@@ -26,4 +26,15 @@ public static class SlateLimits
 
     /// <summary>A flash length in milliseconds, kept in its range.</summary>
     public static int ClampFlash(int milliseconds) => Math.Clamp(milliseconds, MinFlash, MaxFlash);
+
+    /// <summary>The whole count-in nearest <paramref name="seconds"/>, kept in its range; a value that isn't finite gives <see cref="DefaultCountIn"/>.</summary>
+    public static int CountInFrom(float seconds) =>
+        float.IsFinite(seconds) ? Round(seconds, MinCountIn, MaxCountIn) : DefaultCountIn;
+
+    /// <summary>The whole flash length nearest <paramref name="milliseconds"/>, kept in its range; a value that isn't finite gives <see cref="DefaultFlash"/>.</summary>
+    public static int FlashFrom(float milliseconds) =>
+        float.IsFinite(milliseconds) ? Round(milliseconds, MinFlash, MaxFlash) : DefaultFlash;
+
+    private static int Round(float value, int min, int max) =>
+        (int)MathF.Round(Math.Clamp(value, min, max), MidpointRounding.AwayFromZero);
 }

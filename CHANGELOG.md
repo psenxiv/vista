@@ -4,6 +4,7 @@
 
 - The new Monitor menu has framing guides for filming.
 - Clean feed hides the guides and track drawings.
+- Live can count in and flash the start and end of a take.
 
 ## 0.15.0.1
 

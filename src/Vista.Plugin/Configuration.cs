@@ -73,6 +73,27 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>True to draw a shadow under the guides.</summary>
     public bool GuideShadow { get; set; } = true;
 
+    /// <summary>True to count in and flash before Live's playlist plays.</summary>
+    public bool StartSlate { get; set; }
+
+    /// <summary>The count-in, in seconds; 0 only flashes.</summary>
+    public int SlateCountIn { get; set; } = SlateLimits.DefaultCountIn;
+
+    /// <summary>The start flash's colour, as ImGui ABGR.</summary>
+    public uint SlateStartColour { get; set; } = 0xFF00FF00;
+
+    /// <summary>True to flash as Live's playlist finishes.</summary>
+    public bool EndSlate { get; set; }
+
+    /// <summary>The end flash's colour, as ImGui ABGR.</summary>
+    public uint SlateEndColour { get; set; } = 0xFF0000FF;
+
+    /// <summary>How long a flash lasts, in milliseconds.</summary>
+    public int SlateFlash { get; set; } = SlateLimits.DefaultFlash;
+
+    /// <summary>True to play a game chime with each count-in number and flash.</summary>
+    public bool SlateChimes { get; set; }
+
     /// <summary>Writes the settings to disk.</summary>
     public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
 }

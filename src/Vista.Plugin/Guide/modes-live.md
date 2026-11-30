@@ -15,6 +15,8 @@ At the end of the playlist the camera holds its last frame, unless {icon:Repeat}
 
 The scrub bar in the **Vista** window covers the whole playlist, and the Playlist shows which entry is playing.
 
+To count in before the playlist plays and flash the screen as it starts and finishes, turn on **Start slate** and **End slate**. See [The slate](slate.md).
+
 ## With the switchboard
 
 A scene can use the [switchboard](switchboard.md) instead, so you can cut from shot to shot as you film. Live then plays the shot on Program, the one you last cut to.

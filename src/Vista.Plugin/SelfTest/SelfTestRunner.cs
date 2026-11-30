@@ -162,7 +162,7 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
     /// <summary>Check 4: hides the game UI and restores it, reading each back a frame later.</summary>
     private IEnumerable<int> GameUiCheck()
     {
-        var before = GameUi.SelfTestVisible;
+        var before = GameUi.Visible;
         if (before != true)
         {
             Report(SelfTestRules.GameUi(before, null, null));
@@ -171,10 +171,10 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
 
         GameUi.Hide();
         yield return 0;
-        var whileHidden = GameUi.SelfTestVisible;
+        var whileHidden = GameUi.Visible;
         GameUi.Restore();
         yield return 0;
-        Report(SelfTestRules.GameUi(before, whileHidden, GameUi.SelfTestVisible));
+        Report(SelfTestRules.GameUi(before, whileHidden, GameUi.Visible));
     }
 
     /// <summary>Check 5: holds the camera for a frame so the input hooks sync on, then releases so they go off.</summary>
@@ -240,7 +240,7 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
     /// <summary>Check 7: holds everything as Live does, then makes the camera hook's work throw once and watches Vista stop.</summary>
     private IEnumerable<int> ErrorHandling()
     {
-        var uiBefore = GameUi.SelfTestVisible;
+        var uiBefore = GameUi.Visible;
         var counterBefore = Plugin.Movement.Count;
         game.SelfTestHold();
         if (uiBefore == true)
@@ -259,7 +259,7 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
             counterBefore,
             Plugin.Movement.Count,
             uiBefore,
-            GameUi.SelfTestVisible,
+            GameUi.Visible,
             Plugin.Input.SelfTestHookState().Enabled,
             stopNotified
         );

@@ -8,7 +8,7 @@ using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Ui.Main;
 
-/// <summary>The Monitor menu: clean feed, and the framing guides and their style.</summary>
+/// <summary>The Monitor menu: clean feed, the framing guides and their style, and the slate.</summary>
 internal sealed class MonitorMenu(GameSession game, Configuration config)
 {
     private readonly SessionState session = game.State;
@@ -55,6 +55,9 @@ internal sealed class MonitorMenu(GameSession game, Configuration config)
             Save();
         }
         DrawStyle();
+
+        ImGui.Separator();
+        DrawSlate();
     }
 
     /// <summary>Aspect ratio's submenu: the choices, and the sizes of the custom two.</summary>
@@ -139,6 +142,60 @@ internal sealed class MonitorMenu(GameSession game, Configuration config)
         if (Menu.Check("Drop shadow", ref shadow))
         {
             config.GuideShadow = shadow;
+            Save();
+        }
+    }
+
+    /// <summary>Slate's submenu: the start slate, the end slate, and what they share.</summary>
+    private void DrawSlate()
+    {
+        using var menu = ImRaii.Menu("Slate");
+        if (!menu)
+            return;
+        var start = config.StartSlate;
+        if (Menu.Check("Start slate", ref start))
+        {
+            config.StartSlate = start;
+            Save();
+        }
+
+        float countIn = SlateLimits.ClampCountIn(config.SlateCountIn);
+        var changed = Menu.Slider("Count-in", ref countIn, SlateLimits.MinCountIn, SlateLimits.MaxCountIn, "%.0f s");
+        if (changed)
+            config.SlateCountIn = SlateLimits.CountInFrom(countIn);
+        SaveWhenLetGo(changed);
+
+        var startColour = config.SlateStartColour;
+        changed = Menu.Colour("Start colour", ref startColour);
+        if (changed)
+            config.SlateStartColour = startColour;
+        SaveWhenLetGo(changed);
+
+        ImGui.Separator();
+        var end = config.EndSlate;
+        if (Menu.Check("End slate", ref end))
+        {
+            config.EndSlate = end;
+            Save();
+        }
+
+        var endColour = config.SlateEndColour;
+        changed = Menu.Colour("End colour", ref endColour);
+        if (changed)
+            config.SlateEndColour = endColour;
+        SaveWhenLetGo(changed);
+
+        ImGui.Separator();
+        float flash = SlateLimits.ClampFlash(config.SlateFlash);
+        changed = Menu.Slider("Flash length", ref flash, SlateLimits.MinFlash, SlateLimits.MaxFlash, "%.0f ms");
+        if (changed)
+            config.SlateFlash = SlateLimits.FlashFrom(flash);
+        SaveWhenLetGo(changed);
+
+        var chimes = config.SlateChimes;
+        if (Menu.Check("Chimes", ref chimes))
+        {
+            config.SlateChimes = chimes;
             Save();
         }
     }

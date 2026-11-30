@@ -27,7 +27,18 @@ internal sealed class GameSession
     {
         this.config = config;
         this.movement = movement;
-        state = new SessionState(Ground.Below, characters);
+        state = new SessionState(
+            Ground.Below,
+            characters,
+            () =>
+                new SlateSettings(
+                    config.StartSlate,
+                    config.SlateCountIn,
+                    config.EndSlate,
+                    config.SlateFlash,
+                    config.SlateChimes
+                )
+        );
     }
 
     /// <summary>The session this carries out.</summary>
@@ -52,11 +63,12 @@ internal sealed class GameSession
         }
     }
 
-    /// <summary>True while Vista's windows stay up though Vista has hidden the game UI.</summary>
-    public bool KeepsWindows => LiveUiRules.KeepsWindows(WhenLive, GameUi.HiddenByUs);
+    /// <summary>True while Vista goes on drawing though the game UI is hidden.</summary>
+    public bool KeepsDrawing => LiveUiRules.KeepsDrawing(WhenLive, GameUi.HiddenByUs, state.SlateReady);
 
-    /// <summary>True while Vista draws none of its windows, having hidden all UI.</summary>
-    public bool HidesWindows => LiveUiRules.HidesWindows(WhenLive, GameUi.HiddenByUs);
+    /// <summary>True while Vista draws its windows; a game UI that can't be read counts as shown.</summary>
+    public bool DrawsWindows =>
+        LiveUiRules.DrawsWindows(WhenLive, GameUi.HiddenByUs, GameUi.Visible == false, state.SlateReady);
 
     private bool HidesGameUi => LiveUiRules.HidesGameUi(WhenLive);
 

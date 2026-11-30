@@ -271,4 +271,30 @@ public class SlateTests
     {
         Assert.Equal(clamped, SlateLimits.ClampFlash(milliseconds));
     }
+
+    // Halves round up; below and above the range give its ends, and a value that isn't finite the default, 3.
+    [Theory]
+    [InlineData(-4f, 0)]
+    [InlineData(3.4f, 3)]
+    [InlineData(4.5f, 5)]
+    [InlineData(1e20f, 10)]
+    [InlineData(float.NaN, 3)]
+    [InlineData(float.PositiveInfinity, 3)]
+    public void ASliderGivesAWholeCountIn(float seconds, int whole)
+    {
+        Assert.Equal(whole, SlateLimits.CountInFrom(seconds));
+    }
+
+    // Halves round up; below and above the range give its ends, and a value that isn't finite the default, 100.
+    [Theory]
+    [InlineData(-4f, 20)]
+    [InlineData(250.4f, 250)]
+    [InlineData(250.5f, 251)]
+    [InlineData(1e20f, 1000)]
+    [InlineData(float.NaN, 100)]
+    [InlineData(float.PositiveInfinity, 100)]
+    public void ASliderGivesAWholeFlashLength(float milliseconds, int whole)
+    {
+        Assert.Equal(whole, SlateLimits.FlashFrom(milliseconds));
+    }
 }
