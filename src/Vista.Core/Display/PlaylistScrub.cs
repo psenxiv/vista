@@ -21,8 +21,11 @@ public sealed class PlaylistScrub(PlaylistTimeline timeline, Scene scene, Guid p
     /// <summary>Whether <paramref name="time"/> is within the view, so the head shows.</summary>
     public bool Shows(double time) => time >= shown.From && time <= shown.To;
 
-    /// <summary>The playlist time <paramref name="fraction"/> of the way along the bar.</summary>
-    public double TimeAt(float fraction) => shown.From + (Fraction.Clamp(fraction) * (double)shown.Span);
+    /// <summary>The playlist time <paramref name="fraction"/> of the way along the bar; its far end is the playlist's own, which the view's floats can round short of.</summary>
+    public double TimeAt(float fraction) =>
+        fraction >= 1f && shown.To >= (float)timeline.Total
+            ? timeline.Total
+            : shown.From + (Fraction.Clamp(fraction) * (double)shown.Span);
 
     /// <summary>The segment <paramref name="fraction"/> of the way along the bar.</summary>
     public PlaylistSegment SegmentAt(float fraction) => timeline.Segments[timeline.At(TimeAt(fraction)).Index];

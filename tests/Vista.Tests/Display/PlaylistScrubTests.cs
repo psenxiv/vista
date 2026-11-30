@@ -152,6 +152,25 @@ public class PlaylistScrubTests
         Assert.Equal(time, Example().Scrub.TimeAt(fraction), 1e-5);
     }
 
+    [Fact]
+    public void TheFarEndOfTheBarIsTheEndOfThePlaylistExactly()
+    {
+        // 1.1f is 1.10000002384185791015625 and 1.5f is exact, so the total is 2.60000002384185791015625; the nearest float is 2.599999904632568359375, short of it.
+        var tracks = new[] { OneLeg(1.1f), OneLeg(1.5f) };
+        var scene = PlaylistEditing.Add(OnePlaylist(tracks), tracks.Select(t => t.Id).ToArray());
+        var (whole, timeline) = Scrub(scene);
+        Assert.Equal(2.60000002384185791015625, timeline.Total);
+
+        Assert.Equal(2.60000002384185791015625, whole.TimeAt(1f));
+        Assert.Equal(2.60000002384185791015625, whole.TimeAt(1.5f));
+
+        // Zoomed to the last second, to the float end; and to a second short of it, whose far end is its own.
+        PlaylistScrub View(float from, float to) =>
+            new(timeline, scene, scene.Playlists[0].Id, new TimingView(from, to));
+        Assert.Equal(2.60000002384185791015625, View(1.6f, 2.6f).TimeAt(1f));
+        Assert.Equal(1.5, View(0.5f, 1.5f).TimeAt(1f));
+    }
+
     [Theory]
     // 0.2 is 3 s, in Opening; 0.5 is 7.5 s, in Hairpin; 0.9 is 13.5 s, in Orbit.
     [InlineData(0.2f, 0)]

@@ -61,7 +61,9 @@ public readonly record struct TimingView(float From, float To)
     {
         var length = MathF.Max(duration, 0f);
         var width = Math.Clamp(span, 0f, length);
-        var start = Math.Clamp(from, 0f, length - width);
-        return new(start, start + width);
+        var last = length - width;
+        var start = Math.Clamp(from, 0f, last);
+        // Adding the width back to the last start can round short of the end.
+        return new(start, start >= last ? length : start + width);
     }
 }
