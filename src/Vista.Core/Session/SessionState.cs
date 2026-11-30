@@ -468,11 +468,12 @@ public sealed class SessionState
         var startFlashEnded = Slate.Advance(slateUnseen ? 0f : dt);
         slateUnseen = false;
 
-        var wasFinished = playlistDirector.IsFinished;
-        var frame = playlistDirector.Tick(dt);
+        // Restarting aims afresh at a character who moved while the slate held, behind the flash.
         if (startFlashEnded)
-            playlistDirector.Resume();
-        else if (!wasFinished && playlistDirector.IsFinished && slateSettings() is { End: true } settings)
+            playlistDirector.Restart();
+        var wasFinished = playlistDirector.IsFinished;
+        var frame = playlistDirector.Tick(startFlashEnded ? 0f : dt);
+        if (!wasFinished && playlistDirector.IsFinished && slateSettings() is { End: true } settings)
             Slate.BeginEnd(settings);
         return frame;
     }

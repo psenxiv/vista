@@ -20,11 +20,13 @@ internal static class SessionFixtures
     internal static ControlPoint HeadHeightPoint(float x, float y = 5f, float z = 0f) => Fixtures.Point(x, y, z);
 
     /// <summary>Editing a 2 s track, x = 0 to 10, watching Guard with heavy smoothing, with an empty playlist; Guard aimed at <see cref="WatchedAtA"/>.</summary>
-    internal static (SessionState State, NearbyCharacters Characters) EditingWatchingGuard()
+    internal static (SessionState State, NearbyCharacters Characters) EditingWatchingGuard(
+        Func<SlateSettings>? slateSettings = null
+    )
     {
         var characters = new NearbyCharacters();
         GuardAt(characters, WatchedAtA);
-        var state = EmptyPlaylistSession(characters);
+        var state = EmptyPlaylistSession(characters, slateSettings);
         state.Edit();
         state.AddToEnd(Fixtures.Point(0f));
         state.AddToEnd(Fixtures.Point(10f));

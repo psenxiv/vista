@@ -1,3 +1,4 @@
+using Vista.Core.Camera;
 using Vista.Core.Session;
 using Xunit;
 using static Vista.Tests.Fixtures;
@@ -418,6 +419,33 @@ public class SessionSlateTests
         Assert.Equal(SlatePhase.StartFlash, state.Slate.Phase);
         HoldsFor(state, 5f);
         PlaysFromTheStart(state);
+    }
+
+    [Fact]
+    public void ACharacterWhoMovesDuringTheCountInIsAimedAtBeforeThePlaylistPlays()
+    {
+        // From the first frame's origin, A at (0, 0, -10) is straight along -z and B at (10, 0, -10) is 45 degrees right of it: (0.70711, 0, -0.70711).
+        var (state, characters) = EditingWatchingGuard(() => StartOn);
+        state.AddToPlaylist([state.EditedTrackId]);
+        state.Cue();
+        state.Play();
+        AssertForward(0f, -1f, state.LiveFrame(0f));
+
+        GuardAt(characters, WatchedAtB);
+        AssertForward(0f, -1f, state.LiveFrame(1f));
+        Assert.Equal(SlatePhase.StartFlash, state.Slate.Phase);
+
+        // The frame the flash ends on is the first one seen; smoothing 1 would still be near A without starting afresh.
+        AssertForward(0.70711f, -0.70711f, state.LiveFrame(0.1f));
+        Assert.Equal(0.0, Head(state), 1e-9);
+        Assert.True(state.IsPlaying);
+    }
+
+    private static void AssertForward(float x, float z, CameraState? frame)
+    {
+        Assert.Equal(x, frame!.Value.Forward.X, 1e-4f);
+        Assert.Equal(0f, frame.Value.Forward.Y, 1e-4f);
+        Assert.Equal(z, frame.Value.Forward.Z, 1e-4f);
     }
 
     [Fact]
