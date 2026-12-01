@@ -1,4 +1,7 @@
 #if DEBUG
+using Dalamud.Game.ClientState.Objects.Enums;
+using Vista.Core.Choreography;
+
 namespace Vista.Plugin.Choreography;
 
 /// <summary>One row's actor: what tells them, where they're found in this GPose, what holds them, and how long their emotes take.</summary>
@@ -6,16 +9,15 @@ internal sealed class RowActor
 {
     private const string Missing = "missing";
 
-    private readonly GposeCharacter known;
+    private readonly ActorCharacter who;
 
-    /// <summary>The actor of row <paramref name="row"/>, who is <paramref name="actor"/>, in the territory the player is in.</summary>
-    public RowActor(int row, GposeCharacter actor)
+    /// <summary>The actor of row <paramref name="row"/>, who is <paramref name="who"/> and hasn't been found yet.</summary>
+    public RowActor(int row, ActorCharacter who)
     {
         Row = row;
-        known = actor;
-        Name = actor.Name.Length > 0 ? actor.Name : $"Actor {actor.Index}";
-        Territory = Plugin.ClientState.TerritoryType;
-        Bind(actor);
+        this.who = who;
+        Name = who.Name.Length > 0 ? who.Name : $"Actor {who.Index}";
+        LastIndex = who.Index;
     }
 
     /// <summary>The id of the row.</summary>
@@ -25,7 +27,7 @@ internal sealed class RowActor
     public string Name { get; }
 
     /// <summary>The territory their actions were made in.</summary>
-    public uint Territory { get; }
+    public uint Territory => who.Territory;
 
     /// <summary>Who they are in this GPose, or null while they haven't been found in it.</summary>
     public GposeCharacter? Target { get; private set; }
@@ -42,7 +44,10 @@ internal sealed class RowActor
     /// <summary>True when they're to be taken hold of at the next chance.</summary>
     public bool Asked { get; set; }
 
-    /// <summary>True once their row is gone, until they've been let go of.</summary>
+    /// <summary>True once their row has had actions, so that undoing can bring it back.</summary>
+    public bool MayReturn { get; set; }
+
+    /// <summary>True while their row is gone.</summary>
     public bool Leaving { get; set; }
 
     /// <summary>True once a fault with them was recorded.</summary>
@@ -69,7 +74,11 @@ internal sealed class RowActor
 
     /// <summary>True when <paramref name="actor"/> has their name, world and kind.</summary>
     public bool Resembles(GposeCharacter actor) =>
-        actor.Name == known.Name && actor.WorldId == known.WorldId && actor.Kind == known.Kind;
+        actor.Name == who.Name && actor.WorldId == who.World && KindOf(actor) == who.Kind;
+
+    /// <summary>Who <paramref name="actor"/> is, in the territory the player is in, with their race not known.</summary>
+    public static ActorCharacter WhoIs(GposeCharacter actor) =>
+        new(actor.Name, actor.WorldId, KindOf(actor), 0, actor.Index, Plugin.ClientState.TerritoryType);
 
     /// <summary>Takes <paramref name="actor"/> to be them until GPose ends.</summary>
     public void Bind(GposeCharacter actor)
@@ -94,6 +103,14 @@ internal sealed class RowActor
             Plugin.Log.Information("[actors] didn't take hold of index {Index}: {Why:l}", LastIndex, why);
         Refusal = why;
     }
+
+    private static CharacterKind KindOf(GposeCharacter actor) =>
+        actor.Kind switch
+        {
+            ObjectKind.Pc => CharacterKind.Player,
+            ObjectKind.BattleNpc => CharacterKind.BattleNpc,
+            _ => CharacterKind.EventNpc,
+        };
 
     /// <summary>Why they must be let go of whatever the rest of the choreography does, or null.</summary>
     public string? LetGoReason() =>

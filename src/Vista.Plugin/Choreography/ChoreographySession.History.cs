@@ -1,0 +1,65 @@
+#if DEBUG
+using Vista.Core.Choreography;
+
+namespace Vista.Plugin.Choreography;
+
+/// <summary>Undoing and redoing edits of the actions, and keeping them in their file.</summary>
+internal sealed partial class ChoreographySession
+{
+    private bool loaded;
+
+    /// <summary>True when the last thing done that can be undone here is an edit of the actions, rather than of the scene.</summary>
+    public bool UndoesFirst => history.UndoStamp is { } mine && mine > (game.State.UndoStamp ?? long.MinValue);
+
+    /// <summary>True when the last thing undone that can be redone here is an edit of the actions, rather than of the scene.</summary>
+    public bool RedoesFirst =>
+        !game.State.LiveEditing && history.RedoStamp is { } mine && mine > (game.State.RedoStamp ?? long.MinValue);
+
+    /// <summary>Undoes the last edit of the actions, ending a drag.</summary>
+    public void Undo() => Step(history.Undo);
+
+    /// <summary>Redoes the last edit of the actions that was undone, ending a drag.</summary>
+    public void Redo() => Step(history.Redo);
+
+    /// <summary>Takes a step back or forward, taking hold of the actors whose rows come back.</summary>
+    private void Step(Func<Func<ActorEntry, Func<uint, EmoteRun>>, bool> step)
+    {
+        Dragging = false;
+        if (!CanEdit)
+            return;
+        var before = Rows.Rows.Where(row => row.Listed).Select(row => row.Id).ToHashSet();
+        if (!step(RunsOf))
+            return;
+        store.Changed();
+        foreach (var row in Rows.Rows)
+            if (row.Listed && !before.Contains(row.Id))
+                cast.Ensure(row.Id, row.Who).Asked = true;
+    }
+
+    /// <summary>Runs an edit of the actions as one step to undo.</summary>
+    private void Change(Action edit)
+    {
+        history.Change(edit);
+        store.Changed();
+    }
+
+    /// <summary>Reads the file the actions are kept in, the first time only.</summary>
+    private void LoadOnce()
+    {
+        if (loaded)
+            return;
+        loaded = true;
+        var entries = ChoreographyStore.Load();
+        if (entries.Count > 0)
+            Rows.Restore(new ChoreographySnapshot(entries, null, null), RunsOf);
+    }
+
+    /// <summary>How long a row's emotes take, as its actor was seen to take them, or their race's from the game's files.</summary>
+    private Func<uint, EmoteRun> RunsOf(ActorEntry entry)
+    {
+        var actor = cast.Ensure(entry.Id, entry.Who);
+        actor.Lengths ??= new EmoteLengths(entry.Who.Race, Emotes);
+        return actor.Lengths.Runs();
+    }
+}
+#endif

@@ -29,8 +29,18 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
         return null;
     }
 
-    /// <summary>Gives a new row its actor.</summary>
-    public void Add(int row, GposeCharacter target) => actors.Add(new RowActor(row, target));
+    /// <summary>Gives a new row its actor, who has been found.</summary>
+    public void Add(int row, GposeCharacter target) => Ensure(row, RowActor.WhoIs(target)).Bind(target);
+
+    /// <summary>The actor of a row that's there or comes back, who is <paramref name="who"/> when there's none yet.</summary>
+    public RowActor Ensure(int row, ActorCharacter who)
+    {
+        if (actors.Find(a => a.Row == row) is { } known)
+            return known;
+        var actor = new RowActor(row, who);
+        actors.Add(actor);
+        return actor;
+    }
 
     /// <summary>True when an actor other than <paramref name="actor"/> still holds <paramref name="target"/>.</summary>
     public bool HeldByAnother(RowActor actor, GposeCharacter target)
@@ -48,7 +58,9 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
         for (var i = actors.Count - 1; i >= 0; i--)
         {
             var actor = actors[i];
-            actor.Leaving |= !HasRow(actor);
+            var row = rows.Find(actor.Row);
+            actor.Leaving = row is null;
+            actor.MayReturn |= row is { Listed: true };
             try
             {
                 Watch(actor, reason, gposing);
@@ -58,7 +70,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
                 Fault("letting go of an actor", actor, ex);
             }
 
-            if (actor is { Leaving: true, Puppet.Busy: false })
+            if (actor is { Leaving: true, MayReturn: false, Puppet.Busy: false })
                 actors.RemoveAt(i);
         }
     }
@@ -139,10 +151,17 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
                     continue;
                 // One whose model isn't drawn yet is theirs all the same, and waited for.
                 if (candidate.Drawn)
-                    actor.Bind(candidate.Actor);
+                    Bind(actor, candidate.Actor);
                 break;
             }
         }
+    }
+
+    private void Bind(RowActor actor, GposeCharacter target)
+    {
+        actor.Bind(target);
+        if (rows.Find(actor.Row) is { } row)
+            rows.SetWho(row.Id, row.Who with { Index = target.Index });
     }
 
     private static void Watch(RowActor actor, string? reason, bool gposing)

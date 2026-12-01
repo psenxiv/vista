@@ -21,12 +21,15 @@ internal sealed partial class ChoreographySession
     private readonly Faults faults;
     private readonly TimelineClock clock = new();
     private readonly ActorCast cast;
+    private readonly ChoreographyHistory history;
+    private readonly ChoreographyStore store;
     private readonly FrameCost cost = new();
     private readonly List<SeenCharacter> seen = [];
     private List<(GposeCharacter Actor, Vector3 Feet)> shown = [];
     private List<(GposeCharacter Actor, Vector3 Feet)> spare = [];
     private EmoteCatalogue? emotes;
     private bool panelOpen;
+    private bool dragging;
     private bool releaseRequested;
     private long lastMatch;
 
@@ -50,6 +53,8 @@ internal sealed partial class ChoreographySession
         this.game = game;
         this.faults = faults;
         cast = new ActorCast(Rows, faults);
+        history = new ChoreographyHistory(Rows, game.State.EditOrder);
+        store = new ChoreographyStore(Rows);
     }
 
     /// <summary>The actors' rows and which is selected.</summary>
@@ -67,13 +72,28 @@ internal sealed partial class ChoreographySession
         get => panelOpen;
         set
         {
+            if (value)
+                LoadOnce();
             panelOpen = value;
             Dragging &= value;
         }
     }
 
-    /// <summary>Whether a block, an edge or a start is being dragged: until it's let go every actor is held still, nobody new is taken, and nothing is laid out again for other emote lengths.</summary>
-    public bool Dragging { get; set; }
+    /// <summary>Whether a block, an edge or a start is being dragged: until it's let go every actor is held still, nobody new is taken, and nothing is laid out again for other emote lengths. The whole drag is one step to undo.</summary>
+    public bool Dragging
+    {
+        get => dragging;
+        set
+        {
+            if (value == dragging)
+                return;
+            dragging = value;
+            if (value)
+                history.Hold();
+            else
+                history.Release();
+        }
+    }
 
     /// <summary>True when actions can be changed: in View or Edit in GPose, with Vista not stopped and no self-test running.</summary>
     public bool CanEdit =>
@@ -183,6 +203,7 @@ internal sealed partial class ChoreographySession
     {
         LetGo("plugin unload");
         cast.Forget("it couldn't be put back before unloading");
+        Faults.Attempt("saving the choreography", store.Save);
     }
 
     /// <summary>Puts the actors where the timeline has them. Runs each framework update, after the keys.</summary>
@@ -190,6 +211,8 @@ internal sealed partial class ChoreographySession
     {
         Watch();
         ReadActors();
+        if (!dragging)
+            store.Tick();
         if (Stopped)
             return;
         ReadEnd();

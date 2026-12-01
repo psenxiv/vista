@@ -403,7 +403,7 @@ public class HotkeyResolverTests
     [InlineData(Key.Y, Modifiers.Ctrl)]
     public void WithThePanelOpenViewPlaysRestartsUndoesAndRedoesTheBlocks(Key key, Modifiers modifiers)
     {
-        var press = HotkeyResolver.Resolve(key, modifiers, View with { Blocks = Panel });
+        var press = HotkeyResolver.Resolve(key, modifiers, View with { Timeline = Panel });
         Assert.True(press?.ForTimeline);
         Assert.Equal((true, true), (press?.Acts, press?.Hidden));
         Assert.Null(HotkeyResolver.Resolve(key, modifiers, View));
@@ -420,19 +420,19 @@ public class HotkeyResolverTests
         foreach (var context in new[] { Edit, Live })
             Assert.Equal(
                 HotkeyResolver.Resolve(key, modifiers, context),
-                HotkeyResolver.Resolve(key, modifiers, context with { Blocks = open })
+                HotkeyResolver.Resolve(key, modifiers, context with { Timeline = open })
             );
-        Assert.False(HotkeyResolver.Resolve(key, modifiers, Edit with { Blocks = open })?.ForTimeline ?? false);
+        Assert.False(HotkeyResolver.Resolve(key, modifiers, Edit with { Timeline = open })?.ForTimeline ?? false);
     }
 
     [Fact]
     public void WithThePanelClosedNothingIsForBlocks()
     {
         var closed = new TimelineKeys(false, true, true);
-        Assert.Null(HotkeyResolver.Resolve(Key.Space, Modifiers.None, View with { Blocks = closed }));
-        Assert.Null(HotkeyResolver.Resolve(Key.Delete, Modifiers.None, View with { Blocks = closed }));
-        Assert.Null(HotkeyResolver.Resolve(Key.R, Modifiers.None, View with { Blocks = closed }));
-        Assert.Null(HotkeyResolver.Resolve(Key.Delete, Modifiers.None, Edit with { Blocks = closed }));
+        Assert.Null(HotkeyResolver.Resolve(Key.Space, Modifiers.None, View with { Timeline = closed }));
+        Assert.Null(HotkeyResolver.Resolve(Key.Delete, Modifiers.None, View with { Timeline = closed }));
+        Assert.Null(HotkeyResolver.Resolve(Key.R, Modifiers.None, View with { Timeline = closed }));
+        Assert.Null(HotkeyResolver.Resolve(Key.Delete, Modifiers.None, Edit with { Timeline = closed }));
     }
 
     [Fact]
@@ -442,10 +442,10 @@ public class HotkeyResolverTests
         var expected = new HotkeyPress(HotkeyTable.DeleteSelectedPoints, Acts: true, Hidden: true, ForTimeline: true);
         foreach (var context in new[] { Edit, View })
         foreach (var key in new[] { Key.Delete, Key.Backspace })
-            Assert.Equal(expected, HotkeyResolver.Resolve(key, Modifiers.None, context with { Blocks = blocks }));
+            Assert.Equal(expected, HotkeyResolver.Resolve(key, Modifiers.None, context with { Timeline = blocks }));
 
-        Assert.Null(HotkeyResolver.Resolve(Key.Delete, Modifiers.None, View with { Blocks = Panel }));
-        Assert.Null(HotkeyResolver.Resolve(Key.Delete, Modifiers.None, Live with { Blocks = blocks }));
+        Assert.Null(HotkeyResolver.Resolve(Key.Delete, Modifiers.None, View with { Timeline = Panel }));
+        Assert.Null(HotkeyResolver.Resolve(Key.Delete, Modifiers.None, Live with { Timeline = blocks }));
     }
 
     [Fact]
@@ -454,12 +454,12 @@ public class HotkeyResolverTests
         var blocks = new TimelineKeys(true, ActionSelected: true, GizmoShown: true);
         Assert.Equal(
             new HotkeyPress(HotkeyTable.DeleteSelectedPoints, Acts: true, Hidden: true),
-            HotkeyResolver.Resolve(Key.Delete, Modifiers.None, Edit with { PointsSelected = true, Blocks = blocks })
+            HotkeyResolver.Resolve(Key.Delete, Modifiers.None, Edit with { PointsSelected = true, Timeline = blocks })
         );
         // Edit's points stay selected in View, where they can't be seen or cleared.
         Assert.Equal(
             new HotkeyPress(HotkeyTable.DeleteSelectedPoints, Acts: true, Hidden: true, ForTimeline: true),
-            HotkeyResolver.Resolve(Key.Delete, Modifiers.None, View with { PointsSelected = true, Blocks = blocks })
+            HotkeyResolver.Resolve(Key.Delete, Modifiers.None, View with { PointsSelected = true, Timeline = blocks })
         );
     }
 
@@ -469,23 +469,23 @@ public class HotkeyResolverTests
         var blocks = new TimelineKeys(true, ActionSelected: false, GizmoShown: true);
         Assert.Equal(
             new HotkeyPress(HotkeyTable.GizmoToggle, Acts: true, Hidden: true),
-            HotkeyResolver.Resolve(Key.R, Modifiers.None, Edit with { GizmoTarget = true, Blocks = blocks })
+            HotkeyResolver.Resolve(Key.R, Modifiers.None, Edit with { GizmoTarget = true, Timeline = blocks })
         );
         Assert.Equal(
             new HotkeyPress(HotkeyTable.GizmoToggle, Acts: true, Hidden: true, ForTimeline: true),
-            HotkeyResolver.Resolve(Key.R, Modifiers.None, Edit with { Blocks = blocks })
+            HotkeyResolver.Resolve(Key.R, Modifiers.None, Edit with { Timeline = blocks })
         );
         Assert.Equal(
             new HotkeyPress(HotkeyTable.GizmoToggle, Acts: true, Hidden: true, ForTimeline: true),
-            HotkeyResolver.Resolve(Key.R, Modifiers.None, View with { Blocks = blocks })
+            HotkeyResolver.Resolve(Key.R, Modifiers.None, View with { Timeline = blocks })
         );
-        Assert.Null(HotkeyResolver.Resolve(Key.R, Modifiers.None, View with { Blocks = Panel }));
-        Assert.Null(HotkeyResolver.Resolve(Key.R, Modifiers.None, Live with { Blocks = blocks }));
+        Assert.Null(HotkeyResolver.Resolve(Key.R, Modifiers.None, View with { Timeline = Panel }));
+        Assert.Null(HotkeyResolver.Resolve(Key.R, Modifiers.None, Live with { Timeline = blocks }));
     }
 
     [Fact]
     public void OfLeavesTheBlocksDefault()
     {
-        Assert.Equal(default, HotkeyContext.Of(new SessionState()).Blocks);
+        Assert.Equal(default, HotkeyContext.Of(new SessionState()).Timeline);
     }
 }

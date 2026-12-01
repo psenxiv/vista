@@ -25,7 +25,15 @@ internal sealed class EmoteLengths
     private readonly Dictionary<uint, EmoteRun> files = [];
     private readonly Dictionary<uint, SeenRun> seen = [];
 
-    private EmoteLengths(int race, EmoteCatalogue emotes) => (this.race, this.emotes) = (race, emotes);
+    /// <summary>The lengths for a race, or a Midlander man's when it isn't known.</summary>
+    public EmoteLengths(int race, EmoteCatalogue emotes)
+    {
+        this.race = race == 0 ? Man : race;
+        this.emotes = emotes;
+    }
+
+    /// <summary>The race and sex they're for, as the game numbers them.</summary>
+    public int Race => race;
 
     /// <summary>True when a length was seen that the last <see cref="Runs"/> doesn't have.</summary>
     public bool Changed { get; private set; }

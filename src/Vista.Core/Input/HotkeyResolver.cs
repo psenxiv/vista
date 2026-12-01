@@ -56,16 +56,16 @@ public static class HotkeyResolver
     {
         var editing = context.Mode == CameraMode.Editing;
         var viewing = context.Mode == CameraMode.View;
-        var blocks = context.Blocks.Open;
+        var timeline = context.Timeline.Open;
         var owned = editing || context.Mode == CameraMode.Live;
         return entry switch
         {
             _ when entry == HotkeyTable.Play || entry == HotkeyTable.Restart => owned ? new(entry, true, true)
-            : viewing && blocks ? new(entry, true, true, true)
+            : viewing && timeline ? new(entry, true, true, true)
             : null,
             _ when entry == HotkeyTable.GizmoToggle => editing && context.GizmoTarget
                 ? new(entry, !context.CleanFeed, true)
-            : (editing || viewing) && blocks && context.Blocks.GizmoShown ? new(entry, true, true, true)
+            : (editing || viewing) && timeline && context.Timeline.GizmoShown ? new(entry, true, true, true)
             : editing ? new(entry, false, true)
             : null,
             _ when entry == HotkeyTable.ColourByTurnSpeed => context.OverlayShown ? new(entry, true, editing)
@@ -74,10 +74,10 @@ public static class HotkeyResolver
             _ when entry == HotkeyTable.CleanFeed => context.Mode != CameraMode.Off ? new(entry, true, true) : null,
             _ when entry == HotkeyTable.DeleteSelectedPoints => editing && context.PointsSelected
                 ? new(entry, !context.CleanFeed, true)
-            : (editing || viewing) && blocks && context.Blocks.ActionSelected ? new(entry, true, true, true)
+            : (editing || viewing) && timeline && context.Timeline.ActionSelected ? new(entry, true, true, true)
             : null,
             _ when entry == HotkeyTable.Undo || entry == HotkeyTable.Redo => editing ? new(entry, true, true)
-            : viewing && blocks ? new(entry, true, true, true)
+            : viewing && timeline ? new(entry, true, true, true)
             : null,
             _ when entry == HotkeyTable.RestoreGameUi => context.Mode == CameraMode.Live
                 ? new(entry, true, false)

@@ -43,7 +43,7 @@ internal sealed class EditorLayer
 
 #if DEBUG
     /// <summary>What the timeline draws in the world and takes clicks with while it's open.</summary>
-    public ChoreographyLayer? Blocks { get; set; }
+    public ChoreographyLayer? Actors { get; set; }
 #endif
 
     /// <summary>True while the edited track's path is drawn by how fast its camera turns.</summary>
@@ -65,15 +65,15 @@ internal sealed class EditorLayer
         var shown = session.OverlayShown;
         var clickable = editing;
 #if DEBUG
-        Blocks?.Update(editing);
-        shown |= Blocks is { Shown: true };
-        clickable |= Blocks is { Takes: true };
+        Actors?.Update(editing);
+        shown |= Actors is { Shown: true };
+        clickable |= Actors is { Takes: true };
 #endif
         if (!clickable)
         {
             clicks.Reset();
 #if DEBUG
-            Blocks?.CancelGizmo();
+            Actors?.CancelGizmo();
 #endif
         }
         if (!editing)
@@ -90,7 +90,7 @@ internal sealed class EditorLayer
         if (session.OverlayShown)
             DrawTracks(view, markers, editing);
 #if DEBUG
-        Blocks?.Draw(view);
+        Actors?.Draw(view);
 #endif
         if (clickable)
             TakeClicks(view, markers, editing);
@@ -156,7 +156,7 @@ internal sealed class EditorLayer
     /// <summary>True when the cursor was over a gizmo, or dragging it, at the last draw.</summary>
     private bool GizmoHot =>
 #if DEBUG
-        Blocks is { GizmoHot: true } ||
+        Actors is { GizmoHot: true } ||
 #endif
         gizmo.Hot || anchorGizmo.Hot;
 
@@ -168,9 +168,9 @@ internal sealed class EditorLayer
             ? TrackMarkerHitTest.Nearest(markers, session.EditedTrackId, io.MousePos, HitRadius)
             : null;
 #if DEBUG
-        if (Blocks is { Switched: true })
+        if (Actors is { Switched: true })
             clicks.Reset();
-        hovered ??= Blocks?.Hover(io.MousePos, clicks.HoldingMarker);
+        hovered ??= Actors?.Hover(io.MousePos, clicks.HoldingMarker);
 #endif
 
         // The window takes the mouse only over a marker, so those clicks never reach the game.
@@ -193,9 +193,9 @@ internal sealed class EditorLayer
 #if DEBUG
             // Two gizmos at once would fight over the mouse.
             if (editing && (session.Selection.Point is not null || session.Selection.Anchor is not null))
-                Blocks?.CancelGizmo();
+                Actors?.CancelGizmo();
             else
-                Blocks?.DrawGizmo(view);
+                Actors?.DrawGizmo(view);
 #endif
 
             // Dalamud hides presses from ImGui unless it wants the mouse, so read the button itself.
@@ -205,7 +205,7 @@ internal sealed class EditorLayer
             // In View the camera isn't Vista's, so read where it looks from what's shown.
             if (session.Mode == CameraMode.View)
                 look = CameraRotation.ViewAngles(view.GizmoView);
-            overUi |= Blocks is { Switched: true };
+            overUi |= Actors is { Switched: true };
 #endif
             var outcome = clicks.Update(
                 PhysicalKeys.IsDown(VirtualKey.LBUTTON),
@@ -216,7 +216,7 @@ internal sealed class EditorLayer
                 hovered
             );
 #if DEBUG
-            if (Blocks?.Take(outcome, io.MousePos) == true || !editing)
+            if (Actors?.Take(outcome, io.MousePos) == true || !editing)
                 outcome = default;
 #endif
             Apply(outcome, markers);

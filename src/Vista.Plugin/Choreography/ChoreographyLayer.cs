@@ -3,6 +3,7 @@ using System.Numerics;
 using Dalamud.Game.ClientState.Keys;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Vista.Core.Editing;
+using Vista.Core.Input;
 using Vista.Core.Session;
 using Vista.Plugin.Editor;
 using Vista.Plugin.Game;
@@ -37,6 +38,39 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
 
     /// <summary>True when the cursor was over the gizmo, or dragging it, at the last draw.</summary>
     public bool GizmoHot => gizmo.Hot;
+
+    /// <summary>What the timeline offers keys now; nothing while it's closed or actions can't be edited.</summary>
+    public TimelineKeys Keys =>
+        choreography is { PanelOpen: true, CanEdit: true }
+            ? new TimelineKeys(
+                Open: true,
+                ActionSelected: choreography.Rows.SelectedAction is not null,
+                GizmoShown: choreography.Rows.Selected is { Listed: true } row && choreography.IsHere(row.Id)
+            )
+            : default;
+
+    /// <summary>Acts on a key press that's the timeline's, or an undo or redo whose last step was made here. False when it's the editor's.</summary>
+    public bool Press(HotkeyPress press)
+    {
+        if (!Keys.Open)
+            return false;
+        var entry = press.Entry;
+        if (entry == HotkeyTable.Undo && (press.ForTimeline || choreography.UndoesFirst))
+            choreography.Undo();
+        else if (entry == HotkeyTable.Redo && (press.ForTimeline || choreography.RedoesFirst))
+            choreography.Redo();
+        else if (!press.ForTimeline)
+            return false;
+        else if (entry == HotkeyTable.Play)
+            choreography.TogglePlay();
+        else if (entry == HotkeyTable.Restart)
+            choreography.Restart();
+        else if (entry == HotkeyTable.GizmoToggle)
+            points.Toggle();
+        else if (entry == HotkeyTable.DeleteSelectedPoints)
+            choreography.DeleteSelected();
+        return true;
+    }
 
     /// <summary>Reads whether clicks are taken this frame. Call first thing each draw.</summary>
     public void Update(bool editing)

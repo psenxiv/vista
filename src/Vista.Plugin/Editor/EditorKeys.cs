@@ -33,6 +33,9 @@ internal sealed class EditorKeys
 
         var modifiers = HotkeyKeys.HeldModifiers();
         var context = HotkeyContext.Of(game.State);
+#if DEBUG
+        context = context with { Timeline = layer.Actors?.Keys ?? default };
+#endif
 
         for (var i = 0; i < Watched.Length; i++)
         {
@@ -48,7 +51,11 @@ internal sealed class EditorKeys
 
             if (press.Hidden)
                 PhysicalKeys.Hide(watched.Virtual);
-            if (pressed && press.Acts)
+#if DEBUG
+            if (pressed && press.Acts && layer.Actors?.Press(press) == true)
+                continue;
+#endif
+            if (pressed && press.Acts && !press.ForTimeline)
                 Act(game, gizmo, layer, press.Entry);
         }
     }

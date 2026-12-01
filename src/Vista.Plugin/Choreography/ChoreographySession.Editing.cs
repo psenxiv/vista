@@ -1,6 +1,5 @@
 #if DEBUG
 using System.Numerics;
-using Dalamud.Game.ClientState.Objects.Enums;
 using Vista.Core.Choreography;
 using Vista.Core.Camera;
 using Vista.Core.Session;
@@ -69,7 +68,7 @@ internal sealed partial class ChoreographySession
     {
         if (ReadyForActions() is not var (row, actor))
             return;
-        Rows.Set(row.Id, TurnRoutine.For(row.Schedule, Emotes.Bow));
+        Change(() => Rows.Set(row.Id, TurnRoutine.For(row.Schedule, Emotes.Bow)));
         actor.Asked = true;
     }
 
@@ -77,14 +76,14 @@ internal sealed partial class ChoreographySession
     public void Edit(int row, Actor actor)
     {
         if (CanEdit && IsHere(row))
-            Rows.Set(row, actor);
+            Change(() => Rows.Set(row, actor));
     }
 
     /// <summary>Deletes the selected action, leaving none selected.</summary>
     public void DeleteSelected()
     {
         if (CanEdit && Rows.Selected is { } row && Rows.SelectedAction is { } action)
-            Rows.Set(row.Id, ActionEditing.Delete(row.Schedule, action), action: -1);
+            Change(() => Rows.Set(row.Id, ActionEditing.Delete(row.Schedule, action), action: -1));
     }
 
     /// <summary>Changes the selected move between a walk and a run, and the next move added with it; with no move selected, only the next one.</summary>
@@ -102,14 +101,14 @@ internal sealed partial class ChoreographySession
         }
 
         NextGait = Other(move.Gait);
-        Rows.Set(row.Id, ActionEditing.SetGait(row.Schedule, action, NextGait));
+        Change(() => Rows.Set(row.Id, ActionEditing.SetGait(row.Schedule, action, NextGait)));
     }
 
     /// <summary>Moves where a row's actions start from, taking hold of nobody; call each frame while it's dragged.</summary>
     public void MoveStart(int row, Vector3 position, float rotation)
     {
         if (CanEdit && IsHere(row) && Rows.Find(row) is { Listed: true } found)
-            Rows.Set(row, ActionEditing.MoveStart(found.Schedule, position, rotation));
+            Change(() => Rows.Set(row, ActionEditing.MoveStart(found.Schedule, position, rotation)));
     }
 
     /// <summary>Moves where the selected row's actions start from to the ground under the free camera, facing the way it looks.</summary>
@@ -134,7 +133,7 @@ internal sealed partial class ChoreographySession
         var (added, index) = ActionEditing.Add(row.Schedule, action, at);
         if (index < 0)
             return false;
-        Rows.Set(row.Id, added, index);
+        Change(() => Rows.Set(row.Id, added, index));
         actor.Asked = true;
         return true;
     }
@@ -168,24 +167,19 @@ internal sealed partial class ChoreographySession
             return refusal;
         if (!Vectors.IsFinite(position) || !float.IsFinite(rotation))
             return "where they stand isn't a number";
-        actor.Lengths ??= EmoteLengths.For(target, Emotes);
-        Rows.Relay(actor.Row, actor.Lengths.Runs());
-        if (Rows.Find(actor.Row) is { } row)
-            Rows.Set(actor.Row, ActionEditing.MoveStart(row.Schedule, position, rotation));
+        var lengths = actor.Lengths ??= EmoteLengths.For(target, Emotes);
+        Rows.Relay(actor.Row, lengths.Runs());
+        if (Rows.Find(actor.Row) is not { } row)
+            return null;
+        Rows.SetWho(row.Id, row.Who with { Race = lengths.Race });
+        Rows.Set(row.Id, ActionEditing.MoveStart(row.Schedule, position, rotation));
         return null;
     }
 
     /// <summary>Adds a row with no actions for <paramref name="actor"/>.</summary>
     private int AddRow(GposeCharacter actor)
     {
-        var kind = actor.Kind switch
-        {
-            ObjectKind.Pc => CharacterKind.Player,
-            ObjectKind.BattleNpc => CharacterKind.BattleNpc,
-            _ => CharacterKind.EventNpc,
-        };
-        var who = new ActorCharacter(actor.Name, actor.WorldId, kind, 0, actor.Index, Plugin.ClientState.TerritoryType);
-        var id = Rows.Add(who, new ActorSchedule(new Actor(Vector3.Zero, 0f, []), _ => default));
+        var id = Rows.Add(RowActor.WhoIs(actor), new ActorSchedule(new Actor(Vector3.Zero, 0f, []), _ => default));
         cast.Add(id, actor);
         return id;
     }
