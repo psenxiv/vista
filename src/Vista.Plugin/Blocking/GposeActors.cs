@@ -39,8 +39,13 @@ internal static unsafe class GposeActors
         return found;
     }
 
-    /// <summary>Finds <paramref name="actor"/> in the object table now and checks everything that must hold before a write. The pointer is good only until the caller returns.</summary>
-    public static bool TryFind(GposeActor actor, out Character* character, out ActorRefusal refusal)
+    /// <summary>Finds <paramref name="actor"/> in the object table now and checks everything that must hold before a write; with <paramref name="anyMode"/>, its mode isn't checked and mustn't be changed unless it's one of ours. The pointer is good only until the caller returns.</summary>
+    public static bool TryFind(
+        GposeActor actor,
+        out Character* character,
+        out ActorRefusal refusal,
+        bool anyMode = false
+    )
     {
         character = null;
         refusal = default;
@@ -50,15 +55,15 @@ internal static unsafe class GposeActors
             refusal = new ActorRefusal($"there's no actor at index {actor.Index}", Gone: true);
         else if (Describe(obj) != actor)
             refusal = new ActorRefusal($"another actor is at index {actor.Index}", Gone: true);
-        else if (Unwritable((GameObject*)obj.Address) is { } why)
+        else if (Unwritable((GameObject*)obj.Address, anyMode) is { } why)
             refusal = new ActorRefusal(why, Gone: false);
         else
             character = (Character*)obj.Address;
         return character != null;
     }
 
-    /// <summary>The mode a character must be in, and the only ones it's put in.</summary>
-    private static bool Allowed(CharacterModes mode) =>
+    /// <summary>The modes a character must be in for its animation to be changed.</summary>
+    public static bool Allowed(CharacterModes mode) =>
         mode
             is CharacterModes.Normal
                 or CharacterModes.EmoteLoop
@@ -66,7 +71,7 @@ internal static unsafe class GposeActors
                 or CharacterModes.InPositionLoop;
 
     /// <summary>Why the object can't be written to now, or null.</summary>
-    private static string? Unwritable(GameObject* obj)
+    private static string? Unwritable(GameObject* obj, bool anyMode)
     {
         if (IsLocalPlayer(obj))
             return "it's the local player";
@@ -77,7 +82,7 @@ internal static unsafe class GposeActors
         if (obj->DrawObject == null)
             return "its model isn't drawn";
         var mode = ((Character*)obj)->Mode;
-        return Allowed(mode) ? null : $"it's in mode {mode}";
+        return anyMode || Allowed(mode) ? null : $"it's in mode {mode}";
     }
 
     /// <summary>True when the object is the local player; with nothing to compare with, it's taken to be.</summary>

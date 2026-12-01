@@ -444,7 +444,7 @@ public sealed class Plugin : IDalamudPlugin
             }
         );
 #if DEBUG
-        Faults.Attempt("letting go of the actor", () => blocking?.LetGo("plugin unload"));
+        Faults.Attempt("letting go of the actor", () => blocking?.Unload());
 #endif
         Faults.Attempt("closing the windows", windows.RemoveAllWindows);
         Faults.Attempt("disposing the User Guide", guideWindow.Dispose);

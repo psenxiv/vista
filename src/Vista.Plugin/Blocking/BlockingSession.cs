@@ -205,6 +205,13 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
         puppet.LetGo(reason);
     }
 
+    /// <summary>Lets go of the actor for the last time, forgetting one that can't be put back now.</summary>
+    public void Unload()
+    {
+        LetGo("plugin unload");
+        puppet.Forget("it couldn't be put back before unloading");
+    }
+
     /// <summary>Puts the actor where the timeline has it. Runs each framework update, after the keys.</summary>
     public void Place()
     {
@@ -217,8 +224,9 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
             clock.Follow(take, take, 0.0, End);
 
         var dragging = dragged || game.State.CurrentTake is { Scrubbing: true };
-        var began = settled && clock.Playing && !wasPlaying;
-        var wentBack = settled && clock.Playing && clock.Time < lastTime;
+        var plays = settled && !dragging && clock.Playing;
+        var began = plays && !wasPlaying;
+        var wentBack = plays && clock.Time < lastTime;
         var restart = began || wentBack || (moved && !dragging) || (wasDragging && !dragging);
         var takes = began || wentBack || moved || dragging;
         settled = true;

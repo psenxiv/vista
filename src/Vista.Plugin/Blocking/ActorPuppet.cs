@@ -126,7 +126,7 @@ internal sealed unsafe class ActorPuppet
     {
         if (actor is not { } target || before is not { } memory)
             return;
-        if (!GposeActors.TryFind(target, out var character, out var refused))
+        if (!GposeActors.TryFind(target, out var character, out var refused, anyMode: true))
         {
             if (refused.Gone)
             {
@@ -150,8 +150,14 @@ internal sealed unsafe class ActorPuppet
         finally
         {
             // Last and whatever else failed, so the actor is never left standing still.
+            // A slot at the overall speed goes to what that is now, which GPose's slow motion may have changed since.
             for (var slot = 0; slot < Slots; slot++)
-                character->Timeline.TimelineSequencer.SetSlotSpeed((uint)slot, memory.SlotSpeeds[slot]);
+            {
+                var remembered = memory.SlotSpeeds[slot];
+                var overall = character->Timeline.OverallSpeed;
+                var speed = remembered == memory.OverallSpeed ? overall : remembered;
+                character->Timeline.TimelineSequencer.SetSlotSpeed((uint)slot, speed);
+            }
         }
 
         Plugin.Log.Information("[blocking] let go of index {Index}: {Reason:l}", target.Index, why);
@@ -300,6 +306,11 @@ internal sealed unsafe class ActorPuppet
     private static void PutBack(Character* character, ActorMemory memory)
     {
         Move(character, memory.Position, memory.Rotation, memory.DefaultPosition, memory.DefaultRotation);
+        if (!GposeActors.Allowed(character->Mode))
+        {
+            Plugin.Log.Information("[blocking] left its animation alone: it's in mode {Mode}", character->Mode);
+            return;
+        }
 
         StandNormally(character, memory.BaseOverride);
         var looped = memory.Mode is CharacterModes.EmoteLoop or CharacterModes.InPositionLoop;

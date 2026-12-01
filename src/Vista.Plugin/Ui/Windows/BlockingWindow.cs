@@ -64,33 +64,49 @@ internal sealed class BlockingWindow : Window
     {
         var move = new PendingField.Range(0.01f, BlockingSession.MinMove, BlockingSession.MaxMove);
         var animation = new PendingField.Range(0.01f, BlockingSession.MinAnimation, BlockingSession.MaxAnimation);
-        Field("Walk speed", "walk", blocking.Moves.Walk, move, v => blocking.Moves = blocking.Moves with { Walk = v });
+        Field(
+            "Walk speed",
+            "walk",
+            blocking.Moves.Walk,
+            move,
+            v => blocking.Moves = blocking.Moves with { Walk = v },
+            Units.YalmsPerSecondField
+        );
         ImGui.SameLine();
         Field(
             "animation",
             "walk-animation",
             blocking.Animation.Walk,
             animation,
-            v => blocking.Animation = blocking.Animation with { Walk = v }
+            v => blocking.Animation = blocking.Animation with { Walk = v },
+            "%.2fx"
         );
-        Field("Run speed", "run", blocking.Moves.Run, move, v => blocking.Moves = blocking.Moves with { Run = v });
+        Field(
+            "Run speed",
+            "run",
+            blocking.Moves.Run,
+            move,
+            v => blocking.Moves = blocking.Moves with { Run = v },
+            Units.YalmsPerSecondField
+        );
         ImGui.SameLine();
         Field(
             "animation",
             "run-animation",
             blocking.Animation.Run,
             animation,
-            v => blocking.Animation = blocking.Animation with { Run = v }
+            v => blocking.Animation = blocking.Animation with { Run = v },
+            "%.2fx"
         );
     }
 
     /// <summary>A label and the number field after it.</summary>
-    private void Field(string label, string id, float value, PendingField.Range range, Action<float> set)
+    private void Field(string label, string id, float value, PendingField.Range range, Action<float> set, string format)
     {
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(label);
         ImGui.SameLine();
-        fields.Draw(id, value, Units.YalmsPerSecondField, Layout.FieldWidth, range, set);
+        fields.Draw(id, value, format, Layout.FieldWidth, range, set);
     }
 
     private void DrawToggles()
