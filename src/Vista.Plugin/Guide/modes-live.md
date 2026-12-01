@@ -9,7 +9,8 @@ When you choose Live, the camera waits on the playlist's first frame until you p
 | Key | Button | Does |
 |---|---|---|
 | {key:Play} | {icon:Play} **Play** / {icon:Pause} **Pause** | Plays or pauses the playlist. |
-| {key:Restart} | {icon:StepBackward} **Restart** | Plays the playlist from the start. |
+| | {icon:StepBackward} **Go to start** | Goes to the start of the playlist, and carries on if it was playing. |
+| {key:Restart} | | Plays the playlist from the start. |
 
 At the end of the playlist the camera holds its last frame, unless {icon:Repeat} **Loop playlist** is on.
 
@@ -23,7 +24,7 @@ A scene can use the [switchboard](switchboard.md) instead, so you can cut from s
 
 Choosing Live opens the **Switchboard** window and brings back the Program shot where you left it, paused. When nothing is on Program, the camera holds still where it was until your first cut.
 
-{key:Play} and {key:Restart} act on the Program shot, and the **Switchboard** window has {icon:Play} **Play** and {icon:StepBackward} **Restart** too.
+{key:Play} and {key:Restart} act on the Program shot. So do {icon:Play} **Play** and {icon:StepBackward} **Go to start** in the **Switchboard** window.
 
 ## Hiding the UI
 

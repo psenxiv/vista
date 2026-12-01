@@ -234,7 +234,7 @@ public class SessionSwitchboardTests
     }
 
     [Fact]
-    public void TheBoardsPlayPauseAndRestartLeaveLivesPlaylistAlone()
+    public void TheBoardsButtonsLeaveLivesPlaylistAlone()
     {
         // Live plays the playlist's 2 s shot, paused 1 s in.
         var state = EditingPlayable(on: false);
@@ -245,6 +245,7 @@ public class SessionSwitchboardTests
         Assert.False(state.CanPlayBoard);
         Assert.Equal(PlayOutcome.Refused, state.PlayBoard());
         Assert.Equal(PlayOutcome.Refused, state.RestartBoard());
+        Assert.Equal(PlayOutcome.Refused, state.GoToStartBoard());
         state.LiveFrame(0.5f);
         Assert.False(state.IsPlaying);
         Assert.Equal(1.0, state.LivePlaylist!.Head, 1e-5);
@@ -919,4 +920,63 @@ public class SessionSwitchboardTests
         Assert.Equal(PlayOutcome.Started, state.RestartBoard());
         Assert.Equal(0.0, board.Head, 1e-6);
     }
+
+    [Fact]
+    public void GoToStartCarriesOnEditsPlayingCutFromItsStart()
+    {
+        var state = EditingSwitchboard();
+        var board = state.Board!;
+        CutTo(board, 0);
+        state.Transport.EditingFrame(4f, flying: false);
+
+        Assert.Equal(PlayOutcome.Previewed, state.GoToStartBoard());
+
+        Assert.Equal(0.0, board.Head, 1e-6);
+        Assert.True(state.BoardPlaying);
+    }
+
+    [Theory]
+    [InlineData(4f)]
+    [InlineData(20f)]
+    public void GoToStartHoldsEditsPausedOrFinishedCutOnItsFirstFrame(float played)
+    {
+        // Track 1 runs 10 s, so 4 s on it is paused part way and 20 s on it has finished.
+        var state = EditingSwitchboard();
+        var board = state.Board!;
+        CutTo(board, 0);
+        state.Transport.EditingFrame(played, flying: false);
+        if (played < 10f)
+            state.PauseBoard();
+
+        Assert.Equal(PlayOutcome.WentToStart, state.GoToStartBoard());
+
+        // Its first point, x = 0, still shown a second later.
+        Assert.Equal(0f, state.Transport.EditingFrame(1f, flying: false).Shown!.Value.Position.X, 1e-3f);
+        Assert.Equal(0, board.Program);
+        Assert.False(state.BoardPlaying);
+        Assert.False(board.IsFinished);
+    }
+
+    [Fact]
+    public void GoToStartOnLivesBoardIsTheVistaWindows()
+    {
+        var state = EditingSwitchboard();
+        state.Cue();
+        var board = state.Board!;
+        CutTo(board, 0);
+        state.LiveFrame(1f);
+
+        Assert.Equal(PlayOutcome.Started, state.GoToStartBoard());
+        Assert.Equal(0.0, board.Head, 1e-6);
+
+        state.LiveFrame(1f);
+        state.PauseBoard();
+        Assert.Equal(PlayOutcome.WentToStart, state.GoToStartBoard());
+        Assert.Equal(0.0, board.Head, 1e-6);
+        Assert.False(state.BoardPlaying);
+    }
+
+    [Fact]
+    public void TheBoardsGoToStartIsRefusedWithNothingOnProgram() =>
+        Assert.Equal(PlayOutcome.Refused, EditingSwitchboard().GoToStartBoard());
 }

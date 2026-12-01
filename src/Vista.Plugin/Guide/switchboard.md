@@ -26,7 +26,7 @@ You can change slots in Live as well as in Edit.
 
 Click a slot to make it Next, then click **Cut** to put it on Program. It plays straight away. The slot on Program is outlined red, and Next green. Click the slot that is Next again to take it off Next.
 
-The strip along the top shows what's on **Program** and what's **Next**. Along the bottom, {icon:Play} **Play** / {icon:Pause} **Pause** and {icon:StepBackward} **Restart** act on the Program shot, and the scrub bar shows how far through it you are. For a playlist, the bar covers the whole playlist.
+The strip along the top shows what's on **Program** and what's **Next**. Along the bottom, {icon:Play} **Play** / {icon:Pause} **Pause** and {icon:StepBackward} **Go to start** act on the Program shot, and the scrub bar shows how far through it you are. For a playlist, the bar covers the whole playlist.
 
 | | Toggle | Does |
 |---|---|---|
@@ -40,4 +40,4 @@ Without **Auto Next**, the camera holds the Program shot's last frame when it en
 
 In Edit, the switchboard plays your cuts on your own camera, so you can try them out. Program and Next start empty each time you choose Edit, and nothing you do there changes where Live had got to. Every shot plays from its beginning.
 
-{icon:Play} **Play cut** and {icon:StepBackward} **Restart cut** play the switchboard's shot again. Flying, playing the edited track, or changing a track or playlist stops it, and you fly on from that frame.
+{icon:Play} **Play cut** / {icon:Pause} **Pause cut** and {icon:StepBackward} **Go to start of cut** act on the switchboard's shot. Flying, playing the edited track, or changing a track or playlist stops it, and you fly on from that frame.

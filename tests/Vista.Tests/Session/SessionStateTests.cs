@@ -729,4 +729,51 @@ public class SessionStateTests
         state.Transport.BeginScrub();
         Assert.Equal("Points cannot be added while scrubbing.", state.AddPointRefusal);
     }
+
+    [Fact]
+    public void GoToStartWhileLivePlaysCarriesOnFromZero()
+    {
+        var state = LiveTwoPoints();
+        state.LiveFrame(1f);
+
+        Assert.Equal((PlayOutcome.Started, null), state.GoToStart());
+
+        Assert.True(state.IsPlaying);
+        Assert.Equal(0.0, Head(state), 1e-9);
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(6f)]
+    public void GoToStartWhileLiveIsPausedOrFinishedRestsOnTheFirstFrame(float played)
+    {
+        // 1 s into the 2 s shot and paused there, or 6 s on, which holds it at its end unpaused.
+        var state = LiveTwoPoints();
+        state.LiveFrame(played);
+        if (played < 2f)
+            state.Stop();
+
+        Assert.Equal((PlayOutcome.WentToStart, null), state.GoToStart());
+
+        // Still on the first point, x = 0, half a second later, and playing on from there.
+        Assert.Equal(0f, state.LiveFrame(0.5f)!.Value.Position.X, 1e-4f);
+        Assert.Equal(0.0, Head(state), 1e-9);
+        Assert.False(state.IsPlaying);
+        Assert.Equal(PlayOutcome.Resumed, state.Play());
+        state.LiveFrame(0.5f);
+        Assert.Equal(0.5, Head(state), 1e-5);
+    }
+
+    [Theory]
+    [InlineData(CameraMode.Off)]
+    [InlineData(CameraMode.View)]
+    public void GoToStartIsRefusedWhileTheGameHasTheCamera(CameraMode mode)
+    {
+        var state = LiveTwoPoints();
+        state.Release(mode);
+
+        Assert.Equal((PlayOutcome.Refused, null), state.GoToStart());
+
+        Assert.Equal(mode, state.Mode);
+    }
 }

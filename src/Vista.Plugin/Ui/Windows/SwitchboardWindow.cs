@@ -444,7 +444,7 @@ internal sealed class SwitchboardWindow : Window, IDisposable
             Report(session.AssignSlot(slot, target));
     }
 
-    /// <summary>Play/Pause and Restart for the Program shot; in Live they're the same as the Vista window's, so they show its keys.</summary>
+    /// <summary>Play/Pause and Go to start for the Program shot; in Live they're the same as the Vista window's, so Play/Pause shows its key.</summary>
     private void DrawTransport()
     {
 #if DEBUG
@@ -467,18 +467,18 @@ internal sealed class SwitchboardWindow : Window, IDisposable
             ImGui.SameLine();
             if (
                 IconButton.Draw(
-                    "board-restart",
+                    "board-go-to-start",
                     FontAwesomeIcon.StepBackward,
-                    live ? HotkeyTable.Restart.Hotkey.Tooltip("Restart") : "Restart cut"
+                    live ? "Go to start" : "Go to start of cut"
                 )
             )
-                game.RestartBoard();
+                game.GoToStartBoard();
         }
 
         ImGui.SameLine();
     }
 
-    /// <summary>The Program shot's Play/Pause and Restart, its scrub bar and its time, or an empty disabled bar with nothing on Program.</summary>
+    /// <summary>The Program shot's Play/Pause and Go to start, its scrub bar and its time, or an empty disabled bar with nothing on Program.</summary>
     private void DrawBar(SwitchboardPlayer? board, Scene scene)
     {
         var timeline = board?.Timeline;

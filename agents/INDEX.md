@@ -155,9 +155,9 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 ### Play and scrub
 
-- `Session/GameSession` (plugin): starting, pausing and restarting playback, and Play/Pause as one toggle.
+- `Session/GameSession` (plugin): starting, pausing and restarting playback, going to its start, and Play/Pause as one toggle.
 - `Session/Scrubber` (plugin): a scrub one control began, which only that control ends.
-- `Ui/Main/EditCommands` (plugin): Undo, Redo, Play/Pause and Restart from the toolbar and menus, applying the held field first, and the debug self-test guard.
+- `Ui/Main/EditCommands` (plugin): Undo, Redo, Play/Pause, Restart and Go to start from the toolbar and menus, applying the held field first, and the debug self-test guard.
 
 ### Files
 

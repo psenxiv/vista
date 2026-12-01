@@ -477,7 +477,7 @@ internal sealed class TrackEditorWindow : Window
         Tooltip.OnHover("Fly speed");
     }
 
-    /// <summary>Play/Pause and Restart, left of the scrub bar on the same line.</summary>
+    /// <summary>Play/Pause and Go to start, left of the scrub bar on the same line.</summary>
     private void DrawTransport()
     {
 #if DEBUG
@@ -498,8 +498,8 @@ internal sealed class TrackEditorWindow : Window
 
         ImGui.SameLine();
         ImGui.BeginDisabled(!session.CanRestart);
-        if (IconButton.Draw("restart", FontAwesomeIcon.StepBackward, HotkeyTable.Restart.Hotkey.Tooltip("Restart")))
-            commands.Restart();
+        if (IconButton.Draw("go-to-start", FontAwesomeIcon.StepBackward, "Go to start"))
+            commands.GoToStart();
         ImGui.EndDisabled();
         ImGui.SameLine();
     }
@@ -777,7 +777,7 @@ internal sealed class TrackEditorWindow : Window
         ImGui.EndPopup();
     }
 
-    /// <summary>Play/Pause and Restart, the scrub bar over the playlist Live plays or else the edited track's, then how far through it the head is.</summary>
+    /// <summary>Play/Pause and Go to start, the scrub bar over the playlist Live plays or else the edited track's, then how far through it the head is.</summary>
     private void DrawScrubRow()
     {
         var live = session.LivePlaylist;

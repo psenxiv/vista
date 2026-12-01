@@ -4,6 +4,7 @@
 
 - Tracks and playlists no longer run slightly slow.
 - Only the last track in a playlist can loop now.
+- The Restart button is now Go to start, which stays paused if you were.
 
 ## 0.16.0.1
 

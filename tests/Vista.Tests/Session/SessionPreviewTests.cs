@@ -209,4 +209,89 @@ public class SessionPreviewTests
         state.Release();
         Assert.False(state.Transport.Previewing);
     }
+
+    [Fact]
+    public void GoToStartStartsAPlayingPreviewAgain()
+    {
+        var state = EditingThreePoints();
+        state.Play();
+        state.Transport.AdvancePreview(3f);
+
+        Assert.Equal((PlayOutcome.Previewed, null), state.GoToStart());
+
+        Assert.True(state.Transport.Previewing);
+        Assert.Equal(0.0, state.Transport.ScrubHead, 5);
+    }
+
+    [Theory]
+    [InlineData(PlaybackDirection.Forward, 0.0, 0f)]
+    [InlineData(PlaybackDirection.Reverse, 10.0, 20f)]
+    [InlineData(PlaybackDirection.PingPong, 0.0, 0f)]
+    public void GoToStartWithNoPreviewPutsTheFreeCamWhereTheTrackPlaysFrom(
+        PlaybackDirection direction,
+        double head,
+        float x
+    )
+    {
+        // Reverse plays from the last point, x = 20 at 10 s.
+        var state = EditingThreePoints();
+        state.ChangeTrack(t => TrackEditing.SetDirection(t, direction));
+        state.Transport.ScrubTo(4.0);
+
+        var (outcome, flyFrom) = state.GoToStart();
+
+        Assert.Equal(PlayOutcome.WentToStart, outcome);
+        Assert.Equal(x, flyFrom!.Value.Position.X, 1e-3f);
+        Assert.Equal(head, state.Transport.ScrubHead, 5);
+        Assert.False(state.Transport.Previewing);
+        Assert.False(state.Transport.Scrubbing);
+    }
+
+    [Fact]
+    public void GoToStartWithNoPreviewMovesTheGhostAndLeavesTheFreeCam()
+    {
+        var state = EditingThreePoints();
+        state.Transport.SetGhost(true);
+        state.Transport.ScrubTo(4.0);
+
+        Assert.Equal((PlayOutcome.WentToStart, null), state.GoToStart());
+
+        Assert.Equal(0f, state.Transport.GhostFrame!.Value.Position.X, 1e-3f);
+    }
+
+    [Fact]
+    public void GoToStartDropsAWaitingHandOff()
+    {
+        var state = EditingThreePoints();
+        state.Play();
+        state.Transport.EditingFrame(1f, flying: false);
+        state.Stop();
+
+        state.GoToStart();
+
+        Assert.Equal(default, state.Transport.EditingFrame(1f, flying: false));
+    }
+
+    [Fact]
+    public void GoToStartStopsEditsCutAsAScrubDoes()
+    {
+        var state = EditingSwitchboard();
+        CutTo(state.Board!, 0);
+        state.Transport.EditingFrame(1f, flying: false);
+
+        // Track 1's first point is at x = 0.
+        Assert.Equal(0f, state.GoToStart().FlyFrom!.Value.Position.X, 1e-3f);
+
+        Assert.False(state.Board!.HasProgram);
+        Assert.Equal(default, state.Transport.EditingFrame(1f, flying: false));
+    }
+
+    [Fact]
+    public void GoToStartIsRefusedOnATrackWithNoPoints()
+    {
+        var state = new SessionState();
+        state.Edit();
+
+        Assert.Equal((PlayOutcome.Refused, null), state.GoToStart());
+    }
 }

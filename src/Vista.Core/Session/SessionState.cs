@@ -275,7 +275,7 @@ public sealed class SessionState
             _ => CanGoLive,
         };
 
-    /// <summary>True when Restart has something to play, which Off and View never do.</summary>
+    /// <summary>True when Restart and Go to start have something to act on, which Off and View never do.</summary>
     public bool CanRestart => !Released && CanStart;
 
     /// <summary>True in Edit while no preview is on the game camera: none plays, or the edited track's plays on the ghost. The overlay takes clicks and shows the gizmo.</summary>
@@ -380,6 +380,24 @@ public sealed class SessionState
         return PlayOutcome.Started;
     }
 
+    /// <summary>Restarts what plays; otherwise leaves Live's shot paused on its first frame, or in Edit scrubs to the edited track's start. Refused outside Edit and Live, or with nothing to play. Also returns a frame for the free-cam to fly on from, or null.</summary>
+    public (PlayOutcome Outcome, CameraState? FlyFrom) GoToStart()
+    {
+        if (!CanRestart)
+            return (PlayOutcome.Refused, null);
+        if (IsPlaying)
+            return (Restart(), null);
+        if (Mode == CameraMode.Editing)
+            return (PlayOutcome.WentToStart, Transport.GoToStart());
+        if (UsesBoard)
+            return (GoToStartBoard(), null);
+
+        Slate.Cancel();
+        playlistDirector.Restart();
+        playlistDirector.Pause();
+        return (PlayOutcome.WentToStart, null);
+    }
+
     /// <summary>Plays Live's playlist on, or from its start once finished.</summary>
     private void PlayPlaylist()
     {
@@ -426,7 +444,7 @@ public sealed class SessionState
         playlistDirector.Pause();
     }
 
-    /// <summary>True when the mode's switchboard has a shot on Program, so its Play/Pause and Restart can act.</summary>
+    /// <summary>True when the mode's switchboard has a shot on Program, so its Play/Pause and Go to start can act.</summary>
     public bool CanPlayBoard => Board?.HasProgram ?? false;
 
     /// <summary>True while the mode's switchboard plays its Program shot, neither paused nor finished.</summary>
@@ -452,6 +470,18 @@ public sealed class SessionState
             return Restart();
         board.Restart();
         return PlayOutcome.Previewed;
+    }
+
+    /// <summary>Restarts the mode's switchboard's Program shot while it plays, otherwise leaves it paused on its first frame. Refused with nothing on Program.</summary>
+    public PlayOutcome GoToStartBoard()
+    {
+        if (Board is not { HasProgram: true } board)
+            return PlayOutcome.Refused;
+        if (board.IsPlaying)
+            return RestartBoard();
+        board.Restart();
+        board.Pause();
+        return PlayOutcome.WentToStart;
     }
 
     /// <summary>Holds the mode's switchboard's Program shot on its frame.</summary>

@@ -197,6 +197,14 @@ public sealed class Transport
         return session.World.FrameAt(ScrubHead);
     }
 
+    /// <summary>Scrubs to where the edited track plays from, which is its last point for Reverse. Returns the frame there for the free-cam without the ghost, otherwise null.</summary>
+    internal CameraState? GoToStart()
+    {
+        BeginScrub();
+        ScrubTo(PlaybackClock.ShotTime(session.StoredTrack.Direction, session.Duration, 0.0));
+        return EndScrub();
+    }
+
     /// <summary>Plays <paramref name="playback"/> as the Edit preview, from the scrub head unless <paramref name="fromStart"/> or the scrub head is where the shot finishes.</summary>
     internal void StartPreview(TrackPlayback playback, bool fromStart)
     {

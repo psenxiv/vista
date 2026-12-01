@@ -917,4 +917,76 @@ public class SwitchboardPlayerTests
         Assert.Null(onAir.Program);
         Assert.Null(onAir.Next);
     }
+
+    [Fact]
+    public void GoToStartCarriesOnAPlayingProgramShotFromItsStart()
+    {
+        var state = EditingSwitchboard();
+        var board = Live(state);
+        CutTo(board, 0);
+        state.LiveFrame(4f);
+
+        Assert.Equal((PlayOutcome.Started, null), state.GoToStart());
+
+        Assert.Equal(0.0, board.Head, Time);
+        Assert.True(board.IsPlaying);
+    }
+
+    [Fact]
+    public void GoToStartInLiveIsRefusedWithProgramEmpty()
+    {
+        var state = EditingSwitchboard();
+        Live(state);
+
+        Assert.Equal((PlayOutcome.Refused, null), state.GoToStart());
+        Assert.Equal(Start, state.LiveFrame(1f));
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(3f)]
+    public void GoToStartLeavesAPausedOrFinishedProgramShotPausedAndNextAlone(float played)
+    {
+        // Track 2 runs 2 s, so 1 s on it is paused part way and 3 s on it has finished.
+        var state = EditingSwitchboard();
+        var board = Live(state);
+        CutTo(board, 1);
+        board.Click(0);
+        state.LiveFrame(played);
+        if (played < 2f)
+            state.Stop();
+        state.SetSwitchboardToggle(SwitchboardToggle.AutoNext, true);
+
+        Assert.Equal((PlayOutcome.WentToStart, null), state.GoToStart());
+
+        Assert.Equal(0f, XAfter(state, 1f), Along);
+        Assert.Equal(1, board.Program);
+        Assert.Equal(0, board.Next);
+        Assert.False(board.IsPlaying);
+        Assert.False(board.IsFinished);
+        // Played from there to its 2 s end, Auto Next cuts as it would have.
+        state.Play();
+        state.LiveFrame(2f);
+        Assert.Equal(0, board.Program);
+    }
+
+    [Fact]
+    public void GoToStartMovesOnlyTheProgramShotsResumePoint()
+    {
+        var state = EditingSwitchboard();
+        state.SetSwitchboardToggle(SwitchboardToggle.KeepRolling, true);
+        var board = Live(state);
+        CutTo(board, 0);
+        state.LiveFrame(4f);
+        CutTo(board, 1);
+        state.LiveFrame(1f);
+        state.Stop();
+
+        state.GoToStart();
+        CutTo(board, 0);
+
+        // Track 1 was cut away from at 4 s; Track 2 had just gone to its start.
+        Assert.Equal(4.0, board.Head, Time);
+        Assert.Equal(0.0, Air(state).Resume[1]!.Value, Time);
+    }
 }

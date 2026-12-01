@@ -215,6 +215,16 @@ internal sealed class GameSession
         Apply(state.Restart(), previewing);
     }
 
+    /// <summary>Restarts what plays, or goes to its start and stays paused; in Edit the free-cam flies on from any frame Core gives.</summary>
+    public void GoToStart()
+    {
+        var editing = state.Mode == CameraMode.Editing;
+        var (outcome, flyFrom) = state.GoToStart();
+        Apply(outcome, editing);
+        if (flyFrom is { } frame)
+            FlyFrom(frame);
+    }
+
     /// <summary>Enters Live paused, leaving the UI shown.</summary>
     public void CueLive() => Apply(state.Cue(LiveStart()));
 
@@ -249,8 +259,8 @@ internal sealed class GameSession
         }
     }
 
-    /// <summary>The switchboard's Restart: plays its Program shot from the start.</summary>
-    public void RestartBoard() => Apply(state.RestartBoard());
+    /// <summary>The switchboard's Go to start: restarts its Program shot while it plays, otherwise leaves it paused on its first frame.</summary>
+    public void GoToStartBoard() => Apply(state.GoToStartBoard());
 
     /// <summary>Goes to Off, or to View when asked: stops playback and free-cam, unlocks, and hands the camera back. Every step is attempted, whatever the others do.</summary>
     public void Release(string reason, CameraMode to = CameraMode.Off)
@@ -398,13 +408,16 @@ internal sealed class GameSession
     private CameraState? LiveStart() =>
         state.Mode == CameraMode.Editing ? lastFrame ?? CameraAccess.ReadState() : CameraAccess.ReadState();
 
-    /// <summary>Carries out a play or restart outcome in game. <paramref name="previewRefusal"/> says a refusal is the edited track's, not Live's.</summary>
+    /// <summary>Carries out a play, restart or go to start outcome in game. <paramref name="previewRefusal"/> says a refusal is the edited track's, not Live's.</summary>
     private void Apply(PlayOutcome outcome, bool previewRefusal = false)
     {
         switch (outcome)
         {
             case PlayOutcome.Previewed:
                 Plugin.Log.Information("preview");
+                return;
+            case PlayOutcome.WentToStart:
+                Plugin.Log.Information("went to the start");
                 return;
             case PlayOutcome.Refused:
                 Plugin.Log.Debug(previewRefusal ? "cannot preview a track with no points." : "nothing to play.");

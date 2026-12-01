@@ -718,4 +718,79 @@ public class SessionSlateTests
 
         Assert.Equal(ready, state.SlateReady);
     }
+
+    [Fact]
+    public void GoToStartWhilePlayingBeginsTheCountInAgain()
+    {
+        var state = Counting(StartOn);
+        PlayOutTheStartSlate(state);
+        PlaysFromTheStart(state);
+
+        Assert.Equal((PlayOutcome.Started, null), state.GoToStart());
+
+        AssertCountIn(state);
+        PlayOutTheStartSlate(state);
+        PlaysFromTheStart(state);
+    }
+
+    [Theory]
+    [InlineData(0.5f, SlatePhase.CountIn)]
+    [InlineData(1f, SlatePhase.StartFlash)]
+    public void GoToStartInTheStartSlateBeginsTheCountInAgain(float into, SlatePhase phase)
+    {
+        var state = Counting(StartOn);
+        HoldsFor(state, 0f);
+        HoldsFor(state, into);
+        Assert.Equal(phase, state.Slate.Phase);
+
+        Assert.Equal((PlayOutcome.Started, null), state.GoToStart());
+
+        AssertCountIn(state);
+        PlayOutTheStartSlate(state);
+        PlaysFromTheStart(state);
+    }
+
+    [Fact]
+    public void GoToStartWhilePausedRunsNoSlateUntilPlay()
+    {
+        var state = Counting(StartOn);
+        PlayOutTheStartSlate(state);
+        PlaysFromTheStart(state);
+        state.Stop();
+
+        Assert.Equal((PlayOutcome.WentToStart, null), state.GoToStart());
+
+        RestsAt(state, 0.0);
+        Assert.Equal(PlayOutcome.Resumed, state.Play());
+        AssertCountIn(state);
+    }
+
+    [Fact]
+    public void GoToStartInTheEndFlashEndsItAndRestsOnTheFirstFrame()
+    {
+        var state = InTheEndFlash();
+
+        Assert.Equal((PlayOutcome.WentToStart, null), state.GoToStart());
+
+        RestsAt(state, 0.0);
+        Assert.Equal(PlayOutcome.Resumed, state.Play());
+        AssertCountIn(state);
+    }
+
+    [Fact]
+    public void GoToStartOnAFinishedOnePointTrackLeavesItToPlayAgain()
+    {
+        var state = EditingOnePoint(() => BothOn);
+        state.Cue();
+        state.Play();
+        PlayOutTheStartSlate(state);
+        HoldsFor(state, 0.5f);
+        Assert.Equal(SlatePhase.EndFlash, state.Slate.Phase);
+
+        Assert.Equal((PlayOutcome.WentToStart, null), state.GoToStart());
+
+        RestsAt(state, 0.0);
+        Assert.Equal(PlayOutcome.Resumed, state.Play());
+        AssertCountIn(state);
+    }
 }
