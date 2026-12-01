@@ -508,4 +508,136 @@ public class PlaylistEditingTests
         Assert.Same(scene, PlaylistEditing.Select(scene, scene.SelectedPlaylistId));
         Assert.Equal(IdOf(scene, "b"), PlaylistEditing.Select(scene, IdOf(scene, "b")).SelectedPlaylistId);
     }
+
+    // Tracks A, B and C with no points, A looping when loopA is on and B when loopB is; no entries yet.
+    private static Scene Three(bool loopA = true, bool loopB = false)
+    {
+        var scene = SceneEditing.Add(SceneEditing.Add(EmptyPlaylistScene()).Scene).Scene;
+        scene = SceneEditing.Replace(scene, TrackEditing.SetLoop(scene.Tracks[0], loopA));
+        return SceneEditing.Replace(scene, TrackEditing.SetLoop(scene.Tracks[1], loopB));
+    }
+
+    // Entry n for track index t, with a fixed id so the same entry can be found before and after.
+    private static PlaylistEntry E(Scene scene, int n, int t, int? loops = null) =>
+        new(new Guid(n, 0, 0, new byte[8]), scene.Tracks[t].Id, loops);
+
+    [Fact]
+    public void AnEntryLoopsForeverWithNoCountAndALoopingTrackWhateverItsPoints()
+    {
+        // A has Loop on and no points: it loops forever, though it can't hold the playlist.
+        var scene = Three();
+        Assert.Empty(scene.Tracks[0].Points);
+
+        var a = Parse(scene, "A");
+        Assert.True(PlaylistEditing.LoopsForever(a, Entries(a)[0]));
+        Assert.False(PlaylistEditing.HoldsPlaylist(a, Entries(a)[0]));
+        var counted = Parse(scene, "A2");
+        Assert.False(PlaylistEditing.LoopsForever(counted, Entries(counted)[0]));
+        var plain = Parse(scene, "C");
+        Assert.False(PlaylistEditing.LoopsForever(plain, Entries(plain)[0]));
+    }
+
+    [Theory]
+    [InlineData("B", "A B")]
+    [InlineData("A", "A B")]
+    [InlineData("B A", "A B")]
+    [InlineData("A2 B", "A B")]
+    [InlineData("A", "A A")]
+    public void AChangeThatLeavesAnEndlessEntryBeforeAnotherIsRefused(string before, string after)
+    {
+        var scene = Three();
+
+        var ex = Assert.Throws<ArgumentException>(() =>
+            PlaylistEditing.RequireLastLoops(Parse(scene, before), Parse(scene, after))
+        );
+        Assert.Equal("Only the last track in a playlist can loop.", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("B", "B A")]
+    [InlineData("A B", "A B C")]
+    [InlineData("A B", "A C")]
+    [InlineData("A B", "B A")]
+    [InlineData("A B", "A")]
+    [InlineData("A B", "B")]
+    [InlineData("A B", "A B")]
+    [InlineData("A2 B", "A2 B")]
+    public void AChangeThatMakesNoNewEndlessEntryBeforeAnotherIsAllowed(string before, string after)
+    {
+        var scene = Three();
+
+        PlaylistEditing.RequireLastLoops(Parse(scene, before), Parse(scene, after));
+    }
+
+    [Fact]
+    public void TurningLoopOnForAnEntryWithAnotherAfterItIsRefusedButNotOneWithACount()
+    {
+        var off = Three(loopA: false);
+        var on = SceneEditing.Replace(off, TrackEditing.SetLoop(off.Tracks[0], true));
+
+        Assert.Throws<ArgumentException>(() => PlaylistEditing.RequireLastLoops(Parse(off, "A B"), Parse(on, "A B")));
+        PlaylistEditing.RequireLastLoops(Parse(off, "A2 B"), Parse(on, "A2 B"));
+    }
+
+    [Fact]
+    public void ReorderingTwoEndlessEntriesIsRefusedSinceTheNewlyEarlierOneWasLast()
+    {
+        // Before, A was endless and not last; B was last. After, B is endless and not last, which it wasn't.
+        var scene = Three(loopB: true);
+
+        Assert.Throws<ArgumentException>(() =>
+            PlaylistEditing.RequireLastLoops(Parse(scene, "A B"), Parse(scene, "B A"))
+        );
+    }
+
+    [Fact]
+    public void ARefusedChangeInAPlaylistThatIsntSelectedIsStillRefused()
+    {
+        var scene = Three();
+        var (before, after) = (Parse(scene, "B"), Parse(scene, "A B"));
+        var other = new Playlist(Guid.NewGuid(), "Playlist 2", []);
+        Scene Selecting(Scene s) => s with { Playlists = [other, .. s.Playlists], SelectedPlaylistId = other.Id };
+
+        Assert.Throws<ArgumentException>(() => PlaylistEditing.RequireLastLoops(Selecting(before), Selecting(after)));
+    }
+
+    [Fact]
+    public void ADuplicateOfAPlaylistWithTheProblemIsAllowed()
+    {
+        var scene = Parse(Three(), "A B");
+
+        PlaylistEditing.RequireLastLoops(scene, PlaylistEditing.Duplicate(scene, scene.Playlists[0].Id, "Copy"));
+    }
+
+    [Fact]
+    public void RemovingTheEntryAfterAnEndlessOneAndRenamingAreAllowed()
+    {
+        var scene = Parse(Three(), "A B");
+
+        PlaylistEditing.RequireLastLoops(scene, PlaylistEditing.Remove(scene, [Entries(scene)[1].Id]));
+        PlaylistEditing.RequireLastLoops(scene, PlaylistEditing.Rename(scene, scene.Playlists[0].Id, "Renamed"));
+    }
+
+    // The scene with its one playlist written as letters, A, B and C for tracks 1, 2 and 3 and a digit after one for its repeat count; an entry's id is its letter and how many of that letter came before it.
+    private static Scene Parse(Scene scene, string text)
+    {
+        var seen = new Dictionary<char, int>();
+        return scene with
+        {
+            Playlists =
+            [
+                scene.Playlists[0] with
+                {
+                    Entries = text.Split(' ')
+                        .Select(w =>
+                        {
+                            var n = seen.GetValueOrDefault(w[0]);
+                            seen[w[0]] = n + 1;
+                            return E(scene, (w[0] - 'A' + 1) * 10 + n, w[0] - 'A', w.Length > 1 ? w[1] - '0' : null);
+                        })
+                        .ToArray(),
+                },
+            ],
+        };
+    }
 }

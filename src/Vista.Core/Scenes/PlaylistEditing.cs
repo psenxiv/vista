@@ -28,6 +28,9 @@ public static class PlaylistEditing
     /// <summary>Why a playlist can't be deleted: it is the only one.</summary>
     public const string LastPlaylist = "The last playlist can't be deleted.";
 
+    /// <summary>Why an edit can't leave a track that loops forever before another in its playlist.</summary>
+    public const string OnlyLastLoops = "Only the last track in a playlist can loop.";
+
     /// <summary>An empty playlist named <see cref="FirstName"/>, with a new id.</summary>
     public static Playlist Empty() => new(Guid.NewGuid(), FirstName, []);
 
@@ -226,11 +229,26 @@ public static class PlaylistEditing
     public static int IndexOf(Scene scene, Guid entryId) =>
         ListEdit.IndexOf(Selected(scene).Entries, e => e.Id == entryId);
 
-    /// <summary>True when an entry holds the playlist for good: no loop count and a looping track with points.</summary>
+    /// <summary>True when an entry holds the playlist for good: it loops forever and its track has points.</summary>
     public static bool HoldsPlaylist(Scene scene, PlaylistEntry entry) =>
-        entry.Loops is null
-        && SceneEditing.Get(scene, entry.TrackId) is { Loop: true } track
-        && TrackEditing.CanPlay(track);
+        LoopsForever(scene, entry) && TrackEditing.CanPlay(SceneEditing.Get(scene, entry.TrackId));
+
+    /// <summary>True when an entry plays its track until stopped: no repeat count and Loop on, whatever its points.</summary>
+    public static bool LoopsForever(Scene scene, PlaylistEntry entry) =>
+        entry.Loops is null && SceneEditing.Get(scene, entry.TrackId).Loop;
+
+    /// <summary>Refuses a change that gives a playlist an entry that loops forever with another after it, unless that entry already did.</summary>
+    public static void RequireLastLoops(Scene before, Scene after)
+    {
+        foreach (var playlist in after.Playlists)
+        {
+            if (!TryGet(before, playlist.Id, out var was))
+                continue;
+            var endless = MidEndless(before, was);
+            if (MidEndless(after, playlist).Any(id => !endless.Contains(id)))
+                throw new ArgumentException(OnlyLastLoops);
+        }
+    }
 
     /// <summary>The index of entry <paramref name="entryId"/> in the selected playlist, refusing an unknown one.</summary>
     public static int Require(Scene scene, Guid entryId) =>
@@ -242,6 +260,10 @@ public static class PlaylistEditing
         if (NameRefusal(scene, name, renaming) is { } refusal)
             throw new ArgumentException(refusal);
     }
+
+    /// <summary>The ids of the entries of <paramref name="playlist"/> that loop forever with another after them.</summary>
+    private static HashSet<Guid> MidEndless(Scene scene, Playlist playlist) =>
+        playlist.Entries.SkipLast(1).Where(e => LoopsForever(scene, e)).Select(e => e.Id).ToHashSet();
 
     /// <summary>The names of the scene's playlists.</summary>
     private static IEnumerable<string> Names(Scene scene) => scene.Playlists.Select(p => p.Name);

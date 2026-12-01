@@ -37,4 +37,4 @@ Set it with **Playback speed** in the **Preview** menu.
 
 {icon:Repeat} **Loop** plays the track over and over.
 
-In Live, a track with **Loop** on plays until you stop it or cut away. See [Playlist](playlist.md) and [Switchboard](switchboard.md).
+In Live, a track with **Loop** on plays until you stop it or cut away. In a playlist, only the last track can loop, unless it has a number of repeats. See [Playlist](playlist.md) and [Switchboard](switchboard.md).

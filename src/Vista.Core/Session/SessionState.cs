@@ -1237,6 +1237,7 @@ public sealed class SessionState
 
             var edited = SceneEditing.Get(result, EditedTrackId);
             _ = new TrackEvaluator(edited);
+            PlaylistEditing.RequireLastLoops(Scene, result);
             history.Record(Current);
             var selected = selectAfter(edited);
             Scene = result;
@@ -1262,6 +1263,7 @@ public sealed class SessionState
             if (edited == EditedTrackId && (ReferenceEquals(result, Scene) || SameValues(result, Scene)))
                 return;
 
+            PlaylistEditing.RequireLastLoops(Scene, result);
             history.Record(Current);
             if (edited != EditedTrackId)
                 ClearForSwitch();

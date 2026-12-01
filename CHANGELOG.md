@@ -3,6 +3,7 @@
 ## X.Y.Z.N
 
 - Tracks and playlists no longer run slightly slow.
+- Only the last track in a playlist can loop now.
 
 ## 0.16.0.1
 

@@ -1,5 +1,6 @@
 using Vista.Core.Scenes;
 using Vista.Core.Session;
+using Vista.Core.Tracks;
 using Xunit;
 using static Vista.Tests.Fixtures;
 using static Vista.Tests.Session.SessionFixtures;
@@ -405,5 +406,73 @@ public class SessionPlaylistTests
         Assert.Equal([TrackId(state, 1)], Entries(state.Scene).Select(e => e.TrackId));
         Assert.Equal([TrackId(state, 0)], state.Scene.Playlists[0].Entries.Select(e => e.TrackId));
         Assert.Empty(state.Scene.Playlists[2].Entries);
+    }
+
+    private const string OnlyLastLoops = "Only the last track in a playlist can loop.";
+
+    // A scene opened as loaded, so its history is empty: Track 1 loops and has no points, Track 2 doesn't; the playlist is Track 1 then Track 2.
+    private static SessionState LoadedWithEndlessFirst()
+    {
+        var scene = SceneEditing.Add(EmptyPlaylistScene()).Scene;
+        scene = SceneEditing.Replace(scene, TrackEditing.SetLoop(scene.Tracks[0], true));
+        var entries = scene.Tracks.Select(t => new PlaylistEntry(Guid.NewGuid(), t.Id)).ToArray();
+        scene = scene with { Playlists = [scene.Playlists[0] with { Entries = entries }] };
+        var state = new SessionState(null, null, null);
+        Assert.Null(state.LoadScene(scene));
+        state.Edit();
+        return state;
+    }
+
+    [Fact]
+    public void AddingAnEntryAfterATrackThatLoopsIsRefusedAndChangesNothing()
+    {
+        var state = Editing();
+        Assert.Null(state.ChangeTrack(t => TrackEditing.SetLoop(t, true)));
+        Assert.Null(state.AddToPlaylist([state.EditedTrackId]));
+        var scene = state.Scene;
+
+        Assert.Equal(OnlyLastLoops, state.AddToPlaylist([TrackId(state, 0)]));
+
+        // No undo step was added: two undos reach the start, the first removing the entry.
+        Assert.Same(scene, state.Scene);
+        Assert.True(state.Undo());
+        Assert.Empty(Entries(state.Scene));
+        Assert.True(state.Undo());
+        Assert.False(state.Scene.Tracks[1].Loop);
+    }
+
+    [Fact]
+    public void TurningLoopOnForATrackWithAnEntryAfterItIsRefused()
+    {
+        // Track 2 is edited and first in the playlist, then Track 1.
+        var state = Editing();
+        TwoEntries(state);
+        var scene = state.Scene;
+
+        Assert.Equal(OnlyLastLoops, state.ChangeTrack(t => TrackEditing.SetLoop(t, true)));
+
+        Assert.Same(scene, state.Scene);
+    }
+
+    [Fact]
+    public void RecordingTheFirstPointOfAnEmptyLoopingTrackMidPlaylistIsAllowed()
+    {
+        var state = LoadedWithEndlessFirst();
+
+        Assert.Null(state.AddToEnd(Point(0f)));
+
+        Assert.Single(state.Scene.Tracks[0].Points);
+    }
+
+    [Fact]
+    public void UndoBackToAScenePlayableOnlyAsLoadedIsAllowed()
+    {
+        // Giving the endless first entry a count fixes it; undoing puts it back.
+        var state = LoadedWithEndlessFirst();
+        Assert.Null(state.SetEntryLoops(Entries(state.Scene)[0].Id, 2));
+
+        Assert.True(state.Undo());
+
+        Assert.Null(Entries(state.Scene)[0].Loops);
     }
 }
