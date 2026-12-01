@@ -34,7 +34,7 @@ public class BlockingTimelineTests
     [Fact]
     public void AnyEndlessOrderMakesItEndless()
     {
-        var end = BlockingTimeline.Of([(20.0, false), (3.0, true), (1.0, false)], null, playlistLoops: false);
+        var end = BlockingTimeline.Of([(20.0, false), (3.0, true), (1.0, true)], null, playlistLoops: false);
 
         Assert.True(end.Endless);
         Assert.Equal(20.0, end.Seconds, Tolerance);

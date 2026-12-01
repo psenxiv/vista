@@ -210,6 +210,9 @@ public class ActorScheduleTests
 
         // 0.125 s is half of the 0.25 s turn.
         Faces(schedule, 0.125, halfway * Deg);
+
+        // A quarter of the way tells a turn from one a whole circle different, which is the same halfway.
+        Faces(schedule, 0.0625, halfway / 2f * Deg);
     }
 
     [Fact]
