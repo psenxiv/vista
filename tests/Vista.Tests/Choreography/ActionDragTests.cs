@@ -87,19 +87,21 @@ public class ActionDragTests
         BlockIs(dragged, 3, 12.0, 15.0);
     }
 
-    [Fact]
-    public void AChainEndingInAnOpenEmoteStopsWhereItsFirstRunMeetsTheNextWhichIsNeverJoined()
+    [Theory]
+    // 0 to 3, a turn to 3.25 and a run to 4.75: 0.25 s of room before 5. With no snapping it's cut to 0.1 s, so 1.65 s.
+    [InlineData(0.5, 0.25)]
+    [InlineData(0.0, 1.65)]
+    public void AChainEndingInAnOpenEmoteStopsWhereThatIsLeastAndTheNextIsNeverJoined(double snap, double start)
     {
-        // 0 to 3, a turn to 3.25 and a run to 4.75: 0.25 s of room before 5.
         var schedule = Schedule([Emote(start: 0.0), Open(QuarterTurn), Emote(start: 5.0)]);
 
-        StartsAre(Drag(schedule, 0, 10.0), 0.25, null, 5.0);
+        StartsAre(Drag(schedule, 0, 10.0, snap: snap), start, null, 5.0);
     }
 
     [Fact]
     public void AChainEndingInAnOpenEmoteCutShortDoesNotCutItShorter() =>
         // The open emote, 3 to 4, is already shorter than its run of 1.5 s.
-        Assert.Same(CutShort.Actor, Drag(CutShort, 0, 10.0));
+        Assert.Same(CutShort.Actor, Drag(CutShort, 0, 10.0, snap: 0.1));
 
     [Fact]
     public void AnEndlessChainGoesAnywhere() =>

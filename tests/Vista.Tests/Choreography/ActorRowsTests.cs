@@ -381,6 +381,60 @@ public class ActorRowsTests
     }
 
     [Fact]
+    public void ReassigningGivesTheActionsToAnotherCharacterWithTheirLengths()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Schedule([Waves(2, start: 1.0)]));
+        var other = Someone with { Name = "Other" };
+        rows.SelectAction(id, 0);
+
+        rows.Reassign(id, other, _ => new EmoteRun(0.0, 4.0));
+        rows.Reassign(id + 1, Someone, _ => default);
+
+        // Two runs of 4 s from 1.
+        Assert.Equal(other, rows.Find(id)!.Who);
+        BlockIs(rows.Find(id)!.Schedule, 0, 1.0, 9.0);
+        SelectedIs(rows, id, 0);
+        Assert.Single(rows.Rows);
+    }
+
+    [Fact]
+    public void RestoringPutsBackWhoeverHadTheActionsWithTheirLengths()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Schedule([Waves(2, start: 1.0)]));
+        var snapshot = rows.Snapshot();
+        rows.Reassign(id, Someone with { Name = "Other" }, _ => new EmoteRun(0.0, 4.0));
+        var reassigned = rows.Snapshot();
+
+        rows.Restore(snapshot, _ => Runs);
+
+        // Two runs of 1.5 s from 1.
+        Assert.Same(Someone, rows.Find(id)!.Who);
+        BlockIs(rows.Find(id)!.Schedule, 0, 1.0, 4.0);
+
+        rows.Restore(reassigned, _ => _ => new EmoteRun(0.0, 4.0));
+
+        Assert.Equal("Other", rows.Find(id)!.Who.Name);
+        BlockIs(rows.Find(id)!.Schedule, 0, 1.0, 9.0);
+    }
+
+    [Fact]
+    public void EachReassigningIsToldApartEvenOnceOneIsUndone()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Two());
+        var snapshot = rows.Snapshot();
+        rows.Reassign(id, Someone, Runs);
+        var first = rows.Find(id)!.Casting;
+        rows.Restore(snapshot, _ => Runs);
+
+        rows.Reassign(id, Someone, Runs);
+
+        Assert.Distinct([0, first, rows.Find(id)!.Casting]);
+    }
+
+    [Fact]
     public void RestoringKeepsWhoARowIsNow()
     {
         var rows = new ActorRows();

@@ -2,6 +2,7 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Vista.Core.Choreography;
 using Vista.Core.Camera;
@@ -22,6 +23,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     private const string TimesFormat = "%.0f x";
     private const float TitleRadius = 5.5f;
     private const float TitleLeft = 9f;
+    private const float ReassignWidth = 150f;
 
     private static readonly string[] LengthKinds = ["Times", "Seconds", "∞"];
 
@@ -46,8 +48,10 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
 
     private readonly PendingEdit<float> pending = new(() => choreography.CanEdit);
 
-    // True while the dial is dragged.
-    private bool dialling;
+    private readonly DragHold dial = new(choreography);
+
+    // True once a drag of the dial has ended, until the mouse is let go.
+    private bool dialEnded;
 
     // What was selected at the last draw.
     private (int? Row, int? ActionIndex) last;
@@ -65,6 +69,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     /// <summary>Draws the selected block's fields, the selected actor's, or what to do with nobody selected.</summary>
     public void Draw()
     {
+        dial.Drawn();
         // However the dial stops being drawn, its drag ends with the mouse.
         if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
             EndDial();
@@ -111,11 +116,35 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             if (ImGui.Button("Bring to camera"))
                 choreography.BringStartToCamera();
         Tooltip.OnHover("Move where they start from to the ground under the camera");
+        ImGui.SameLine();
+        DrawReassign(row);
         if (choreography.ProblemOf(row.Id) is not { } problem)
             return;
         ImGui.SameLine();
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Amber))
             ImGui.TextUnformatted(problem);
+    }
+
+    /// <summary>The characters a row's actions can be given to.</summary>
+    private void DrawReassign(ActorRow row)
+    {
+        using var disabled = ImRaii.Disabled(!choreography.CanEdit || !row.Listed || !choreography.IsHere(row.Id));
+        ImGui.SetNextItemWidth(ReassignWidth * ImGuiHelpers.GlobalScale);
+        using var combo = ImRaii.Combo("##reassign", "Reassign to...");
+        if (!combo)
+            return;
+        var anyone = false;
+        foreach (var (actor, _) in choreography.Actors)
+        {
+            if (!choreography.CanReassign(row.Id, actor))
+                continue;
+            anyone = true;
+            if (ImGui.Selectable($"{actor.Name} ({actor.Index})"))
+                choreography.Reassign(row.Id, actor);
+        }
+
+        if (!anyone)
+            ImGui.TextDisabled("Everyone here has actions already");
     }
 
     private void DrawAction(Shown shown)
@@ -200,20 +229,26 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             Change(shown, s => ActionEditing.SetRotation(s, shown.Index, null));
     }
 
-    /// <summary>Sets the rotation the dial is dragged to, as one step from when it's taken hold of until it's let go.</summary>
+    /// <summary>Sets the rotation the dial is dragged to, as one step from when it's taken hold of until it's let go or something else ends it.</summary>
     private void Drag(Shown shown, float? rotation, bool active)
     {
-        if (active && rotation is { } to)
+        if (!active || rotation is not { } to)
+            return;
+        dialEnded |= !choreography.CanEdit || dial.Lost;
+        if (dialEnded)
         {
-            dialling = choreography.Dragging = true;
-            Change(shown, s => ActionEditing.SetRotation(s, shown.Index, to));
+            dial.End();
+            return;
         }
+
+        dial.Begin();
+        Change(shown, s => ActionEditing.SetRotation(s, shown.Index, to));
     }
 
     private void EndDial()
     {
-        if (dialling)
-            dialling = choreography.Dragging = false;
+        dial.End();
+        dialEnded = false;
     }
 
     /// <summary>An emote's length: which of the three kinds, and the number the first two have.</summary>
@@ -340,7 +375,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         public ActorAction Action => Schedule.Actor.Actions[Index];
 
         /// <summary>Which of the actor's marks the action goes to, counting from 1.</summary>
-        public int Mark => Schedule.Actor.Actions.Take(Index + 1).Count(a => a is MoveAction);
+        public int Mark => Schedule.Actor.MarkOf(Index);
 
         /// <summary>The way the actor faces once the action has turned them.</summary>
         public float Facing => Schedule.Turned(Index).Rotation;

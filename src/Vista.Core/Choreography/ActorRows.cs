@@ -7,6 +7,7 @@ public sealed class ActorRows
 {
     private readonly List<ActorRow> rows = [];
     private int lastId;
+    private int lastCasting;
     private int? selected;
 
     /// <summary>Every row in the order they were added, those with no actions too.</summary>
@@ -39,10 +40,20 @@ public sealed class ActorRows
             Replace(row with { Who = who });
     }
 
+    /// <summary>Gives a row's actor to another character, whose emotes take as long as <paramref name="runs"/> says.</summary>
+    public void Reassign(int id, ActorCharacter who, Func<uint, EmoteRun> runs)
+    {
+        if (Find(id) is { } row)
+            Replace(row with { Who = who, Casting = ++lastCasting, Schedule = row.Schedule.With(runs) });
+    }
+
     /// <summary>The listed rows as they are, and what's selected.</summary>
     public ChoreographySnapshot Snapshot() =>
         new(
-            [.. rows.Where(r => r.Listed).Select(r => new ActorEntry(r.Id, r.Who, r.Schedule.Actor))],
+            [
+                .. rows.Where(r => r.Listed)
+                    .Select(r => new ActorEntry(r.Id, r.Who, r.Schedule.Actor) { Casting = r.Casting }),
+            ],
             selected,
             SelectedAction
         );
@@ -125,11 +136,14 @@ public sealed class ActorRows
 
     private int? KeptAction(int id) => id == selected ? SelectedAction : null;
 
-    /// <summary>The row of <paramref name="entry"/>, its schedule kept when its actor is the same.</summary>
+    /// <summary>The row of <paramref name="entry"/>, its schedule kept when its actor and their character are the same.</summary>
     private ActorRow Restored(ActorEntry entry, Func<ActorEntry, Func<uint, EmoteRun>> runs)
     {
-        if (Find(entry.Id) is not { } row)
-            return new ActorRow(entry.Id, entry.Who, new ActorSchedule(entry.Actor, runs(entry)));
+        if (Find(entry.Id) is not { } row || row.Casting != entry.Casting)
+            return new ActorRow(entry.Id, entry.Who, new ActorSchedule(entry.Actor, runs(entry)))
+            {
+                Casting = entry.Casting,
+            };
         return row.Schedule.Actor == entry.Actor ? row : row with { Schedule = row.Schedule.With(entry.Actor) };
     }
 

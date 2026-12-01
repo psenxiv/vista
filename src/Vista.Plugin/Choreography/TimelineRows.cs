@@ -62,7 +62,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private readonly List<double> cuts = [];
     private bool scrubbing;
 
-    // Where the row a block of is held was last drawn, and its colour.
+    // The row whose block is held: where it was last drawn, and its colour.
     private (float Top, float Bottom, uint Colour) carried;
 
     // The listed row selected at the last draw, to scroll to another as it's selected.
@@ -96,6 +96,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         DrawPlaylist(row, corner.X);
         var rowsTop = ImGui.GetCursorScreenPos().Y;
         DrawRows(row);
+        // A row that's gone never reports the mouse letting go.
+        if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
+            drag.End();
         DrawHead(row, corner.Y, rowsTop);
         Zoom(row, corner.Y, corner.Y + size.Y);
     }
@@ -353,7 +356,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             return;
         var (top, bottom, colour) = carried;
         var block = carry.Schedule.Blocks[carry.ActionIndex];
-        var mark = carry.Schedule.Actor.Actions.Take(carry.ActionIndex + 1).Count(a => a is MoveAction);
+        var mark = carry.Schedule.Actor.MarkOf(carry.ActionIndex);
         var under = row with { Left = row.Left + carry.By.X };
         var strip = new ActionStrip(under, top + carry.By.Y, bottom + carry.By.Y, colour, true);
         strip.Lifted(block.Start, EndOf(block));

@@ -34,10 +34,10 @@ internal static unsafe class GposeCharacters
     {
         character = null;
         refusal = default;
-        var found = Plugin.ClientState.IsGPosing && Everyone.Contains(actor);
-        if (!found)
+        // Someone who's there has nothing to point at, and nothing wrong with them.
+        if (!Plugin.ClientState.IsGPosing || !Everyone.Contains(actor))
             refusal = new ActorRefusal("they've gone", Gone: true);
-        return found;
+        return false;
     }
 }
 

@@ -83,7 +83,7 @@ internal abstract class TimelineStory : Story
         return i < names.Length ? names[i] : $"Villager {i - names.Length + 1}";
     }
 
-    private static void Join(int i)
+    protected static void Join(int i)
     {
         GposeCharacters.Everyone.Add(
             new GposeCharacter(FirstIndex + i, NameOf(i), ObjectKind.Pc, (ulong)i, 0)
@@ -204,4 +204,16 @@ internal sealed class TimelineAtTheEnd : TimelineWithActors
             Session.Drag(Session.End.Seconds);
         there = true;
     }
+}
+
+internal sealed class TimelineWithAnActorMissing : TimelineWithActors
+{
+    public TimelineWithAnActorMissing()
+    {
+        GposeCharacters.Everyone.RemoveAt(4);
+        Join(6);
+        Session.SelectRow(5);
+    }
+
+    public override string Name => "Timeline/An actor missing";
 }

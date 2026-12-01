@@ -18,7 +18,7 @@ internal sealed partial class ChoreographySession
         Rows.Selected is { } row && cast.Of(row.Id) is { Present: true } actor ? actor.Target : null;
 
     /// <summary>The gait the next move is added with.</summary>
-    public Gait NextGait { get; set; }
+    public Gait NextGait { get; private set; }
 
     /// <summary>The row whose actor is <paramref name="actor"/>, if any.</summary>
     public int? RowOf(GposeCharacter actor) => cast.RowOf(actor);
@@ -76,6 +76,22 @@ internal sealed partial class ChoreographySession
             Change(() => Rows.Set(row, actor, action));
     }
 
+    /// <summary>True when a row's actions can be given to <paramref name="target"/>: someone there who has none.</summary>
+    public bool CanReassign(int row, GposeCharacter target) =>
+        CanEdit && IsHere(row) && Rows.Find(row) is { Listed: true } && cast.RowOf(target) is null;
+
+    /// <summary>Gives a row's actions to another character, letting go of the one who had them.</summary>
+    public void Reassign(int row, GposeCharacter target)
+    {
+        Dragging = false;
+        if (!CanReassign(row, target))
+            return;
+        var lengths = EmoteLengths.For(target, Emotes);
+        Change(() => Rows.Reassign(row, RowActor.WhoIs(target) with { Race = lengths.Race }, lengths.Runs()));
+        var actor = cast.Add(row, Rows.Find(row)!.Casting, target);
+        (actor.Lengths, actor.Asked) = (lengths, true);
+    }
+
     /// <summary>Deletes the selected action, leaving none selected.</summary>
     public void DeleteSelected()
     {
@@ -84,22 +100,12 @@ internal sealed partial class ChoreographySession
             Change(() => Rows.Set(row.Id, ActionEditing.Delete(row.Schedule, action), action: -1));
     }
 
-    /// <summary>Changes the selected move between a walk and a run, and the next move added with it; with no move selected, only the next one.</summary>
-    public void ToggleGait()
+    /// <summary>Makes the next move added, and the selected one, a walk or a run.</summary>
+    public void SetGait(Gait gait)
     {
-        if (
-            !CanEdit
-            || Rows.Selected is not { } row
-            || Rows.SelectedAction is not { } action
-            || row.Schedule.Actor.Actions[action] is not MoveAction move
-        )
-        {
-            NextGait = Other(NextGait);
-            return;
-        }
-
-        NextGait = Other(move.Gait);
-        Change(() => Rows.Set(row.Id, ActionEditing.SetGait(row.Schedule, action, NextGait)));
+        NextGait = gait;
+        if (CanEdit && Rows.Selected is { } row && Rows.SelectedAction is { } action)
+            Change(() => Rows.Set(row.Id, ActionEditing.SetGait(row.Schedule, action, gait)));
     }
 
     /// <summary>Moves where a row's actions start from, taking hold of nobody; call each frame while it's dragged.</summary>
@@ -118,8 +124,6 @@ internal sealed partial class ChoreographySession
         if (Rows.Selected is { } row && Ground.Below(camera) is { } ground && game.CameraAngles is { } look)
             MoveStart(row.Id, camera with { Y = ground }, Turning.RotationOf(look.Yaw));
     }
-
-    private static Gait Other(Gait gait) => gait == Gait.Walk ? Gait.Run : Gait.Walk;
 
     /// <summary>Adds an action for the selected actor, after their last or at the playhead when that's later, and selects it.</summary>
     private void Add(ActorAction action)
@@ -176,7 +180,7 @@ internal sealed partial class ChoreographySession
     private int AddRow(GposeCharacter actor)
     {
         var id = Rows.Add(RowActor.WhoIs(actor), new ActorSchedule(new Actor(Vector3.Zero, 0f, []), _ => default));
-        cast.Add(id, actor);
+        cast.Add(id, 0, actor);
         return id;
     }
 

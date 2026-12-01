@@ -30,7 +30,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 
 ### Plugin
 
-- `Choreography` (debug builds only): GPose's actors and the one check before anything is written to one, holding each row's actor and letting go of them, their emotes and how long those take, selecting actors and changing their actions, undoing and redoing that, the keys they take and the file they're kept in, drawing and clicking them in the world, and what the Timeline window is made of: its timeline, the drags on it, and the selected block's and emotes' fields.
+- `Choreography` (debug builds only): GPose's actors and the one check before anything is written to one, holding each row's actor and letting go of them, their emotes and how long those take, selecting actors, changing their actions and reassigning them, undoing and redoing that, the keys they take and the file they're kept in, drawing and clicking them in the world, and what the Timeline window is made of: its timeline, the drags on it, and the selected block's and emotes' fields.
 - `Editor`: what's drawn over the game: in Edit and View the overlay and the point and anchor gizmos, in View, Edit and Live the framing guides, and in Live the slate; editor keys and colours.
 - `Game`: reading and writing the game: the camera and its hook, the frame time, the free-cam, input blocking, movement lock, the UI toggle, the slate's chimes, ground and nearby characters, and faults.
 - `SelfTest`: running `/vista selftest` in the game.

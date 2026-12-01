@@ -36,13 +36,13 @@ internal sealed partial class ChoreographySession
         Dragging = false;
         if (!CanEdit)
             return;
-        var before = Rows.Rows.Where(row => row.Listed).Select(row => row.Id).ToHashSet();
+        var before = Rows.Rows.Where(row => row.Listed).Select(row => (row.Id, row.Casting)).ToHashSet();
         if (!step(RunsOf))
             return;
         store.Changed();
         foreach (var row in Rows.Rows)
-            if (row.Listed && !before.Contains(row.Id))
-                cast.Ensure(row.Id, row.Who).Asked = true;
+            if (row.Listed && !before.Contains((row.Id, row.Casting)))
+                cast.Ensure(row.Id, row.Casting, row.Who).Asked = true;
     }
 
     /// <summary>Runs an edit of the actions as one step to undo.</summary>
@@ -66,7 +66,7 @@ internal sealed partial class ChoreographySession
     /// <summary>How long a row's emotes take, as its actor was seen to take them, or their race's from the game's files.</summary>
     private Func<uint, EmoteRun> RunsOf(ActorEntry entry)
     {
-        var actor = cast.Ensure(entry.Id, entry.Who);
+        var actor = cast.Ensure(entry.Id, entry.Casting, entry.Who);
         actor.Lengths ??= new EmoteLengths(entry.Who.Race, Emotes);
         return actor.Lengths.Runs();
     }

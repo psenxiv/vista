@@ -1,7 +1,6 @@
 #if DEBUG
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Plugin.Services;
 using Vista.Core.Choreography;
 using Vista.Core.Display;
 
@@ -16,8 +15,8 @@ internal sealed class ActionDrag(ChoreographySession choreography)
     /// <summary>How near, in pixels, a block snaps to the end of a run.</summary>
     private const float SnapReach = 8f;
 
+    private readonly DragHold hold = new(choreography);
     private Press? press;
-    private int undrawn;
 
     /// <summary>The row's place on screen as it was at the press, or null with nothing held.</summary>
     public TimelineRow? Laid => press?.Laid;
@@ -52,7 +51,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
     {
         if (press is not { } p)
             return;
-        undrawn = 0;
+        hold.Drawn();
         var goesOn = CanGoOn(p);
         if (!held || !goesOn)
         {
@@ -83,13 +82,8 @@ internal sealed class ActionDrag(ChoreographySession choreography)
     /// <summary>Ends the drag, keeping what it changed.</summary>
     public void End()
     {
-        if (press is not { } p)
-            return;
         press = null;
-        if (!p.Dragged)
-            return;
-        Plugin.Framework.Update -= EndUndrawn;
-        choreography.Dragging = false;
+        hold.End();
     }
 
     /// <summary>Begins from the row as it is now, since a field or a measured emote may have changed it since the press.</summary>
@@ -101,21 +95,13 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         p.Dragged = true;
         p.Rest = ImGui.GetIO().KeyCtrl;
         p.Carries = !p.OnEdge && !p.Rest && !ImGui.GetIO().KeyAlt;
-        choreography.Dragging = true;
-        Plugin.Framework.Update += EndUndrawn;
-    }
-
-    /// <summary>Ends a drag whose row has stopped being drawn, since nothing then reports the mouse letting go.</summary>
-    private void EndUndrawn(IFramework framework)
-    {
-        if (++undrawn > ChoreographySession.MostUndrawn)
-            End();
+        hold.Begin();
     }
 
     /// <summary>True while the row and the block are there and can be changed and, once dragged, nothing else has changed the actions.</summary>
     private bool CanGoOn(Press p) =>
         choreography.CanEdit
-        && (!p.Dragged || choreography.Dragging)
+        && !hold.Lost
         && choreography.IsHere(p.Row)
         && choreography.Rows.Find(p.Row) is { } row
         && (p.Dragged ? ReferenceEquals(row.Schedule.Actor, p.Actor) : p.ActionIndex < row.Schedule.Blocks.Count);

@@ -3,9 +3,13 @@ namespace Vista.Core.Choreography;
 /// <summary>A listed row as it's kept: its id, who its actor is, and their start and actions.</summary>
 public sealed record ActorEntry(int Id, ActorCharacter Who, Actor Actor)
 {
-    /// <summary>True when both are the same row with the same start and actions, whoever the actor is.</summary>
+    /// <summary>The row's <see cref="ActorRow.Casting"/>, which isn't kept in a file.</summary>
+    public int Casting { get; init; }
+
+    /// <summary>True when both are the same row with the same start and actions, given to the same character.</summary>
     public bool SameActions(ActorEntry other) =>
         Id == other.Id
+        && Casting == other.Casting
         && Actor.Position == other.Actor.Position
         && Actor.Rotation.Equals(other.Actor.Rotation)
         && Actor.Actions.SequenceEqual(other.Actor.Actions);

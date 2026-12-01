@@ -72,6 +72,18 @@ public class ChoreographyHistoryTests
     }
 
     [Fact]
+    public void ReassigningIsAStepEvenToOneJustTheSame()
+    {
+        var row = Row();
+
+        history.Change(() => rows.Reassign(row, Someone, _ => default));
+
+        StampsAre(undo: 1, redo: null);
+        Assert.True(Undo());
+        Assert.Equal(0, rows.Find(row)!.Casting);
+    }
+
+    [Fact]
     public void ARowWithNoActionsIsNotAStep()
     {
         history.Change(() => rows.Add(Someone, Schedule([])));

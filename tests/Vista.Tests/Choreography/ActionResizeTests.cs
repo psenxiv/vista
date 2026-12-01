@@ -88,7 +88,7 @@ public class ActionResizeTests
     }
 
     [Theory]
-    // 1.5 s, and an open emote after it whose turn takes 0.25 s: after which a run takes 1.5 s: before 6.5 the first can end at 4.75, and before 6.25 at 4.5.
+    // 1.5 s, and after it an open emote that turns for 0.25 s and then takes 1.5 s a run: before 6.5 the first can end at 4.75, and before 6.25 at 4.5.
     [InlineData(6.5)]
     [InlineData(6.25)]
     public void AnOpenEmoteAfterStopsWhereItsFirstRunMeetsTheNextWhichIsNeverJoined(double next)

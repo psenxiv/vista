@@ -8,7 +8,7 @@ namespace Vista.Plugin.Choreography;
 /// <summary>Draws the playlist's row as a strip of shots from <paramref name="top"/> to <paramref name="bottom"/> on screen.</summary>
 internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
 {
-    private const string EndlessMark = "∞";
+    internal const string EndlessMark = "∞";
     private const float Gap = 1f;
     private const float Rounding = 2f;
     private const float TextPadding = 7f;

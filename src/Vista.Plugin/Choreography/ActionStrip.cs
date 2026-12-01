@@ -14,7 +14,6 @@ namespace Vista.Plugin.Choreography;
 /// <summary>Draws one actor's row from <paramref name="top"/> to <paramref name="bottom"/> on screen in their <paramref name="colour"/>: solid for the selected actor and a tint for the rest.</summary>
 internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, uint colour, bool solid)
 {
-    private const string EndlessMark = "∞";
     private const float TallestBlock = 24f;
     private const float BlockGap = 4f;
     private const float Rounding = 4f;
@@ -39,6 +38,7 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     private const float MarkGap = 2f;
     private const float MarkInset = 2f;
 
+    private const float ViewSlack = 1f;
     private const float LiftedGap = 2.5f;
     private const float SlotThickness = 2.5f;
 
@@ -58,7 +58,7 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
 
     private float Middle => MathF.Round((top + bottom) / 2f);
 
-    private float HalfBlock => MathF.Round(MathF.Min(TallestBlock, bottom - top - (2f * BlockGap)) / 2f);
+    private float HalfBlock => MathF.Round(MathF.Min(Scaled(TallestBlock), bottom - top - Scaled(2f * BlockGap)) / 2f);
 
     private float BlockTop => Middle - HalfBlock;
 
@@ -86,13 +86,19 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
         if (Drawn(start, end) is not var (from, to))
             return;
         var list = ImGui.GetWindowDrawList();
-        var radius = MathF.Min(MathF.Min(MarkRadius, HalfBlock), (to - from) / 2f);
+        var radius = MathF.Min(MathF.Min(Scaled(MarkRadius), HalfBlock), (to - from) / 2f);
         var mark = new Vector2(to - radius - MathF.Min(MarkInset, ((to - from) / 2f) - radius), Middle);
-        var path = Figure(list, from + FigureInset, mark.X - radius, gait);
-        // With no room for the figure, any line shows where the move starts.
+        var ends = IsInView(end);
+        if (!ends)
+            // Its mark is past the view's edge, and its line goes there.
+            mark.X = to + radius + MarkGap;
+        var path = IsInView(start) ? Figure(list, from + FigureInset, mark.X - radius, gait) : from;
+        // With no figure, any line shows where the move goes on from.
         var least = path > from + FigureInset ? LeastPath : DashLength;
         if (mark.X - radius - MarkGap - path >= least)
             Path(list, path, mark.X - radius - MarkGap, gait);
+        if (!ends)
+            return;
 
         list.AddCircleFilled(mark, radius, Shown(solid ? colour : ActionColours.MarkInside));
         list.AddCircle(mark, radius, Line, 0, MarkThickness);
@@ -107,6 +113,8 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     {
         if (Drawn(start, end) is not var (from, to))
             return;
+        // One that goes on past the view fades out further on.
+        endless &= IsInView(end);
         var list = ImGui.GetWindowDrawList();
         var fades = endless ? MathF.Round(MathF.Max(to - FadeLength, (from + to) / 2f)) : to;
         var corners = endless ? ImDrawFlags.RoundCornersLeft : ImDrawFlags.RoundCornersAll;
@@ -131,7 +139,7 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
 
         var text = RowFit.Ellipsis(name, fades - from - (2f * TextPadding), Width);
         list.AddText(new Vector2(from + TextPadding, TextTop), OnFill, text);
-        var mark = endless ? Width(EndlessMark) + (2f * TextPadding) : 0f;
+        var mark = endless ? Width(ShotStrip.EndlessMark) + (2f * TextPadding) : 0f;
         RunEnds(list, runEnds, from + TextPadding + Width(text) + RunEndGap, to - mark);
     }
 
@@ -193,15 +201,21 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
         list.AddRect(min, max, Shown(ActionColours.Outline), Rounding + LiftedGap, ImDrawFlags.None, OutlineThickness);
     }
 
-    /// <summary>The style a row whose actor isn't written to is drawn in.</summary>
+    /// <summary>The style for a row whose actor isn't written to, and where a carried block was.</summary>
     public static IDisposable Dim(bool dimmed) =>
         ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * UiColours.DimAlpha, dimmed);
 
     private float TextTop => MathF.Round(Middle - (ImGui.GetTextLineHeight() / 2f));
 
+    private static float Scaled(float pixels) => pixels * ImGuiHelpers.GlobalScale;
+
     private static uint Shown(uint colour) => ImGui.GetColorU32(colour);
 
     private static float Width(string text) => ImGui.CalcTextSize(text).X;
+
+    /// <summary>True when <paramref name="time"/> is within what the row shows, its ends included.</summary>
+    private bool IsInView(double time) =>
+        row.X(time) >= row.Left - ViewSlack && row.X(time) <= row.Left + row.Width + ViewSlack;
 
     /// <summary>Where a block is drawn, stopping short of the next, or null when it isn't in view.</summary>
     private (float From, float To)? Drawn(double start, double end) =>
@@ -211,7 +225,7 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     private float Figure(ImDrawListPtr list, float from, float to, Gait gait)
     {
         var icon = (gait == Gait.Run ? FontAwesomeIcon.Running : FontAwesomeIcon.Walking).ToIconString();
-        var height = FigureSize * ImGuiHelpers.GlobalScale;
+        var height = Scaled(FigureSize);
         Vector2 size;
         using (ImRaii.PushFont(UiBuilder.IconFont))
             size = ImGui.CalcTextSize(icon) * (height / ImGui.GetFontSize());
@@ -236,6 +250,10 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     }
 
     private void Endless(ImDrawListPtr list, float right) =>
-        list.AddText(new Vector2(right - TextPadding - Width(EndlessMark), TextTop), Line, EndlessMark);
+        list.AddText(
+            new Vector2(right - TextPadding - Width(ShotStrip.EndlessMark), TextTop),
+            Line,
+            ShotStrip.EndlessMark
+        );
 }
 #endif

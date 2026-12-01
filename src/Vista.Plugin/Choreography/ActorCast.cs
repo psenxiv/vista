@@ -15,7 +15,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
     public RowActor? Of(int row)
     {
         foreach (var actor in actors)
-            if (actor.Row == row && HasRow(actor))
+            if (actor.Row == row && RowOf(actor) is not null)
                 return actor;
         return null;
     }
@@ -24,20 +24,25 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
     public int? RowOf(GposeCharacter target)
     {
         foreach (var actor in actors)
-            if (actor.Target == target && actor.Here && HasRow(actor))
+            if (actor.Target == target && actor.Here && RowOf(actor) is not null)
                 return actor.Row;
         return null;
     }
 
-    /// <summary>Gives a new row its actor, who has been found.</summary>
-    public void Add(int row, GposeCharacter target) => Ensure(row, RowActor.WhoIs(target)).Bind(target);
-
-    /// <summary>The actor of a row, made for <paramref name="who"/> when there's none.</summary>
-    public RowActor Ensure(int row, ActorCharacter who)
+    /// <summary>Gives a row new, or given to another character, its actor, who has been found.</summary>
+    public RowActor Add(int row, int casting, GposeCharacter target)
     {
-        if (actors.Find(a => a.Row == row) is { } known)
+        var actor = Ensure(row, casting, RowActor.WhoIs(target));
+        actor.Bind(target);
+        return actor;
+    }
+
+    /// <summary>The actor of a row as <paramref name="casting"/> gave it, made for <paramref name="who"/> when there's none.</summary>
+    public RowActor Ensure(int row, int casting, ActorCharacter who)
+    {
+        if (actors.Find(a => a.Row == row && a.Casting == casting) is { } known)
             return known;
-        var actor = new RowActor(row, who);
+        var actor = new RowActor(row, casting, who);
         actors.Add(actor);
         return actor;
     }
@@ -58,7 +63,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
         for (var i = actors.Count - 1; i >= 0; i--)
         {
             var actor = actors[i];
-            var row = rows.Find(actor.Row);
+            var row = RowOf(actor);
             actor.Leaving = row is null;
             actor.MayReturn |= row is { Listed: true };
             try
@@ -126,12 +131,12 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
             if (!actor.Asked)
                 continue;
             actor.Asked = false;
-            if (actor is { Leaving: false, Puppet.Holds: false } && rows.Find(actor.Row) is { Listed: true })
+            if (actor is { Leaving: false, Puppet.Holds: false } && RowOf(actor) is { Listed: true })
                 Take(actor);
         }
     }
 
-    /// <summary>Finds the rows' actors that haven't been in this GPose: in table order, each character for one row, by name, world and kind.</summary>
+    /// <summary>Finds the rows' actors that haven't been in this GPose, or have gone from it and aren't held: in table order, each character for one row, by name, world and kind.</summary>
     public void Match()
     {
         if (!actors.Exists(IsUnmatched))
@@ -160,7 +165,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
     private void Bind(RowActor actor, GposeCharacter target)
     {
         actor.Bind(target);
-        if (rows.Find(actor.Row) is { } row)
+        if (RowOf(actor) is { } row)
             rows.SetWho(row.Id, row.Who with { Index = target.Index });
     }
 
@@ -196,7 +201,8 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
         return false;
     }
 
-    private static bool IsUnmatched(RowActor actor) => actor is { Leaving: false, Target: null, Here: true };
+    private static bool IsUnmatched(RowActor actor) =>
+        actor is { Leaving: false, Here: true, Puppet.Busy: false } && (actor.Target is null || !actor.Present);
 
     /// <summary>True when the character is already a row's.</summary>
     private bool IsTaken(GposeCharacter target)
@@ -207,6 +213,8 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
         return false;
     }
 
-    private bool HasRow(RowActor actor) => rows.Find(actor.Row) is not null;
+    /// <summary>The row an actor has, unless it's gone or another character's.</summary>
+    private ActorRow? RowOf(RowActor actor) =>
+        rows.Find(actor.Row) is { } row && row.Casting == actor.Casting ? row : null;
 }
 #endif

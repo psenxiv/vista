@@ -62,6 +62,21 @@ public class ActionEditingTests
         was.RemoveAt(action);
         now.RemoveAt(index);
         Assert.Equal(was, now);
+
+        // No open emote is left with less than its first run, or than it had.
+        var laid = s.With(actor);
+        var indexes = Enumerable.Range(0, s.Blocks.Count).ToList();
+        indexes.RemoveAt(action);
+        indexes.Insert(index, action);
+        for (var i = 0; i + 1 < indexes.Count; i++)
+        {
+            if (actor.Actions[i] is not EmoteAction { Length: EmoteLength.Open } emote)
+                continue;
+            var (before, ending) = (s.Blocks[indexes[i]], laid.Blocks[i]);
+            var least = Math.Min(laid.RunOf(emote).EndOf(1.0), before.End - before.Acts);
+            Assert.True(ending.End - ending.Acts >= least - 0.002, $"open emote {i} is {ending}, and was {before}");
+        }
+
         return actor;
     }
 

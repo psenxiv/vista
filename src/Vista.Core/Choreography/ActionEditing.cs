@@ -36,7 +36,7 @@ public static class ActionEditing
         return (s.Actor with { Actions = [.. s.Actor.Actions, added with { Start = start }] }, s.Blocks.Count);
     }
 
-    /// <summary>Puts an action beside another in the order, those it leaves closing up. Before one it takes that one's start and has it joined; after one it's joined to it, or after an open emote starts where that ended. With the index it has.</summary>
+    /// <summary>Puts an action beside another in the order, those it leaves closing up and an open emote keeping its first run. Before one it takes that one's start and has it joined; after one it's joined to it, or after an open emote starts where that ended. With the index it has.</summary>
     public static (Actor Actor, int ActionIndex) Reorder(ActorSchedule s, int action, TimelineSlot to)
     {
         if (!to.Moves(action))
@@ -55,17 +55,22 @@ public static class ActionEditing
         var actor = s.Actor with { Actions = actions };
         if (IsOpen(moved) && index + 1 < actions.Count)
             actor = WithRoomForARun(s, actor, index, rest.Blocks[index].Start);
-        return (actor, index);
+        var were = Enumerable.Range(0, actions.Count).ToList();
+        were.RemoveAt(action);
+        were.Insert(index, action);
+        actor = WithOpenEmotesKept(s, actor, were);
+        return (JoinedWhereTouching(s.With(actor), actor, index), index);
     }
 
-    /// <summary>Moves a block by <paramref name="by"/> seconds from where it's drawn, with its chain, or with everything after it for <paramref name="rest"/>; within <paramref name="snap"/> seconds of where a run of an open emote before it ends, it goes there, and with no snap it may cut that emote's first run short.</summary>
+    /// <summary>Moves a block by <paramref name="by"/> seconds from where it's drawn, with its chain, or with everything after it for <paramref name="rest"/>; within <paramref name="snap"/> seconds of where a run of an open emote before it ends, it goes there, and with no snap an open emote's first run may be cut short.</summary>
     public static Actor Drag(ActorSchedule s, int action, double by, bool rest, double snap)
     {
         if (!double.IsFinite(by) || !double.IsFinite(snap) || by == 0.0)
             return s.Actor;
         var drawn = s.Blocks[action].Start;
-        var earliest = action == 0 ? 0.0 : LeastEnd(s, action - 1, cut: snap <= 0.0);
-        var latest = rest ? double.PositiveInfinity : drawn + RoomAfter(s, action);
+        var cut = snap <= 0.0;
+        var earliest = action == 0 ? 0.0 : LeastEnd(s, action - 1, cut);
+        var latest = rest ? double.PositiveInfinity : drawn + RoomAfter(s, action, cut);
         var start = Math.Clamp(Snapped(s, action, drawn + by, snap), earliest, latest);
         if (Same(start, drawn))
             return s.Actor;
@@ -89,7 +94,7 @@ public static class ActionEditing
         )
             return s.Actor;
         var wanted = end - s.Blocks[action].Acts;
-        var room = LatestEnd(s, action) - s.Blocks[action].Acts;
+        var room = LatestEnd(s, action, cut: !whole) - s.Blocks[action].Acts;
         EmoteLength? length = whole ? NearestRuns(s.RunOf(emote), wanted, room) : NearestSeconds(wanted, room);
         if (length is null || SameLength(length, emote.Length))
             return s.Actor;
@@ -191,7 +196,7 @@ public static class ActionEditing
     }
 
     /// <summary>The soonest an action can end: an open emote with its first run done, or when it may be <paramref name="cut"/> the least an emote can last, unless it ends before that already.</summary>
-    private static double LeastEnd(ActorSchedule s, int action, bool cut = false)
+    private static double LeastEnd(ActorSchedule s, int action, bool cut)
     {
         var block = s.Blocks[action];
         if (!IsOpen(s.Actor.Actions[action]))
@@ -200,20 +205,20 @@ public static class ActionEditing
     }
 
     /// <summary>How far right the chain from <paramref name="action"/> can move before it meets the next block.</summary>
-    private static double RoomAfter(ActorSchedule s, int action)
+    private static double RoomAfter(ActorSchedule s, int action, bool cut)
     {
         var last = ChainEnd(s, action);
-        return last + 1 < s.Blocks.Count ? s.Blocks[last + 1].Start - LeastEnd(s, last) : double.PositiveInfinity;
+        return last + 1 < s.Blocks.Count ? s.Blocks[last + 1].Start - LeastEnd(s, last, cut) : double.PositiveInfinity;
     }
 
     /// <summary>The latest an emote can end before its chain meets the next block.</summary>
-    private static double LatestEnd(ActorSchedule s, int action)
+    private static double LatestEnd(ActorSchedule s, int action, bool cut)
     {
         var last = ChainEnd(s, action);
         if (last + 1 == s.Blocks.Count)
             return double.PositiveInfinity;
         // What's joined after it goes along, at least as far as the last one's own end.
-        var along = last == action ? 0.0 : LeastEnd(s, last) - s.Blocks[action].End;
+        var along = last == action ? 0.0 : LeastEnd(s, last, cut) - s.Blocks[action].End;
         return s.Blocks[last + 1].Start - along;
     }
 
@@ -241,6 +246,23 @@ public static class ActionEditing
     {
         var next = WithStart(actor, action + 1, drawn);
         return WithStart(next, action + 1, Math.Max(drawn, s.With(next).RunEnd(action, 0.0)));
+    }
+
+    /// <summary><paramref name="actor"/>, whose actions <paramref name="were"/> at those indexes, with what's after each open emote late enough for its first run, or for as long as it lasted when that's shorter.</summary>
+    private static Actor WithOpenEmotesKept(ActorSchedule s, Actor actor, List<int> were)
+    {
+        for (var i = 0; i + 1 < actor.Actions.Count; i++)
+        {
+            if (!IsOpen(actor.Actions[i]))
+                continue;
+            var laid = s.With(actor);
+            var (block, was) = (laid.Blocks[i], s.Blocks[were[i]]);
+            var keeps = Math.Min(laid.RunEnd(i, 0.0), block.Acts + (was.End - was.Acts));
+            if (block.End < keeps - TimelineLength.SameSeconds)
+                actor = WithStart(actor, i + 1, keeps);
+        }
+
+        return actor;
     }
 
     /// <summary><paramref name="start"/>, or the end of the nearest run of an open emote before it when that's within <paramref name="snap"/>.</summary>

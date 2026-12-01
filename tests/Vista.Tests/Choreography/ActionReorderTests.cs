@@ -45,9 +45,9 @@ public class ActionReorderTests
     public void TheNextTakesTheStartItWasDrawnAt()
     {
         // The second wants 1 and is drawn at 3, so that's where the third begins.
-        var s = Carry(Schedule([Waves(2, start: 0.0), Waves(1, start: 1.0), Waves(3)]), 1, 0, Before, 1, 2, 3);
+        var s = Carry(Schedule([Waves(2, start: 0.0), Waves(1, start: 1.0), Waves(3)]), 1, 2, After, 2, 3, 1);
 
-        StartsAre(s.Actor, 0.0, null, 3.0);
+        StartsAre(s.Actor, 0.0, 3.0, null);
     }
 
     [Fact]
@@ -97,10 +97,10 @@ public class ActionReorderTests
     [Fact]
     public void AfterAnOpenEmoteThatEndsItStartsThere()
     {
-        // The emote is 0 to 6; the one it made way for wants 6 still.
+        // The emote is 0 to 6; the one it made way for touches it, and is joined.
         var s = Schedule([Open(start: 0.0), Waves(1, start: 6.0), Waves(2)]);
 
-        StartsAre(Carry(s, 2, 0, After, 0, 2, 1).Actor, 0.0, 6.0, 6.0);
+        StartsAre(Carry(s, 2, 0, After, 0, 2, 1).Actor, 0.0, 6.0, null);
     }
 
     [Theory]
@@ -128,5 +128,45 @@ public class ActionReorderTests
 
         Assert.Same(s.Actor, actor);
         Assert.Equal(1, index);
+    }
+
+    [Fact]
+    public void AnOpenEmotePushedByTheOneCarriedKeepsItsFirstRun()
+    {
+        // Four waves, 6 s, go before an open emote of 0 to 6, after which is one at 6: the emote is 6 to 7.5.
+        var s = Carry(Schedule([Open(start: 0.0), Waves(2, start: 6.0), Waves(4)]), 2, 0, Before, 4, 0, 2);
+
+        StartsAre(s.Actor, 0.0, null, 7.5);
+        BlockIs(s, 1, 6.0, 7.5);
+    }
+
+    [Fact]
+    public void AnOpenEmoteFurtherAlongKeepsItsFirstRunToo()
+    {
+        // 0 to 1.5 and then 6 s, which leave the open emote at 7.5 and what's after it at 9.
+        var s = Schedule([Waves(1, start: 0.0), Open(), Waves(2, start: 6.0), Waves(4)]);
+
+        var carried = Carry(s, 3, 0, After, 1, 4, 0, 2);
+
+        BlockIs(carried, 2, 7.5, 9.0);
+        BlockIs(carried, 3, 9.0, 12.0);
+    }
+
+    [Fact]
+    public void AnOpenEmoteCutShortStaysAsShort()
+    {
+        // It lasts 1 s, from 0 to 1, and after the 3 s put before it, from 3 to 4.
+        var s = Carry(Schedule([Open(start: 0.0), Waves(1, start: 1.0), Waves(2)]), 2, 0, Before, 2, 0, 1);
+
+        BlockIs(s, 1, 3.0, 4.0);
+    }
+
+    [Fact]
+    public void ABlockPushedByTheOneCarriedIsJoinedToIt()
+    {
+        // 0 to 1.5, then 6 s to 7.5, past the 3 the next wants.
+        var s = Schedule([Waves(1, start: 0.0), Waves(2, start: 3.0), Waves(4)]);
+
+        StartsAre(Carry(s, 2, 0, After, 1, 4, 2).Actor, 0.0, null, null);
     }
 }

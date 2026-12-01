@@ -4,17 +4,17 @@ using Vista.Core.Choreography;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>One row's actor: what tells them, where they're found in this GPose, what holds them, and how long their emotes take.</summary>
+/// <summary>One row's actor, as one character has it: what tells them, where they're found in this GPose, what holds them, and how long their emotes take.</summary>
 internal sealed class RowActor
 {
     private const string Missing = "missing";
 
     private readonly ActorCharacter who;
 
-    /// <summary>The actor of row <paramref name="row"/>, who is <paramref name="who"/> and hasn't been found yet.</summary>
-    public RowActor(int row, ActorCharacter who)
+    /// <summary>The actor of row <paramref name="row"/> given to <paramref name="who"/>, who hasn't been found yet.</summary>
+    public RowActor(int row, int casting, ActorCharacter who)
     {
-        Row = row;
+        (Row, Casting) = (row, casting);
         this.who = who;
         Name = who.Name.Length > 0 ? who.Name : $"Actor {who.Index}";
         LastIndex = who.Index;
@@ -22,6 +22,9 @@ internal sealed class RowActor
 
     /// <summary>The id of the row.</summary>
     public int Row { get; }
+
+    /// <summary>The row's <see cref="ActorRow.Casting"/> that gave it to them.</summary>
+    public int Casting { get; }
 
     /// <summary>The name shown for them.</summary>
     public string Name { get; }
@@ -44,10 +47,10 @@ internal sealed class RowActor
     /// <summary>True when they're to be taken hold of at the next chance.</summary>
     public bool Asked { get; set; }
 
-    /// <summary>True once their row has had actions, so that undoing can bring it back.</summary>
+    /// <summary>True once their row has had actions, so that undoing can bring them back.</summary>
     public bool MayReturn { get; set; }
 
-    /// <summary>True while their row is gone.</summary>
+    /// <summary>True while their row is gone, or another character's.</summary>
     public bool Leaving { get; set; }
 
     /// <summary>True once a fault with them was recorded.</summary>
@@ -114,7 +117,7 @@ internal sealed class RowActor
 
     /// <summary>Why they must be let go of whatever the rest of the choreography does, or null.</summary>
     public string? LetGoReason() =>
-        Leaving ? "their row is gone"
+        Leaving ? "their row is gone or another's"
         : !Here ? "the territory changed"
         : Puppet is { Busy: true, Holds: false } ? "let go of earlier"
         : null;
