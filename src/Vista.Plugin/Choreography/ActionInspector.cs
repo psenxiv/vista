@@ -18,7 +18,11 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
 {
     private const string TurnSpeedFormat = "%.0f°/s";
     private const string SpeedFormat = Units.YalmsPerSecondField + " y/s";
-    private const string TimesFormat = "%.0f";
+    private const string TimesFormat = "%.0f x";
+    private const float TitleRadius = 5.5f;
+    private const float TitleLeft = 9f;
+
+    private static readonly string[] LengthKinds = ["Times", "Seconds", "∞"];
 
     private static readonly PendingField.Range SpeedRange = new(0.02f, ActionEditing.MinSpeed, ActionEditing.MaxSpeed);
 
@@ -41,6 +45,9 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
 
     private readonly PendingEdit<float> pending = new(() => choreography.CanEdit);
 
+    // True while the dial is dragged.
+    private bool dialling;
+
     // What was selected at the last draw.
     private (int? Row, int? ActionIndex) last;
 
@@ -48,11 +55,18 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     public static float Height => ImGui.GetFrameHeight();
 
     /// <summary>Applies a field still held, since a closed window never reports it let go.</summary>
-    public void Close() => pending.Commit();
+    public void Close()
+    {
+        pending.Commit();
+        EndDial();
+    }
 
     /// <summary>Draws the selected block's fields, the selected actor's, or what to do with nobody selected.</summary>
     public void Draw()
     {
+        // However the dial stops being drawn, its drag ends with the mouse.
+        if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
+            EndDial();
         var row = choreography.Rows.Selected;
         var action = choreography.Rows.SelectedAction;
         if (last != (row?.Id, action))
@@ -87,14 +101,15 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
                 choreography.SelectActor(actor);
     }
 
-    /// <summary>What can be done with an actor with no block selected, and why they can't be given actions if so.</summary>
+    /// <summary>What can be done with an actor with no action selected, and why they can't be given any if so.</summary>
     private void DrawActor(ActorRow row)
     {
+        Title(row.Id, choreography.NameOf(row.Id));
         var enabled = choreography.CanEdit && game.State.Mode == CameraMode.Editing && row.Listed;
         using (ImRaii.Disabled(!enabled))
             if (ImGui.Button("Bring to camera"))
                 choreography.BringStartToCamera();
-        Tooltip.OnHover("Move where their actions start from to the ground under the camera");
+        Tooltip.OnHover("Move where they start from to the ground under the camera");
         if (choreography.ProblemOf(row.Id) is not { } problem)
             return;
         ImGui.SameLine();
@@ -105,13 +120,20 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     private void DrawAction(Shown shown)
     {
         if (shown.Action is MoveAction move)
+        {
+            Title(shown.Row, $"{move.Gait} to mark {shown.Mark}");
             DrawSpeed(shown, move);
+        }
         else if (shown.Action is EmoteAction emote)
+        {
+            Title(shown.Row, choreography.Emotes.Find(emote.Emote)?.Name ?? "Emote");
             DrawLength(shown, emote);
-        ImGui.SameLine();
-        DrawTurnSpeed(shown);
-        ImGui.SameLine();
+        }
+
+        Next();
         DrawRotation(shown);
+        Next();
+        DrawTurnSpeed(shown);
     }
 
     private void DrawSpeed(Shown shown, MoveAction move)
@@ -135,7 +157,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
 
     private void DrawTurnSpeed(Shown shown)
     {
-        Label("Turn");
+        Label("Turns at");
         var speed = Angles.Degrees(shown.Action.TurnSpeed ?? ActorSchedule.TurnSpeed);
         Field(
             shown,
@@ -150,16 +172,20 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             Change(shown, s => ActionEditing.SetTurnSpeed(s, shown.Index, null));
     }
 
-    /// <summary>The action's rotation, or dimmed, the way the actor faces without one.</summary>
+    /// <summary>The action's rotation as a dial and a field, or dimmed, the way the actor faces without one.</summary>
     private void DrawRotation(Shown shown)
     {
-        Label("Rotation");
+        Label("Faces");
         var rotation = shown.Action.Rotation;
+        var facing = rotation ?? shown.Facing;
+        var dialled = RotationDial.Draw("dial", facing, rotation is not null, ActorColours.Of(shown.Row));
+        Drag(shown, dialled, ImGui.IsItemActive());
+        ImGui.SameLine();
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim(), rotation is null))
             Field(
                 shown,
                 "rotation",
-                EditLimits.AngleDegrees(rotation ?? shown.Facing),
+                EditLimits.AngleDegrees(facing),
                 Units.DegreesField,
                 RotationRange,
                 (s, value) => ActionEditing.SetRotation(s, shown.Index, Angles.Radians(value))
@@ -169,14 +195,33 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             Change(shown, s => ActionEditing.SetRotation(s, shown.Index, null));
     }
 
+    /// <summary>Sets the rotation the dial is dragged to, as one step from when it's taken hold of until it's let go.</summary>
+    private void Drag(Shown shown, float? rotation, bool active)
+    {
+        if (active && rotation is { } to)
+        {
+            dialling = choreography.Dragging = true;
+            Change(shown, s => ActionEditing.SetRotation(s, shown.Index, to));
+        }
+    }
+
+    private void EndDial()
+    {
+        if (dialling)
+            dialling = choreography.Dragging = false;
+    }
+
     /// <summary>An emote's length: which of the three kinds, and the number the first two have.</summary>
     private void DrawLength(Shown shown, EmoteAction emote)
     {
-        Kind<EmoteLength.Times>(shown, emote, "Times", LengthChoice.AsTimes);
-        ImGui.SameLine();
-        Kind<EmoteLength.Seconds>(shown, emote, "Seconds", LengthChoice.AsSeconds);
-        ImGui.SameLine();
-        Kind<EmoteLength.Open>(shown, emote, "∞", (_, _) => new EmoteLength.Open());
+        int kind = emote.Length switch
+        {
+            EmoteLength.Times => 0,
+            EmoteLength.Seconds => 1,
+            _ => 2,
+        };
+        if (Segments.Draw("length", kind, LengthKinds) is { } chosen && chosen != kind)
+            Change(shown, s => ActionEditing.SetLength(s, shown.Index, AsKind(s, shown.Index, chosen)));
         ImGui.SameLine();
         if (emote.Length is EmoteLength.Times times)
             LengthField(
@@ -200,14 +245,31 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             ImGui.Dummy(new Vector2(Layout.FieldWidth, ImGui.GetFrameHeight()));
     }
 
-    /// <summary>The choice of one kind of length, which starts with the length <paramref name="start"/> gives.</summary>
-    private void Kind<T>(Shown shown, EmoteAction emote, string label, Func<ActorSchedule, int, EmoteLength> start)
-        where T : EmoteLength
+    /// <summary>The length an emote has when its kind is changed to one of <see cref="LengthKinds"/>.</summary>
+    private static EmoteLength AsKind(ActorSchedule schedule, int index, int kind) =>
+        kind switch
+        {
+            0 => LengthChoice.AsTimes(schedule, index),
+            1 => LengthChoice.AsSeconds(schedule, index),
+            _ => new EmoteLength.Open(),
+        };
+
+    /// <summary>The actor's ring and what's selected, in their colour.</summary>
+    private static void Title(int row, string text)
     {
-        var chosen = emote.Length is T;
-        if (ImGui.RadioButton(label, chosen) && !chosen)
-            Change(shown, s => ActionEditing.SetLength(s, shown.Index, start(s, shown.Index)));
+        var colour = ActorColours.Of(row);
+        var at = ImGui.GetCursorScreenPos();
+        var centre = at + new Vector2(TitleLeft, ImGui.GetFrameHeight() / 2f);
+        ImGui.GetWindowDrawList().AddCircleFilled(centre, TitleRadius, ImGui.GetColorU32(colour));
+        ImGui.SetCursorScreenPos(at with { X = at.X + (TitleLeft * 2f) });
+        ImGui.AlignTextToFramePadding();
+        using (ImRaii.PushColor(ImGuiCol.Text, colour))
+            ImGui.TextUnformatted(text);
+        Next();
     }
+
+    /// <summary>The gap between one thing that can be set and the next.</summary>
+    private static void Next() => ImGui.SameLine(0f, ImGui.GetStyle().ItemSpacing.X * 2.5f);
 
     private void LengthField(
         Shown shown,
@@ -256,7 +318,8 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     private static void Label(string text)
     {
         ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted(text);
+        using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Muted()))
+            ImGui.TextUnformatted(text);
         ImGui.SameLine();
     }
 
@@ -268,6 +331,9 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     private readonly record struct Shown(int Row, int Index, ActorSchedule Schedule)
     {
         public ActorAction Action => Schedule.Actor.Actions[Index];
+
+        /// <summary>Which of the actor's marks the action goes to, counting from 1.</summary>
+        public int Mark => Schedule.Actor.Actions.Take(Index + 1).Count(a => a is MoveAction);
 
         /// <summary>The way the actor faces once the action has turned them.</summary>
         public float Facing => Schedule.Turned(Index).Rotation;

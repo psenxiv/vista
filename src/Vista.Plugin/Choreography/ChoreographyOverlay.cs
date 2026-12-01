@@ -1,4 +1,5 @@
 #if DEBUG
+using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Vista.Core.Choreography;
@@ -18,10 +19,10 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     private const int SelectedSides = 24;
     private const int OtherSides = 8;
 
-    private const uint SelectedActor = 0xFFFFFFFF;
-    private const uint OtherActor = 0x90FFFFFF;
-    private const uint SelectedRow = 0xF0C8C040;
-    private const uint OtherRow = 0x60C8C040;
+    // A character with no actions, and how strongly the paths and rings of actors that aren't selected are drawn.
+    private const uint NobodysRing = 0x90FFFFFF;
+    private const float OtherPath = 0.4f;
+    private const float OtherRing = 0.7f;
 
     private readonly List<(GposeCharacter Actor, Vector2? Feet)> markers = [];
 
@@ -32,14 +33,22 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         var selected = choreography.Rows.Selected;
         foreach (var row in choreography.Rows.Rows)
             if (row != selected && choreography.IsHere(row.Id))
-                DrawRow(list, view, row, null, OtherRow, Overlay.LineThickness, OtherSides);
+                DrawRow(
+                    list,
+                    view,
+                    row,
+                    null,
+                    ActorColours.Faded(ActorColours.Of(row.Id), OtherPath),
+                    Overlay.LineThickness,
+                    OtherSides
+                );
         if (selected is not null && choreography.IsHere(selected.Id))
             DrawRow(
                 list,
                 view,
                 selected,
                 choreography.Rows.SelectedAction,
-                SelectedRow,
+                ActorColours.Of(selected.Id),
                 Overlay.SelectedLineThickness,
                 SelectedSides
             );
@@ -66,14 +75,21 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
             list.AddCircle(
                 centre,
                 Overlay.MarkerRadius,
-                picked ? SelectedActor : OtherActor,
+                RingOf(actor, picked),
                 0,
                 picked ? Overlay.SelectedLineThickness : Overlay.LineThickness
             );
         }
     }
 
-    /// <summary>A row's path from its start through its marks, a ring at each mark and an arrow for each rotation, with those of <paramref name="action"/> in the selection's colour.</summary>
+    private uint RingOf(GposeCharacter actor, bool picked)
+    {
+        if (choreography.RowOf(actor) is not { } row || choreography.Rows.Find(row) is not { Listed: true })
+            return picked ? ActorColours.Faded(uint.MaxValue, 1f) : NobodysRing;
+        return ActorColours.Faded(ActorColours.Of(row), picked ? 1f : OtherRing);
+    }
+
+    /// <summary>A row's path from its start through its marks, a numbered ring at each mark and an arrow for each rotation, with those of <paramref name="action"/> in the selection's colour.</summary>
     private static void DrawRow(
         ImDrawListPtr list,
         EditorView view,
@@ -86,6 +102,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     {
         var actions = row.Schedule.Actor.Actions;
         var at = row.Schedule.Actor.Position;
+        var mark = 0;
         for (var i = 0; i < actions.Count; i++)
         {
             var markColour = i == action ? EditorColours.Selected : colour;
@@ -94,6 +111,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
                 Overlay.DrawEdge(list, view, at, move.Mark, colour, thickness);
                 at = move.Mark;
                 Overlay.DrawRing(list, view, at, MarkRadius, markColour, thickness, sides);
+                DrawNumber(list, view, at, ++mark, markColour);
             }
 
             if (actions[i].Rotation is { } rotation)
@@ -106,6 +124,14 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
                     thickness
                 );
         }
+    }
+
+    private static void DrawNumber(ImDrawListPtr list, EditorView view, Vector3 at, int number, uint colour)
+    {
+        if (view.ToScreenBeyondNear(at) is not { } place)
+            return;
+        var text = number.ToString(CultureInfo.InvariantCulture);
+        list.AddText(place - (ImGui.CalcTextSize(text) / 2f), colour, text);
     }
 }
 #endif

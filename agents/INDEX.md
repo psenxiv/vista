@@ -13,7 +13,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 
 ### Core
 
-- `Choreography`: an actor's actions and their editing, the rows, who their actors are and which is selected, undoing and redoing edits of them, the file they're kept in, where an actor is, which way they face and what they're doing at a time, where their feet go on the ground, how long an emote goes on for and an animation file plays, and the timeline's clock, by itself or following Live.
+- `Choreography`: an actor's actions and their editing, the rows, who their actors are and which is selected, undoing and redoing edits of them, the file they're kept in, where an actor is, which way they face and what they're doing at a time, in words too, where their feet go on the ground, how long an emote goes on for and an animation file plays, and the timeline's clock, by itself or following Live.
 - `Camera`: the camera's pose (`CameraState`), angle and rotation maths, free-cam motion and fly speed, screen projection, and the rules every frame written must keep.
 - `Display`: what the editor draws, as numbers: the camera glyph, track paths and turn heat, marker hit tests, the timing graph and its view, a view's zoom kept between frames, tick spacing, row text fitting, edge scrolling, panel widths, the track name size, the scrub bar over a playing track or playlist, the Playlist panel's heading while Live plays the playlist, the active frame with its aspect choices, masks and guide lines, and where the slate's number goes and the colour of its flashes.
 - `Editing`: turning input into edits: pose field limits, gizmo matrices and drags, clicks on markers and list rows, block moves of dragged rows, wheel notches, and field values held until let go.

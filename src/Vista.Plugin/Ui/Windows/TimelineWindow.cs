@@ -4,7 +4,6 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
-using Vista.Core.Choreography;
 using Vista.Core.Display;
 using Vista.Core.Input;
 using Vista.Plugin.Choreography;
@@ -17,6 +16,8 @@ namespace Vista.Plugin.Ui.Windows;
 /// <summary>The Timeline window: the toolbar, the timeline, the selected block's fields and the emotes. Closing it lets go of nobody.</summary>
 internal sealed class TimelineWindow : Window
 {
+    private const string MorePopup = "##timeline-more";
+
     private readonly GameSession game;
     private readonly ChoreographySession choreography;
     private readonly PointGizmo gizmo;
@@ -36,7 +37,7 @@ internal sealed class TimelineWindow : Window
         RespectCloseHotkey = false;
         // The wheel zooms and scrolls the timeline; it must never scroll the window as well.
         Flags = ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
-        Size = new Vector2(900f, 420f);
+        Size = new Vector2(980f, 440f);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = Layout.AtLeast(new Vector2(720f, 320f));
     }
@@ -55,25 +56,46 @@ internal sealed class TimelineWindow : Window
         using var style = WindowStyle.Push();
         using var disabled = ImRaii.Disabled(game.SelfTestRunning);
         DrawToolbar();
-        var below = ActionInspector.Height + EmotePicker.Height + (ImGui.GetStyle().ItemSpacing.Y * 2f);
+        var below = ActionInspector.Height + EmotePicker.Height + (ImGui.GetStyle().ItemSpacing.Y * 3f) + 1f;
         timeline.Draw(MathF.Max(ImGui.GetContentRegionAvail().Y - below, TimelineRows.LeastHeight));
+        ImGui.Separator();
         inspector.Draw();
         emotes.Draw();
     }
 
+    /// <summary>Playing at the left, the time, and at the right undo, the gizmo, deleting and what's used rarely.</summary>
     private void DrawToolbar()
     {
         DrawTransport();
-        ImGui.SameLine();
+        ImGui.SameLine(0f, ImGui.GetStyle().ItemSpacing.X * 2f);
         DrawTime();
         ImGui.SameLine();
-        DrawGait();
+        Layout.RightAlign(
+            IconButton.RowWidth(
+                FontAwesomeIcon.Undo,
+                FontAwesomeIcon.Redo,
+                FontAwesomeIcon.ArrowsAlt,
+                FontAwesomeIcon.SyncAlt,
+                FontAwesomeIcon.Trash,
+                FontAwesomeIcon.EllipsisH
+            )
+        );
+        DrawHistory();
         ImGui.SameLine();
         DrawGizmoMode();
         ImGui.SameLine();
-        DrawActionButtons();
+        using (ImRaii.Disabled(!choreography.CanEdit || choreography.Rows.SelectedAction is null))
+            if (
+                IconButton.Draw(
+                    "timeline-delete",
+                    FontAwesomeIcon.Trash,
+                    Tip("Delete action", HotkeyTable.DeleteSelectedPoints),
+                    danger: true
+                )
+            )
+                choreography.DeleteSelected();
         ImGui.SameLine();
-        DrawSelectedName();
+        DrawMore();
     }
 
     private void DrawTransport()
@@ -91,38 +113,30 @@ internal sealed class TimelineWindow : Window
         }
 
         ImGui.SameLine();
-        if (IconButton.Toggle("timeline-repeat", FontAwesomeIcon.Redo, choreography.Repeats, "Repeat"))
+        if (IconButton.Toggle("timeline-repeat", FontAwesomeIcon.Retweet, choreography.Repeats, "Repeat"))
             choreography.Repeats = !choreography.Repeats;
-        ImGui.SameLine();
-        if (ImGui.Button("Release"))
-            choreography.Release();
     }
 
-    /// <summary>The playhead's time, with the room it takes at the end so that what follows stays put.</summary>
+    /// <summary>Where the playhead is, and dimmed, the timeline's length.</summary>
     private void DrawTime()
     {
-        var left = ImGui.GetCursorPosX();
+        var end = choreography.End;
         ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted(TimeText(choreography.Playhead));
-        ImGui.SameLine(left + ImGui.CalcTextSize(TimeText(choreography.End.Seconds)).X);
-        ImGui.Dummy(Vector2.Zero);
+        ImGui.TextUnformatted(Units.Clock(choreography.Playhead));
+        ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
+        using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim()))
+            ImGui.TextUnformatted($"/ {Units.Clock(end.Seconds)}{(end.Endless ? " ∞" : string.Empty)}");
     }
 
-    private string TimeText(double time)
+    private void DrawHistory()
     {
-        var endless = choreography.End.Endless ? ", endless" : string.Empty;
-        return $"{Units.SecondsValue(time)} of {Units.Seconds(choreography.End.Seconds)}{endless}";
-    }
-
-    /// <summary>Whether the next move is a walk or a run, which changes the selected move too.</summary>
-    private void DrawGait()
-    {
-        var text = MathF.Max(ImGui.CalcTextSize(nameof(Gait.Walk)).X, ImGui.CalcTextSize(nameof(Gait.Run)).X);
-        var size = new Vector2(text + (ImGui.GetStyle().FramePadding.X * 2f), 0f);
-        using (ImRaii.Disabled(!choreography.CanEdit))
-            if (ImGui.Button($"{choreography.NextGait}###gait", size))
-                choreography.ToggleGait();
-        Tooltip.OnHover("Walk or run, for the next move and the selected one");
+        using (ImRaii.Disabled(!choreography.CanUndo))
+            if (IconButton.Draw("timeline-undo", FontAwesomeIcon.Undo, Tip("Undo", HotkeyTable.Undo)))
+                choreography.Undo();
+        ImGui.SameLine();
+        using (ImRaii.Disabled(!choreography.CanRedo))
+            if (IconButton.Draw("timeline-redo", FontAwesomeIcon.Redo, Tip("Redo", HotkeyTable.Redo)))
+                choreography.Redo();
     }
 
     /// <summary>The gizmo's Move, in whichever space was used last, and Rotate.</summary>
@@ -142,33 +156,28 @@ internal sealed class TimelineWindow : Window
             gizmo.SetMode(gizmo.ToggleTarget);
     }
 
-    /// <summary>A gizmo button's tooltip, with the key on the one it would switch to, while it works.</summary>
-    private string GizmoTip(string action, bool next) =>
-        next && choreography.CanEdit ? HotkeyTable.GizmoToggle.Hotkey.Tooltip(action) : action;
+    /// <summary>A gizmo button's tooltip, with the key on the one it would switch to.</summary>
+    private string GizmoTip(string action, bool next) => next ? Tip(action, HotkeyTable.GizmoToggle) : action;
 
-    private void DrawActionButtons()
-    {
-        using (ImRaii.Disabled(!choreography.CanEdit || choreography.Rows.SelectedAction is null))
-            if (IconButton.Draw("timeline-delete", FontAwesomeIcon.Trash, "Delete action", danger: true))
-                choreography.DeleteSelected();
-        ImGui.SameLine();
-        using (ImRaii.Disabled(!choreography.CanEdit || choreography.Rows.Selected is null))
-            if (ImGui.Button("Turns routine"))
-                choreography.AddTurnsRoutine();
-    }
+    /// <summary>A button's tooltip, with its key while that works.</summary>
+    private string Tip(string action, HotkeyEntry key) => choreography.CanEdit ? key.Hotkey.Tooltip(action) : action;
 
-    /// <summary>The selected actor's name, as much as fits, and at the right what placing the actors costs.</summary>
-    private void DrawSelectedName()
+    /// <summary>What's used rarely: letting go of everyone, the routine of turns, and what placing the actors costs.</summary>
+    private void DrawMore()
     {
-        var cost = FormattableString.Invariant($"{choreography.CostMilliseconds:0.00} ms");
-        var costWidth = ImGui.CalcTextSize(cost).X;
-        var name = choreography.Rows.Selected is { } row ? choreography.NameOf(row.Id) : string.Empty;
-        var room = ImGui.GetContentRegionAvail().X - costWidth - ImGui.GetStyle().ItemSpacing.X;
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted(RowFit.Ellipsis(name, room, text => ImGui.CalcTextSize(text).X));
-        ImGui.SameLine();
-        Layout.RightAlign(costWidth);
-        ImGui.TextDisabled(cost);
+        if (IconButton.Draw("timeline-more", FontAwesomeIcon.EllipsisH, "More"))
+            ImGui.OpenPopup(MorePopup);
+        using var popup = ImRaii.Popup(MorePopup);
+        if (!popup)
+            return;
+        if (Menu.Item("Release everyone"))
+            choreography.Release();
+        if (Menu.Item("Give them the routine of turns", choreography.CanEdit && choreography.Rows.Selected is not null))
+            choreography.AddTurnsRoutine();
+        ImGui.Separator();
+        ImGui.TextDisabled(
+            FormattableString.Invariant($"Placing actors takes {choreography.CostMilliseconds:0.00} ms")
+        );
     }
 }
 #endif

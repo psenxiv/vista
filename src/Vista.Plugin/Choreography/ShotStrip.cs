@@ -1,0 +1,63 @@
+#if DEBUG
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Vista.Core.Display;
+
+namespace Vista.Plugin.Choreography;
+
+/// <summary>Draws the playlist's row as a strip of shots from <paramref name="top"/> to <paramref name="bottom"/> on screen.</summary>
+internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
+{
+    private const string EndlessMark = "∞";
+    private const float Gap = 1f;
+    private const float Rounding = 2f;
+    private const float TextPadding = 7f;
+    private const float DashLength = 2f;
+    private const float DashEvery = 6f;
+
+    private float TextTop => MathF.Round((top + bottom - ImGui.GetTextLineHeight()) / 2f);
+
+    /// <summary>A shot, brighter while it's the one at the playhead.</summary>
+    public void Shot(double start, double end, string name, bool now, bool endless)
+    {
+        if (row.Span(start, end) is not var (from, to))
+            return;
+        var list = ImGui.GetWindowDrawList();
+        list.AddRectFilled(
+            new Vector2(from + Gap, top),
+            new Vector2(to - Gap, bottom),
+            ImGui.GetColorU32(now ? ActionColours.ShotNow : ActionColours.Shot),
+            Rounding
+        );
+        var colour = ImGui.GetColorU32(now ? ImGui.GetColorU32(ImGuiCol.Text) : ActionColours.ShotText);
+        var room = to - from - (2f * TextPadding) - (endless ? Width(EndlessMark) + TextPadding : 0f);
+        list.AddText(new Vector2(from + TextPadding, TextTop), colour, RowFit.Ellipsis(name, room, Width));
+        if (endless)
+            Endless(end);
+    }
+
+    /// <summary>The ∞ where the timeline ends, when that's in view.</summary>
+    public void Endless(double end)
+    {
+        var right = row.X(end);
+        if (right > row.Left + row.Width + Gap)
+            return;
+        var at = new Vector2(right - TextPadding - Width(EndlessMark), TextTop);
+        ImGui.GetWindowDrawList().AddText(at, ImGui.GetColorU32(ActionColours.ShotText), EndlessMark);
+    }
+
+    /// <summary>A dashed line where one shot cuts to the next, down to <paramref name="to"/>.</summary>
+    public static void Cut(TimelineRow row, double time, float from, float to)
+    {
+        var x = MathF.Round(row.X(time));
+        if (x <= row.Left || x >= row.Left + row.Width)
+            return;
+        var list = ImGui.GetWindowDrawList();
+        var colour = ImGui.GetColorU32(ActionColours.Cut);
+        for (var y = from; y < to; y += DashEvery)
+            list.AddLine(new Vector2(x, y), new Vector2(x, MathF.Min(y + DashLength, to)), colour);
+    }
+
+    private static float Width(string text) => ImGui.CalcTextSize(text).X;
+}
+#endif

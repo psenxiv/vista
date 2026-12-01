@@ -1,23 +1,30 @@
 #if DEBUG
 namespace Vista.Plugin.Choreography;
 
-/// <summary>The timeline's colours, as ImGui ABGR.</summary>
+/// <summary>The timeline's colours other than the actors' own, as ImGui ABGR.</summary>
 internal static class ActionColours
 {
-    public const uint Move = 0xFF759E1D;
-    public const uint Emote = 0xFFDD777F;
-    public const uint Playlist = 0xFF808788;
+    /// <summary>A shot of the playlist.</summary>
+    public const uint Shot = 0xFF2C2825;
 
-    /// <summary>What's written on a block.</summary>
-    public const uint Text = 0xFF101010;
+    /// <summary>The shot at the playhead.</summary>
+    public const uint ShotNow = 0xFF4E4843;
 
-    /// <summary>What's written on a dimmed block, whose colour lets the dark window through.</summary>
-    public const uint DimmedText = 0xFFE0E0E0;
+    /// <summary>A shot's name, and where shots meet.</summary>
+    public const uint ShotText = 0xFFBCB4AC;
+    public const uint Cut = 0x30FFFFFF;
 
-    /// <summary>Where each run of an emote ends.</summary>
-    public const uint Tick = 0x90101010;
+    /// <summary>The selected row, and the bar between two rows.</summary>
+    public const uint SelectedRow = 0x14FFFFFF;
+    public const uint RowLine = 0x12FFFFFF;
 
-    /// <summary>The selected block's outline.</summary>
+    /// <summary>What's written on a solid block.</summary>
+    public const uint Text = 0xFF181412;
+
+    /// <summary>The selected action's outline.</summary>
     public const uint Outline = 0xFFFFFFFF;
+
+    /// <summary>Behind a mark's number.</summary>
+    public const uint MarkInside = 0xFF141210;
 }
 #endif

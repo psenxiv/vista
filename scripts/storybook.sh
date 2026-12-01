@@ -12,6 +12,9 @@ CIMGUI=ecd32e56
 IMGUI=33d28f5
 export DALAMUD_ASSETS="${DALAMUD_ASSETS:-$(ls -d "$DALAMUD_HOME"/../../../dalamudAssets/*/UIRes | sort -V | tail -1)}"
 
+# The game's own files, for the emotes' names and lengths.
+export FFXIV_SQPACK="${FFXIV_SQPACK:-$HOME/Library/Application Support/FINAL FANTASY XIV ONLINE/Bottles/published_Final_Fantasy/drive_c/Program Files (x86)/SquareEnix/FINAL FANTASY XIV - A Realm Reborn/game/sqpack}"
+
 # Names the icons the plugin's sources use, since the whole icon font doesn't bake cleanly.
 list_icons() {
   {

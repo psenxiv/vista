@@ -18,6 +18,12 @@ internal sealed partial class ChoreographySession
     /// <summary>True when something was edited, here or in the scene, since anything that was undone.</summary>
     public bool NothingToRedo => !game.State.LiveEditing && history.RedoStamp is null && game.State.RedoStamp is null;
 
+    /// <summary>True when there's an edit of the actions to undo.</summary>
+    public bool CanUndo => CanEdit && history.UndoStamp is not null;
+
+    /// <summary>True when there's an undone edit of the actions to redo.</summary>
+    public bool CanRedo => CanEdit && history.RedoStamp is not null;
+
     /// <summary>Undoes the last edit of the actions, ending a drag.</summary>
     public void Undo() => Step(history.Undo);
 

@@ -3,32 +3,48 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
+using Vista.Core.Choreography;
 using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>Giving the selected actor an emote: a search over all of them, and the ones used last as buttons.</summary>
+/// <summary>Adding to the selected actor: how the next move on the ground goes, and emotes, by a search over all of them or from the ones used last.</summary>
 internal sealed class EmotePicker(ChoreographySession choreography)
 {
     private const float SearchWidth = 150f;
-    private const int Lines = 2;
+
+    private static readonly string[] Gaits = [nameof(Gait.Walk), nameof(Gait.Run)];
 
     private string search = string.Empty;
 
     /// <summary>The height it's always drawn at.</summary>
-    public static float Height => (ImGui.GetFrameHeight() * Lines) + (ImGui.GetStyle().ItemSpacing.Y * (Lines - 1));
+    public static float Height => ImGui.GetFrameHeight();
 
-    /// <summary>Draws the search and, wrapping after it, the emotes used last.</summary>
+    /// <summary>Draws the choice of walk or run, the search, and as many of the emotes used last as there's room for.</summary>
     public void Draw()
     {
-        using var child = ImRaii.Child("emotes", new Vector2(0f, Height));
+        using var child = ImRaii.Child("add", new Vector2(0f, Height));
         if (!child)
             return;
+        using (ImRaii.Disabled(!choreography.CanEdit))
+        {
+            if (
+                Segments.Draw("gait", (int)choreography.NextGait, Gaits) is { } gait
+                && gait != (int)choreography.NextGait
+            )
+                choreography.ToggleGait();
+            Tooltip.OnHover("How the next move goes, and the selected one");
+        }
+
+        ImGui.SameLine(0f, ImGui.GetStyle().ItemSpacing.X * 2.5f);
         using var disabled = ImRaii.Disabled(!choreography.CanEdit || choreography.Rows.Selected is null);
         DrawSearch();
         foreach (var emote in choreography.Emotes.Recent)
         {
-            WrapBefore(ImGui.CalcTextSize(emote.Name).X + (ImGui.GetStyle().FramePadding.X * 2f));
+            ImGui.SameLine();
+            var width = ImGui.CalcTextSize(emote.Name).X + (ImGui.GetStyle().FramePadding.X * 2f);
+            if (ImGui.GetContentRegionAvail().X < width)
+                return;
             if (ImGui.Button($"{emote.Name}###recent{emote.Id}"))
                 choreography.AddEmote(emote);
         }
@@ -69,14 +85,6 @@ internal sealed class EmotePicker(ChoreographySession choreography)
         foreach (var emote in found)
             if (ImGui.Selectable($"{emote.Name}###{emote.Id}"))
                 choreography.AddEmote(emote);
-    }
-
-    /// <summary>Stays on the line for an item <paramref name="width"/> wide when there's room for it.</summary>
-    private static void WrapBefore(float width)
-    {
-        var right = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
-        if (ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + width <= right)
-            ImGui.SameLine();
     }
 }
 #endif
