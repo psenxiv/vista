@@ -148,6 +148,14 @@ internal sealed class BlockingWindow : Window
 
     private void DrawToggles()
     {
+        var turns = blocking.TurnsOnly;
+        if (ImGui.Checkbox("Only turns", ref turns))
+            blocking.TurnsOnly = turns;
+        ImGui.SameLine();
+        var repeats = blocking.Repeats;
+        if (ImGui.Checkbox("Repeat", ref repeats))
+            blocking.Repeats = repeats;
+        using var off = ImRaii.Disabled(turns);
         var loop = blocking.LoopWave;
         if (ImGui.Checkbox("Loop the wave for 6 s", ref loop))
             blocking.LoopWave = loop;

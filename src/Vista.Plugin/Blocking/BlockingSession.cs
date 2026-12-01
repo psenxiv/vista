@@ -42,6 +42,7 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
     private GaitSpeeds moves = new(2f, 6.3f);
     private GaitSpeeds animation = new(1f, 1f);
     private float turn = Angles.Degrees(ActorSchedule.TurnSpeed);
+    private bool turnsOnly;
     private bool loopWave;
     private bool cutWave;
 
@@ -136,6 +137,21 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
             Rebuild();
         }
     }
+
+    /// <summary>Whether the routine is the one of turns, rather than a bit of everything.</summary>
+    public bool TurnsOnly
+    {
+        get => turnsOnly;
+        set
+        {
+            turnsOnly = value;
+            clock.Seek(0.0);
+            Rebuild();
+        }
+    }
+
+    /// <summary>Whether the timeline starts again when it reaches its end, outside Live.</summary>
+    public bool Repeats { get; set; }
 
     /// <summary>Whether the wave is one that loops for longer.</summary>
     public bool LoopWave
@@ -301,7 +317,16 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
         if (before is { } was && game.State.CurrentTake is { } now)
             clock.Follow(was, now, dt, End);
         else
-            clock.Advance(dt, End);
+            AdvanceAlone(dt);
+    }
+
+    /// <summary>Moves the timeline on by itself, starting it again at the end when it repeats.</summary>
+    private void AdvanceAlone(float dt)
+    {
+        var played = clock.Playing;
+        clock.Advance(dt, End);
+        if (Repeats && played && !clock.Playing && clock.AtEnd(End))
+            clock.Restart();
     }
 
     /// <summary>Why a held actor must be let go now, or null.</summary>
@@ -379,7 +404,9 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
     {
         if (Chosen is null || emotes is null)
             return;
-        schedule = FixedOrders.Schedule(position, rotation, emotes, moves, Angles.Radians(turn), loopWave, cutWave);
+        schedule = turnsOnly
+            ? TurnOrders.Schedule(position, rotation, emotes, moves, Angles.Radians(turn))
+            : FixedOrders.Schedule(position, rotation, emotes, moves, Angles.Radians(turn), loopWave, cutWave);
     }
 
     /// <summary>Reads the timeline's end. With no actor, the playlist is read only in Live, so editing a scene isn't slowed.</summary>
