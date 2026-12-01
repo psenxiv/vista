@@ -273,7 +273,8 @@ public sealed class SceneFolder
         }
     }
 
-    private static void Write(string path, string json)
+    /// <summary>Writes a file beside where it goes and moves it there, so that it's never left half written.</summary>
+    public static void Write(string path, string json)
     {
         var temp = path + TempSuffix;
         File.WriteAllText(temp, json);

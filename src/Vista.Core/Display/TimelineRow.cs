@@ -9,10 +9,10 @@ public readonly record struct TimelineRow(TimingView View, float Left, float Wid
     public const float MinWidth = 8f;
 
     /// <summary>Pixels at a resizable block's right end that grab its edge.</summary>
-    public const float EdgeReach = 6f;
+    private const float EdgeReach = 6f;
 
     /// <summary>The closest, in pixels, two run ends are marked.</summary>
-    public const float MinTickGap = 6f;
+    private const float MinTickGap = 6f;
 
     /// <summary>A block this narrow or narrower has its last third as the edge.</summary>
     private const float NarrowWidth = 18f;
@@ -82,7 +82,7 @@ public readonly record struct TimelineRow(TimingView View, float Left, float Wid
         return new TimelineHit(index, block.Resizable && !IsPastView(block.End) && x >= to - reach);
     }
 
-    /// <summary>Where each run after the <paramref name="first"/> ends, before <paramref name="end"/> and in view, or none when they would be closer than <see cref="MinTickGap"/>.</summary>
+    /// <summary>Where each run after the <paramref name="first"/> ends, before <paramref name="end"/> and in view, or none when they would be closer than a few pixels.</summary>
     public IReadOnlyList<float> Ticks(double first, double step, double end)
     {
         if (!double.IsFinite(first) || !double.IsFinite(step) || step <= 0.0 || step * PixelsPerSecond < MinTickGap)

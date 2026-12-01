@@ -124,7 +124,7 @@ public class ActionEditingTests
 
     [Fact]
     [Trait("Category", "Property")]
-    public void HoweverAnActorIsEditedTheirOrdersCanBeLaidOutAndNeverOverlap()
+    public void HoweverAnActorIsEditedTheirActionsCanBeLaidOutAndNeverOverlap()
     {
         Gen.Select(AnyEdit.Array[1, 12], AnySpeeds)
             .Sample(

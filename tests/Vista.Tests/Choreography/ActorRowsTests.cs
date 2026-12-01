@@ -85,7 +85,7 @@ public class ActorRowsTests
     }
 
     [Fact]
-    public void ARowLeftWithNoOrdersGoesWhenTheSelectionDoes()
+    public void ARowLeftWithNoActionsGoesWhenTheSelectionDoes()
     {
         var rows = new ActorRows();
         var (empty, listed, other) = (rows.Add(Someone, Empty()), rows.Add(Someone, Two()), rows.Add(Someone, Empty()));
@@ -189,7 +189,7 @@ public class ActorRowsTests
     }
 
     [Fact]
-    public void ARowThatHasYetToHaveOrdersCanBeSetWithNone()
+    public void ARowThatHasYetToHaveActionsCanBeSetWithNone()
     {
         var rows = new ActorRows();
         var id = rows.Add(Someone, Empty());
@@ -369,7 +369,7 @@ public class ActorRowsTests
     }
 
     [Fact]
-    public void RestoringPutsTheRowsInThePartsActionAndTakesAwayTheRest()
+    public void RestoringPutsTheRowsInTheEntriesOrderAndTakesAwayTheRest()
     {
         var rows = new ActorRows();
         var ids = new[] { rows.Add(Someone, Two()), rows.Add(Someone, Two()), rows.Add(Someone, Two()) };
@@ -434,7 +434,7 @@ public class ActorRowsTests
     }
 
     [Fact]
-    public void RestoringKeepsASelectedRowThatHasNoOrdersYet()
+    public void RestoringDropsARowWithNoActionsUnlessItIsTheOneSelectedThen()
     {
         var rows = new ActorRows();
         var listed = rows.Add(Someone, Two());
@@ -442,20 +442,15 @@ public class ActorRowsTests
         var snapshot = rows.Snapshot();
         var empty = rows.Add(Someone, Empty());
         rows.Select(empty);
-        var (emptySelected, schedule) = (rows.Snapshot(), rows.Find(empty)!.Schedule);
 
         rows.Restore(snapshot, Unasked);
-        Assert.Equal([listed, empty], rows.Rows.Select(r => r.Id));
-        Assert.Same(schedule, rows.Find(empty)!.Schedule);
-        SelectedIs(rows, listed, 1);
 
-        // So that what was selected can be put back the other way too.
-        rows.Restore(emptySelected, Unasked);
-        SelectedIs(rows, empty);
+        Assert.Equal([listed], rows.Rows.Select(r => r.Id));
+        SelectedIs(rows, listed, 1);
     }
 
     [Fact]
-    public void RestoringTakesAwayTheOrdersOfTheRowThatWasSelectedBeforeItHadAny()
+    public void RestoringTakesAwayTheActionsOfTheRowThatWasSelectedBeforeItHadAny()
     {
         var rows = new ActorRows();
         var id = rows.Add(Someone, Empty());

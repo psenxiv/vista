@@ -22,6 +22,10 @@ public static class ActionEditing
     public const float MinTurnSpeed = 10f * Angles.Degree;
     public const float MaxTurnSpeed = 1440f * Angles.Degree;
 
+    /// <summary>Where an action is added with the playhead there: after the actor's last when it's at the timeline's end, where playing leaves it.</summary>
+    public static double AddAt(ActorSchedule s, double playhead, bool atEnd) =>
+        atEnd && s.Blocks.Count > 0 ? s.End : playhead;
+
     /// <summary>Adds <paramref name="action"/>, whatever its own start: after the chain <paramref name="playhead"/> is in, or at the playhead in a gap; with the index it has, or −1 when nothing is added.</summary>
     public static (Actor Actor, int ActionIndex) Add(ActorSchedule s, ActorAction action, double playhead)
     {

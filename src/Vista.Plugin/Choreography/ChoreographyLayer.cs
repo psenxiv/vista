@@ -49,7 +49,7 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
             )
             : default;
 
-    /// <summary>Acts on a key press that's the timeline's, or an undo or redo whose last step was made here. False when it's the editor's.</summary>
+    /// <summary>Acts on a key press that's the timeline's, or an undo or redo whose last step was made here, and takes a redo that's out of date. False when it's the editor's.</summary>
     public bool Press(HotkeyPress press)
     {
         if (!Keys.Open)
@@ -60,7 +60,7 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
         else if (entry == HotkeyTable.Redo && (press.ForTimeline || choreography.RedoesFirst))
             choreography.Redo();
         else if (!press.ForTimeline)
-            return false;
+            return entry == HotkeyTable.Redo && choreography.NothingToRedo;
         else if (entry == HotkeyTable.Play)
             choreography.TogglePlay();
         else if (entry == HotkeyTable.Restart)

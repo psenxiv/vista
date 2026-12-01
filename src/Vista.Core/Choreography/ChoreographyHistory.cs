@@ -68,11 +68,4 @@ public sealed class ChoreographyHistory(ActorRows rows, EditOrder order)
         rows.Restore(after, runs);
         return true;
     }
-
-    /// <summary>Forgets every step, and a hold in progress.</summary>
-    public void Clear()
-    {
-        held = null;
-        history.Clear();
-    }
 }

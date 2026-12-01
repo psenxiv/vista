@@ -258,7 +258,7 @@ public class ActionSettingTests
 
     [Theory]
     [MemberData(nameof(NoChanges))]
-    public void ANumberThatIsNotFiniteTheSameOrNotTheOrdersChangesNothing(string what, Func<ActorSchedule, Actor> set)
+    public void ANumberThatIsNotFiniteTheSameOrNotTheActionsChangesNothing(string what, Func<ActorSchedule, Actor> set)
     {
         Assert.True(ReferenceEquals(Both.Actor, set(Both)), what);
     }

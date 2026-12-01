@@ -7,7 +7,6 @@ using Dalamud.Interface.Windowing;
 using Vista.Core.Choreography;
 using Vista.Core.Display;
 using Vista.Core.Input;
-using Vista.Core.Session;
 using Vista.Plugin.Choreography;
 using Vista.Plugin.Editor;
 using Vista.Plugin.Session;
@@ -15,7 +14,7 @@ using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Ui.Windows;
 
-/// <summary>The choreography proof of concept: the toolbar, the timeline, the selected block's fields and the emotes. Closing it lets go of nobody.</summary>
+/// <summary>The Timeline window: the toolbar, the timeline, the selected block's fields and the emotes. Closing it lets go of nobody.</summary>
 internal sealed class TimelineWindow : Window
 {
     private readonly GameSession game;
@@ -143,9 +142,9 @@ internal sealed class TimelineWindow : Window
             gizmo.SetMode(gizmo.ToggleTarget);
     }
 
-    /// <summary>A gizmo button's tooltip, with the key on the one it would switch to, in Edit.</summary>
+    /// <summary>A gizmo button's tooltip, with the key on the one it would switch to, while it works.</summary>
     private string GizmoTip(string action, bool next) =>
-        next && game.State.Mode == CameraMode.Editing ? HotkeyTable.GizmoToggle.Hotkey.Tooltip(action) : action;
+        next && choreography.CanEdit ? HotkeyTable.GizmoToggle.Hotkey.Tooltip(action) : action;
 
     private void DrawActionButtons()
     {

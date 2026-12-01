@@ -1,5 +1,6 @@
 #if DEBUG
 using Vista.Core.Choreography;
+using Vista.Core.Session;
 
 namespace Vista.Plugin.Choreography;
 
@@ -9,11 +10,13 @@ internal sealed partial class ChoreographySession
     private bool loaded;
 
     /// <summary>True when the last thing done that can be undone here is an edit of the actions, rather than of the scene.</summary>
-    public bool UndoesFirst => history.UndoStamp is { } mine && mine > (game.State.UndoStamp ?? long.MinValue);
+    public bool UndoesFirst => EditOrder.GoesFirst(history.UndoStamp, game.State.UndoStamp);
 
     /// <summary>True when the last thing undone that can be redone here is an edit of the actions, rather than of the scene.</summary>
-    public bool RedoesFirst =>
-        !game.State.LiveEditing && history.RedoStamp is { } mine && mine > (game.State.RedoStamp ?? long.MinValue);
+    public bool RedoesFirst => !game.State.LiveEditing && EditOrder.GoesFirst(history.RedoStamp, game.State.RedoStamp);
+
+    /// <summary>True when something was edited, here or in the scene, since anything that was undone.</summary>
+    public bool NothingToRedo => !game.State.LiveEditing && history.RedoStamp is null && game.State.RedoStamp is null;
 
     /// <summary>Undoes the last edit of the actions, ending a drag.</summary>
     public void Undo() => Step(history.Undo);
@@ -48,10 +51,10 @@ internal sealed partial class ChoreographySession
     {
         if (loaded)
             return;
-        loaded = true;
-        var entries = ChoreographyStore.Load();
+        var entries = store.Load();
         if (entries.Count > 0)
             Rows.Restore(new ChoreographySnapshot(entries, null, null), RunsOf);
+        loaded = true;
     }
 
     /// <summary>How long a row's emotes take, as its actor was seen to take them, or their race's from the game's files.</summary>

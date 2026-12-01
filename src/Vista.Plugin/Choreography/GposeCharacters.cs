@@ -1,9 +1,7 @@
 #if DEBUG
 using Dalamud.Game.ClientState.Objects.Enums;
-using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-using Vista.Plugin.Game;
 using GameControl = FFXIVClientStructs.FFXIV.Client.Game.Control.Control;
 using GameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
@@ -134,14 +132,7 @@ internal static unsafe class GposeCharacters
     }
 
     private static GposeCharacter Describe(IGameObject obj) =>
-        new(
-            obj.ObjectIndex,
-            obj.Name.TextValue,
-            CharacterTable.WorldOf(obj as IPlayerCharacter),
-            obj.ObjectKind,
-            obj.GameObjectId,
-            obj.BaseId
-        )
+        new(obj.ObjectIndex, obj.Name.TextValue, obj.ObjectKind, obj.GameObjectId, obj.BaseId)
         {
             NameBytes = NameOf((GameObject*)obj.Address).ToArray(),
             WorldId = WorldIdOf((GameObject*)obj.Address),

@@ -82,6 +82,7 @@ internal sealed partial class ChoreographySession
     /// <summary>Deletes the selected action, leaving none selected.</summary>
     public void DeleteSelected()
     {
+        Dragging = false;
         if (CanEdit && Rows.Selected is { } row && Rows.SelectedAction is { } action)
             Change(() => Rows.Set(row.Id, ActionEditing.Delete(row.Schedule, action), action: -1));
     }
@@ -118,7 +119,7 @@ internal sealed partial class ChoreographySession
             return;
         var camera = game.CameraPosition;
         if (Rows.Selected is { } row && Ground.Below(camera) is { } ground && game.CameraAngles is { } look)
-            MoveStart(row.Id, camera with { Y = ground }, ActionGizmo.RotationOf(look.Yaw));
+            MoveStart(row.Id, camera with { Y = ground }, Turning.RotationOf(look.Yaw));
     }
 
     private static Gait Other(Gait gait) => gait == Gait.Walk ? Gait.Run : Gait.Walk;
@@ -128,8 +129,7 @@ internal sealed partial class ChoreographySession
     {
         if (ReadyForActions() is not var (row, actor))
             return false;
-        // With the playhead at the end, where playing leaves it, an action follows on from the actor's last.
-        var at = clock.AtEnd(End) ? row.Schedule.End : Playhead;
+        var at = ActionEditing.AddAt(row.Schedule, Playhead, clock.AtEnd(End));
         var (added, index) = ActionEditing.Add(row.Schedule, action, at);
         if (index < 0)
             return false;

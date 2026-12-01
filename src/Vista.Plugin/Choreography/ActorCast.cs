@@ -4,7 +4,7 @@ using Vista.Plugin.Game;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>The rows' actors, and those whose row is gone that are still being let go of: who each is in this GPose, taking hold of them and letting go. A fault with one never keeps another held.</summary>
+/// <summary>The rows' actors, and those whose row is gone but may return or is still being let go of: who each is in this GPose, taking hold of them and letting go. A fault with one never keeps another held.</summary>
 internal sealed class ActorCast(ActorRows rows, Faults faults)
 {
     private readonly List<RowActor> actors = [];
@@ -32,7 +32,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
     /// <summary>Gives a new row its actor, who has been found.</summary>
     public void Add(int row, GposeCharacter target) => Ensure(row, RowActor.WhoIs(target)).Bind(target);
 
-    /// <summary>The actor of a row that's there or comes back, who is <paramref name="who"/> when there's none yet.</summary>
+    /// <summary>The actor of a row, made for <paramref name="who"/> when there's none.</summary>
     public RowActor Ensure(int row, ActorCharacter who)
     {
         if (actors.Find(a => a.Row == row) is { } known)
@@ -63,7 +63,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
             actor.MayReturn |= row is { Listed: true };
             try
             {
-                Watch(actor, reason, gposing);
+                Watch(actor, row, reason, gposing);
             }
             catch (Exception ex)
             {
@@ -126,7 +126,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
             if (!actor.Asked)
                 continue;
             actor.Asked = false;
-            if (actor is { Leaving: false, Puppet.Holds: false })
+            if (actor is { Leaving: false, Puppet.Holds: false } && rows.Find(actor.Row) is { Listed: true })
                 Take(actor);
         }
     }
@@ -164,13 +164,15 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
             rows.SetWho(row.Id, row.Who with { Index = target.Index });
     }
 
-    private static void Watch(RowActor actor, string? reason, bool gposing)
+    private static void Watch(RowActor actor, ActorRow? row, string? reason, bool gposing)
     {
         if (reason is not null)
             actor.Asked = false;
         if (!gposing)
             actor.Unbind("GPose ended");
-        else if ((reason ?? actor.LetGoReason()) is { } why)
+        else if (
+            (reason ?? actor.LetGoReason() ?? (row is { Listed: false } ? "they have no actions" : null)) is { } why
+        )
             actor.Puppet.LetGo(why);
     }
 
@@ -205,12 +207,6 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
         return false;
     }
 
-    private bool HasRow(RowActor actor)
-    {
-        for (var i = 0; i < rows.Rows.Count; i++)
-            if (rows.Rows[i].Id == actor.Row)
-                return true;
-        return false;
-    }
+    private bool HasRow(RowActor actor) => rows.Find(actor.Row) is not null;
 }
 #endif

@@ -1,7 +1,6 @@
 #if DEBUG
 using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-using FFXIVClientStructs.FFXIV.Client.Game.Control;
 
 namespace Vista.Plugin.Choreography;
 
@@ -19,9 +18,7 @@ internal sealed record ActorMemory(
     ushort BaseOverride,
     float OverallSpeed,
     float[] SlotSpeeds,
-    ushort Emote,
-    EmoteController.PoseType PoseType,
-    byte Pose
+    ushort Emote
 )
 {
     /// <summary>Reads <paramref name="character"/>, with the speeds of its first <paramref name="slots"/> slots.</summary>
@@ -39,14 +36,12 @@ internal sealed record ActorMemory(
             character->Timeline.BaseOverride,
             character->Timeline.OverallSpeed,
             character->Timeline.TimelineSequencer.TimelineSpeeds[..slots].ToArray(),
-            character->EmoteController.EmoteId,
-            character->EmoteController.CurrentPoseType,
-            character->EmoteController.CPoseState
+            character->EmoteController.EmoteId
         );
 
     /// <summary>The state as the log gives it.</summary>
     public string Text =>
         $"position {Position}, rotation {Rotation}, draw offset {DrawOffset}, mode {Mode} {ModeParam}, base {BaseOverride}, "
-        + $"overall speed {OverallSpeed}, slot speeds {string.Join('/', SlotSpeeds)}, emote {Emote}, pose {PoseType} {Pose}";
+        + $"overall speed {OverallSpeed}, slot speeds {string.Join('/', SlotSpeeds)}, emote {Emote}";
 }
 #endif

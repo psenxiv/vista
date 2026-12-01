@@ -23,9 +23,6 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
     /// <summary>True when the cursor was over the gizmo, or dragging it, at the last draw.</summary>
     public bool Hot { get; private set; }
 
-    /// <summary>The camera's yaw that faces the way an actor's <paramref name="rotation"/> does, half a turn from it.</summary>
-    public static float YawOf(float rotation) => Angles.Wrap(rotation + MathF.PI);
-
     /// <summary>Ends a drag in progress, keeping what it changed, for when the gizmo isn't drawn. Call while drawing.</summary>
     public void Cancel()
     {
@@ -99,7 +96,7 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
     {
         Gizmo.Begin(view);
         if (drag is null)
-            matrix = PoseMatrix.From(handle.Position, YawOf(handle.Rotation), 0f, 0f);
+            matrix = PoseMatrix.From(handle.Position, Turning.YawOf(handle.Rotation), 0f, 0f);
         ImGuizmo.SetID(rotate ? TurnId : MoveId);
         Gizmo.Manipulate(
             view,
@@ -128,7 +125,7 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
     private void Turn(Drag dragged, Actor now)
     {
         var (row, from) = (dragged.Row, dragged.From);
-        var ring = RotationOf(CameraRotation.YawPitch(PoseMatrix.Forward(matrix)).Yaw);
+        var ring = Turning.RotationOf(CameraRotation.YawPitch(PoseMatrix.Forward(matrix)).Yaw);
         if (dragged.ActionIndex is { } action)
             choreography.Edit(
                 row.Id,
@@ -168,9 +165,6 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
         {
             Y = Footing.Height(mark.Y, Ground.Within(mark, Footing.Reach)),
         };
-
-    /// <summary>The rotation an actor has facing the way a camera's <paramref name="yaw"/> does.</summary>
-    public static float RotationOf(float yaw) => Angles.Wrap(yaw - MathF.PI);
 
     private static bool Same(float a, float b) => MathF.Abs(Angles.Delta(a, b)) <= GizmoEdit.Tolerance;
 

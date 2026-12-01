@@ -35,7 +35,7 @@ internal static class CharacterTable
     }
 
     /// <summary>The player's home world's name, or null for an NPC or a world with no name.</summary>
-    internal static string? WorldOf(IPlayerCharacter? player)
+    private static string? WorldOf(IPlayerCharacter? player)
     {
         if (player?.HomeWorld.ValueNullable is not { } world)
             return null;

@@ -3,7 +3,7 @@ using Vista.Core.Camera;
 namespace Vista.Core.Choreography;
 
 /// <summary>How an actor turns from one rotation to another.</summary>
-internal static class Turning
+public static class Turning
 {
     /// <summary>Rotations closer than this, in radians, count as the same.</summary>
     private const float Tolerance = 0.5f * Angles.Degree;
@@ -14,6 +14,12 @@ internal static class Turning
         var wrapped = Angles.Wrap(angle);
         return wrapped <= -MathF.PI ? MathF.PI : wrapped;
     }
+
+    /// <summary>The camera's yaw that faces the way an actor with <paramref name="rotation"/> does, half a turn from it.</summary>
+    public static float YawOf(float rotation) => Angles.Wrap(rotation + MathF.PI);
+
+    /// <summary>The rotation of an actor that faces the way a camera at <paramref name="yaw"/> does.</summary>
+    public static float RotationOf(float yaw) => Wrap(yaw - MathF.PI);
 
     /// <summary>The signed angle to turn through, the short way, left for half a turn, or 0 when the rotations count as the same.</summary>
     public static float Sweep(float from, float to)

@@ -243,4 +243,18 @@ public class ActionAddTests
         StartsAre(actor, 0.0, null);
         Assert.True(schedule.With(actor).Endless);
     }
+
+    [Fact]
+    public void AtTheTimelinesEndAnActionGoesAfterTheActorsLast()
+    {
+        // A walk of 0 to 2, on a timeline that ends at 10.
+        var schedule = Schedule([Walk(0f, 0f, 4f, start: 0.0)]);
+
+        Assert.Equal(2.0, ActionEditing.AddAt(schedule, 10.0, atEnd: true), 1e-6);
+        Assert.Equal(7.0, ActionEditing.AddAt(schedule, 7.0, atEnd: false), 1e-6);
+    }
+
+    [Fact]
+    public void AnActorWithNoActionsGetsTheirFirstAtThePlayheadEvenAtTheEnd() =>
+        Assert.Equal(10.0, ActionEditing.AddAt(Schedule([]), 10.0, atEnd: true), 1e-6);
 }

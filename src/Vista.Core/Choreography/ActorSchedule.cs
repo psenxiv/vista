@@ -12,7 +12,7 @@ public sealed class ActorSchedule
     public const float TurnSpeed = MathF.PI;
 
     /// <summary>The shortest a run of an emote counts as, in seconds.</summary>
-    public const double MinRun = 0.1;
+    private const double MinRun = 0.1;
 
     /// <summary>How long turning to set off takes, in seconds, done while moving.</summary>
     private const double SetOffSeconds = 0.25;
@@ -91,7 +91,7 @@ public sealed class ActorSchedule
     /// <summary>The same actor laid out with other lengths for their emotes' runs, and the same speeds.</summary>
     internal ActorSchedule With(Func<uint, EmoteRun> runs) => new(Actor, runs, speeds, turnSpeed);
 
-    /// <summary>How long <paramref name="emote"/> takes the actor; a run under <see cref="MinRun"/> or not finite counts as that, and an opening below 0 or not finite as none.</summary>
+    /// <summary>How long <paramref name="emote"/> takes the actor; a run under the shortest a run counts as or not finite counts as that, and an opening below 0 or not finite as none.</summary>
     public EmoteRun RunOf(EmoteAction emote)
     {
         var (opening, seconds) = runs(emote.Emote);
@@ -170,7 +170,7 @@ public sealed class ActorSchedule
         /// <summary>When the last stretch ends.</summary>
         public double Time { get; private set; }
 
-        /// <summary>The stretches, in time action.</summary>
+        /// <summary>The stretches, in time order.</summary>
         public IReadOnlyList<Stretch> Stretches => stretches;
 
         /// <summary>Stands still, between actions, until <paramref name="until"/>.</summary>

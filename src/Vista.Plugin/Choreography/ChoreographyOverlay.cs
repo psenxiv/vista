@@ -100,7 +100,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
                 Overlay.DrawArrow(
                     list,
                     view,
-                    new Anchor(at, ActionGizmo.YawOf(rotation)),
+                    new Anchor(at, Turning.YawOf(rotation)),
                     MarkArrow,
                     markColour,
                     thickness

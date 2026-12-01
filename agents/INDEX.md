@@ -29,7 +29,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 
 ### Plugin
 
-- `Choreography` (debug builds only): GPose's actors and the one check before anything is written to one, holding each row's actor and letting go of them, their emotes and how long those take, selecting actors and changing their actions, drawing and clicking them in the world, and what the Timeline window is made of: its timeline, the drags on it, and the selected block's and emotes' fields.
+- `Choreography` (debug builds only): GPose's actors and the one check before anything is written to one, holding each row's actor and letting go of them, their emotes and how long those take, selecting actors and changing their actions, undoing and redoing that, the keys they take and the file they're kept in, drawing and clicking them in the world, and what the Timeline window is made of: its timeline, the drags on it, and the selected block's and emotes' fields.
 - `Editor`: what's drawn over the game: in Edit and View the overlay and the point and anchor gizmos, in View, Edit and Live the framing guides, and in Live the slate; editor keys and colours.
 - `Game`: reading and writing the game: the camera and its hook, the frame time, the free-cam, input blocking, movement lock, the UI toggle, the slate's chimes, ground and nearby characters, and faults.
 - `SelfTest`: running `/vista selftest` in the game.
@@ -48,7 +48,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Camera/Angles`: the degree constant, degrees and radians, wrapping to half a turn, the shortest signed difference between two angles, and unwrapping a sequence of angles.
 - `Camera/Vectors`: the angle between two vectors, the signed angle about an axis, normalising or flattening with a fallback, and whether a vector is finite.
 - `Camera/CameraRotation`: rotations from yaw, pitch and roll and back, the facing at a yaw and pitch and the yaw and pitch of a facing or a view matrix, rotations from a forward and up and their basis matrix, the forward and up of a rotation, squaring an up to a forward, rolling an up about a forward, the upright up, and the shortest rotation between two directions.
-- `Choreography/Turning`: an actor's turn: which way round, when two rotations count as the same, and a rotation wrapped to (−π, π].
+- `Choreography/Turning`: an actor's turn: which way round, when two rotations count as the same, a rotation wrapped to (−π, π], and a rotation to and from a camera's yaw.
 - `Camera/CameraState`: a camera frame from a rotation or from angles, its forward and its roll.
 - `Camera/FreeCamMotion`: a free-cam step, turn and roll, the look-at distance, and a look-at point from angles or a rotation.
 - `Editing/PoseMatrix`: a pose to and from the gizmo's matrix, and a matrix's unit forward and up.

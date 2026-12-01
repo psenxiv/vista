@@ -11,6 +11,9 @@ public sealed class EditOrder
     /// <summary>A stamp one more than any before it.</summary>
     public long Next() => ++last;
 
+    /// <summary>True when a history whose next step has <paramref name="stamp"/> goes before another's, with null for one with no step.</summary>
+    public static bool GoesFirst(long? stamp, long? other) => stamp is { } mine && mine > (other ?? long.MinValue);
+
     /// <summary>The next stamp, given to an edit.</summary>
     internal long NextEdit() => LastEdit = Next();
 }

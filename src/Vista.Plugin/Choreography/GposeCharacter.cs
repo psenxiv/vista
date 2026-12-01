@@ -4,7 +4,7 @@ using Dalamud.Game.ClientState.Objects.Enums;
 namespace Vista.Plugin.Choreography;
 
 /// <summary>What tells one of GPose's characters from another: its table index, name, a player's world, kind, game object id and base id.</summary>
-internal sealed record GposeCharacter(int Index, string Name, string? World, ObjectKind Kind, ulong Id, uint BaseId)
+internal sealed record GposeCharacter(int Index, string Name, ObjectKind Kind, ulong Id, uint BaseId)
 {
     /// <summary>The name as the game holds it, compared in the place of the text so that finding the actor makes no string.</summary>
     public required byte[] NameBytes { get; init; }
@@ -20,8 +20,7 @@ internal sealed record GposeCharacter(int Index, string Name, string? World, Obj
         && Id == other.Id
         && BaseId == other.BaseId
         && WorldId == other.WorldId
-        && Name == other.Name
-        && World == other.World;
+        && Name == other.Name;
 
     /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(Index, Kind, Id, BaseId, WorldId);

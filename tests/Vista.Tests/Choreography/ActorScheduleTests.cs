@@ -383,7 +383,7 @@ public class ActorScheduleTests
     }
 
     [Fact]
-    public void BetweenOrdersTheActorStandsWhereTheyAre()
+    public void BetweenActionsTheActorStandsWhereTheyAre()
     {
         var schedule = Schedule([Walk(0f, 0f, 4f), Emote(start: 5.0)]);
 
@@ -511,7 +511,7 @@ public class ActorScheduleTests
     }
 
     [Fact]
-    public void WithNoOrdersTheActorStandsAtTheStart()
+    public void WithNoActionsTheActorStandsAtTheStart()
     {
         var schedule = new ActorSchedule(new Actor(new Vector3(1f, 2f, 3f), 1f, []), Runs);
 
@@ -574,7 +574,7 @@ public class ActorScheduleTests
     }
 
     [Fact]
-    public void AnOrdersOwnTurnSpeedIsUsedInPlaceOfTheSchedules()
+    public void AnActionsOwnTurnSpeedIsUsedInPlaceOfTheSchedules()
     {
         // A quarter turn at half a turn a second is 0.5 s, before an emote and after a move.
         var emote = Schedule([Emote(QuarterTurn) with { TurnSpeed = MathF.PI }]);

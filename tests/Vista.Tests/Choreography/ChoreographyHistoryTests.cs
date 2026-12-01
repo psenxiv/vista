@@ -72,7 +72,7 @@ public class ChoreographyHistoryTests
     }
 
     [Fact]
-    public void ARowWithNoOrdersIsNotAStep()
+    public void ARowWithNoActionsIsNotAStep()
     {
         history.Change(() => rows.Add(Someone, Schedule([])));
 
@@ -113,7 +113,7 @@ public class ChoreographyHistoryTests
     }
 
     [Fact]
-    public void AChangeOfTheRowsActionOrTheirIdsIsAStep()
+    public void AChangeOfTheRowsOrderOrTheirIdsIsAStep()
     {
         var (first, second) = (Row(), Row());
         var entries = rows.Snapshot().Actors;
@@ -319,24 +319,5 @@ public class ChoreographyHistoryTests
         Assert.Null(history.RedoStamp);
         Assert.False(Redo());
         StartIs(row, 0.0);
-    }
-
-    [Fact]
-    public void ClearingForgetsEveryStepAndAnyHold()
-    {
-        var row = Row();
-        history.Change(() => StartsAt(row, 1.0));
-        history.Change(() => StartsAt(row, 2.0));
-        Undo();
-        history.Hold();
-        history.Change(() => StartsAt(row, 3.0));
-
-        history.Clear();
-
-        StampsAre(undo: null, redo: null);
-        history.Release();
-        Assert.False(Undo());
-        Assert.False(Redo());
-        StartIs(row, 3.0);
     }
 }

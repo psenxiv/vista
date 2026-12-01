@@ -47,7 +47,7 @@ public sealed class ActorRows
             SelectedAction
         );
 
-    /// <summary>Puts the listed rows and the selection back as they were. A row still here keeps its lengths and who it is, one that isn't is laid out with <paramref name="runs"/>, and the rows selected now and then are kept with no actions when they had none.</summary>
+    /// <summary>Puts the listed rows and the selection back as they were; a row that's gone is laid out with <paramref name="runs"/>.</summary>
     public void Restore(ChoreographySnapshot snapshot, Func<ActorEntry, Func<uint, EmoteRun>> runs)
     {
         var restored = snapshot.Actors.Select(entry => Restored(entry, runs)).ToList();
@@ -55,8 +55,6 @@ public sealed class ActorRows
         {
             if (row.Id == snapshot.Row)
                 restored.Add(row with { Schedule = row.Schedule.With(row.Schedule.Actor with { Actions = [] }) });
-            else if (row.Id == selected && !row.Listed)
-                restored.Add(row);
         }
 
         rows.Clear();
@@ -66,6 +64,8 @@ public sealed class ActorRows
         SelectedAction = null;
         if (snapshot.Row is { } id)
             SelectAction(id, snapshot.ActionIndex ?? -1);
+        // One left here with nothing to do would keep its character from the row that's theirs now.
+        rows.RemoveAll(r => !r.Listed && r.Id != selected);
     }
 
     /// <summary>Selects a row and no action of it, or no row when there's none with <paramref name="id"/>; the one selected before goes if it has no actions.</summary>
