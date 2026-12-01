@@ -1,5 +1,6 @@
 #if DEBUG
 using System.Numerics;
+using Dalamud.Game.ClientState.Keys;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Vista.Core.Editing;
 using Vista.Core.Session;
@@ -18,6 +19,10 @@ internal sealed class BlockingLayer(GameSession game, BlockingSession blocking, 
     private readonly BlockingOverlay overlay = new(blocking);
     private readonly OrderGizmo gizmo = new(blocking, points);
     private GposeActor? aimed;
+
+    // The game's own window that was under the mouse as the button went down.
+    private string? pressedOn;
+    private bool wasDown;
     private bool wasEditing;
     private int undrawn;
 
@@ -40,6 +45,11 @@ internal sealed class BlockingLayer(GameSession game, BlockingSession blocking, 
         Switched = takes && (!Takes || editing != wasEditing);
         Takes = takes;
         wasEditing = editing;
+
+        var down = takes && PhysicalKeys.IsDown(VirtualKey.LBUTTON);
+        if (down && !wasDown)
+            pressedOn = GameWindowUnderMouse();
+        wasDown = down;
     }
 
     /// <summary>Draws the actors' markers, paths and marks while they're shown.</summary>
@@ -120,8 +130,8 @@ internal sealed class BlockingLayer(GameSession game, BlockingSession blocking, 
     {
         if (PhysicalKeys.IsDown(HotkeyKeys.Ctrl) || PhysicalKeys.IsDown(HotkeyKeys.Shift))
             return;
-        if (GameWindowUnderMouse() is { } window)
-            Plugin.Log.Information("[blocking] no mark placed: the mouse is over the game's {Window:l}", window);
+        if (pressedOn is { } window)
+            Plugin.Log.Information("[blocking] no mark placed: pressed on the game's {Window:l}", window);
         else if (Plugin.GameGui.ScreenToWorld(cursor, out var mark))
             blocking.AddMove(mark);
     }

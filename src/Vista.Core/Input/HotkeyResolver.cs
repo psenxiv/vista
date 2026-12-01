@@ -74,8 +74,7 @@ public static class HotkeyResolver
             _ when entry == HotkeyTable.CleanFeed => context.Mode != CameraMode.Off ? new(entry, true, true) : null,
             _ when entry == HotkeyTable.DeleteSelectedPoints => editing && context.PointsSelected
                 ? new(entry, !context.CleanFeed, true)
-            : (editing || viewing) && blocks && context.Blocks.OrderSelected && !context.PointsSelected
-                ? new(entry, true, true, true)
+            : (editing || viewing) && blocks && context.Blocks.OrderSelected ? new(entry, true, true, true)
             : null,
             _ when entry == HotkeyTable.Undo || entry == HotkeyTable.Redo => editing ? new(entry, true, true)
             : viewing && blocks ? new(entry, true, true, true)

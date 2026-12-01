@@ -449,14 +449,16 @@ public class HotkeyResolverTests
     }
 
     [Fact]
-    public void DeleteWithPointsSelectedInEditStaysThePoints()
+    public void DeleteWithPointsSelectedStaysThePointsInEditOnly()
     {
         var blocks = new BlockKeys(true, OrderSelected: true, GizmoShown: true);
         Assert.Equal(
             new HotkeyPress(HotkeyTable.DeleteSelectedPoints, Acts: true, Hidden: true),
             HotkeyResolver.Resolve(Key.Delete, Modifiers.None, Edit with { PointsSelected = true, Blocks = blocks })
         );
-        Assert.Null(
+        // Edit's points stay selected in View, where they can't be seen or cleared.
+        Assert.Equal(
+            new HotkeyPress(HotkeyTable.DeleteSelectedPoints, Acts: true, Hidden: true, ForBlocks: true),
             HotkeyResolver.Resolve(Key.Delete, Modifiers.None, View with { PointsSelected = true, Blocks = blocks })
         );
     }

@@ -217,13 +217,14 @@ internal sealed class Overlay
         Vector3 centre,
         float radius,
         uint colour,
-        float thickness
+        float thickness,
+        int segments = AnchorSegments
     )
     {
-        for (var i = 0; i < AnchorSegments; i++)
+        for (var i = 0; i < segments; i++)
         {
-            var a = MathF.Tau * i / AnchorSegments;
-            var b = MathF.Tau * (i + 1) / AnchorSegments;
+            var a = MathF.Tau * i / segments;
+            var b = MathF.Tau * (i + 1) / segments;
             DrawEdge(list, view, centre + Ring(a, radius), centre + Ring(b, radius), colour, thickness);
         }
     }

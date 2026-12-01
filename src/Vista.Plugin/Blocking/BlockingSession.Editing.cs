@@ -128,7 +128,9 @@ internal sealed partial class BlockingSession
     {
         if (ReadyForOrders() is not var (row, actor))
             return false;
-        var (added, index) = OrderEditing.Add(row.Schedule, order, Playhead);
+        // With the playhead at the end, where playing leaves it, an order follows on from the actor's last.
+        var at = clock.AtEnd(End) ? row.Schedule.End : Playhead;
+        var (added, index) = OrderEditing.Add(row.Schedule, order, at);
         if (index < 0)
             return false;
         Rows.Set(row.Id, added, index);

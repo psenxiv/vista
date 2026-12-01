@@ -14,6 +14,10 @@ internal sealed class BlockingOverlay(BlockingSession blocking)
     private const float MarkRadius = 0.3f;
     private const float MarkArrow = 0.7f;
 
+    // Twenty actors' marks add up, so those that aren't selected are rougher.
+    private const int SelectedSides = 24;
+    private const int OtherSides = 8;
+
     private const uint SelectedActor = 0xFFFFFFFF;
     private const uint OtherActor = 0x90FFFFFF;
     private const uint SelectedRow = 0xF0C8C040;
@@ -28,9 +32,17 @@ internal sealed class BlockingOverlay(BlockingSession blocking)
         var selected = blocking.Rows.Selected;
         foreach (var row in blocking.Rows.Rows)
             if (row != selected && blocking.IsHere(row.Id))
-                DrawRow(list, view, row, null, OtherRow, Overlay.LineThickness);
+                DrawRow(list, view, row, null, OtherRow, Overlay.LineThickness, OtherSides);
         if (selected is not null && blocking.IsHere(selected.Id))
-            DrawRow(list, view, selected, blocking.Rows.SelectedOrder, SelectedRow, Overlay.SelectedLineThickness);
+            DrawRow(
+                list,
+                view,
+                selected,
+                blocking.Rows.SelectedOrder,
+                SelectedRow,
+                Overlay.SelectedLineThickness,
+                SelectedSides
+            );
         DrawActors(list, view);
     }
 
@@ -68,7 +80,8 @@ internal sealed class BlockingOverlay(BlockingSession blocking)
         BlockingRow row,
         int? order,
         uint colour,
-        float thickness
+        float thickness,
+        int sides
     )
     {
         var orders = row.Schedule.Actor.Orders;
@@ -80,7 +93,7 @@ internal sealed class BlockingOverlay(BlockingSession blocking)
             {
                 Overlay.DrawEdge(list, view, at, move.Mark, colour, thickness);
                 at = move.Mark;
-                Overlay.DrawRing(list, view, at, MarkRadius, markColour, thickness);
+                Overlay.DrawRing(list, view, at, MarkRadius, markColour, thickness, sides);
             }
 
             if (orders[i].Rotation is { } rotation)
