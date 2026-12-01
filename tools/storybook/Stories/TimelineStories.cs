@@ -1,12 +1,10 @@
 using System.Numerics;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Plugin;
 using Storybook.Fakes;
-using Vista.Core.Camera;
 using Vista.Core.Choreography;
-using Vista.Core.Scenes;
 using Vista.Core.Session;
-using Vista.Core.Tracks;
 using Vista.Plugin.Choreography;
 using Vista.Plugin.Editor;
 using Vista.Plugin.Game;
@@ -14,6 +12,15 @@ using Vista.Plugin.Session;
 using Vista.Plugin.Ui.Windows;
 
 namespace Storybook.Stories;
+
+/// <summary>Where a story's characters start, what they're called, the ground, how far it's drawn, and the set, if any.</summary>
+internal sealed record Staging(
+    Func<int, Vector3> Home,
+    Func<int, string> Name,
+    Func<Vector2, float> Ground,
+    float Edge,
+    Stage? Stage = null
+);
 
 /// <summary>The Timeline over the world as it draws it.</summary>
 internal abstract class TimelineStory : Story
@@ -26,16 +33,13 @@ internal abstract class TimelineStory : Story
 
     private readonly TimelineWindow window;
     private readonly PointGizmo gizmo = new();
-    private readonly Func<int, Vector3> home;
+    private readonly Staging staging;
+    private Dictionary<string, uint>? ids;
 
-    protected TimelineStory(
-        int characters,
-        Func<TimelineStory, int, ActorAction[]> actions,
-        Func<int, Vector3>? home = null
-    )
+    protected TimelineStory(int characters, Func<TimelineStory, int, ActorAction[]> actions, Staging? staging = null)
     {
-        Ground.Flat = home is not null;
-        this.home = home ?? HomeOf;
+        this.staging = staging ?? new Staging(HomeOf, NameOf, Ground.Hill, 16f);
+        Ground.Shape = this.staging.Ground;
         var folder = Directory.CreateTempSubdirectory("storybook");
         Services.Set(Fake.Of<IDalamudPluginInterface>(("get_ConfigDirectory", _ => folder)));
         GposeCharacters.Everyone.Clear();
@@ -44,7 +48,7 @@ internal abstract class TimelineStory : Story
         Game = FakeGame.In(CameraMode.View);
         Session = new ChoreographySession(Game, new Faults(() => Game.State.Mode));
         window = new TimelineWindow(Game, Session, gizmo);
-        World = new World(Session, gizmo) { Edge = home is null ? 16f : 34f };
+        World = new World(Session, gizmo) { Edge = this.staging.Edge, Stage = this.staging.Stage };
 
         var entries = Enumerable.Range(0, characters).Select(i => Entry(i, actions(this, i)));
         var listed = entries.Where(entry => entry.Actor.Actions.Count > 0).ToList();
@@ -60,6 +64,12 @@ internal abstract class TimelineStory : Story
     /// <summary>Whether the Timeline itself is drawn, over the world.</summary>
     protected virtual bool ShowsWindow => true;
 
+    /// <summary>The most of the space's height the Timeline takes.</summary>
+    protected virtual float PanelShare => 1f;
+
+    /// <summary>How far the Timeline is under the picture, or null to leave it where it's dragged.</summary>
+    protected virtual float? PanelDrop => null;
+
     protected ChoreographySession Session { get; }
 
     public override void Draw(Vector2 origin, Vector2 size, float dt)
@@ -70,8 +80,11 @@ internal abstract class TimelineStory : Story
         World.Draw(origin, size);
         if (!ShowsWindow)
             return;
-        var at = origin + new Vector2(20f, size.Y - 490f);
-        Show(window, Vector2.Max(at, origin + new Vector2(20f)), new Vector2(MathF.Min(size.X - 40f, 980f), 460f));
+        var height = MathF.Min(460f, size.Y * PanelShare);
+        var at = origin + new Vector2(20f, size.Y - height - 30f);
+        if (PanelDrop is { } drop)
+            ImGui.SetNextWindowPos(at + new Vector2(0f, drop * (height + 40f)));
+        Show(window, Vector2.Max(at, origin + new Vector2(20f)), new Vector2(MathF.Min(size.X - 40f, 980f), height));
     }
 
     public override void Press(char key, bool ctrl)
@@ -91,9 +104,15 @@ internal abstract class TimelineStory : Story
     }
 
     protected EmoteAction Does(string emote, EmoteLength length, float? facing = null, double? start = null) =>
-        new(start, Session.Emotes.Search(emote).First(e => e.Name == emote).Id, length, facing);
+        new(start, IdOf(emote), length, facing);
 
-    private static string NameOf(int i)
+    private uint IdOf(string emote)
+    {
+        ids ??= Session.Emotes.Search(string.Empty).ToDictionary(e => e.Name, e => e.Id);
+        return ids[emote];
+    }
+
+    protected static string NameOf(int i)
     {
         string[] names = ["Mira Vale", "Tomas Reed", "Old Guard", "Bard", "Innkeep", "Lina"];
         return i < names.Length ? names[i] : $"Villager {i - names.Length + 1}";
@@ -102,13 +121,13 @@ internal abstract class TimelineStory : Story
     protected void Join(int i)
     {
         GposeCharacters.Everyone.Add(
-            new GposeCharacter(FirstIndex + i, NameOf(i), ObjectKind.Pc, (ulong)i, 0)
+            new GposeCharacter(FirstIndex + i, staging.Name(i), ObjectKind.Pc, (ulong)i, 0)
             {
                 NameBytes = [],
                 WorldId = HomeWorld,
             }
         );
-        GposeCharacters.Places[FirstIndex + i] = (home(i), 0f);
+        GposeCharacters.Places[FirstIndex + i] = (staging.Home(i), 0f);
     }
 
     private static Vector3 HomeOf(int i) => new(-9f + (i % 8 * 2.6f), 0f, -6f + (i / 8 * 2.5f));
@@ -117,14 +136,14 @@ internal abstract class TimelineStory : Story
         new(
             i + 1,
             new ActorCharacter(
-                NameOf(i),
+                staging.Name(i),
                 HomeWorld,
                 CharacterKind.Player,
                 Races[i % Races.Length],
                 FirstIndex + i,
                 Services.Territory
             ),
-            new Actor(home(i), 0f, actions)
+            new Actor(staging.Home(i), 0f, actions)
         );
 }
 
@@ -265,75 +284,4 @@ internal sealed class TimelineWorldWithTwenty : TimelineWithActors
     public override string Name => "Timeline world/Twenty actors";
 
     protected override bool ShowsWindow => false;
-}
-
-/// <summary>The show, filmed by its playlist: C for a camera to move yourself, O for what the timeline draws.</summary>
-internal class TheShow : TimelineStory
-{
-    private readonly Dictionary<Guid, TrackEvaluator> evaluators;
-    private bool filmed = true;
-    private bool started;
-
-    public TheShow()
-        : base(
-            Stories.Show.Everyone,
-            (story, i) =>
-                Stories.Show.ActionsOf(
-                    i,
-                    (name, seconds, start, facing) =>
-                        ((TheShow)story).Does(name, new EmoteLength.Seconds(seconds), facing, start) with
-                        {
-                            TurnSpeed = 20f,
-                        }
-                ),
-            Stories.Show.HomeOf
-        )
-    {
-        Game.State.LoadScene(Stories.Show.Filmed());
-        evaluators = Game.State.Scene.Tracks.ToDictionary(track => track.Id, track => new TrackEvaluator(track));
-        World.Shot = () => filmed ? Frame() : null;
-        World.Overlaid = false;
-        Session.Drag(0.0);
-    }
-
-    public override string Name => "Show/Half a minute";
-
-    protected override bool ShowsWindow => false;
-
-    public override void Draw(Vector2 origin, Vector2 size, float dt)
-    {
-        base.Draw(origin, size, dt);
-        // It plays by itself once it's open, and stands still for a picture.
-        if (!started && dt > 0f)
-            Session.Restart();
-        started |= dt > 0f;
-    }
-
-    public override void Press(char key, bool ctrl)
-    {
-        if (key == 'c')
-            filmed = !filmed;
-        else if (key == 'o')
-            World.Overlaid = !World.Overlaid;
-        else
-            base.Press(key, ctrl);
-    }
-
-    /// <summary>The playlist's frame at the playhead.</summary>
-    private CameraState? Frame()
-    {
-        if (Game.State.SelectedPlaylistRow is not var (timeline, _))
-            return null;
-        var at = timeline.At(Session.Playhead);
-        var entry = PlaylistEditing.Selected(Game.State.Scene).Entries[at.Index];
-        var track = evaluators[entry.TrackId];
-        return track.Evaluate(at.Time, Stories.Show.CentreOf(Game.State.Scene, entry.TrackId));
-    }
-}
-
-internal sealed class TheShowWithItsTimeline : TheShow
-{
-    public override string Name => "Show/With its timeline";
-
-    protected override bool ShowsWindow => true;
 }

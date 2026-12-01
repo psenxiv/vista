@@ -69,14 +69,8 @@ internal static class Show
             ),
             Shot("Finale", 31.0 - Dances, new(0f, 1f, 0f), new(0f, 1.2f, 12.5f), new(5f, 3f, 16f), new(0f, 9f, 23f)),
         ];
-        var scene = SceneEditing.New();
-        var playlist = PlaylistEditing.Selected(scene);
-        scene = PlaylistEditing.Remove(scene, [.. playlist.Entries.Select(entry => entry.Id)]);
-        return PlaylistEditing.Add(scene with { Tracks = shots }, [.. shots.Select(shot => shot.Id)]);
+        return Film.Of(shots);
     }
-
-    /// <summary>What a track of the scene looks at.</summary>
-    public static Vector3 CentreOf(Scene scene, Guid track) => SceneEditing.Get(scene, track).LookAt;
 
     private static Track Shot(string name, double seconds, Vector3 lookAt, params Vector3[] path)
     {

@@ -30,6 +30,8 @@ internal static unsafe class Look
         io.Handle->IniFilename = null;
         io.DeltaTime = 1f / 60f;
         io.DisplaySize = new Vector2(1280f, 800f);
+        // A list with more vertices than an index can count is drawn in parts.
+        io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset;
 
         var assets =
             Environment.GetEnvironmentVariable(AssetsVariable)

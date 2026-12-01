@@ -17,10 +17,24 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
     private const uint Ground = 0x22FFFFFF;
     private const uint Figure = 0xE0E8E0D8;
 
+    // How soon a figure's pose becomes the next one.
+    private const float PoseSeconds = 0.06f;
+
     private readonly ChoreographyOverlay overlay = new(session);
     private readonly DoubleClick ground = new();
     private readonly OrbitCamera camera = new();
+    private readonly Dictionary<int, StickFigure.Pose> poses = [];
     private EditorView view;
+    private Vector3 eye;
+
+    /// <summary>The set it's played on, or null for a grid over nothing.</summary>
+    public Stage? Stage { get; init; }
+
+    /// <summary>The colour of a row's figure, or null for what it usually has.</summary>
+    public Func<int, uint?> ColourOf { get; set; } = _ => null;
+
+    /// <summary>Whether a row's figure has a sword.</summary>
+    public Func<int, bool> Armed { get; set; } = _ => false;
 
     /// <summary>How far the ground is drawn.</summary>
     public float Edge { get; init; } = 16f;
@@ -46,6 +60,8 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
             | ImGuiWindowFlags.NoBackground;
         var shot = Shot();
         view = shot is { } frame ? ViewOf(frame, origin, size) : camera.View(origin, size);
+        Matrix4x4.Invert(view.GizmoView, out var placed);
+        eye = placed.Translation;
         ImGui.SetNextWindowPos(origin);
         ImGui.SetNextWindowSize(size);
         ImGui.Begin("World", Flags);
@@ -55,10 +71,17 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
         ImGui.InvisibleButton("world", size, Buttons);
         if (shot is null)
             camera.TakeMouse(held is not null, size.Y);
-        DrawGround();
+        var list = ImGui.GetBackgroundDrawList();
+        list.PushClipRect(origin, origin + size, true);
+        if (Stage is { } stage)
+            stage.DrawBehind(list, view, eye, session.Playhead);
+        else
+            DrawGround();
         DrawCharacters();
         if (Overlaid)
             overlay.Draw(view);
+        Stage?.DrawInFront(list, view, session.Playhead);
+        list.PopClipRect();
         if (Overlaid && shot is null)
             TakeMouse();
         ImGui.End();
@@ -84,18 +107,28 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
         }
     }
 
-    /// <summary>A figure where each character is, doing what the timeline has them do.</summary>
+    /// <summary>A figure where each character is, the furthest first, doing what the timeline has them do.</summary>
     private void DrawCharacters()
     {
         var list = ImGui.GetBackgroundDrawList();
-        foreach (var (who, feet) in session.Actors)
+        var share = session.Playing ? 1f - MathF.Exp(-ImGui.GetIO().DeltaTime / PoseSeconds) : 1f;
+        Func<Vector3, bool>? hidden = Stage is { } stage ? place => stage.Hides(eye, place) : null;
+        foreach (var (who, feet) in session.Actors.OrderByDescending(a => Vector3.DistanceSquared(a.Feet, eye)))
         {
             var row = session.RowOf(who) is { } id ? session.Rows.Find(id) : null;
             var moment = row is { Listed: true } ? row.Schedule.At(session.Playhead) : (ActorMoment?)null;
             var facing = GposeCharacters.Places[who.Index].Facing;
             var emote = moment?.Emote is { } doing ? session.Emotes.Find(doing.Emote)?.Name : null;
-            var colour = row is null || Overlaid ? Figure : ActorColours.Of(row.Id);
-            StickFigure.Draw(list, view, OnGround(feet.X, feet.Z), facing, moment, emote ?? string.Empty, colour);
+            var pose = StickFigure.PoseOf(moment, emote ?? string.Empty, Stage is null ? 0f : who.Index * 1.7f);
+            pose = poses.TryGetValue(who.Index, out var was) ? was.Toward(pose, share) : pose;
+            poses[who.Index] = pose;
+            var colour =
+                row is null ? Figure
+                : ColourOf(row.Id) is { } given ? given
+                : Overlaid ? Figure
+                : ActorColours.Of(row.Id);
+            var armed = row is not null && Armed(row.Id);
+            StickFigure.Draw(list, view, OnGround(feet.X, feet.Z), facing, pose, colour, armed, hidden);
         }
     }
 
