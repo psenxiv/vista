@@ -17,7 +17,7 @@ internal sealed partial class ChoreographySession
     public GposeCharacter? SelectedActor =>
         Rows.Selected is { } row && cast.Of(row.Id) is { Present: true } actor ? actor.Target : null;
 
-    /// <summary>The gait the next move is added with.</summary>
+    /// <summary>The gait the next move is added with: the last one chosen, or that of the move selected last.</summary>
     public Gait NextGait { get; private set; }
 
     /// <summary>The row whose actor is <paramref name="actor"/>, if any.</summary>
@@ -98,6 +98,16 @@ internal sealed partial class ChoreographySession
         Dragging = false;
         if (CanEdit && Rows.Selected is { } row && Rows.SelectedAction is { } action)
             Change(() => Rows.Set(row.Id, ActionEditing.Delete(row.Schedule, action), action: -1));
+    }
+
+    /// <summary>Takes the selected move's gait for the next one.</summary>
+    private void FollowGait()
+    {
+        if (
+            Rows is { Selected: { } row, SelectedAction: { } action }
+            && row.Schedule.Actor.Actions[action] is MoveAction move
+        )
+            NextGait = move.Gait;
     }
 
     /// <summary>Makes the next move added, and the selected one, a walk or a run.</summary>

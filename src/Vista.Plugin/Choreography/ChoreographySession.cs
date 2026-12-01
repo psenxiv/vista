@@ -211,6 +211,7 @@ internal sealed partial class ChoreographySession
     {
         Watch();
         ReadActors();
+        FollowGait();
         if (!dragging)
             store.Tick();
         if (Stopped)

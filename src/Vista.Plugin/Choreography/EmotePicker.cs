@@ -13,8 +13,6 @@ internal sealed class EmotePicker(ChoreographySession choreography)
 {
     private const float SearchWidth = 150f;
 
-    private const string GaitTip = "How the next move goes, and the selected one";
-
     private static readonly string[] Gaits = [nameof(Gait.Walk), nameof(Gait.Run)];
 
     private string search = string.Empty;
@@ -30,7 +28,7 @@ internal sealed class EmotePicker(ChoreographySession choreography)
             return;
         using (ImRaii.Disabled(!choreography.CanEdit))
         {
-            if (Segments.Draw("gait", (int)choreography.NextGait, Gaits, GaitTip) is { } gait)
+            if (Segments.Draw("gait", (int)choreography.NextGait, Gaits) is { } gait)
                 choreography.SetGait((Gait)gait);
         }
 

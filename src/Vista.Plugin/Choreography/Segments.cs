@@ -11,8 +11,8 @@ internal static class Segments
 {
     private const uint OnText = 0xFF1D1206;
 
-    /// <summary>Draws the choices with <paramref name="chosen"/> lit, each with <paramref name="tooltip"/> when given; the one pressed, or null.</summary>
-    public static int? Draw(string id, int? chosen, ReadOnlySpan<string> labels, string? tooltip = null)
+    /// <summary>Draws the choices with <paramref name="chosen"/> lit; the one pressed, or null.</summary>
+    public static int? Draw(string id, int? chosen, ReadOnlySpan<string> labels)
     {
         using var scope = ImRaii.PushId(id);
         using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
@@ -30,8 +30,6 @@ internal static class Segments
                 .Push(ImGuiCol.Text, OnText, on);
             if (ImGui.Button(labels[i], new Vector2(WidthOf(labels[i]), 0f)))
                 pressed = i;
-            if (tooltip is not null)
-                Tooltip.OnHover(tooltip);
         }
 
         return pressed;
