@@ -4,5 +4,5 @@ namespace Vista.Core.Blocking;
 public readonly record struct EmoteRun(double Opening, double Seconds)
 {
     /// <summary>When run <paramref name="count"/> ends, from the emote's beginning.</summary>
-    public double EndOf(int count) => Opening + (count * Seconds);
+    public double EndOf(double count) => Opening + (count * Seconds);
 }

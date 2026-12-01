@@ -40,7 +40,7 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
     private Vector3 position;
     private float rotation;
     private ActorSchedule? schedule;
-    private GaitSpeeds moves = new(2f, 6.3f);
+    private GaitSpeeds moves = GaitSpeeds.Default;
     private GaitSpeeds animation = new(1f, 1f);
     private float turn = Angles.Degrees(ActorSchedule.TurnSpeed);
     private bool turnsOnly;

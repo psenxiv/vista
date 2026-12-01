@@ -53,11 +53,11 @@ internal static class FixedOrders
             orders.Add(new EmoteOrder(null, bow.Id, new EmoteLength.Times(1)));
         }
 
-        var schedule = new ActorSchedule(new Actor(position, rotation, orders), speeds, runs, turn);
+        var schedule = new ActorSchedule(new Actor(position, rotation, orders), runs, speeds, turn);
         if (emotes.Dance is not { } dance)
             return schedule;
         orders.Add(new EmoteOrder(schedule.End + DanceAfter, dance.Id, new EmoteLength.Open()));
-        return new ActorSchedule(new Actor(position, rotation, orders), speeds, runs, turn);
+        return new ActorSchedule(new Actor(position, rotation, orders), runs, speeds, turn);
     }
 
     /// <summary>The level direction a character at <paramref name="rotation"/> faces.</summary>

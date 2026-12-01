@@ -11,25 +11,38 @@ public sealed class ActorSchedule
     /// <summary>How fast an actor turns on the spot, in radians a second, unless given.</summary>
     public const float TurnSpeed = MathF.PI;
 
+    /// <summary>The shortest a run of an emote counts as, in seconds.</summary>
+    public const double MinRun = 0.1;
+
     /// <summary>How long turning to set off takes, in seconds, done while moving.</summary>
     private const double SetOffSeconds = 0.25;
 
+    private readonly Func<uint, EmoteRun> runs;
+    private readonly GaitSpeeds speeds;
+    private readonly float turnSpeed;
     private readonly IReadOnlyList<Stretch> stretches;
 
     /// <summary>Lays out <paramref name="actor"/>'s orders, with how long their emotes take from <paramref name="runs"/>; refuses an order joined to an open emote.</summary>
-    public ActorSchedule(Actor actor, GaitSpeeds speeds, Func<uint, EmoteRun> runs, float turnSpeed = TurnSpeed)
+    public ActorSchedule(Actor actor, Func<uint, EmoteRun> runs, GaitSpeeds? speeds = null, float turnSpeed = TurnSpeed)
     {
-        var layout = new Layout(actor.Position, actor.Rotation, turnSpeed);
+        Actor = actor;
+        this.runs = runs;
+        this.speeds = speeds ?? GaitSpeeds.Default;
+        this.turnSpeed = turnSpeed;
+        var layout = new Layout(actor.Position, actor.Rotation);
         var blocks = new List<OrderBlock>();
         for (var i = 0; i < actor.Orders.Count; i++)
         {
             var start = StartOf(actor.Orders[i], layout.Time);
+            var turnsAt = actor.Orders[i].TurnSpeed ?? turnSpeed;
+            var acts = start;
             layout.Stand(start);
             if (actor.Orders[i] is EmoteOrder emote)
             {
-                layout.Turn(i, emote.Rotation);
+                layout.Turn(i, emote.Rotation, turnsAt);
+                acts = layout.Time;
                 var next = i + 1 < actor.Orders.Count ? actor.Orders[i + 1] : null;
-                var until = EndOf(emote, layout.Time, runs, next);
+                var until = EndOf(emote, layout.Time, next);
                 Endless = double.IsPositiveInfinity(until);
                 End = Endless ? layout.Time : until;
                 layout.Emote(i, emote, until);
@@ -37,18 +50,21 @@ public sealed class ActorSchedule
             else
             {
                 var move = (MoveOrder)actor.Orders[i];
-                layout.Move(i, move, move.Gait == Gait.Run ? speeds.Run : speeds.Walk);
-                layout.Turn(i, move.Rotation);
+                layout.Move(i, move, this.speeds.Of(move.Gait));
+                layout.Turn(i, move.Rotation, turnsAt);
                 End = layout.Time;
             }
 
-            blocks.Add(new OrderBlock(i, start, layout.Time));
+            blocks.Add(new OrderBlock(i, start, layout.Time, acts));
         }
 
         layout.Stand(double.PositiveInfinity);
         Blocks = blocks;
         stretches = layout.Stretches;
     }
+
+    /// <summary>The actor laid out.</summary>
+    public Actor Actor { get; }
 
     /// <summary>One block per order, in their order.</summary>
     public IReadOnlyList<OrderBlock> Blocks { get; }
@@ -69,15 +85,40 @@ public sealed class ActorSchedule
         return stretches[index].At(t);
     }
 
+    /// <summary>Another actor laid out with the same runs and speeds.</summary>
+    public ActorSchedule With(Actor actor) => new(actor, runs, speeds, turnSpeed);
+
+    /// <summary>The same actor laid out with other lengths for their emotes' runs, and the same speeds.</summary>
+    internal ActorSchedule With(Func<uint, EmoteRun> runs) => new(Actor, runs, speeds, turnSpeed);
+
+    /// <summary>How long <paramref name="emote"/> takes the actor; a run under <see cref="MinRun"/> or not finite counts as that, and an opening below 0 or not finite as none.</summary>
+    public EmoteRun RunOf(EmoteOrder emote)
+    {
+        var (opening, seconds) = runs(emote.Emote);
+        return new EmoteRun(
+            double.IsFinite(opening) ? Math.Max(opening, 0.0) : 0.0,
+            double.IsFinite(seconds) ? Math.Max(seconds, MinRun) : MinRun
+        );
+    }
+
+    /// <summary>When the run of an emote that <paramref name="time"/> is in ends, or its first run before that.</summary>
+    public double RunEnd(int order, double time)
+    {
+        var run = RunOf((EmoteOrder)Actor.Orders[order]);
+        var acts = Blocks[order].Acts;
+        var into = time - acts - run.Opening - BlockingTimeline.SameSeconds;
+        return acts + run.EndOf(Math.Max(Math.Ceiling(into / run.Seconds), 1.0));
+    }
+
     /// <summary>When an order starts, with the one before it ending at <paramref name="earliest"/>.</summary>
     private static double StartOf(Order order, double earliest) =>
         order.Start is { } start && start - earliest >= BlockingTimeline.SameSeconds ? start : earliest;
 
     /// <summary>When <paramref name="emote"/> ends, its turn done at <paramref name="turned"/> and <paramref name="next"/> the order after it.</summary>
-    private static double EndOf(EmoteOrder emote, double turned, Func<uint, EmoteRun> runs, Order? next)
+    private double EndOf(EmoteOrder emote, double turned, Order? next)
     {
         if (emote.Length is EmoteLength.Times { Count: var count })
-            return turned + runs(emote.Emote).EndOf(count);
+            return turned + RunOf(emote).EndOf(count);
         if (emote.Length is EmoteLength.Seconds { Value: var seconds })
             return turned + seconds;
         if (next is null)
@@ -97,6 +138,9 @@ public sealed class ActorSchedule
         double TurnSeconds
     )
     {
+        /// <summary>How far into the animation the actor is at <paramref name="time"/>.</summary>
+        public double Into(double time) => First.Into + ((time - Start) * First.Pace);
+
         /// <summary>The actor at <paramref name="time"/>, in this stretch.</summary>
         public ActorMoment At(double time)
         {
@@ -107,12 +151,13 @@ public sealed class ActorSchedule
             {
                 Position = Vector3.Lerp(First.Position, To, moved),
                 Rotation = Turning.Wrap(First.Rotation + (Sweep * turned)),
+                Into = Into(time),
             };
         }
     }
 
     /// <summary>The stretches laid end to end so far, and how they leave the actor.</summary>
-    private sealed class Layout(Vector3 position, float rotation, float turnSpeed)
+    private sealed class Layout(Vector3 position, float rotation)
     {
         private readonly List<Stretch> stretches = [];
         private Vector3 position = position;
@@ -127,23 +172,24 @@ public sealed class ActorSchedule
         /// <summary>Stands still, between orders, until <paramref name="until"/>.</summary>
         public void Stand(double until) => Add(Activity.Standing, null, null, until);
 
-        /// <summary>Turns to <paramref name="to"/> on the spot, unless it's null or the actor already has it.</summary>
-        public void Turn(int order, float? to)
+        /// <summary>Turns to <paramref name="to"/> on the spot at <paramref name="speed"/>, unless it's null or the actor already has it.</summary>
+        public void Turn(int order, float? to, float speed)
         {
             var sweep = to is { } target ? Turning.Sweep(rotation, target) : 0f;
             if (sweep == 0f)
                 return;
-            var seconds = (double)MathF.Abs(sweep) / turnSpeed;
+            var seconds = (double)MathF.Abs(sweep) / speed;
             var activity = sweep > 0f ? Activity.TurningLeft : Activity.TurningRight;
-            Add(activity, order, null, Time + seconds, position, 0.0, sweep, seconds);
+            Add(activity, order, null, Time + seconds, position, 0.0, sweep, seconds, 1f);
         }
 
         /// <summary>Emotes on the spot until <paramref name="until"/>.</summary>
         public void Emote(int order, EmoteOrder emote, double until) => Add(Activity.Emoting, order, emote, until);
 
-        /// <summary>Goes to a move's mark, turning to face it while setting off; with no distance, goes there at once.</summary>
-        public void Move(int order, MoveOrder move, float speed)
+        /// <summary>Goes to a move's mark at its own speed or <paramref name="usual"/>, its gait's, turning to face it while setting off; with no distance, goes there at once.</summary>
+        public void Move(int order, MoveOrder move, float usual)
         {
+            var speed = move.Speed ?? usual;
             var offset = move.Mark - position;
             var seconds = (double)CameraRotation.Sideways(offset) / speed;
             if (seconds < BlockingTimeline.SameSeconds)
@@ -161,7 +207,8 @@ public sealed class ActorSchedule
                 move.Mark,
                 seconds,
                 Turning.Sweep(rotation, facing),
-                Math.Min(SetOffSeconds, seconds)
+                Math.Min(SetOffSeconds, seconds),
+                speed / usual
             );
         }
 
@@ -169,7 +216,7 @@ public sealed class ActorSchedule
         private void Add(Activity activity, int? order, EmoteOrder? emote, double until)
         {
             if (until > Time)
-                Add(activity, order, emote, until, position, 0.0, 0f, 0.0);
+                Add(activity, order, emote, until, position, 0.0, 0f, 0.0, 1f);
         }
 
         /// <summary>Adds a stretch, whose animation carries on from the one before unless that's another or either is an emote.</summary>
@@ -181,13 +228,15 @@ public sealed class ActorSchedule
             Vector3 to,
             double travelSeconds,
             float sweep,
-            double turnSeconds
+            double turnSeconds,
+            float pace
         )
         {
             var carriesOn =
                 activity != Activity.Emoting && stretches.Count > 0 && stretches[^1].First.Activity == activity;
             var began = carriesOn ? stretches[^1].First.Began : Time;
-            var first = new ActorMoment(position, rotation, activity, emote, began, order);
+            var into = carriesOn ? stretches[^1].Into(Time) : 0.0;
+            var first = new ActorMoment(position, rotation, activity, emote, began, order, into, pace);
             stretches.Add(new Stretch(Time, first, to, travelSeconds, sweep, turnSeconds));
             Time = until;
             position = to;

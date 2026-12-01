@@ -21,7 +21,7 @@ internal static class TurnOrders
     )
     {
         var orders = new List<Order>();
-        ActorSchedule Laid() => new(new Actor(position, rotation, orders), speeds, runs, turn);
+        ActorSchedule Laid() => new(new Actor(position, rotation, orders), runs, speeds, turn);
         double After(double pause) => orders.Count == 0 ? pause : Laid().End + pause;
         float Facing(float degrees) => Angles.Wrap(rotation + Angles.Radians(degrees));
 
