@@ -51,22 +51,25 @@ public readonly record struct BlockRow(TimingView View, float Left, float Width)
         return (from, to);
     }
 
-    /// <summary>The block at <paramref name="x"/>: of those drawn there, the last that is really there, else the last drawn.</summary>
+    /// <summary>The block at <paramref name="x"/>: of those drawn there, the last widened to be clickable, else the last that is really there, else the last drawn.</summary>
     public BlockHit? Hit(IReadOnlyList<(double Start, double End, bool Resizable)> blocks, float x)
     {
         var time = Time(x);
         int? drawn = null;
         int? real = null;
+        int? widened = null;
         for (var i = 0; i < blocks.Count; i++)
         {
             if (Span(blocks[i].Start, blocks[i].End) is not { } span || x < span.From || x > span.To)
                 continue;
             drawn = i;
+            if (Seconds(MinWidth) > Math.Min(blocks[i].End, View.To) - Math.Max(blocks[i].Start, View.From))
+                widened = i;
             if (time >= blocks[i].Start && time < blocks[i].End)
                 real = i;
         }
 
-        if ((real ?? drawn) is not { } index)
+        if ((widened ?? real ?? drawn) is not { } index)
             return null;
 
         var block = blocks[index];

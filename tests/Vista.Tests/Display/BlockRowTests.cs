@@ -89,15 +89,25 @@ public class BlockRowTests
     }
 
     [Fact]
-    public void ATinyBlockDrawnOverTheNextOnesStartLosesToTheNextWhereItIsReallyThere()
+    public void ATinyBlockWinsWhereverItIsDrawn()
     {
-        // Block 0 is 3 to 3.01 s, drawn 350 to 358 (widened). Block 1 is 3.05 to 5 s, drawn 355 to 550.
-        // x 356 is 3.06 s: only block 1's real span has it.
-        var blocks = new[] { B(3, 3.01), B(3.05, 5) };
+        // Block 0 is 3 to 3.01 s, drawn 350 to 358 (widened). Block 1 is 3.01 to 5 s, drawn 351 to 550.
+        var blocks = new[] { B(3, 3.01), B(3.01, 5) };
 
-        Assert.Equal(new BlockHit(1, false), Row.Hit(blocks, 356f));
-        // x 352 is 3.02 s, drawn by block 0 alone.
-        Assert.Equal(new BlockHit(0, false), Row.Hit(blocks, 352f));
+        // x 354 is 3.04 s: only block 1's real span has it, but a click there could reach block 0 no other way.
+        Assert.Equal(0, Row.Hit(blocks, 354f)!.Value.Block);
+        Assert.Equal(new BlockHit(1, false), Row.Hit(blocks, 360f));
+    }
+
+    [Fact]
+    public void AnEndlessBlockThatStartsAsTheRowEndsCanBeClicked()
+    {
+        // Drawn as the row's last 8 px, 1042 to 1050, over a walk that really goes to 10 s.
+        var blocks = new[] { B(0, 10), B(10, double.PositiveInfinity) };
+
+        Assert.Equal((1042f, 1050f), Row.Span(10.0, double.PositiveInfinity)!.Value);
+        Assert.Equal(1, Row.Hit(blocks, 1045f)!.Value.Block);
+        Assert.Equal(0, Row.Hit(blocks, 1040f)!.Value.Block);
     }
 
     [Fact]
