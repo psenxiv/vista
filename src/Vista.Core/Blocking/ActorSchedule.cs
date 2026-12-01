@@ -1,18 +1,22 @@
 using System.Numerics;
 using Vista.Core.Camera;
 using Vista.Core.Tracks;
+using Vista.Core.Tracks.Timing;
 
 namespace Vista.Core.Blocking;
 
 /// <summary>An actor's orders laid out in time, and where the actor is at any of it.</summary>
 public sealed class ActorSchedule
 {
+    /// <summary>How long a turn takes, in seconds, unless given.</summary>
+    public const double TurnSeconds = 0.5;
+
     private readonly IReadOnlyList<Stretch> stretches;
 
     /// <summary>Lays out <paramref name="actor"/>'s orders; refuses an open emote with Loop off, and an order joined to an open one.</summary>
-    public ActorSchedule(Actor actor, GaitSpeeds speeds)
+    public ActorSchedule(Actor actor, GaitSpeeds speeds, double turnSeconds = TurnSeconds)
     {
-        var layout = new Layout(actor.Position, actor.Rotation);
+        var layout = new Layout(actor.Position, actor.Rotation, turnSeconds);
         var blocks = new List<OrderBlock>();
         for (var i = 0; i < actor.Orders.Count; i++)
         {
@@ -94,7 +98,7 @@ public sealed class ActorSchedule
         {
             var into = (float)(time - Start);
             var moved = Fraction.Between(into, 0f, (float)TravelSeconds, 1f);
-            var turned = Fraction.Between(into, 0f, (float)TurnSeconds, 1f);
+            var turned = Hermite.Smoothstep(Fraction.Between(into, 0f, (float)TurnSeconds, 1f));
             return First with
             {
                 Position = Vector3.Lerp(First.Position, To, moved),
@@ -104,7 +108,7 @@ public sealed class ActorSchedule
     }
 
     /// <summary>The stretches laid end to end so far, and how they leave the actor.</summary>
-    private sealed class Layout(Vector3 position, float rotation)
+    private sealed class Layout(Vector3 position, float rotation, double turn)
     {
         private readonly List<Stretch> stretches = [];
         private Vector3 position = position;
@@ -124,7 +128,7 @@ public sealed class ActorSchedule
         {
             var sweep = to is { } target ? Turning.Sweep(rotation, target) : 0f;
             if (sweep != 0f)
-                Add(Activity.Standing, order, null, Time + Turning.Seconds, position, 0.0, sweep, Turning.Seconds);
+                Add(Activity.Standing, order, null, Time + turn, position, 0.0, sweep, turn);
         }
 
         /// <summary>Emotes on the spot until <paramref name="until"/>.</summary>
@@ -150,7 +154,7 @@ public sealed class ActorSchedule
                 move.Mark,
                 seconds,
                 Turning.Sweep(rotation, facing),
-                Math.Min(Turning.Seconds, seconds)
+                Math.Min(turn, seconds)
             );
         }
 

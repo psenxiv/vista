@@ -127,6 +127,14 @@ internal sealed class BlockingWindow : Window
             v => blocking.Animation = blocking.Animation with { Run = v },
             "%.2fx"
         );
+        Field(
+            "Turn",
+            "turn",
+            blocking.Turn,
+            new PendingField.Range(0.01f, BlockingSession.MinTurn, BlockingSession.MaxTurn),
+            v => blocking.Turn = v,
+            Units.SecondsField
+        );
     }
 
     /// <summary>A label and the number field after it.</summary>

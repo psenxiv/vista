@@ -18,9 +18,12 @@ public class ActorScheduleTests
     /// <summary>A walk covers 2 yalms a second and a run 4.</summary>
     private static readonly GaitSpeeds Speeds = new(2f, 4f);
 
+    /// <summary>How long a turn takes here. It eases in and out, as 3x² − 2x³, so halfway through it is half done.</summary>
+    private const double Turn = 0.25;
+
     /// <summary>The schedule of an actor at the origin facing +Z, or with another rotation.</summary>
     private static ActorSchedule Schedule(Order[] orders, float rotation = 0f) =>
-        new(new Actor(Vector3.Zero, rotation, orders), Speeds);
+        new(new Actor(Vector3.Zero, rotation, orders), Speeds, Turn);
 
     private static MoveOrder Walk(float x, float y, float z, float? rotation = null, double? start = null) =>
         new(start, new Vector3(x, y, z), Gait.Walk, rotation);
@@ -96,7 +99,7 @@ public class ActorScheduleTests
     [Fact]
     public void AnActorWalksFromWhereTheyStart()
     {
-        var schedule = new ActorSchedule(new Actor(new Vector3(10f, 5f, 20f), 0f, [Walk(10f, 5f, 24f)]), Speeds);
+        var schedule = new ActorSchedule(new Actor(new Vector3(10f, 5f, 20f), 0f, [Walk(10f, 5f, 24f)]), Speeds, Turn);
 
         // From z 20 to 24 is 4 yalms, 2 s; halfway is 22.
         BlockIs(schedule, 0, 0.0, 2.0);
@@ -211,8 +214,18 @@ public class ActorScheduleTests
         // 0.125 s is half of the 0.25 s turn.
         Faces(schedule, 0.125, halfway * Deg);
 
-        // A quarter of the way tells a turn from one a whole circle different, which is the same halfway.
-        Faces(schedule, 0.0625, halfway / 2f * Deg);
+        // A quarter of the way tells a turn from one a whole circle different, which is the same halfway. It's 0.15625 done: 3/16 − 1/32.
+        Faces(schedule, 0.0625, halfway * 2f * 0.15625f * Deg);
+    }
+
+    [Fact]
+    public void ATurnTakesHalfASecondUnlessGiven()
+    {
+        // A quarter turn before 3 s of emote.
+        var schedule = new ActorSchedule(new Actor(Vector3.Zero, 0f, [Emote(MathF.PI / 2f)]), Speeds);
+
+        BlockIs(schedule, 0, 0.0, 3.5);
+        Faces(schedule, 0.25, MathF.PI / 4f);
     }
 
     [Fact]
@@ -222,9 +235,9 @@ public class ActorScheduleTests
         Faces(Schedule([], -MathF.PI), 0.0, MathF.PI);
         Faces(Schedule([], 1.5f * MathF.PI), 0.0, -MathF.PI / 2f);
 
-        // From 170° a turn to −160° is 30° on through 180°: 200° is −160°, and 4/5 of the way is 194°, −166°.
+        // From 170° a turn to −160° is 30° on through 180°: 200° is −160°. At 4/5 of the time it's 0.896 done (1.92 − 1.024), 26.88° on: 196.88°, −163.12°.
         var schedule = Schedule([Emote(-160f * Deg)], 170f * Deg);
-        Faces(schedule, 0.2, -166f * Deg);
+        Faces(schedule, 0.2, -163.12f * Deg);
         Faces(schedule, 1.0, -160f * Deg);
     }
 
@@ -570,7 +583,7 @@ public class ActorScheduleTests
             .Sample(
                 (actor, speeds, shares) =>
                 {
-                    var schedule = new ActorSchedule(actor, speeds);
+                    var schedule = new ActorSchedule(actor, speeds, Turn);
 
                     Assert.Equal(Enumerable.Range(0, actor.Orders.Count), schedule.Blocks.Select(b => b.Order));
                     var end = 0.0;

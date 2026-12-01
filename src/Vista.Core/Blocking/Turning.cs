@@ -5,9 +5,6 @@ namespace Vista.Core.Blocking;
 /// <summary>How an actor turns from one rotation to another.</summary>
 internal static class Turning
 {
-    /// <summary>How long a turn takes.</summary>
-    public const double Seconds = 0.25;
-
     /// <summary>Rotations closer than this, in radians, count as the same.</summary>
     private const float Tolerance = 0.5f * Angles.Degree;
 

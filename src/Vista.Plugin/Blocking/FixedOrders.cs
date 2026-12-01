@@ -19,6 +19,7 @@ internal static class FixedOrders
         float rotation,
         FixedEmotes emotes,
         GaitSpeeds speeds,
+        double turn,
         bool loopWave,
         bool cutWave
     )
@@ -51,11 +52,11 @@ internal static class FixedOrders
             orders.Add(new EmoteOrder(null, bow.Id, Loop: false, EmoteSeconds));
         }
 
-        var schedule = new ActorSchedule(new Actor(position, rotation, orders), speeds);
+        var schedule = new ActorSchedule(new Actor(position, rotation, orders), speeds, turn);
         if (emotes.Dance is not { } dance)
             return schedule;
         orders.Add(new EmoteOrder(schedule.End + DanceAfter, dance.Id, Loop: true, Seconds: null));
-        return new ActorSchedule(new Actor(position, rotation, orders), speeds);
+        return new ActorSchedule(new Actor(position, rotation, orders), speeds, turn);
     }
 
     /// <summary>The level direction a character at <paramref name="rotation"/> faces.</summary>
