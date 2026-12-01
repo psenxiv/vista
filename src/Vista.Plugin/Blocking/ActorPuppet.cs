@@ -21,6 +21,9 @@ internal sealed unsafe class ActorPuppet
     /// <summary>How far, in yalms, the actor or its model can be from where it was just put before something else is holding it there.</summary>
     private const float Held = 0.05f;
 
+    /// <summary>How long, in seconds, an animation is given to load before its length is read.</summary>
+    private const double LoadedAfter = 0.5;
+
     /// <summary>How many animation slots are held still: base, upper body, facial and add.</summary>
     private const int Slots = 4;
 
@@ -30,6 +33,9 @@ internal sealed unsafe class ActorPuppet
 
     // How long each emote's opening movement is, by emote, as seen.
     private readonly Dictionary<uint, float> intros = [];
+
+    // The emotes whose animation's length has been logged.
+    private readonly HashSet<uint> measured = [];
     private ActorObserver observer = new();
     private bool overridden;
     private bool throughBrio;
@@ -336,11 +342,20 @@ internal sealed unsafe class ActorPuppet
                 AnimationSeek.Set(character, into, loops: false, still);
                 break;
             case Activity.Emoting when emote is not null && moment.Emote is { } order && playing == emote.Main:
+                Measure(character, emote, into);
                 var intro = emote.Intro == 0 ? 0f : intros.GetValueOrDefault(emote.Id, float.NaN);
                 if (!float.IsNaN(intro))
                     AnimationSeek.Set(character, Math.Max(into - intro, 0.0), order.Loop || emote.Loops, still);
                 break;
         }
+    }
+
+    /// <summary>Logs how long an emote's animation really is, once it has had time to load.</summary>
+    private void Measure(Character* character, GameEmote emote, double into)
+    {
+        if (into < LoadedAfter || AnimationSeek.Length(character) is not { } length || !measured.Add(emote.Id))
+            return;
+        Plugin.Log.Information("[blocking] emote {Emote}'s animation is {Seconds:0.00} s long", emote.Id, length);
     }
 
     /// <summary>Plays the idle timeline, also interrupting the ending emote that leaving a looping emote's mode plays.</summary>

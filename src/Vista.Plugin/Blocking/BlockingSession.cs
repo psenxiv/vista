@@ -33,6 +33,7 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
     private readonly BlockingClock clock = new();
     private readonly ActorPuppet puppet = new();
     private FixedEmotes? emotes;
+    private EmoteLengths? lengths;
     private GposeActor? requested;
     private bool releaseRequested;
     private uint territory;
@@ -43,7 +44,7 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
     private GaitSpeeds animation = new(1f, 1f);
     private float turn = Angles.Degrees(ActorSchedule.TurnSpeed);
     private bool turnsOnly;
-    private bool loopWave;
+    private bool waveTwice;
     private bool cutWave;
 
     private bool wasGposing;
@@ -153,13 +154,13 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
     /// <summary>Whether the timeline starts again when it reaches its end, outside Live.</summary>
     public bool Repeats { get; set; }
 
-    /// <summary>Whether the wave is one that loops for longer.</summary>
-    public bool LoopWave
+    /// <summary>Whether the wave is done twice.</summary>
+    public bool WaveTwice
     {
-        get => loopWave;
+        get => waveTwice;
         set
         {
-            loopWave = value;
+            waveTwice = value;
             Rebuild();
         }
     }
@@ -366,6 +367,7 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
         }
 
         emotes ??= new FixedEmotes();
+        lengths = EmoteLengths.For(actor);
         Chosen = actor;
         territory = Plugin.ClientState.TerritoryType;
         (position, rotation) = place;
@@ -402,11 +404,20 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
     /// <summary>Lays the orders out again after a change to them or their speeds.</summary>
     private void Rebuild()
     {
-        if (Chosen is null || emotes is null)
+        if (Chosen is null || emotes is null || lengths is null)
             return;
         schedule = turnsOnly
-            ? TurnOrders.Schedule(position, rotation, emotes, moves, Angles.Radians(turn))
-            : FixedOrders.Schedule(position, rotation, emotes, moves, Angles.Radians(turn), loopWave, cutWave);
+            ? TurnOrders.Schedule(position, rotation, emotes, lengths, moves, Angles.Radians(turn))
+            : FixedOrders.Schedule(
+                position,
+                rotation,
+                emotes,
+                lengths,
+                moves,
+                Angles.Radians(turn),
+                waveTwice,
+                cutWave
+            );
     }
 
     /// <summary>Reads the timeline's end. With no actor, the playlist is read only in Live, so editing a scene isn't slowed.</summary>

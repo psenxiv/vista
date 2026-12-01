@@ -156,9 +156,9 @@ internal sealed class BlockingWindow : Window
         if (ImGui.Checkbox("Repeat", ref repeats))
             blocking.Repeats = repeats;
         using var off = ImRaii.Disabled(turns);
-        var loop = blocking.LoopWave;
-        if (ImGui.Checkbox("Loop the wave for 6 s", ref loop))
-            blocking.LoopWave = loop;
+        var twice = blocking.WaveTwice;
+        if (ImGui.Checkbox("Wave twice", ref twice))
+            blocking.WaveTwice = twice;
         var cut = blocking.CutWave;
         if (ImGui.Checkbox("Cut the wave short after 1 s", ref cut))
             blocking.CutWave = cut;

@@ -8,8 +8,6 @@ namespace Vista.Plugin.Blocking;
 internal static class FixedOrders
 {
     private const float QuarterTurn = MathF.PI / 2f;
-    private const double EmoteSeconds = 3.0;
-    private const double LoopedSeconds = 6.0;
     private const double CutSeconds = 1.0;
     private const double DanceAfter = 1.0;
 
@@ -18,9 +16,10 @@ internal static class FixedOrders
         Vector3 position,
         float rotation,
         FixedEmotes emotes,
+        EmoteLengths lengths,
         GaitSpeeds speeds,
         float turn,
-        bool loopWave,
+        bool waveTwice,
         bool cutWave
     )
     {
@@ -42,14 +41,14 @@ internal static class FixedOrders
         };
         if (emotes.Wave is { } wave)
         {
-            var length = loopWave ? LoopedSeconds : EmoteSeconds;
-            orders.Add(new EmoteOrder(null, wave.Id, loopWave, cutWave ? CutSeconds : length));
+            var length = lengths.Of(wave) * (waveTwice ? 2.0 : 1.0);
+            orders.Add(new EmoteOrder(null, wave.Id, waveTwice, cutWave ? CutSeconds : length));
         }
 
         if (emotes.Bow is { } bow)
         {
-            orders.Add(new EmoteOrder(null, bow.Id, Loop: false, EmoteSeconds, rightAgain));
-            orders.Add(new EmoteOrder(null, bow.Id, Loop: false, EmoteSeconds));
+            orders.Add(new EmoteOrder(null, bow.Id, Loop: false, lengths.Of(bow), rightAgain));
+            orders.Add(new EmoteOrder(null, bow.Id, Loop: false, lengths.Of(bow)));
         }
 
         var schedule = new ActorSchedule(new Actor(position, rotation, orders), speeds, turn);

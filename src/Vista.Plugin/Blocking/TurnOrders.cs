@@ -9,13 +9,13 @@ namespace Vista.Plugin.Blocking;
 internal static class TurnOrders
 {
     private const double Pause = 0.75;
-    private const double EmoteSeconds = 2.5;
 
     /// <summary>The schedule of the turns, less any emote that wasn't found.</summary>
     public static ActorSchedule Schedule(
         Vector3 position,
         float rotation,
         FixedEmotes emotes,
+        EmoteLengths lengths,
         GaitSpeeds speeds,
         float turn
     )
@@ -33,7 +33,7 @@ internal static class TurnOrders
         foreach (var degrees in new[] { 90f, -90f, 180f, 0f })
         {
             if (emotes.Bow is { } bow)
-                orders.Add(new EmoteOrder(null, bow.Id, Loop: false, EmoteSeconds, Facing(degrees)));
+                orders.Add(new EmoteOrder(null, bow.Id, Loop: false, lengths.Of(bow), Facing(degrees)));
         }
 
         // After a walk and after a run, there and back.
