@@ -1,0 +1,3 @@
+<Project>
+  <!-- Stops the repository's props here: the tools compile the plugin's sources, which its own build already checks. -->
+</Project>

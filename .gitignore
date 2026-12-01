@@ -17,3 +17,6 @@ WORKFLOW.md
 
 # In-game checklists
 tests/in-game/cases/
+
+# The storybook's native library and generated list of icons
+tools/storybook/native/

@@ -1,4 +1,4 @@
-.PHONY: help build test format lint verify soak mutate regression-scene sweep-report checks package bump testing release
+.PHONY: help build test format lint verify soak mutate regression-scene sweep-report checks storybook storybook-shots package bump testing release
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
@@ -32,6 +32,12 @@ sweep-report: ## Run the movement sweep and write its report under tests/Vista.T
 
 checks: ## Serve the in-game checklist page; PORT=<n> for other than 3000
 	@scripts/checks.sh $(PORT)
+
+storybook: ## Run the windows outside the game, on a Mac; STORY=<part of a name> to open one
+	@scripts/storybook.sh $(STORY)
+
+storybook-shots: ## Write a picture of each story; DIR=<folder>, STORY=<part of a name>
+	@scripts/storybook.sh --shots $(DIR) $(STORY)
 
 package: ## Release build and latest.zip, as CI makes it
 	@scripts/package.sh

@@ -7,6 +7,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 - `src/Vista.Core`: the logic, with no Dalamud, no game types and no `unsafe`. Anything that can be decided and tested without the game goes here.
 - `src/Vista.Plugin`: Dalamud, hooks, game memory and ImGui. It draws, hooks and handles input, and holds as few decisions as it can.
 - `tests/Vista.Tests`: the tests, which reference Core only. Folders mirror Core's.
+- `tools/storybook`: the plugin's windows run outside the game, on a Mac, for working on the interface (`make storybook`). It compiles the plugin's sources with fakes in the place of the game, and nothing else builds or tests it.
 
 ## Packages
 

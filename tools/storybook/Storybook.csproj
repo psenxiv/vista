@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);DEBUG</DefineConstants>
+    <!-- The plugin is built for Windows and its references for x64; nothing here calls into either. -->
+    <NoWarn>$(NoWarn);CA1416;MSB3277;MSB3270</NoWarn>
+    <PluginDir>$(MSBuildThisFileDirectory)../../src/Vista.Plugin/</PluginDir>
+    <Dalamud>$(DALAMUD_HOME)/</Dalamud>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The plugin's sources that a fake in Fakes/ is compiled in the place of. -->
+    <Replaced Include="$(PluginDir)obj/**;$(PluginDir)bin/**" />
+    <Compile Include="$(PluginDir)**/*.cs" Exclude="@(Replaced)" LinkBase="Plugin" />
+    <EmbeddedResource Include="$(PluginDir)Guide/*.md" LogicalName="Vista.Guide.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(PluginDir)Demo/*.json" LogicalName="Vista.Demo.%(Filename)%(Extension)" />
+    <ProjectReference Include="../../src/Vista.Core/Vista.Core.csproj" />
+    <Reference Include="$(Dalamud)Dalamud.dll" />
+    <Reference Include="$(Dalamud)Dalamud.Common.dll" />
+    <Reference Include="$(Dalamud)Dalamud.Bindings.ImGui.dll" />
+    <Reference Include="$(Dalamud)Dalamud.Bindings.ImGuizmo.dll" />
+    <Reference Include="$(Dalamud)Dalamud.Bindings.ImPlot.dll" />
+    <Reference Include="$(Dalamud)FFXIVClientStructs.dll" />
+    <Reference Include="$(Dalamud)InteropGenerator.Runtime.dll" />
+    <Reference Include="$(Dalamud)Lumina.dll" />
+    <Reference Include="$(Dalamud)Lumina.Excel.dll" />
+    <Reference Include="$(Dalamud)Newtonsoft.Json.dll" />
+    <None Remove="native/cimgui.so" />
+    <Content Include="native/cimgui.so" CopyToOutputDirectory="PreserveNewest" TargetPath="cimgui.so" />
+  </ItemGroup>
+  <!-- Dalamud's own libraries are marked x64 but hold no x64 code, so the copies here are marked for this processor. -->
+  <Target Name="MarkForArm" AfterTargets="Build">
+    <Exec Command="python3 &quot;$(MSBuildThisFileDirectory)mark-for-arm.py&quot; &quot;$(OutDir)&quot;" />
+  </Target>
+</Project>
