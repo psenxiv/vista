@@ -7,6 +7,7 @@ using Vista.Core.Blocking;
 using Vista.Core.Display;
 using Vista.Core.Session;
 using Vista.Plugin.Blocking;
+using Vista.Plugin.Editor;
 using Vista.Plugin.Game;
 using Vista.Plugin.Session;
 using Vista.Plugin.Ui.Widgets;
@@ -18,12 +19,14 @@ internal sealed class BlockingWindow : Window
 {
     private readonly GameSession game;
     private readonly BlockingSession blocking;
+    private readonly PointGizmo gizmo;
 
-    public BlockingWindow(GameSession game, BlockingSession blocking)
+    public BlockingWindow(GameSession game, BlockingSession blocking, PointGizmo gizmo)
         : base("Blocking###vista-blocking", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse)
     {
         this.game = game;
         this.blocking = blocking;
+        this.gizmo = gizmo;
         RespectCloseHotkey = false;
     }
 
@@ -40,6 +43,8 @@ internal sealed class BlockingWindow : Window
             DrawOrders();
         DrawRows();
         DrawTransport();
+        if (ImGui.Button(gizmo.ToggleTarget == GizmoMode.Rotate ? "Rotate###mode" : "Move###mode"))
+            gizmo.Toggle();
     }
 
     private void DrawActors()

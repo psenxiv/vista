@@ -240,10 +240,10 @@ internal sealed unsafe class ActorPuppet
         refusal = why;
     }
 
-    /// <summary>The position on the ground under it, looked for again only once it has moved.</summary>
+    /// <summary>The position on the ground under it, looked for again only once it has moved, or while none was found.</summary>
     private Vector3 OnGround(Vector3 position)
     {
-        if (ground is not { } known || Vector3.Distance(known.At, position) > GroundMoved)
+        if (ground is not { Height: not null } known || Vector3.Distance(known.At, position) > GroundMoved)
             ground = known = (position, Ground.Within(position, Footing.Reach));
         return position with { Y = Footing.Height(position.Y, known.Height) };
     }
