@@ -1,4 +1,5 @@
 using System.Numerics;
+using Vista.Core.Blocking;
 using Vista.Core.Camera;
 using Vista.Core.Editing;
 using Vista.Core.Scenes;
@@ -22,6 +23,8 @@ public sealed class SessionState
     private bool slateUnseen;
     private EditSnapshot? liveEditStart;
     private CameraState? heldFrame;
+    private Scene? playlistRowScene;
+    private (PlaylistTimeline Timeline, bool Loops)? playlistRow;
     private Scene openScene = SceneEditing.New();
 
     /// <summary>A session; <paramref name="groundBelow"/> finds the ground's height under a world point, or null when it can't, <paramref name="aimTargets"/> finds watched or followed characters, and <paramref name="slateSettings"/> reads the slate's settings, all off without it.</summary>
@@ -72,6 +75,34 @@ public sealed class SessionState
 
     /// <summary>The selected playlist as Live plays it, for its scrub bar; null unless in Live with the scene not using its switchboard.</summary>
     public IPlayingShot? LivePlaylist => Mode == CameraMode.Live && !UsesBoard ? playlistDirector : null;
+
+    /// <summary>Where the playlist Live plays is; null unless in Live with the scene not using its switchboard.</summary>
+    public LiveTake? LiveTake =>
+        LivePlaylist is null
+            ? null
+            : new LiveTake(
+                playlistDirector.AtStart,
+                Slate.Holding,
+                playlistDirector.IsPaused,
+                playlistDirector.IsFinished,
+                playlistDirector.Scrubbing,
+                playlistDirector.Head
+            );
+
+    /// <summary>The selected playlist laid end to end and whether it loops, in every mode; null while the scene uses its switchboard or with nothing to play. The same timeline until the scene changes.</summary>
+    public (PlaylistTimeline Timeline, bool Loops)? SelectedPlaylistRow
+    {
+        get
+        {
+            if (!ReferenceEquals(playlistRowScene, Scene))
+            {
+                playlistRow = BuildPlaylistRow();
+                playlistRowScene = Scene;
+            }
+
+            return playlistRow;
+        }
+    }
 
     /// <summary>The slate Live's playlist waits for and ends on.</summary>
     public Slate Slate { get; } = new();
@@ -368,6 +399,18 @@ public sealed class SessionState
         }
     }
 
+    /// <summary>Puts Live's playlist at <paramref name="time"/> on the blocking timeline, paused, ending any slate or scrub. No effect without one, or for a time that isn't finite.</summary>
+    public void SeekLive(double time)
+    {
+        if (playlistDirector.Timeline is not { } timeline || !double.IsFinite(time))
+            return;
+        Slate.Cancel();
+        playlistDirector.EndScrub();
+        playlistDirector.Pause();
+        var head = PlaylistSeek.At(timeline, PlaylistEditing.Selected(Scene).Loops, time);
+        playlistDirector.Seek(head, moved: time > 0.0);
+    }
+
     /// <summary>True when the mode's switchboard has a shot on Program, so its Play/Pause and Restart can act.</summary>
     public bool CanPlayBoard => Board?.HasProgram ?? false;
 
@@ -524,6 +567,19 @@ public sealed class SessionState
             .Where(x => TrackEditing.CanPlay(x.Track))
             .Select(x => new PlaylistItem(x.Entry.Id, World.WorldOf(x.Track), x.Entry.Loops))
             .ToList();
+
+    /// <summary>The selected playlist's row, as <see cref="SelectedPlaylistRow"/> gives it.</summary>
+    private (PlaylistTimeline Timeline, bool Loops)? BuildPlaylistRow()
+    {
+        var selected = PlaylistEditing.Selected(Scene);
+        if (UsesBoard || !PlaylistEditing.CanPlay(Scene, selected))
+            return null;
+        var items = PlaylistItems(selected);
+        return (
+            new PlaylistTimeline(items, items.Select(i => new TrackEvaluator(i.Track).Duration).ToArray()),
+            selected.Loops
+        );
+    }
 
     /// <summary>Starts an Edit preview from the scrub head, or from the beginning when asked or when the scrub head is where the shot finishes.</summary>
     private PlayOutcome StartPreview(bool fromStart)

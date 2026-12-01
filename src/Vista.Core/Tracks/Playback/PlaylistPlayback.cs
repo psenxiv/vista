@@ -126,15 +126,15 @@ public sealed class PlaylistPlayback
     private CameraState? Frame(float dt) =>
         aim.Frame(evaluators[Index], items[Index].Track, ShotTime, Math.Max(dt, 0f));
 
-    /// <summary>Cuts to the entry and time at <paramref name="time"/> through the playlist; the very end holds the last frame until the clock moves on. The smoothing starts afresh.</summary>
-    public void SeekPlaylist(double time)
+    /// <summary>Cuts to the entry and time at <paramref name="time"/> through the playlist; the very end holds the last frame until the clock moves on; with <paramref name="moved"/>, it isn't at the start even when it lands there. The smoothing starts afresh.</summary>
+    public void SeekPlaylist(double time, bool moved = false)
     {
         var position = Timeline.At(time);
         Index = position.Index;
         clock = (position.Pass * Cycle) + position.Time;
         atPassEnd = position.Time >= Cycle;
         IsFinished = !loops && Index == items.Count - 1 && clock >= Total;
-        moved = false;
+        this.moved = moved;
         aim.Reset();
     }
 

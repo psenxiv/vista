@@ -74,6 +74,16 @@ internal static class SessionFixtures
         return state;
     }
 
+    /// <summary>Editing a track of one point, 0 s long, in the playlist, with the slate set by <paramref name="settings"/>.</summary>
+    internal static SessionState EditingOnePoint(Func<SlateSettings> settings)
+    {
+        var state = EmptyPlaylistSession(slateSettings: settings);
+        state.Edit();
+        state.AddToEnd(Fixtures.Point(0f));
+        state.AddToPlaylist([state.EditedTrackId]);
+        return state;
+    }
+
     /// <summary><see cref="EditingWithSlate"/>, then cued: in Live, paused on the first frame.</summary>
     internal static SessionState CuedWithSlate(Func<SlateSettings> settings)
     {

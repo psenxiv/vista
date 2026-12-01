@@ -191,7 +191,7 @@ public class SessionSlateTests
     public void ResumingALoopingPlaylistOfOnePointRunsNoSlate()
     {
         // Its head is always 0, so only having played tells a resume from a first play.
-        var state = OnePoint(() => StartOn);
+        var state = EditingOnePoint(() => StartOn);
         Assert.Null(state.SetPlaylistLoops(true));
         state.Cue();
         state.Play();
@@ -643,20 +643,10 @@ public class SessionSlateTests
         PlaysFromTheStart(state);
     }
 
-    /// <summary>Editing a track of one point, 0 s long, in the playlist.</summary>
-    private static SessionState OnePoint(Func<SlateSettings> settings)
-    {
-        var state = EmptyPlaylistSession(slateSettings: settings);
-        state.Edit();
-        state.AddToEnd(Point(0f));
-        state.AddToPlaylist([state.EditedTrackId]);
-        return state;
-    }
-
     [Fact]
     public void AOnePointTrackRunsBothSlatesOnceAndStaysFinished()
     {
-        var state = OnePoint(() => BothOn);
+        var state = EditingOnePoint(() => BothOn);
         state.Cue();
         state.Play();
         AssertCountIn(state);

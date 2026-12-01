@@ -92,7 +92,10 @@ public sealed class Director : IPlayingShot
     }
 
     /// <summary>Jumps the live shot to <paramref name="time"/> through it, clamped to it, keeping pause. No effect otherwise.</summary>
-    public void ScrubTo(double time) => _playback?.SeekPlaylist(time);
+    public void ScrubTo(double time) => Seek(time);
+
+    /// <summary>Jumps as <see cref="ScrubTo"/> does; with <paramref name="moved"/>, the live shot isn't at its start even when it lands there.</summary>
+    public void Seek(double time, bool moved = false) => _playback?.SeekPlaylist(time, moved);
 
     /// <summary>Stops dragging the head; a shot that was unpaused as the scrub began carries on.</summary>
     public void EndScrub()
