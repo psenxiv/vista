@@ -8,7 +8,7 @@ using Vista.Plugin.Editor;
 
 namespace Vista.Plugin.Blocking;
 
-/// <summary>The move gizmo and yaw ring on the chosen actor's starting position, which follows as it's dragged.</summary>
+/// <summary>The move gizmo and yaw ring on the selected row's starting position, which follows as it's dragged.</summary>
 internal sealed class StartGizmo(BlockingSession blocking, PointGizmo points)
 {
     private const int MoveId = 20;
@@ -16,6 +16,7 @@ internal sealed class StartGizmo(BlockingSession blocking, PointGizmo points)
 
     private Matrix4x4 matrix;
     private Anchor? dragStart;
+    private int? dragRow;
     private bool dragRotate;
     private bool waitForRelease;
 
@@ -27,19 +28,21 @@ internal sealed class StartGizmo(BlockingSession blocking, PointGizmo points)
     {
         if (dragStart is not null)
             Gizmo.Drop(ref waitForRelease);
-        dragStart = null;
+        EndDrag();
         Hot = false;
     }
 
     /// <summary>Draws the gizmo into the current window while it's asked for. Call inside the editor window.</summary>
     public void Draw(EditorView view)
     {
-        if (!blocking.MovesStart || blocking.Start is not { } start)
+        var shows = blocking is { PanelOpen: true, CanEdit: true, Rows.SelectedOrder: null };
+        if (!shows || blocking.Rows.Selected is not { Listed: true } row || (dragRow ?? row.Id) != row.Id)
         {
             Cancel();
             return;
         }
 
+        var start = row.Schedule.Actor;
         // The game's rotation is half a turn from a camera's yaw.
         var anchor = new Anchor(start.Position, Angles.Wrap(start.Rotation + MathF.PI));
         Gizmo.Begin(view);
@@ -60,18 +63,28 @@ internal sealed class StartGizmo(BlockingSession blocking, PointGizmo points)
 
         if (!usingNow)
         {
-            dragStart = null;
+            EndDrag();
             return;
         }
 
         if (dragStart is null)
         {
+            dragRow = row.Id;
+            blocking.Dragging = true;
             dragStart = anchor;
             dragRotate = rotate;
         }
 
         var edited = GizmoEdit.MoveAnchor(dragStart.Value, matrix, rotate);
-        blocking.MoveStart(edited.Position, Angles.Wrap(edited.Yaw - MathF.PI));
+        blocking.MoveStart(row.Id, edited.Position, Angles.Wrap(edited.Yaw - MathF.PI));
+    }
+
+    private void EndDrag()
+    {
+        if (dragRow is not null)
+            blocking.Dragging = false;
+        dragStart = null;
+        dragRow = null;
     }
 }
 #endif

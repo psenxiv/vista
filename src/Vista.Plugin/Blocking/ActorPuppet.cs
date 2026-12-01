@@ -24,6 +24,12 @@ internal sealed unsafe class ActorPuppet
     /// <summary>How long, in seconds, an animation is given to load before its length is read.</summary>
     private const double LoadedAfter = 0.5;
 
+    /// <summary>The same for an emote's opening movement, which can be over sooner.</summary>
+    private const double OpeningLoadedAfter = 0.1;
+
+    /// <summary>How far, in yalms, the actor has to move before the ground is looked for again.</summary>
+    private const float GroundMoved = 0.001f;
+
     /// <summary>How many animation slots are held still: base, upper body, facial and add.</summary>
     private const int Slots = 4;
 
@@ -34,14 +40,20 @@ internal sealed unsafe class ActorPuppet
     // How long each emote's opening movement is, by emote, as seen.
     private readonly Dictionary<uint, float> intros = [];
 
-    // The emotes whose animation's length has been logged.
-    private readonly HashSet<uint> measured = [];
-    private ActorObserver observer = new();
+    private readonly LengthReading reading = new();
+    private ActorObserver observer = new(0);
     private bool overridden;
     private bool throughBrio;
     private string? leaving;
     private (Activity Activity, EmoteOrder? Emote, double Began)? shown;
     private int? shownOrder;
+    private ActorRefusal? refusal;
+
+    // Where the ground was last looked for, and what was found.
+    private (Vector3 At, float? Height)? ground;
+
+    /// <summary>The actor held, until it's been let go.</summary>
+    public GposeActor? Target => actor;
 
     /// <summary>True while an actor is held, from its first write until it's been let go.</summary>
     public bool Busy => before is not null;
@@ -50,10 +62,10 @@ internal sealed unsafe class ActorPuppet
     public bool Holds => Busy && leaving is null;
 
     /// <summary>Why the held actor wasn't written to this frame, or null.</summary>
-    public string? Refusal { get; private set; }
+    public string? Refusal => refusal?.Why;
 
-    /// <summary>What the window says of the held actor's animation, or null.</summary>
-    public string? Note => Holds ? observer.Note : null;
+    /// <summary>How long an emote's animation was seen to be as of the last placing, when that's newly known.</summary>
+    public EmoteMeasure? Measured { get; private set; }
 
     /// <summary>Where <paramref name="target"/> is and which way it faces; null with why when it can't be moved.</summary>
     public static (Vector3 Position, float Rotation)? Where(GposeActor target, out string? refusal)
@@ -63,8 +75,8 @@ internal sealed unsafe class ActorPuppet
         return found ? Shown(character) : null;
     }
 
-    /// <summary>Where the actor is seen to be and which way it faces, which is its model's place when another plugin moved only that.</summary>
-    private static (Vector3 Position, float Rotation) Shown(Character* character)
+    /// <summary>Where the actor is seen to be and which way it faces, which is its model's place when another plugin moved only that. The model must be drawn.</summary>
+    public static (Vector3 Position, float Rotation) Shown(Character* character)
     {
         var model = character->DrawObject->Object;
         var position = (Vector3)model.Position - (Vector3)character->DrawOffset;
@@ -98,23 +110,17 @@ internal sealed unsafe class ActorPuppet
         actor = target;
         before = memory;
         leaving = null;
-        observer = new ActorObserver();
+        observer = new ActorObserver(target.Index);
         shown = null;
+        ground = null;
         Refuse(null);
         return null;
     }
 
-    /// <summary>Puts the held actor where <paramref name="moment"/> has it, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>.</summary>
-    public void Place(
-        ActorMoment moment,
-        GameEmote? emote,
-        GaitSpeeds animation,
-        double time,
-        bool still,
-        bool dragging,
-        bool restart
-    )
+    /// <summary>Puts the held actor where <paramref name="moment"/> has it, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the order changes.</summary>
+    public void Place(ActorMoment moment, GameEmote? emote, bool still, bool dragging, bool restart)
     {
+        Measured = null;
         if (!Holds || actor is not { } target)
             return;
         if (!GposeActors.TryFind(target, out var character, out var refused))
@@ -124,20 +130,19 @@ internal sealed unsafe class ActorPuppet
             if (refused.Gone)
                 Forget(refused.Why);
             else
-                Refuse(refused.Why);
+                Refuse(refused);
             return;
         }
 
         if (!Vectors.IsFinite(moment.Position) || !float.IsFinite(moment.Rotation))
         {
-            Refuse("where it should be isn't a number");
+            Refuse(new ActorRefusal("where it should be isn't a number", Gone: false));
             return;
         }
 
         Refuse(null);
         observer.Read(character);
-        var ground = Ground.Within(moment.Position, Footing.Reach);
-        var position = moment.Position with { Y = Footing.Height(moment.Position.Y, ground) };
+        var position = OnGround(moment.Position);
         Move(character, position, moment.Rotation, position, moment.Rotation);
         Insist(target, character, position, moment.Rotation);
         observer.Wrote(position);
@@ -151,8 +156,8 @@ internal sealed unsafe class ActorPuppet
         }
 
         shownOrder = moment.Order;
-        SetSpeeds(character, moment.Activity, animation, still);
-        Seek(character, moment, emote, animation, time - moment.Began, still);
+        SetSpeeds(character, moment, still);
+        Seek(character, moment, emote, still);
     }
 
     /// <summary>Puts the held actor back as it was and lets go of it. One that can't be written to now is tried again at the next call; one that's gone is forgotten.</summary>
@@ -220,17 +225,27 @@ internal sealed unsafe class ActorPuppet
         before = null;
         leaving = null;
         shown = null;
+        ground = null;
         overridden = false;
         throughBrio = false;
-        Refusal = null;
+        refusal = null;
+        Measured = null;
     }
 
     /// <summary>Keeps why nothing is written, logging it as it changes.</summary>
-    private void Refuse(string? why)
+    private void Refuse(ActorRefusal? why)
     {
-        if (why is not null && why != Refusal)
-            Plugin.Log.Information("[blocking] not writing to the actor: {Why:l}", why);
-        Refusal = why;
+        if (why is { } now && why != refusal && actor is { } held)
+            Plugin.Log.Information("[blocking] not writing to index {Index}: {Why:l}", held.Index, now.Why);
+        refusal = why;
+    }
+
+    /// <summary>The position on the ground under it, looked for again only once it has moved.</summary>
+    private Vector3 OnGround(Vector3 position)
+    {
+        if (ground is not { } known || Vector3.Distance(known.At, position) > GroundMoved)
+            ground = known = (position, Ground.Within(position, Footing.Reach));
+        return position with { Y = Footing.Height(position.Y, known.Height) };
     }
 
     /// <summary>Writes a position and rotation, and the ones GPose puts the actor back to.</summary>
@@ -281,6 +296,7 @@ internal sealed unsafe class ActorPuppet
     /// <summary>Starts the moment's animation at its first frame, interrupting whatever plays.</summary>
     private void Start(Character* character, ActorMoment moment, GameEmote? emote)
     {
+        reading.Restart();
         switch (moment.Activity)
         {
             case Activity.TurningLeft:
@@ -314,35 +330,27 @@ internal sealed unsafe class ActorPuppet
     }
 
     /// <summary>Puts the animation as far through as the moment is into it, when the game plays what was started. An emote that begins with a movement of its own is only known past that once the movement has been seen.</summary>
-    private void Seek(
-        Character* character,
-        ActorMoment moment,
-        GameEmote? emote,
-        GaitSpeeds animation,
-        double into,
-        bool still
-    )
+    private void Seek(Character* character, ActorMoment moment, GameEmote? emote, bool still)
     {
+        var into = moment.Into;
         var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
+        reading.See(playing);
         switch (moment.Activity)
         {
             case Activity.TurningLeft when playing == TurnLeft:
             case Activity.TurningRight when playing == TurnRight:
-                AnimationSeek.Set(character, into, loops: true, still);
-                break;
             case Activity.Walking when playing == Walk:
-                AnimationSeek.Set(character, into * animation.Walk, loops: true, still);
-                break;
             case Activity.Running when playing == Run:
-                AnimationSeek.Set(character, into * animation.Run, loops: true, still);
+                AnimationSeek.Set(character, into, loops: true, still);
                 break;
             case Activity.Emoting when emote is { Intro: not 0 } && playing == emote.Intro:
                 if (AnimationSeek.Length(character) is { } length)
                     intros[emote.Id] = length;
+                Measure(character, emote, opening: true, OpeningLoadedAfter);
                 AnimationSeek.Set(character, into, loops: false, still);
                 break;
             case Activity.Emoting when emote is not null && moment.Emote is { } order && playing == emote.Main:
-                Measure(character, emote, into);
+                Measure(character, emote, opening: false, LoadedAfter);
                 var intro = emote.Intro == 0 ? 0f : intros.GetValueOrDefault(emote.Id, float.NaN);
                 if (!float.IsNaN(intro))
                     AnimationSeek.Set(character, Math.Max(into - intro, 0.0), order.Repeats || emote.Loops, still);
@@ -350,12 +358,11 @@ internal sealed unsafe class ActorPuppet
         }
     }
 
-    /// <summary>Logs how long an emote's animation really is, once it has had time to load.</summary>
-    private void Measure(Character* character, GameEmote emote, double into)
+    /// <summary>Reports how long the animation slot 0 plays is, once that's believed.</summary>
+    private void Measure(Character* character, GameEmote emote, bool opening, double after)
     {
-        if (into < LoadedAfter || AnimationSeek.Length(character) is not { } length || !measured.Add(emote.Id))
-            return;
-        Plugin.Log.Information("[blocking] emote {Emote}'s animation is {Seconds:0.00} s long", emote.Id, length);
+        if (reading.Read(AnimationSeek.Length(character), after) is { } length)
+            Measured = new EmoteMeasure(emote.Id, opening, length);
     }
 
     /// <summary>Plays the idle timeline, also interrupting the ending emote that leaving a looping emote's mode plays.</summary>
@@ -411,14 +418,9 @@ internal sealed unsafe class ActorPuppet
     }
 
     /// <summary>Holds the animation still, or plays it at its speed. The game recomputes speeds each update, so this is written each frame, after any play call.</summary>
-    private static void SetSpeeds(Character* character, Activity activity, GaitSpeeds animation, bool still)
+    private static void SetSpeeds(Character* character, ActorMoment moment, bool still)
     {
-        var speed = activity switch
-        {
-            Activity.Walking => animation.Walk,
-            Activity.Running => animation.Run,
-            _ => 1f,
-        };
+        var speed = moment.Activity is Activity.Walking or Activity.Running ? moment.Pace : 1f;
         for (var slot = 0; slot < Slots; slot++)
         {
             var slotSpeed = slot == 0 ? speed : 1f;

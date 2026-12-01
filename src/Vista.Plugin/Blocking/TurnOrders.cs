@@ -10,19 +10,13 @@ internal static class TurnOrders
 {
     private const double Pause = 0.75;
 
-    /// <summary>The schedule of the turns, less any emote that wasn't found.</summary>
-    public static ActorSchedule Schedule(
-        Vector3 position,
-        float rotation,
-        FixedEmotes emotes,
-        Func<uint, EmoteRun> runs,
-        GaitSpeeds speeds,
-        float turn
-    )
+    /// <summary>The actor of <paramref name="schedule"/> with the turns in the place of their orders, less the bows when there's no <paramref name="bow"/>.</summary>
+    public static Actor For(ActorSchedule schedule, GameEmote? bow)
     {
+        var (position, rotation, _) = schedule.Actor;
         var orders = new List<Order>();
-        ActorSchedule Laid() => new(new Actor(position, rotation, orders), runs, speeds, turn);
-        double After(double pause) => orders.Count == 0 ? pause : Laid().End + pause;
+        double After(double pause) =>
+            orders.Count == 0 ? pause : schedule.With(new Actor(position, rotation, orders)).End + pause;
         float Facing(float degrees) => Angles.Wrap(rotation + Angles.Radians(degrees));
 
         // On the spot: out to the left and back to the right, wider each time, then half round twice. A positive angle is to the left.
@@ -32,7 +26,7 @@ internal static class TurnOrders
         // Between emotes, straight from one into the next.
         foreach (var degrees in new[] { 90f, -90f, 180f, 0f })
         {
-            if (emotes.Bow is { } bow)
+            if (bow is not null)
                 orders.Add(new EmoteOrder(null, bow.Id, new EmoteLength.Times(1), Facing(degrees)));
         }
 
@@ -42,7 +36,7 @@ internal static class TurnOrders
         orders.Add(new MoveOrder(After(Pause), position, Gait.Walk, Facing(0f)));
         orders.Add(new MoveOrder(After(Pause), position + (8f * ahead), Gait.Run, Facing(-90f)));
         orders.Add(new MoveOrder(After(Pause), position, Gait.Run, Facing(0f)));
-        return Laid();
+        return new Actor(position, rotation, [.. orders]);
     }
 }
 #endif

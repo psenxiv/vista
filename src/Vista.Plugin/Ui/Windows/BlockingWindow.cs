@@ -3,166 +3,121 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using Vista.Core.Blocking;
 using Vista.Core.Display;
-using Vista.Core.Editing;
-using Vista.Core.Tracks.Aiming;
+using Vista.Core.Session;
 using Vista.Plugin.Blocking;
-using Vista.Plugin.Editor;
+using Vista.Plugin.Game;
 using Vista.Plugin.Session;
 using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Ui.Windows;
 
-/// <summary>The blocking proof of concept: the actor, the speeds, the timeline's controls, and what the actor is doing. Closing it doesn't let go of the actor.</summary>
+/// <summary>The blocking proof of concept: who's selected, their orders, and the timeline's controls. Closing it doesn't let go of anyone.</summary>
 internal sealed class BlockingWindow : Window
 {
     private readonly GameSession game;
     private readonly BlockingSession blocking;
-    private readonly PendingEdit<float> fields = new(() => true);
 
-    private readonly PointGizmo gizmo;
-
-    public BlockingWindow(GameSession game, BlockingSession blocking, PointGizmo gizmo)
+    public BlockingWindow(GameSession game, BlockingSession blocking)
         : base("Blocking###vista-blocking", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse)
     {
         this.game = game;
         this.blocking = blocking;
-        this.gizmo = gizmo;
         RespectCloseHotkey = false;
     }
 
-    /// <summary>Drops an unfinished field edit, since a closed window never reports it letting go, and the gizmo it turned on.</summary>
-    public override void OnClose()
-    {
-        fields.Clear();
-        blocking.MovesStart = false;
-    }
+    public override void OnOpen() => blocking.PanelOpen = true;
+
+    public override void OnClose() => blocking.PanelOpen = false;
 
     public override void Draw()
     {
         using var style = WindowStyle.Push();
         using var disabled = ImRaii.Disabled(game.SelfTestRunning);
         DrawActors();
-        DrawStart();
-        DrawSpeeds();
-        DrawToggles();
+        using (ImRaii.Disabled(!blocking.CanEdit))
+            DrawOrders();
+        DrawRows();
         DrawTransport();
-        DrawState();
     }
 
     private void DrawActors()
     {
+        var selected = blocking.SelectedActor;
         ImGui.SetNextItemWidth(Layout.DialogWidth);
-        using var combo = ImRaii.Combo("Actor", blocking.Chosen is { } chosen ? Label(chosen) : "Choose an actor");
+        using var combo = ImRaii.Combo("Actor", selected is null ? "Choose an actor" : Label(selected));
         if (!combo)
             return;
-        var actors = GposeActors.List();
-        if (actors.Count == 0)
-            ImGui.TextUnformatted("No actors in GPose");
-        foreach (var actor in actors)
+        foreach (var (actor, _) in blocking.Actors)
         {
-            if (ImGui.Selectable(Label(actor), actor == blocking.Chosen))
-                blocking.Choose(actor);
+            if (ImGui.Selectable(Label(actor), actor == selected))
+                blocking.SelectActor(actor);
         }
     }
 
-    private static string Label(GposeActor actor) =>
-        $"{NearbyCharacters.Label(actor.Name, actor.World)} ({actor.Index})";
+    private static string Label(GposeActor actor) => $"{actor.Name} ({actor.Index})";
 
-    /// <summary>Moving the starting position: the gizmo, what it does, and bringing the start to the camera.</summary>
-    private void DrawStart()
+    /// <summary>Giving the selected actor orders, and changing the selected one.</summary>
+    private void DrawOrders()
     {
-        using var off = ImRaii.Disabled(!blocking.CanMoveStart);
-        var moves = blocking.MovesStart;
-        if (ImGui.Checkbox("Move the starting position", ref moves))
-            blocking.MovesStart = moves;
+        if (ImGui.Button(blocking.NextGait == Gait.Walk ? "Walk###gait" : "Run###gait"))
+            blocking.ToggleGait();
         ImGui.SameLine();
-        using (ImRaii.Disabled(!moves))
+        using (ImRaii.Disabled(game.State.Mode != CameraMode.Editing))
         {
-            var rotating = gizmo.Mode == GizmoMode.Rotate;
-            if (ImGui.Button(rotating ? "Move###start-mode" : "Rotate###start-mode"))
-                gizmo.Toggle();
+            if (ImGui.Button("Move under the camera") && Ground.Below(game.CameraPosition) is { } ground)
+                blocking.AddMove(game.CameraPosition with { Y = ground });
+            ImGui.SameLine();
+            if (ImGui.Button("Bring the start to the camera"))
+                blocking.BringStartToCamera();
         }
 
         ImGui.SameLine();
-        if (ImGui.Button("Bring to camera"))
-            blocking.BringStartToCamera();
+        if (ImGui.Button("Delete"))
+            blocking.DeleteSelected();
+        ImGui.SameLine();
+        if (ImGui.Button("Turns routine"))
+            blocking.AddTurnsRoutine();
+
+        foreach (var emote in blocking.Emotes.Recent)
+        {
+            if (ImGui.Button($"{emote.Name}##{emote.Id}"))
+                blocking.AddEmote(emote);
+            ImGui.SameLine();
+        }
+
+        ImGui.NewLine();
     }
 
-    private void DrawSpeeds()
+    private void DrawRows()
     {
-        var move = new PendingField.Range(0.01f, BlockingSession.MinMove, BlockingSession.MaxMove);
-        var animation = new PendingField.Range(0.01f, BlockingSession.MinAnimation, BlockingSession.MaxAnimation);
-        Field(
-            "Walk speed",
-            "walk",
-            blocking.Moves.Walk,
-            move,
-            v => blocking.Moves = blocking.Moves with { Walk = v },
-            Units.YalmsPerSecondField
-        );
-        ImGui.SameLine();
-        Field(
-            "animation",
-            "walk-animation",
-            blocking.Animation.Walk,
-            animation,
-            v => blocking.Animation = blocking.Animation with { Walk = v },
-            "%.2fx"
-        );
-        Field(
-            "Run speed",
-            "run",
-            blocking.Moves.Run,
-            move,
-            v => blocking.Moves = blocking.Moves with { Run = v },
-            Units.YalmsPerSecondField
-        );
-        ImGui.SameLine();
-        Field(
-            "animation",
-            "run-animation",
-            blocking.Animation.Run,
-            animation,
-            v => blocking.Animation = blocking.Animation with { Run = v },
-            "%.2fx"
-        );
-        Field(
-            "Turn speed",
-            "turn",
-            blocking.Turn,
-            new PendingField.Range(1f, BlockingSession.MinTurn, BlockingSession.MaxTurn),
-            v => blocking.Turn = v,
-            "%.0f°/s"
-        );
+        foreach (var row in blocking.Rows.Rows.ToArray())
+        {
+            if (!row.Listed)
+                continue;
+            using var id = ImRaii.PushId(row.Id);
+            var chosen = row.Id == blocking.Rows.Selected?.Id;
+            if (ImGui.Selectable(blocking.NameOf(row.Id), chosen && blocking.Rows.SelectedOrder is null))
+                blocking.SelectRow(row.Id);
+            Warn(blocking.ProblemOf(row.Id));
+            foreach (var block in row.Schedule.Blocks)
+            {
+                var text =
+                    $"    {Describe(row.Schedule.Actor.Orders[block.Order])}, {block.Start:0.00} to {block.End:0.00}";
+                if (ImGui.Selectable($"{text}##{block.Order}", chosen && blocking.Rows.SelectedOrder == block.Order))
+                    blocking.SelectOrder(row.Id, block.Order);
+            }
+        }
     }
 
-    /// <summary>A label and the number field after it.</summary>
-    private void Field(string label, string id, float value, PendingField.Range range, Action<float> set, string format)
-    {
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted(label);
-        ImGui.SameLine();
-        fields.Draw(id, value, format, Layout.FieldWidth, range, set);
-    }
-
-    private void DrawToggles()
-    {
-        var turns = blocking.TurnsOnly;
-        if (ImGui.Checkbox("Only turns", ref turns))
-            blocking.TurnsOnly = turns;
-        ImGui.SameLine();
-        var repeats = blocking.Repeats;
-        if (ImGui.Checkbox("Repeat", ref repeats))
-            blocking.Repeats = repeats;
-        using var off = ImRaii.Disabled(turns);
-        var twice = blocking.WaveTwice;
-        if (ImGui.Checkbox("Wave twice", ref twice))
-            blocking.WaveTwice = twice;
-        var cut = blocking.CutWave;
-        if (ImGui.Checkbox("Cut the wave short after 1 s", ref cut))
-            blocking.CutWave = cut;
-    }
+    private string Describe(Order order) =>
+        order switch
+        {
+            MoveOrder move => move.Gait.ToString(),
+            EmoteOrder emote => blocking.Emotes.Find(emote.Emote)?.Name ?? "Emote",
+            _ => string.Empty,
+        };
 
     private void DrawTransport()
     {
@@ -183,6 +138,10 @@ internal sealed class BlockingWindow : Window
         }
 
         ImGui.SameLine();
+        var repeats = blocking.Repeats;
+        if (ImGui.Checkbox("Repeat", ref repeats))
+            blocking.Repeats = repeats;
+        ImGui.SameLine();
         if (ImGui.Button("Release"))
             blocking.Release();
         ImGui.SameLine();
@@ -193,6 +152,8 @@ internal sealed class BlockingWindow : Window
         ImGui.TextUnformatted(
             $"{Units.Seconds(blocking.Playhead)} of {Units.Seconds(end.Seconds)}{(end.Endless ? ", endless" : string.Empty)}"
         );
+        ImGui.SameLine();
+        ImGui.TextDisabled($"{blocking.CostMilliseconds:0.00} ms");
     }
 
     /// <summary>The playhead's slider; at its right end it gives the end exactly, not the nearest float.</summary>
@@ -211,20 +172,6 @@ internal sealed class BlockingWindow : Window
         );
         if (ImGui.IsItemActive())
             blocking.Drag(time >= end ? blocking.End.Seconds : time);
-    }
-
-    private void DrawState()
-    {
-        if (blocking.Chosen is not { } actor)
-            return;
-        ImGui.TextUnformatted($"Index {actor.Index}, {(blocking.Holds ? "held" : "not held")}");
-        if (blocking.Moment is { } moment)
-            ImGui.TextUnformatted(
-                moment.Order is { } order ? $"{moment.Activity}, order {order + 1}" : $"{moment.Activity}"
-            );
-        Warn(blocking.Refusal);
-        Warn(blocking.Note);
-        Warn(blocking.MissingEmotes is { } missing ? $"Emotes not found: {missing}" : null);
     }
 
     private static void Warn(string? text)

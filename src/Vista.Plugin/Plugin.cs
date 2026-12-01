@@ -171,7 +171,7 @@ public sealed class Plugin : IDalamudPlugin
 
 #if DEBUG
         blocking = new BlockingSession(game, faults);
-        blockingWindow = new BlockingWindow(game, blocking, pointGizmo);
+        blockingWindow = new BlockingWindow(game, blocking);
         editorLayer.StartGizmo = new StartGizmo(blocking, pointGizmo);
         windows.AddWindow(blockingWindow);
         game.FrameMoved = blocking.MoveOn;
@@ -238,7 +238,7 @@ public sealed class Plugin : IDalamudPlugin
         faults.Guard("stopping after a fault", StopAfterFaults);
         faults.Guard("releasing on an area transition", ReleaseBetweenAreas);
 #if DEBUG
-        faults.Guard("letting go of the actor", blocking.Watch);
+        faults.Guard("letting go of the actors", blocking.Watch);
 #endif
         faults.Guard("syncing the input hooks", Input.SyncHookState);
         faults.Guard("watching the movement counter", NoticeCounterCleared);
@@ -254,7 +254,7 @@ public sealed class Plugin : IDalamudPlugin
         while (faults.TryTake(out var fault))
         {
 #if DEBUG
-            Faults.Attempt("letting go of the actor", () => blocking.LetGo(SessionState.FaultReason(fault.Where)));
+            Faults.Attempt("letting go of the actors", () => blocking.LetGo(SessionState.FaultReason(fault.Where)));
 #endif
             game.Release(SessionState.FaultReason(fault.Where));
             if (game.State.ReportFault(fault.Where))
@@ -343,7 +343,7 @@ public sealed class Plugin : IDalamudPlugin
         sceneFiles.Tick();
         editorKeys.Update(game, pointGizmo, editorLayer);
 #if DEBUG
-        faults.Guard("placing the actor", blocking.Place);
+        faults.Guard("placing the actors", blocking.Place);
 #endif
         game.RefreshCharacters();
         if (game.State.Slate.TakeCue() is { } cue)
@@ -445,7 +445,7 @@ public sealed class Plugin : IDalamudPlugin
             }
         );
 #if DEBUG
-        Faults.Attempt("letting go of the actor", () => blocking?.Unload());
+        Faults.Attempt("letting go of the actors", () => blocking?.Unload());
 #endif
         Faults.Attempt("closing the windows", windows.RemoveAllWindows);
         Faults.Attempt("disposing the User Guide", guideWindow.Dispose);

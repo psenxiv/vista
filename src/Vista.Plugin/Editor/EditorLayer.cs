@@ -40,7 +40,7 @@ internal sealed class EditorLayer
     private readonly ClickSelection clicks = new();
 
 #if DEBUG
-    /// <summary>The gizmo on the chosen actor's starting position.</summary>
+    /// <summary>The gizmo on the selected actor's starting position.</summary>
     public StartGizmo? StartGizmo { get; set; }
 #endif
 

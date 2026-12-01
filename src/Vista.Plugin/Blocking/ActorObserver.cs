@@ -4,8 +4,8 @@ using FFXIVClientStructs.FFXIV.Client.Game.Character;
 
 namespace Vista.Plugin.Blocking;
 
-/// <summary>Reads what the game made of what was last written to the held actor, and logs it: whether the position held, and what plays in slot 0.</summary>
-internal sealed unsafe class ActorObserver
+/// <summary>Reads what the game made of what was last written to a held actor, and logs it: whether the position held, and what plays in slot 0.</summary>
+internal sealed unsafe class ActorObserver(int index)
 {
     private const float Moved = 0.01f;
     private const long WatchedMilliseconds = 10_000;
@@ -20,9 +20,6 @@ internal sealed unsafe class ActorObserver
     private bool moving;
     private bool summed;
     private bool startUnread;
-
-    /// <summary>What the window says of slot 0 when it isn't playing what was started; otherwise null.</summary>
-    public string? Note => odd is { } id ? $"Slot 0 plays timeline {id}, not {Names(started)}" : null;
 
     /// <summary>Notes the position just written.</summary>
     public void Wrote(Vector3 position) => written = position;
@@ -43,7 +40,8 @@ internal sealed unsafe class ActorObserver
         var slot0 = sequencer->TimelineIds[0];
         if (startUnread)
             Plugin.Log.Information(
-                "[blocking] after the update: slot 0 timeline {Timeline}, speed {Speed}, overall speed {Overall}, mode {Mode}, emote {Emote}",
+                "[blocking] index {Index} after the update: slot 0 timeline {Timeline}, speed {Speed}, overall speed {Overall}, mode {Mode}, emote {Emote}",
+                index,
                 slot0,
                 sequencer->TimelineSpeeds[0],
                 character->Timeline.OverallSpeed,
@@ -55,7 +53,8 @@ internal sealed unsafe class ActorObserver
         ushort? now = started.Length == 0 || started.Contains(slot0) ? null : slot0;
         if (now is not null && now != odd)
             Plugin.Log.Information(
-                "[blocking] slot 0 plays timeline {Timeline}, not {Started:l}",
+                "[blocking] index {Index}: slot 0 plays timeline {Timeline}, not {Started:l}",
+                index,
                 slot0,
                 Names(started)
             );
@@ -73,7 +72,11 @@ internal sealed unsafe class ActorObserver
         {
             movedFrames++;
             if (!moving)
-                Plugin.Log.Information("[blocking] the game moved the actor {Off} y from where it was put", off);
+                Plugin.Log.Information(
+                    "[blocking] the game moved index {Index} {Off} y from where it was put",
+                    index,
+                    off
+                );
         }
 
         moving = off > Moved;
@@ -81,7 +84,8 @@ internal sealed unsafe class ActorObserver
             return;
         summed = true;
         Plugin.Log.Information(
-            "[blocking] held for 10 s: moved by the game on {Moved} of {Frames} frames, furthest {Furthest} y",
+            "[blocking] held index {Index} for 10 s: moved by the game on {Moved} of {Frames} frames, furthest {Furthest} y",
+            index,
             movedFrames,
             frames,
             furthest
