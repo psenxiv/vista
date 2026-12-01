@@ -1,5 +1,6 @@
 #if DEBUG
 using System.Numerics;
+using Dalamud.Game.ClientState.Objects.Enums;
 using Vista.Core.Blocking;
 using Vista.Core.Camera;
 using Vista.Core.Session;
@@ -177,7 +178,14 @@ internal sealed partial class BlockingSession
     /// <summary>Adds a row with no orders for <paramref name="actor"/>.</summary>
     private int AddRow(GposeActor actor)
     {
-        var id = Rows.Add(new ActorSchedule(new Actor(Vector3.Zero, 0f, []), _ => default));
+        var kind = actor.Kind switch
+        {
+            ObjectKind.Pc => ActorKind.Player,
+            ObjectKind.BattleNpc => ActorKind.BattleNpc,
+            _ => ActorKind.EventNpc,
+        };
+        var who = new CastMember(actor.Name, actor.WorldId, kind, 0, actor.Index, Plugin.ClientState.TerritoryType);
+        var id = Rows.Add(who, new ActorSchedule(new Actor(Vector3.Zero, 0f, []), _ => default));
         cast.Add(id, actor);
         return id;
     }

@@ -13,7 +13,7 @@ namespace Vista.Core.Session;
 /// <summary>The mode, what Live plays (the selected playlist, or the switchboard when the scene uses it), the scene and the edited track: the rules for moving between modes, and every edit as one undo step.</summary>
 public sealed class SessionState
 {
-    private readonly EditHistory history = new();
+    private readonly History<EditSnapshot> history;
     private readonly Func<Vector3, float?> groundBelow;
     private readonly NearbyCharacters? aimTargets;
     private readonly EvaluatorCache liveStartEvaluator = new();
@@ -37,6 +37,7 @@ public sealed class SessionState
         this.groundBelow = groundBelow ?? (_ => null);
         this.aimTargets = aimTargets;
         this.slateSettings = slateSettings ?? (() => default);
+        history = new History<EditSnapshot>(EditOrder);
         live = new SwitchboardPlayer(
             this,
             new Director(aimTargets),
@@ -187,6 +188,18 @@ public sealed class SessionState
 
     /// <summary>True while editing with a step to redo.</summary>
     public bool CanRedo => Mode == CameraMode.Editing && history.CanRedo;
+
+    /// <summary>Stamps the scene's edits, and those of whatever else is undone in one order with them.</summary>
+    public EditOrder EditOrder { get; } = new();
+
+    /// <summary>When the step Undo would take was recorded or redone, later than any during a live edit; null with none and outside Edit.</summary>
+    public long? UndoStamp =>
+        Mode != CameraMode.Editing ? null
+        : LiveEditing ? long.MaxValue
+        : history.UndoStamp;
+
+    /// <summary>When the step Redo would take was undone; null with none, once anything was edited since, during a live edit and outside Edit.</summary>
+    public long? RedoStamp => Mode == CameraMode.Editing && !LiveEditing ? history.RedoStamp : null;
 
     /// <summary>True in Edit with the scene or a track anchor selected: whether <see cref="MoveAnchorTo"/> can run.</summary>
     public bool CanMoveAnchor => Mode == CameraMode.Editing && Selection.Anchor is AnchorKind.Scene or AnchorKind.Track;
@@ -1223,7 +1236,10 @@ public sealed class SessionState
     {
         Transport.StopPreviews();
         EndLiveEdit();
-        return Restore(Mode == CameraMode.Editing ? history.Undo(Current) : null);
+        if (Mode != CameraMode.Editing || !history.TryUndo(Current, out var before))
+            return false;
+        Restore(before);
+        return true;
     }
 
     /// <summary>Re-applies the last undone change. Returns false if nothing was redone.</summary>
@@ -1231,7 +1247,10 @@ public sealed class SessionState
     {
         Transport.StopPreviews();
         EndLiveEdit();
-        return Restore(Mode == CameraMode.Editing ? history.Redo(Current) : null);
+        if (Mode != CameraMode.Editing || !history.TryRedo(Current, out var after))
+            return false;
+        Restore(after);
+        return true;
     }
 
     private EditSnapshot Current => new(Scene, EditedTrackId, Selection.Value);
@@ -1340,10 +1359,8 @@ public sealed class SessionState
         }
     }
 
-    private bool Restore(EditSnapshot? snapshot)
+    private void Restore(EditSnapshot s)
     {
-        if (snapshot is not { } s)
-            return false;
         var pointsBefore = Local.Points;
         if (s.Edited != EditedTrackId)
             ClearForSwitch();
@@ -1352,7 +1369,6 @@ public sealed class SessionState
         Scene = s.Scene with { Switchboard = board with { Live = air } };
         EditedTrackId = s.Edited;
         Selection.Restore(s.Selection, pointsBefore);
-        return true;
     }
 
     /// <summary>Clears every selection, key and leg and puts the scrub head at 0, as switching tracks does.</summary>

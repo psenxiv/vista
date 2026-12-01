@@ -126,6 +126,21 @@ public static class OrderEditing
     public static EmoteLength StartingLength(bool gameLoops) =>
         gameLoops ? new EmoteLength.Open() : new EmoteLength.Times(1);
 
+    /// <summary>True when every number of <paramref name="order"/> is finite and within the limits, its rotation wrapped or not.</summary>
+    internal static bool InLimits(Order order) =>
+        order.Start is not (< 0.0 or double.NaN or double.PositiveInfinity)
+        && Held(order) is { } held
+        && held with { Rotation = order.Rotation } == order;
+
+    /// <summary>True when the first order has a start of its own, and so has each after an open emote.</summary>
+    internal static bool StartsAllowed(IReadOnlyList<Order> orders)
+    {
+        for (var i = 0; i < orders.Count; i++)
+            if (orders[i].Start is null && (i == 0 || IsOpen(orders[i - 1])))
+                return false;
+        return true;
+    }
+
     private static bool IsOpen(Order order) => order is EmoteOrder { Length: EmoteLength.Open };
 
     private static bool Same(double a, double b) => Math.Abs(a - b) < BlockingTimeline.SameSeconds;

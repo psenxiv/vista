@@ -1,4 +1,3 @@
-using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Vista.Core.Camera;
@@ -6,6 +5,7 @@ using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
 using Vista.Core.Tracks.Playback;
 using Vista.Core.Tracks.Timing;
+using static Vista.Core.Scenes.FileJson;
 
 namespace Vista.Core.Scenes;
 
@@ -21,18 +21,9 @@ public static class SceneJson
     /// <summary>The preset file format this version writes and the only one it reads.</summary>
     public const int PresetFormat = 1;
 
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        RespectNullableAnnotations = true,
-        RespectRequiredConstructorParameters = true,
-        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) },
-    };
-
     /// <summary>The scene as indented JSON.</summary>
     public static string Write(Scene scene) =>
-        JsonSerializer.Serialize(
+        FileJson.Write(
             new SceneFile(
                 SceneFormat,
                 FromAnchor(scene.Anchor),
@@ -49,8 +40,7 @@ public static class SceneJson
                     .ToList(),
                 scene.Tracks.Select(t => FromTrack(t, identity: true)).ToList(),
                 FromSwitchboard(scene.Switchboard)
-            ),
-            Options
+            )
         );
 
     /// <summary>The scene in <paramref name="json"/>, from this format or an earlier one; throws NewerFormatException for a later format and InvalidDataException when it is malformed.</summary>
@@ -69,7 +59,7 @@ public static class SceneJson
         try
         {
             using var document = JsonDocument.Parse(json);
-            return FormatOf(document.RootElement);
+            return FileJson.FormatOf(document.RootElement);
         }
         catch (JsonException e)
         {
@@ -79,10 +69,7 @@ public static class SceneJson
 
     /// <summary>The preset as indented JSON, without the track's id, name or anchor.</summary>
     public static string WritePreset(Preset preset) =>
-        JsonSerializer.Serialize(
-            new PresetFile(PresetFormat, preset.Yaw, FromTrack(preset.Track, identity: false)),
-            Options
-        );
+        FileJson.Write(new PresetFile(PresetFormat, preset.Yaw, FromTrack(preset.Track, identity: false)));
 
     /// <summary>The preset in <paramref name="json"/>, its track with a new id, an empty name and no anchor; throws InvalidDataException when it is malformed or another format.</summary>
     public static Preset ReadPreset(string json)
@@ -217,35 +204,6 @@ public static class SceneJson
             ? ToAnchor(anchor)
             : throw new InvalidDataException("The scene anchor is out of range.");
 
-    private static T Parse<T>(string json, int format)
-        where T : class
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
-            if (FormatOf(root) != format)
-                throw new InvalidDataException($"Not a format {format} file.");
-            return root.Deserialize<T>(Options) ?? throw new InvalidDataException("The file is empty.");
-        }
-        catch (JsonException e)
-        {
-            throw new InvalidDataException(e.Message, e);
-        }
-    }
-
-    private static int FormatOf(JsonElement root) =>
-        root.ValueKind == JsonValueKind.Object
-        && root.TryGetProperty("format", out var format)
-        && format.ValueKind == JsonValueKind.Number
-        && format.TryGetInt32(out var version)
-            ? version
-            : throw new InvalidDataException("The file has no format number.");
-
-    private static List<T> Each<TDto, T>(IReadOnlyList<TDto?> items, Func<TDto, T> map)
-        where TDto : class =>
-        items.Select(i => i is null ? throw new InvalidDataException("A list holds a null.") : map(i)).ToList();
-
     private static TrackDto FromTrack(Track t, bool identity) =>
         new(
             t.Speed,
@@ -366,10 +324,6 @@ public static class SceneJson
 
     private static bool Finite(VectorDto v) => Vectors.IsFinite(ToVector(v));
 
-    private static VectorDto FromVector(Vector3 v) => new(v.X, v.Y, v.Z);
-
-    private static Vector3 ToVector(VectorDto v) => new(v.X, v.Y, v.Z);
-
     private static AnchorDto FromAnchor(Anchor a) => new(FromVector(a.Position), a.Yaw);
 
     private static Anchor ToAnchor(AnchorDto a) => new(ToVector(a.Position), a.Yaw);
@@ -453,6 +407,4 @@ public static class SceneJson
     private sealed record EntryDto(Guid Id, Guid TrackId, int? Loops, Transition Transition);
 
     private sealed record AnchorDto(VectorDto Position, float Yaw);
-
-    private sealed record VectorDto(float X, float Y, float Z);
 }

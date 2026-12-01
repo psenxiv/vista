@@ -26,10 +26,46 @@ public sealed class BlockingRows
     public BlockingRow? Find(int id) => IndexOf(id) is var index and >= 0 ? rows[index] : null;
 
     /// <summary>Adds a row, not selected, and gives its id.</summary>
-    public int Add(ActorSchedule schedule)
+    public int Add(CastMember who, ActorSchedule schedule)
     {
-        rows.Add(new BlockingRow(++lastId, schedule));
+        rows.Add(new BlockingRow(++lastId, who, schedule));
         return lastId;
+    }
+
+    /// <summary>Sets who a row's actor is.</summary>
+    public void SetWho(int id, CastMember who)
+    {
+        if (Find(id) is { } row)
+            Replace(row with { Who = who });
+    }
+
+    /// <summary>The listed rows as they are, and what's selected.</summary>
+    public BlockingSnapshot Snapshot() =>
+        new(
+            [.. rows.Where(r => r.Listed).Select(r => new BlockingPart(r.Id, r.Who, r.Schedule.Actor))],
+            selected,
+            SelectedOrder
+        );
+
+    /// <summary>Puts the listed rows and the selection back as they were. A row still here keeps its lengths and who it is, one that isn't is laid out with <paramref name="runs"/>, and the rows selected now and then are kept with no orders when they had none.</summary>
+    public void Restore(BlockingSnapshot snapshot, Func<BlockingPart, Func<uint, EmoteRun>> runs)
+    {
+        var restored = snapshot.Parts.Select(part => Restored(part, runs)).ToList();
+        foreach (var row in rows.Where(r => restored.All(kept => kept.Id != r.Id)))
+        {
+            if (row.Id == snapshot.Row)
+                restored.Add(row with { Schedule = row.Schedule.With(row.Schedule.Actor with { Orders = [] }) });
+            else if (row.Id == selected && !row.Listed)
+                restored.Add(row);
+        }
+
+        rows.Clear();
+        rows.AddRange(restored);
+        lastId = Math.Max(lastId, rows.Select(r => r.Id).DefaultIfEmpty().Max());
+        selected = null;
+        SelectedOrder = null;
+        if (snapshot.Row is { } id)
+            SelectOrder(id, snapshot.Order ?? -1);
     }
 
     /// <summary>Selects a row and no order of it, or no row when there's none with <paramref name="id"/>; the one selected before goes if it has no orders.</summary>
@@ -88,6 +124,14 @@ public sealed class BlockingRows
     private int IndexOf(int id) => ListEdit.IndexOf(rows, r => r.Id == id);
 
     private int? KeptOrder(int id) => id == selected ? SelectedOrder : null;
+
+    /// <summary>The row of <paramref name="part"/>, its schedule kept when its actor is the same.</summary>
+    private BlockingRow Restored(BlockingPart part, Func<BlockingPart, Func<uint, EmoteRun>> runs)
+    {
+        if (Find(part.Id) is not { } row)
+            return new BlockingRow(part.Id, part.Who, new ActorSchedule(part.Actor, runs(part)));
+        return row.Schedule.Actor == part.Actor ? row : row with { Schedule = row.Schedule.With(part.Actor) };
+    }
 
     private void Replace(BlockingRow row) => rows[IndexOf(row.Id)] = row;
 

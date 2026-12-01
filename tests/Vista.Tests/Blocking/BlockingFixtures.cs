@@ -21,6 +21,9 @@ internal static class BlockingFixtures
     /// <summary>One run of Wave takes 1.5 s. Sit opens with 0.5 s and then each run takes 2 s.</summary>
     internal static EmoteRun Runs(uint emote) => emote == Sit ? new EmoteRun(0.5, 2.0) : new EmoteRun(0.0, 1.5);
 
+    /// <summary>Wol, a player of race 101, last seen at index 201 in territory 132.</summary>
+    internal static readonly CastMember Someone = new("Wol", 74, ActorKind.Player, 101, 201, 132);
+
     /// <summary>The schedule of an actor at the origin facing +Z, or with another rotation.</summary>
     internal static ActorSchedule Schedule(Order[] orders, float rotation = 0f) =>
         new(new Actor(Vector3.Zero, rotation, orders), Runs, Speeds, Turn);
@@ -125,5 +128,27 @@ internal static class BlockingFixtures
         Gen.Float[0.5f, 5f],
         Gen.Float[1f, 10f],
         (walk, run) => new GaitSpeeds(walk, run)
+    );
+
+    /// <summary>One to six orders, added one after another as the panel adds them, so some are joined and some start in gaps, for an actor anywhere.</summary>
+    internal static readonly Gen<Actor> AnyActor = Gen.Select(
+        AnyMark,
+        Gen.Float[-MathF.PI, MathF.PI],
+        Gen.Select(AnyOrder, Gen.Double[0.0, 60.0]).Array[1, 6],
+        (position, rotation, added) =>
+            added.Aggregate(
+                new Actor(position, rotation, []),
+                (actor, next) => OrderEditing.Add(new ActorSchedule(actor, Runs, Speeds), next.Item1, next.Item2).Actor
+            )
+    );
+
+    internal static readonly Gen<CastMember> AnyWho = Gen.Select(
+        Gen.OneOfConst("", "Wol", "Y'shtola Rhul", "\"\\é\n"),
+        Gen.UShort,
+        Gen.OneOfConst(ActorKind.Player, ActorKind.BattleNpc, ActorKind.EventNpc),
+        Gen.Int[0, 1804],
+        Gen.Int[201, 242],
+        Gen.UInt,
+        (name, world, kind, race, index, territory) => new CastMember(name, world, kind, race, index, territory)
     );
 }

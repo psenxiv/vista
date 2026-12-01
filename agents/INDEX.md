@@ -12,7 +12,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 
 ### Core
 
-- `Blocking`: an actor's orders and their editing, the rows and which is selected, where an actor is, which way they face and what they're doing at a time, where their feet go on the ground, how long an emote goes on for and an animation file plays, and the timeline's clock, by itself or following Live.
+- `Blocking`: an actor's orders and their editing, the rows, who their actors are and which is selected, undoing and redoing edits of them, the file they're kept in, where an actor is, which way they face and what they're doing at a time, where their feet go on the ground, how long an emote goes on for and an animation file plays, and the timeline's clock, by itself or following Live.
 - `Camera`: the camera's pose (`CameraState`), angle and rotation maths, free-cam motion and fly speed, screen projection, and the rules every frame written must keep.
 - `Display`: what the editor draws, as numbers: the camera glyph, track paths and turn heat, marker hit tests, the timing graph and its view, a view's zoom kept between frames, tick spacing, row text fitting, edge scrolling, panel widths, the track name size, the scrub bar over a playing track or playlist, the Playlist panel's heading while Live plays the playlist, the active frame with its aspect choices, masks and guide lines, and where the slate's number goes and the colour of its flashes.
 - `Editing`: turning input into edits: pose field limits, gizmo matrices and drags, clicks on markers and list rows, block moves of dragged rows, wheel notches, and field values held until let go.
@@ -20,7 +20,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 - `Input`: the key, modifier and hotkey types, the table naming every hotkey Vista binds, and which hotkey a press or held keys resolve to.
 - `Scenes`: scenes, playlists, switchboards and presets as data, their edits and names, their place in the world, and their files.
 - `SelfTest`: the rules that decide whether each `/vista selftest` check passed, and its report lines.
-- `Session`: the mode, selection, undo history, what Live plays (the selected playlist, or the switchboard when the scene uses it), what playing in Live hides (`LiveUi` and its rules), the slate that holds Live's playlist for a count-in and flashes as it starts and finishes, with its settings' limits, the Edit previews (the edited track's and Edit's throwaway switchboard's) and scrub head, the switchboard player that cuts Live or Edit between slots and has the Director play the one on Program, and the scene's tracks in the world.
+- `Session`: the mode, selection, undo history and the order edits of several histories were made in, what Live plays (the selected playlist, or the switchboard when the scene uses it), what playing in Live hides (`LiveUi` and its rules), the slate that holds Live's playlist for a count-in and flashes as it starts and finishes, with its settings' limits, the Edit previews (the edited track's and Edit's throwaway switchboard's) and scrub head, the switchboard player that cuts Live or Edit between slots and has the Director play the one on Program, and the scene's tracks in the world.
 - `Tracks`: the track and its control points and anchor, editing its points and timing, and evaluating it at a moment.
 - `Tracks/Aiming`: where the camera looks and which way is up: recorded aim (with roll and field of view, blended by distance along the path), direction of travel, Look At, watched and followed characters, and smoothing.
 - `Tracks/Playback`: the Director, playing, pausing and scrubbing a track or a playlist frame by frame, what a scrub bar draws from (`IPlayingShot`), and the playlist laid end to end as Live's timeline.
@@ -68,7 +68,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Blocking/AnimationFile`: how long one of the game's animation files plays.
 - `Blocking/BlockingTimeline`: the shortest timeline, its end from its rows, and when two times on it are the same.
 - `Display/LengthChoice`: the length an emote starts with when another kind of length is chosen for it.
-- `Blocking/OrderEditing`: the limits of an order's speed, turn speed and length, and holding an order to them.
+- `Blocking/OrderEditing`: the limits of an order's speed, turn speed and length, holding an order to them, and whether it's within them.
 - `Display/ActiveFrame` and `FrameGuides`: the custom frame's and the guides' defaults and ranges, and clamping to them.
 - `Display/SettingRange`: a saved setting kept in its range, or its default when it isn't finite.
 - `Session/SlateLimits`: the count-in's and the flash's default and range, clamping to it, and the whole number nearest a field's value.
@@ -160,6 +160,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Files
 
 - `Scenes/SceneFolder`: scene and preset files, backing up and upgrading older scene files, and which exceptions are the file errors callers expect.
+- `Scenes/FileJson`: reading and writing a JSON file with a format number, and the lists and vectors in one.
 - `Scenes/FormatVersions`: the settings' record of the format each kind of file was last upgraded to, and whether the scene upgrade pass is due.
 
 ### Game access
@@ -176,7 +177,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `PathShapes`: the path shapes the movement sweep and the camera regression scene play, as positions, and the field of view their points are recorded at.
 - `TrackRuns`: playing a track, or hand-made motion, and measuring it: a run's frame at a time, length and point arrive and depart times; clocks (fixed steps, and the evaluator, a playback or the Director stepped within a frame budget); and measures: steps and snaps, picture twist, the largest change or value over samples and when, world turn rate, speed, and well-formed on every frame.
 - `Session/SessionFixtures`: the sessions the session tests start from, ones with the slate on included, track and entry ids by index, and a control point at head height.
-- `Blocking/BlockingFixtures`: orders, the schedules they make and their emotes' runs, block and start assertions, and generators of orders.
+- `Blocking/BlockingFixtures`: orders, the schedules they make and their emotes' runs, block and start assertions, who a row's actor is, and generators of orders, actors and who they are.
 - `Tracks/Timing/TimingFixtures`: key times, key drags, and asserting a track's key times within tolerance.
 - `Tracks/Playback/PlaybackFixtures`: the tracks and playlist items the playback tests play, and generated played tracks and playlist scenes.
 - `Scenes/SceneFixtures` and `TempFolder`: scenes told apart by name, format 1 scene and preset files, and a scene folder in a temporary directory, which can block its backups.
