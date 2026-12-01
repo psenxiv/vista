@@ -2,9 +2,9 @@
 
 ## X.Y.Z.N
 
-- Tracks and playlists no longer run slightly slow.
+- Tracks and playlists no longer play slightly too slowly.
 - Only the last track in a playlist can loop now.
-- The Restart button is now Go to start, which stays paused if you were.
+- The Restart button is now Go to start, and a paused shot stays paused.
 
 ## 0.16.0.1
 

@@ -10,7 +10,7 @@ When you choose Live, the camera waits on the playlist's first frame until you p
 |---|---|---|
 | {key:Play} | {icon:Play} **Play** / {icon:Pause} **Pause** | Plays or pauses the playlist. |
 | | {icon:StepBackward} **Go to start** | Goes to the start of the playlist, and carries on if it was playing. |
-| {key:Restart} | | Plays the playlist from the start. |
+| {key:Restart} | **Restart** in the **Preview** menu | Plays the playlist from the start. |
 
 At the end of the playlist the camera holds its last frame, unless {icon:Repeat} **Loop playlist** is on.
 
@@ -24,11 +24,11 @@ A scene can use the [switchboard](switchboard.md) instead, so you can cut from s
 
 Choosing Live opens the **Switchboard** window and brings back the Program shot where you left it, paused. When nothing is on Program, the camera holds still where it was until your first cut.
 
-{key:Play} and {key:Restart} act on the Program shot. So do {icon:Play} **Play** and {icon:StepBackward} **Go to start** in the **Switchboard** window.
+{key:Play} and {key:Restart} act on the Program shot. So do {icon:Play} **Play** / {icon:Pause} **Pause** and {icon:StepBackward} **Go to start** in the **Switchboard** window.
 
 ## Hiding the UI
 
-{icon:Eye} **When Live** chooses what hides when you play or restart, and its icon shows the choice. Press {key:RestoreGameUi} to bring it back.
+{icon:Eye} **When Live** chooses what hides when you play, and its icon shows the choice. Press {key:RestoreGameUi} to bring it back.
 
 | | Choice | Does |
 |---|---|---|

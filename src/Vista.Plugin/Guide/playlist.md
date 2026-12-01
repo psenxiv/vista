@@ -29,6 +29,6 @@ The **Repeats** cell sets how many times an entry plays before the playlist move
 |---|---|
 | A number | Plays that many times. For **Ping-pong**, one time is there and back. |
 | — | Plays once. |
-| ∞ | The track has **Loop** on, so it plays until you stop it or cut away. Only the last track can. |
+| ∞ | The track has **Loop** on, so it plays until you stop it or cut away. |
 
-A track with a number of repeats ignores **Loop**, so it can go anywhere in the playlist.
+Only the last entry can play until you stop it. An entry with a number of repeats ignores its track's **Loop**, so it can go anywhere in the playlist.

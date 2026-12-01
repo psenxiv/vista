@@ -5,8 +5,8 @@ Play a track to watch its shot. In Edit, playing shows only the track you are ed
 | Key | Button | Does |
 |---|---|---|
 | {key:Play} | {icon:Play} **Play** / {icon:Pause} **Pause** | Plays from the scrub bar, or stops. |
-| | {icon:StepBackward} **Go to start** | Goes to the beginning, and carries on if it was playing. |
-| {key:Restart} | | Plays from the beginning. |
+| | {icon:StepBackward} **Go to start** | Goes to the start of the track, and carries on if it was playing. |
+| {key:Restart} | **Restart** in the **Preview** menu | Plays the track from the start. |
 
 Flying or changing the track stops playback, and you fly on from that frame.
 
@@ -38,4 +38,4 @@ Set it with **Playback speed** in the **Preview** menu.
 
 {icon:Repeat} **Loop** plays the track over and over.
 
-In Live, a track with **Loop** on plays until you stop it or cut away. In a playlist, only the last track can loop, unless it has a number of repeats. See [Playlist](playlist.md) and [Switchboard](switchboard.md).
+In Live, a track with **Loop** on plays until you stop it or cut away. In a playlist, only the last track can do this. See [Playlist](playlist.md) and [Switchboard](switchboard.md).
