@@ -98,10 +98,11 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Hit tests
 
 - `Display/MarkerHitTest`: the item nearest a click within a radius, with ties to the earlier or the later; `TrackMarkerHitTest` ranks the kinds of track marker on it.
+- `Display/BlockRow`: where a row of blocks is on screen, which block and which edge a click is on, and where each run of an emote ends.
 
 ### Views
 
-- `Display/ViewZoom`: a timing graph's or scrub bar's zoom kept between frames.
+- `Display/ViewZoom`: a timing graph's or scrub bar's zoom kept between frames, slid to keep a time in view.
 
 ### Field edits
 

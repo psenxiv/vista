@@ -96,4 +96,20 @@ public class TimingViewTests
     public void TimeAtIsThatShareOfTheWayAcross() =>
         // 2 s + 0.25 × (6 − 2) s = 3 s.
         Assert.Equal(3f, new TimingView(2f, 6f).TimeAt(0.25f), 1e-6f);
+
+    [Theory]
+    [InlineData(5f, 3f, 5f)] // Past the end: slid right by 1 s.
+    [InlineData(1f, 1f, 3f)] // Before the start: slid left by 1 s.
+    [InlineData(3f, 2f, 4f)] // Already in it: the same.
+    public void ShowingSlidesJustFarEnoughToHaveTheTime(float time, float from, float to)
+    {
+        var view = new TimingView(2f, 4f).Showing(time, 10f);
+
+        Assert.Equal(from, view.From, 1e-5f);
+        Assert.Equal(to, view.To, 1e-5f);
+    }
+
+    [Fact]
+    public void ShowingLeavesTheWholeViewAlone() =>
+        Assert.Equal(new TimingView(0f, 10f), TimingView.Whole(10f).Showing(12f, 10f));
 }

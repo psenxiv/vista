@@ -104,4 +104,30 @@ public class ViewZoomTests
 
         Assert.False(zoom.Zoomed);
     }
+
+    [Fact]
+    public void ShowSlidesAZoomedViewToHaveTheTime()
+    {
+        var zoom = new ViewZoom<int>();
+        zoom.View(1, 10f);
+        zoom.Set(new TimingView(2f, 4f), 10f);
+
+        zoom.Show(5f, 10f);
+
+        // 5 s is 1 s past the end of 2 to 4, so it slides to 3 to 5.
+        var view = zoom.View(1, 10f);
+        Assert.Equal(3f, view.From, 1e-5f);
+        Assert.Equal(5f, view.To, 1e-5f);
+    }
+
+    [Fact]
+    public void ShowDoesNothingWhileNotZoomed()
+    {
+        var zoom = new ViewZoom<int>();
+        zoom.View(1, 10f);
+
+        zoom.Show(5f, 10f);
+
+        Assert.False(zoom.Zoomed);
+    }
 }

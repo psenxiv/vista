@@ -43,6 +43,16 @@ public readonly record struct TimingView(float From, float To)
     public TimingView Pan(float seconds, float duration) =>
         float.IsFinite(seconds) ? Place(From + seconds, Span, duration) : this;
 
+    /// <summary>The view slid just far enough to have <paramref name="time"/> in it, stopping at either end of the shot.</summary>
+    public TimingView Showing(float time, float duration)
+    {
+        if (!float.IsFinite(time))
+            return this;
+        if (time < From)
+            return Pan(time - From, duration);
+        return time > To ? Pan(time - To, duration) : this;
+    }
+
     /// <summary>The view kept within a shot whose length has changed.</summary>
     public TimingView Clamp(float duration) => Place(From, Span, duration);
 

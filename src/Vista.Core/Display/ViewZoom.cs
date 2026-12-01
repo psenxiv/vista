@@ -41,6 +41,9 @@ public sealed class ViewZoom<TKey>
     /// <summary>Shows <paramref name="view"/>, as a pan leaves it.</summary>
     public void Set(TimingView view, float length) => zoomed = view.UnlessWhole(length);
 
+    /// <summary>Slides a zoomed view just far enough to have <paramref name="time"/> in it; does nothing while the whole length is shown.</summary>
+    public void Show(float time, float length) => zoomed = zoomed?.Showing(time, length).UnlessWhole(length);
+
     /// <summary>Shows the whole length.</summary>
     public void Reset() => zoomed = null;
 }
