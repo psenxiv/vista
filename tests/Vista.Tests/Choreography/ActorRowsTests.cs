@@ -411,11 +411,14 @@ public class ActorRowsTests
 
         // Two runs of 1.5 s from 1.
         Assert.Same(Someone, rows.Find(id)!.Who);
+        Assert.Equal(0, rows.Find(id)!.Casting);
         BlockIs(rows.Find(id)!.Schedule, 0, 1.0, 4.0);
 
         rows.Restore(reassigned, _ => _ => new EmoteRun(0.0, 4.0));
 
         Assert.Equal("Other", rows.Find(id)!.Who.Name);
+        Assert.Equal(reassigned.Actors[0].Casting, rows.Find(id)!.Casting);
+        Assert.NotEqual(0, rows.Find(id)!.Casting);
         BlockIs(rows.Find(id)!.Schedule, 0, 1.0, 9.0);
     }
 
@@ -432,6 +435,21 @@ public class ActorRowsTests
         rows.Reassign(id, Someone, Runs);
 
         Assert.Distinct([0, first, rows.Find(id)!.Casting]);
+    }
+
+    [Fact]
+    public void RestoringARowSelectedWithNoActionSelectsNone()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Two());
+        rows.Select(id);
+        var snapshot = rows.Snapshot();
+        rows.SelectAction(id, 0);
+
+        rows.Restore(snapshot, Unasked);
+
+        Assert.Equal(id, rows.Selected!.Id);
+        Assert.Null(rows.SelectedAction);
     }
 
     [Fact]

@@ -66,7 +66,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         EndDial();
     }
 
-    /// <summary>Draws the selected block's fields, the selected actor's, or what to do with nobody selected.</summary>
+    /// <summary>Draws the selected block's fields, the selected actor's, or who can be with nobody selected.</summary>
     public void Draw()
     {
         dial.Drawn();
@@ -93,13 +93,11 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             DrawActor(row);
     }
 
-    /// <summary>What to do with nobody selected, and the characters there are to choose from.</summary>
+    /// <summary>With nobody selected, the characters there are to choose from.</summary>
     private void DrawChoice()
     {
-        ImGui.TextDisabled("Click a character to select them, or");
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(Layout.DialogWidth);
-        using var combo = ImRaii.Combo("##actor", "Choose one");
+        ImGui.SetNextItemWidth(CharacterWidth * ImGuiHelpers.GlobalScale);
+        using var combo = ImRaii.Combo("##actor", "Select a character");
         if (!combo)
             return;
         foreach (var (actor, _) in choreography.Actors)
@@ -124,11 +122,11 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             ImGui.TextUnformatted(problem);
     }
 
-    /// <summary>The character an actor is given to and whether they're missing, as a list of those the actions can be given to instead.</summary>
+    /// <summary>The character an actor is given to and whether they're missing, as a list of those the actions can be given to instead, which opens only when there are some.</summary>
     private void DrawCharacter(ActorRow row, bool missing)
     {
         Ring(row.Id);
-        using (ImRaii.Disabled(!choreography.CanEdit || !row.Listed || !choreography.IsHere(row.Id)))
+        using (ImRaii.Disabled(!AnyoneElse(row)))
         {
             ImGui.SetNextItemWidth(CharacterWidth * ImGuiHelpers.GlobalScale);
             var name = choreography.NameOf(row.Id) + (missing ? $" ({RowActor.Missing})" : string.Empty);
@@ -140,20 +138,19 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         Next();
     }
 
+    private bool AnyoneElse(ActorRow row)
+    {
+        foreach (var (actor, _) in choreography.Actors)
+            if (choreography.CanReassign(row.Id, actor))
+                return true;
+        return false;
+    }
+
     private void DrawOthers(ActorRow row)
     {
-        var anyone = false;
         foreach (var (actor, _) in choreography.Actors)
-        {
-            if (!choreography.CanReassign(row.Id, actor))
-                continue;
-            anyone = true;
-            if (ImGui.Selectable($"{actor.Name} ({actor.Index})"))
+            if (choreography.CanReassign(row.Id, actor) && ImGui.Selectable($"{actor.Name} ({actor.Index})"))
                 choreography.Reassign(row.Id, actor);
-        }
-
-        if (!anyone)
-            ImGui.TextDisabled("Nobody here is free");
     }
 
     private void DrawAction(Shown shown)

@@ -50,8 +50,6 @@ public static class ActionEditing
         var index = to.Place > action ? to.Place - 1 : to.Place;
         var start = to.After ? StartAfter(rest, index - 1) : actions[index].Start;
         actions.Insert(index, moved with { Start = start });
-        if (!to.After && !IsOpen(moved))
-            actions[index + 1] = actions[index + 1] with { Start = null };
         var actor = s.Actor with { Actions = actions };
         if (IsOpen(moved) && index + 1 < actions.Count)
             actor = WithRoomForARun(s, actor, index, rest.Blocks[index].Start);

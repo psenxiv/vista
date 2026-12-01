@@ -72,6 +72,22 @@ public class ChoreographyHistoryTests
     }
 
     [Fact]
+    public void RedoingDuringAHoldThatChangedNothingEndsIt()
+    {
+        var row = Row();
+        history.Change(() => StartsAt(row, 1.0));
+        Undo();
+        history.Hold();
+
+        Assert.True(Redo());
+        history.Release();
+
+        // The redo isn't a step of its own.
+        Assert.True(Undo());
+        Assert.False(Undo());
+    }
+
+    [Fact]
     public void ReassigningIsAStepEvenToOneJustTheSame()
     {
         var row = Row();

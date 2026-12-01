@@ -48,13 +48,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     private const string ShiftHint = "Alt + drag shifts it in time";
 
-    private const float InvitationGap = 4f;
-
-    private static readonly string[] Invitation =
-    [
-        "Nobody has anything to do yet.",
-        "Select a character, then double-click the ground to have them walk there, or choose an emote.",
-    ];
+    // What to do first, and then once a character is selected.
+    private const string SelectSomeone = "Select a character to start";
+    private const string AddSomething = "Double-click the ground or add an emote";
 
     private readonly ViewZoom<int> zoom = new();
     private readonly ActionDrag drag = new(choreography);
@@ -217,7 +213,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var reveals = selected != revealed;
         revealed = selected;
         var (top, height) = (ImGui.GetWindowPos().Y, ImGui.GetWindowSize().Y);
-        foreach (var cut in cuts)
+        var empty = choreography.Rows.Rows.All(r => !r.Listed);
+        foreach (var cut in empty ? [] : cuts)
             ShotStrip.Cut(row, cut, top, top + height);
         // Selecting and editing change the rows.
         foreach (var actor in choreography.Rows.Rows.ToArray())
@@ -230,7 +227,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         }
 
         DrawCarried(row);
-        if (selected is null && choreography.Rows.Rows.All(r => !r.Listed))
+        if (empty)
             DrawInvitation(row, top, height);
         DrawPlayhead(row, top, top + height);
     }
@@ -398,17 +395,13 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             choreography.SelectRow(row);
     }
 
-    /// <summary>What to do first, in the middle of where the rows will be.</summary>
-    private static void DrawInvitation(TimelineRow row, float top, float height)
+    /// <summary>What to do next, in the middle of where the rows will be.</summary>
+    private void DrawInvitation(TimelineRow row, float top, float height)
     {
-        var line = ImGui.GetTextLineHeightWithSpacing() + Scaled(InvitationGap);
-        var y = top + ((height - (line * Invitation.Length)) / 2f);
-        foreach (var text in Invitation)
-        {
-            var x = row.Left + ((row.Width - ImGui.CalcTextSize(text).X) / 2f);
-            ImGui.GetWindowDrawList().AddText(new Vector2(x, y), ImGui.GetColorU32(UiColours.Muted()), text);
-            y += line;
-        }
+        var text = choreography.Rows.Selected is null ? SelectSomeone : AddSomething;
+        var size = ImGui.CalcTextSize(text);
+        var at = new Vector2(row.Left + ((row.Width - size.X) / 2f), top + ((height - size.Y) / 2f));
+        ImGui.GetWindowDrawList().AddText(at, ImGui.GetColorU32(UiColours.Muted()), text);
     }
 
     /// <summary>The playhead's line between two heights, while it's in view.</summary>

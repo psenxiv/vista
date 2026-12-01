@@ -75,8 +75,6 @@ public sealed class ActorRows
         SelectedAction = null;
         if (snapshot.Row is { } id)
             SelectAction(id, snapshot.ActionIndex ?? -1);
-        // One left here with nothing to do would keep its character from the row that's theirs now.
-        rows.RemoveAll(r => !r.Listed && r.Id != selected);
     }
 
     /// <summary>Selects a row and no action of it, or no row when there's none with <paramref name="id"/>; the one selected before goes if it has no actions.</summary>

@@ -169,4 +169,35 @@ public class ActionReorderTests
 
         StartsAre(Carry(s, 2, 0, After, 1, 4, 2).Actor, 0.0, null, null);
     }
+
+    [Fact]
+    public void AMoveIsCarriedAsAnEmoteIs()
+    {
+        // 2 s to the first mark and 2 s on. The other way round it's 4 s to the second and 2 s back.
+        var s = Schedule([Walk(0f, 0f, 4f, start: 0.0), Walk(0f, 0f, 8f), Waves(1)]);
+
+        var carried = s.With(ActionEditing.Reorder(s, 1, new TimelineSlot(0, Before)).Actor);
+
+        StartsAre(carried.Actor, 0.0, null, null);
+        BlockIs(carried, 0, 0.0, 4.0);
+        BlockIs(carried, 1, 4.0, 6.0);
+    }
+
+    [Fact]
+    public void AnOpenEmoteCarriedLastIsEndless()
+    {
+        var s = Carry(Schedule([Open(start: 0.0), Waves(1, start: 6.0)]), 0, 1, After, 1, 0);
+
+        StartsAre(s.Actor, 6.0, null);
+        Assert.True(s.Endless);
+    }
+
+    [Fact]
+    public void AnOpenEmoteCutShortStaysAsShortAfterTwoThatSwap()
+    {
+        // 1.5 s and 3 s before it, and it lasts 1 s from 4.5.
+        var s = Schedule([Waves(1, start: 0.0), Waves(2), Open(), Waves(3, start: 5.5)]);
+
+        StartsAre(Carry(s, 0, 1, After, 2, 1, 0, 3).Actor, 0.0, null, null, 5.5);
+    }
 }
