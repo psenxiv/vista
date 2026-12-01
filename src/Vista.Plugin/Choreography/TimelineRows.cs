@@ -19,11 +19,7 @@ namespace Vista.Plugin.Choreography;
 internal sealed class TimelineRows(GameSession game, ChoreographySession choreography)
 {
     private const float NameWidth = 150f;
-    private const float RowHeight = 38f;
-
-    /// <summary>A row's height once there are more than <see cref="MostTall"/>, when what each actor is doing isn't written out.</summary>
-    private const float CompactHeight = 28f;
-    private const int MostTall = 8;
+    private const float RowHeight = 28f;
     private const float RulerHeight = 38f;
     private const float ShotsHeight = 32f;
 
@@ -74,8 +70,6 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     /// <summary>The least height it's drawn at.</summary>
     public static float LeastHeight => Scaled(RulerHeight + ShotsHeight) + (Scaled(RowHeight) * LeastRows);
-
-    private bool Compact => choreography.Rows.Rows.Count(row => row.Listed) > MostTall;
 
     private float Length => (float)choreography.End.Seconds;
 
@@ -222,13 +216,12 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var (top, height) = (ImGui.GetWindowPos().Y, ImGui.GetWindowSize().Y);
         foreach (var cut in cuts)
             ShotStrip.Cut(row, cut, top, top + height);
-        var compact = Compact;
         // Selecting and editing change the rows.
         foreach (var actor in choreography.Rows.Rows.ToArray())
         {
             if (!actor.Listed)
                 continue;
-            DrawRow(row, actor, actor.Id == selected, compact);
+            DrawRow(row, actor, actor.Id == selected);
             if (reveals && actor.Id == selected)
                 ImGuiP.ScrollToItem(ImGuiScrollFlags.KeepVisibleEdgeY);
         }
@@ -240,12 +233,12 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     }
 
     /// <summary>An actor's row, its presses and the drag on it.</summary>
-    private void DrawRow(TimelineRow row, ActorRow actor, bool selected, bool compact)
+    private void DrawRow(TimelineRow row, ActorRow actor, bool selected)
     {
         using var id = ImRaii.PushId(actor.Id);
         var problem = choreography.ProblemOf(actor.Id);
         var colour = ActorColours.Of(actor.Id);
-        var height = Scaled(compact ? CompactHeight : RowHeight);
+        var height = Scaled(RowHeight);
         DrawName(row, actor, selected, problem, colour, height);
         ImGui.SameLine(0f, 0f);
         ImGui.InvisibleButton("blocks", new Vector2(row.Width, height));
@@ -265,7 +258,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
     }
 
-    /// <summary>An actor's colour and name, which select them, and under it what they're doing or what's wrong with them.</summary>
+    /// <summary>An actor's colour and name, which select them.</summary>
     private void DrawName(TimelineRow row, ActorRow actor, bool selected, string? problem, uint colour, float height)
     {
         var width = row.Left - ImGui.GetCursorScreenPos().X;
@@ -281,12 +274,11 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             list.AddRectFilled(min, max with { X = min.X + SelectedBar }, ImGui.GetColorU32(colour));
         list.AddLine(min with { Y = max.Y }, new Vector2(right, max.Y), ImGui.GetColorU32(ActionColours.RowLine));
 
-        var moment = actor.Schedule.At(choreography.Playhead);
-        var acts = moment.Activity != Activity.Standing;
+        var acts = actor.Schedule.At(choreography.Playhead).Activity != Activity.Standing;
         using (ActionStrip.Dim(problem is not null))
         {
             DrawSwatch(new Vector2(min.X + Scaled(SwatchLeft), (min.Y + max.Y) / 2f), colour, acts);
-            DrawNameText(actor, min, max, problem, acts, moment, colour);
+            DrawNameText(actor, min, max);
         }
 
         if (problem is not null)
@@ -302,44 +294,11 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         list.AddCircle(centre, SwatchRadius, ImGui.GetColorU32(colour), 0, 1.75f);
     }
 
-    private void DrawNameText(
-        ActorRow actor,
-        Vector2 min,
-        Vector2 max,
-        string? problem,
-        bool acts,
-        ActorMoment moment,
-        uint colour
-    )
+    private void DrawNameText(ActorRow actor, Vector2 min, Vector2 max)
     {
-        var left = min.X + Scaled(NameLeft);
-        var line = ImGui.GetTextLineHeight();
-        // With no room for both, only the name.
-        var two = max.Y - min.Y >= line * 2f;
-        var top = MathF.Round(((min.Y + max.Y) / 2f) - (two ? line : line / 2f));
-        RowText.Draw(
-            actor.Id,
-            choreography.NameOf(actor.Id),
-            new Vector2(left - (ImGui.GetStyle().FramePadding.X * 2f), top),
-            new Vector2(max.X, top + line),
-            max.X - left + (ImGui.GetStyle().FramePadding.X * 2f)
-        );
-        if (!two)
-            return;
-        var name = moment.Emote is { } emote ? choreography.Emotes.Find(emote.Emote)?.Name : null;
-        var words = problem ?? Doing.Words(moment, actor.Schedule, name);
-        var room = max.X - left - ImGui.GetStyle().FramePadding.X;
-        var shade =
-            problem is not null ? UiColours.Red
-            : acts ? colour
-            : UiColours.Dim();
-        ImGui
-            .GetWindowDrawList()
-            .AddText(
-                new Vector2(left, top + line - 1f),
-                ImGui.GetColorU32(shade),
-                RowFit.Ellipsis(words, room, text => ImGui.CalcTextSize(text).X)
-            );
+        var padding = ImGui.GetStyle().FramePadding.X * 2f;
+        var left = min.X + Scaled(NameLeft) - padding;
+        RowText.Draw(actor.Id, choreography.NameOf(actor.Id), min with { X = left }, max, max.X - left);
     }
 
     /// <summary>An actor's actions, the marks over the emotes since they can be narrow, and the selected one's outline.</summary>
