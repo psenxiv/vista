@@ -1,5 +1,6 @@
 #if DEBUG
 using System.Numerics;
+using FFXIVClientStructs.FFXIV.Component.GUI;
 using Vista.Core.Editing;
 using Vista.Core.Session;
 using Vista.Plugin.Editor;
@@ -122,8 +123,20 @@ internal sealed class BlockingLayer(GameSession game, BlockingSession blocking, 
     {
         if (PhysicalKeys.IsDown(HotkeyKeys.Ctrl) || PhysicalKeys.IsDown(HotkeyKeys.Shift))
             return;
-        if (Plugin.GameGui.ScreenToWorld(cursor, out var mark))
+        if (GameWindowUnderMouse() is { } window)
+            Plugin.Log.Information("[blocking] no mark placed: the mouse is over the game's {Window:l}", window);
+        else if (Plugin.GameGui.ScreenToWorld(cursor, out var mark))
             blocking.AddMove(mark);
+    }
+
+    /// <summary>The name of the game's own window under the mouse, or null over the world.</summary>
+    private static unsafe string? GameWindowUnderMouse()
+    {
+        var stage = AtkStage.Instance();
+        if (stage == null || stage->AtkCollisionManager == null)
+            return null;
+        var window = stage->AtkCollisionManager->IntersectingAddon;
+        return window == null ? null : window->NameString;
     }
 }
 #endif
