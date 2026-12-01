@@ -17,6 +17,9 @@ public sealed class BlockingClock
     /// <summary>Where the playhead is drawn: the time, held at the end.</summary>
     public double Playhead(TimelineEnd end) => Math.Min(Time, end.Seconds);
 
+    /// <summary>True at the end of a timeline that has one.</summary>
+    public bool AtEnd(TimelineEnd end) => !end.Endless && Time > end.Seconds - BlockingTimeline.SameSeconds;
+
     /// <summary>Plays on from the time, or from 0 at the end; while following, carries on past a finished playlist and does nothing at the end.</summary>
     public void Play(TimelineEnd end)
     {
@@ -99,7 +102,4 @@ public sealed class BlockingClock
         Time = end.Seconds;
         Playing = false;
     }
-
-    /// <summary>True at the end of a timeline that has one.</summary>
-    private bool AtEnd(TimelineEnd end) => !end.Endless && Time > end.Seconds - BlockingTimeline.SameSeconds;
 }

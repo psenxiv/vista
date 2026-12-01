@@ -1,6 +1,9 @@
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Vista.Core.Tracks.Aiming;
+#if DEBUG
+using Vista.Plugin.Blocking;
+#endif
 
 namespace Vista.Plugin.Game;
 
@@ -15,6 +18,11 @@ internal static class CharacterTable
         {
             if (obj.ObjectKind is not (ObjectKind.Pc or ObjectKind.BattleNpc or ObjectKind.EventNpc))
                 continue;
+#if DEBUG
+            // In GPose the originals stay in the table, under the same names as the copies.
+            if (Plugin.ClientState.IsGPosing && !GposeActors.Includes(obj))
+                continue;
+#endif
             var name = obj.Name.TextValue;
             if (string.IsNullOrEmpty(name))
                 continue;
@@ -26,7 +34,8 @@ internal static class CharacterTable
         return found;
     }
 
-    private static string? WorldOf(IPlayerCharacter? player)
+    /// <summary>The player's home world's name, or null for an NPC or a world with no name.</summary>
+    internal static string? WorldOf(IPlayerCharacter? player)
     {
         if (player?.HomeWorld.ValueNullable is not { } world)
             return null;

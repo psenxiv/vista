@@ -1,0 +1,323 @@
+#if DEBUG
+using System.Numerics;
+using FFXIVClientStructs.FFXIV.Client.Game.Character;
+using FFXIVClientStructs.FFXIV.Client.Game.Control;
+using Vista.Core.Blocking;
+using Vista.Core.Camera;
+using Vista.Plugin.Game;
+using GameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
+
+namespace Vista.Plugin.Blocking;
+
+/// <summary>Takes hold of one actor, puts it where it's told each frame, and lets go of it. Everything is written from the framework update, through a pointer found and checked afresh each time.</summary>
+internal sealed unsafe class ActorPuppet
+{
+    private const ushort Idle = 3;
+    private const ushort Walk = 13;
+    private const ushort Run = 22;
+
+    /// <summary>How many animation slots are held still: base, upper body, facial and add.</summary>
+    private const int Slots = 4;
+
+    private GposeActor? actor;
+    private ActorMemory? before;
+    private ActorObserver observer = new();
+    private string? leaving;
+    private (Activity Activity, EmoteOrder? Emote, double Began)? shown;
+    private int? shownOrder;
+
+    /// <summary>True while an actor is held, from its first write until it's been let go.</summary>
+    public bool Busy => before is not null;
+
+    /// <summary>True while an actor is held and is written to.</summary>
+    public bool Holds => Busy && leaving is null;
+
+    /// <summary>Why the held actor wasn't written to this frame, or null.</summary>
+    public string? Refusal { get; private set; }
+
+    /// <summary>What the window says of the held actor's animation, or null.</summary>
+    public string? Note => Holds ? observer.Note : null;
+
+    /// <summary>Where <paramref name="target"/> is and which way it faces; null with why when it can't be moved.</summary>
+    public static (Vector3 Position, float Rotation)? Where(GposeActor target, out string? refusal)
+    {
+        var found = GposeActors.TryFind(target, out var character, out var refused);
+        refusal = found ? null : refused.Why;
+        return found ? (character->Position, character->Rotation) : null;
+    }
+
+    /// <summary>Takes hold of <paramref name="target"/>, remembering how it was. Writes nothing yet. Returns why it was refused, or null.</summary>
+    public string? Take(GposeActor target)
+    {
+        if (Busy)
+            return "an actor is still being let go";
+        if (!GposeActors.TryFind(target, out var character, out var refused))
+            return refused.Why;
+
+        Plugin.Log.Information(
+            "[blocking] taking hold of index {Index}, kind {Kind}, base id {Base}: entity id {Entity:X}, local player {Local}",
+            target.Index,
+            target.Kind,
+            target.BaseId,
+            character->EntityId,
+            GposeActors.IsLocalPlayer((GameObject*)character)
+        );
+        var memory = ActorMemory.Of(character, Slots);
+        Plugin.Log.Information("[blocking] it was: {State:l}", memory.Text);
+        actor = target;
+        before = memory;
+        leaving = null;
+        observer = new ActorObserver();
+        shown = null;
+        Refuse(null);
+        return null;
+    }
+
+    /// <summary>Puts the held actor where <paramref name="moment"/> has it, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>.</summary>
+    public void Place(
+        ActorMoment moment,
+        GameEmote? emote,
+        GaitSpeeds animation,
+        bool still,
+        bool dragging,
+        bool restart
+    )
+    {
+        if (!Holds || actor is not { } target)
+            return;
+        if (!GposeActors.TryFind(target, out var character, out var refused))
+        {
+            // Whatever is there when it's back starts afresh.
+            shown = null;
+            if (refused.Gone)
+                Forget(refused.Why);
+            else
+                Refuse(refused.Why);
+            return;
+        }
+
+        if (!Vectors.IsFinite(moment.Position) || !float.IsFinite(moment.Rotation))
+        {
+            Refuse("where it should be isn't a number");
+            return;
+        }
+
+        Refuse(null);
+        observer.Read(character);
+        var ground = Ground.Within(moment.Position, Footing.Reach);
+        var position = moment.Position with { Y = Footing.Height(moment.Position.Y, ground) };
+        Move(character, position, moment.Rotation, position, moment.Rotation);
+        observer.Wrote(position);
+
+        var now = (moment.Activity, moment.Emote, moment.Began);
+        var changed = dragging ? moment.Order != shownOrder : shown != now;
+        if (restart || shown is null || changed)
+        {
+            Start(character, moment, emote);
+            shown = now;
+        }
+
+        shownOrder = moment.Order;
+        SetSpeeds(character, moment.Activity, animation, still);
+    }
+
+    /// <summary>Puts the held actor back as it was and lets go of it. One that can't be written to now is tried again at the next call; one that's gone is forgotten.</summary>
+    public void LetGo(string reason)
+    {
+        if (actor is not { } target || before is not { } memory)
+            return;
+        if (!GposeActors.TryFind(target, out var character, out var refused))
+        {
+            if (refused.Gone)
+            {
+                Forget($"{reason}, {refused.Why}");
+                return;
+            }
+
+            if (leaving is null)
+                Plugin.Log.Information("[blocking] letting go waits ({Reason:l}): {Why:l}", reason, refused.Why);
+            leaving ??= reason;
+            return;
+        }
+
+        var why = leaving ?? reason;
+        // Forgotten first, so a fault while putting it back isn't repeated every frame.
+        Clear();
+        try
+        {
+            PutBack(character, memory);
+        }
+        finally
+        {
+            // Last and whatever else failed, so the actor is never left standing still.
+            for (var slot = 0; slot < Slots; slot++)
+                character->Timeline.TimelineSequencer.SetSlotSpeed((uint)slot, memory.SlotSpeeds[slot]);
+        }
+
+        Plugin.Log.Information("[blocking] let go of index {Index}: {Reason:l}", target.Index, why);
+        Plugin.Log.Information("[blocking] it is now: {State:l}", ActorMemory.Of(character, Slots).Text);
+    }
+
+    /// <summary>Forgets the held actor and how it was, writing nothing.</summary>
+    public void Forget(string reason)
+    {
+        if (actor is not { } held)
+            return;
+        Plugin.Log.Information("[blocking] forgot index {Index}, nothing put back: {Reason:l}", held.Index, reason);
+        Clear();
+    }
+
+    private void Clear()
+    {
+        actor = null;
+        before = null;
+        leaving = null;
+        shown = null;
+        Refusal = null;
+    }
+
+    /// <summary>Keeps why nothing is written, logging it as it changes.</summary>
+    private void Refuse(string? why)
+    {
+        if (why is not null && why != Refusal)
+            Plugin.Log.Information("[blocking] not writing to the actor: {Why:l}", why);
+        Refusal = why;
+    }
+
+    /// <summary>Writes a position and rotation, and the ones GPose puts the actor back to.</summary>
+    private static void Move(
+        Character* character,
+        Vector3 position,
+        float rotation,
+        Vector3 defaultPosition,
+        float defaultRotation
+    )
+    {
+        character->DefaultPosition = defaultPosition;
+        character->SetPosition(position.X, position.Y, position.Z);
+        character->DefaultRotation = defaultRotation;
+        character->SetRotation(rotation);
+    }
+
+    /// <summary>Starts the moment's animation at its first frame, interrupting whatever plays.</summary>
+    private void Start(Character* character, ActorMoment moment, GameEmote? emote)
+    {
+        switch (moment.Activity)
+        {
+            case Activity.Walking:
+                StartBase(character, Walk);
+                break;
+            case Activity.Running:
+                StartBase(character, Run);
+                break;
+            case Activity.Emoting when emote is not null && moment.Emote is { Loop: true } && !emote.Loops:
+                StartBase(character, emote.Main);
+                break;
+            case Activity.Emoting when emote is not null:
+                StandNormally(character, 0);
+                _ = PlayEmote(character, emote.Id);
+                if (character->EmoteController.EmoteId == 0)
+                    StartIdle(character);
+                else
+                    observer.Started(emote.Main, emote.Intro);
+                break;
+            default:
+                StandNormally(character, 0);
+                StartIdle(character);
+                break;
+        }
+    }
+
+    /// <summary>Plays the idle timeline, also interrupting the ending emote that leaving a looping emote's mode plays.</summary>
+    private void StartIdle(Character* character)
+    {
+        character->Timeline.TimelineSequencer.PlayTimeline(Idle);
+        observer.Started(Idle);
+    }
+
+    /// <summary>Plays <paramref name="timeline"/> as the base animation, which the game plays again when it ends.</summary>
+    private void StartBase(Character* character, ushort timeline)
+    {
+        if (character->Mode != CharacterModes.AnimLock)
+            character->SetMode(CharacterModes.AnimLock, 0);
+        character->Timeline.BaseOverride = timeline;
+        // Setting the base animation doesn't restart one that's already set.
+        character->Timeline.TimelineSequencer.PlayTimeline(timeline);
+        observer.Started(timeline);
+    }
+
+    /// <summary>Puts the character in its normal mode with <paramref name="baseOverride"/> as its base animation.</summary>
+    private static void StandNormally(Character* character, ushort baseOverride)
+    {
+        if (character->Mode != CharacterModes.Normal)
+            character->SetMode(CharacterModes.Normal, 0);
+        character->Timeline.BaseOverride = baseOverride;
+    }
+
+    /// <summary>Plays an emote with no log message and no target. True when the game took it; its own return value doesn't say.</summary>
+    private static bool PlayEmote(Character* character, uint emote)
+    {
+        // Targeting 0 sets a soft target, and other flags turn the character or log a message.
+        var table = EmoteController.PlayEmoteOption.StaticVirtualTablePointer;
+        if (table == null)
+            throw new InvalidOperationException("The emote options' virtual table wasn't found.");
+        var options = new EmoteController.PlayEmoteOption
+        {
+            VirtualTable = table,
+            TargetId = GposeActors.NoEntity,
+            Flags = 1,
+        };
+        character->EmoteController.PlayEmote(emote, &options);
+        var now = character->EmoteController.EmoteId;
+        Plugin.Log.Information(
+            now == emote
+                ? "[blocking] emote {Emote} played: emote now {Now}, mode {Mode}"
+                : "[blocking] emote {Emote} refused: emote now {Now}, mode {Mode}",
+            emote,
+            now,
+            character->Mode
+        );
+        return now == emote;
+    }
+
+    /// <summary>Holds the animation still, or plays it at its speed. The game recomputes speeds each update, so this is written each frame, after any play call.</summary>
+    private static void SetSpeeds(Character* character, Activity activity, GaitSpeeds animation, bool still)
+    {
+        var speed = activity switch
+        {
+            Activity.Walking => animation.Walk,
+            Activity.Running => animation.Run,
+            _ => 1f,
+        };
+        for (var slot = 0; slot < Slots; slot++)
+        {
+            var slotSpeed = slot == 0 ? speed : 1f;
+            character->Timeline.TimelineSequencer.SetSlotSpeed((uint)slot, still ? 0f : slotSpeed);
+        }
+    }
+
+    /// <summary>Puts the character back as <paramref name="memory"/> has it but for its speeds, or to idle where that can't be done exactly.</summary>
+    private static void PutBack(Character* character, ActorMemory memory)
+    {
+        Move(character, memory.Position, memory.Rotation, memory.DefaultPosition, memory.DefaultRotation);
+
+        StandNormally(character, memory.BaseOverride);
+        var looped = memory.Mode is CharacterModes.EmoteLoop or CharacterModes.InPositionLoop;
+        var replayed = looped && memory.Emote != 0 && PlayEmote(character, memory.Emote);
+        if (!replayed)
+        {
+            StandNormally(character, memory.BaseOverride);
+            if (memory.Mode == CharacterModes.AnimLock)
+                character->SetMode(CharacterModes.AnimLock, memory.ModeParam);
+            character->Timeline.TimelineSequencer.PlayTimeline(memory.BaseOverride == 0 ? Idle : memory.BaseOverride);
+        }
+
+        // Leaving a looping emote's mode can reset the draw offset; the model takes it up when it's next moved.
+        if ((Vector3)character->DrawOffset != memory.DrawOffset)
+        {
+            character->DrawOffset = memory.DrawOffset;
+            character->SetPosition(memory.Position.X, memory.Position.Y, memory.Position.Z);
+        }
+    }
+}
+#endif

@@ -15,4 +15,17 @@ internal static class Ground
             return hit.Point.Y;
         return Plugin.ObjectTable.LocalPlayer?.Position.Y;
     }
+
+#if DEBUG
+    /// <summary>The ground's height no more than <paramref name="reach"/> above or below <paramref name="point"/>, or null when nothing is hit.</summary>
+    public static float? Within(Vector3 point, float reach) =>
+        BGCollisionModule.RaycastMaterialFilter(
+            point + (Vector3.UnitY * reach),
+            -Vector3.UnitY,
+            out var hit,
+            2f * reach
+        )
+            ? hit.Point.Y
+            : null;
+#endif
 }
