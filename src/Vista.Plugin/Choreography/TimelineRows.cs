@@ -61,8 +61,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     // The row whose block is held: where it was last drawn, and its colour.
     private (float Top, float Bottom, uint Colour) carried;
 
-    // The listed row selected at the last draw, to scroll to another as it's selected.
+    // The listed row selected at the last draw, to scroll to another as it's selected, and its action, to bring that into view.
     private int? revealed;
+    private (int? Row, int? Action) shown;
 
     /// <summary>The least height it's drawn at.</summary>
     public static float LeastHeight => Scaled(RulerHeight + ShotsHeight) + (Scaled(RowHeight) * LeastRows);
@@ -104,6 +105,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     /// <summary>Where every row's time is on screen: right of the names and left of the scroll bar, with as much room between as the bar has at its right, following the playhead while it plays.</summary>
     private TimelineRow Lay(Vector2 corner, float width)
     {
+        ShowSelected();
         var view = zoom.View(0, Length);
         if (choreography.Playing && !scrubbing)
         {
@@ -114,6 +116,17 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var names = Scaled(NameWidth);
         var room = width - names - ImGui.GetStyle().ScrollbarSize - ImGui.GetStyle().WindowPadding.X;
         return new TimelineRow(view, corner.X + names, MathF.Max(room, 1f));
+    }
+
+    /// <summary>Brings an action into view as it's selected, unless that was here.</summary>
+    private void ShowSelected()
+    {
+        var now = (choreography.Rows.Selected?.Id, choreography.Rows.SelectedAction);
+        if (now == shown)
+            return;
+        shown = now;
+        if (choreography.Rows is { Selected: { } row, SelectedAction: { } action })
+            zoom.Show((float)row.Schedule.Blocks[action].Start, Length);
     }
 
     /// <summary>The ruler, which puts the playhead where it's pressed and dragged.</summary>
@@ -396,6 +409,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             choreography.SelectAction(row, chosen);
         else
             choreography.SelectRow(row);
+        shown = (row, action);
     }
 
     /// <summary>What to do next, in the middle of where the rows will be.</summary>

@@ -2,6 +2,9 @@
 using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
 using Vista.Core.Choreography;
 using Vista.Core.Display;
 using Vista.Core.Tracks;
@@ -9,7 +12,7 @@ using Vista.Plugin.Editor;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>Draws the actors' markers and their rows' paths and marks, and finds the marker under the mouse.</summary>
+/// <summary>Draws the characters' markers and the rows' paths, starts, marks and emotes, and finds which is under the mouse; with a row selected the others are greyed.</summary>
 internal sealed class ChoreographyOverlay(ChoreographySession choreography)
 {
     private const float MarkRadius = 0.3f;
@@ -19,99 +22,132 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     private const int SelectedSides = 24;
     private const int OtherSides = 8;
 
-    // A character with no actions, and how strongly the paths and rings of actors that aren't selected are drawn.
+    // The flag where an actor starts: how tall its pole is in yalms, and the rest in pixels.
+    private const float PoleHeight = 1.5f;
+    private const float FlagLength = 20f;
+    private const float FlagHeight = 14f;
+    private const float PoleFoot = 3.5f;
+
+    // A mark's badge is on it, and an emote's beside the mark it happens at and clear of a character there, or beside the emote before it, with its name under it.
+    private const float BadgeRadius = 9.5f;
+    private const float BadgeText = 14f;
+    private const float EmoteIcon = 11f;
+    private const float FirstEmote = 33f;
+    private const float EmoteEvery = 23f;
+    private const float NameText = 13f;
+    private const float NameGap = 11f;
+    private const float BetweenNames = 8f;
+    private const float ClearOfCharacter = 22f;
+
+    // A character with no actions, and how strongly paths are drawn with no row selected, and the rings of characters that aren't.
     private const uint NobodysRing = 0x90FFFFFF;
-    private const float OtherPath = 0.4f;
+    private const float UnselectedPath = 0.4f;
     private const float OtherRing = 0.7f;
 
-    private readonly List<(GposeCharacter Actor, Vector2? Feet)> markers = [];
+    private static readonly string EmoteGlyph = FontAwesomeIcon.Smile.ToIconString();
 
-    /// <summary>Draws every listed row, the selected one over the rest, and every actor's marker.</summary>
+    private readonly List<ActorMarker> markers = [];
+    private readonly List<ActorTarget> targets = [];
+
+    /// <summary>Draws every listed row, the selected one over the rest, and every character's marker.</summary>
     public void Draw(EditorView view)
     {
+        markers.Clear();
+        targets.Clear();
         var list = ImGui.GetBackgroundDrawList();
         var selected = choreography.Rows.Selected;
         foreach (var row in choreography.Rows.Rows)
-            if (row != selected && choreography.IsHere(row.Id))
-                DrawRow(
-                    list,
-                    view,
-                    row,
-                    null,
-                    ActorColours.Faded(ActorColours.Of(row.Id), OtherPath),
-                    Overlay.LineThickness,
-                    OtherSides
-                );
-        if (selected is not null && choreography.IsHere(selected.Id))
-            DrawRow(
-                list,
-                view,
-                selected,
-                choreography.Rows.SelectedAction,
-                ActorColours.Of(selected.Id),
-                Overlay.SelectedLineThickness,
-                SelectedSides
-            );
+            if (row != selected && row.Listed && choreography.IsHere(row.Id))
+                DrawRow(list, view, row, isSelected: false);
+        if (selected is { Listed: true } && choreography.IsHere(selected.Id))
+            DrawRow(list, view, selected, isSelected: true);
         DrawActors(list, view);
     }
 
-    /// <summary>The actor whose marker, as last drawn, is nearest <paramref name="cursor"/> within a marker's reach; of those as near, the later.</summary>
-    public GposeCharacter? Nearest(Vector2 cursor) =>
-        MarkerHitTest.Nearest(markers, m => m.Feet, cursor, EditorLayer.HitRadius, laterWinsTie: true) is { } index
-            ? markers[index].Actor
+    /// <summary>What's under <paramref name="cursor"/>, as last drawn.</summary>
+    public ActorTarget? Nearest(Vector2 cursor) =>
+        ActorMarkerHitTest.Nearest(markers, choreography.Rows.Selected?.Id, cursor) is { } index
+            ? targets[index]
             : null;
 
     private void DrawActors(ImDrawListPtr list, EditorView view)
     {
-        markers.Clear();
         var selected = choreography.SelectedActor;
         foreach (var (actor, feet) in choreography.Actors)
         {
             var at = view.ToScreenBeyondNear(feet);
-            markers.Add((actor, at));
+            var target = new ActorTarget(actor, null, null);
+            Add(new ActorMarker(at, choreography.RowOf(actor), null, IsCharacter: true), target);
             if (at is not { } centre)
                 continue;
             var picked = actor == selected;
-            list.AddCircle(
-                centre,
-                Overlay.MarkerRadius,
-                RingOf(actor, picked),
-                0,
-                picked ? Overlay.SelectedLineThickness : Overlay.LineThickness
-            );
+            var thickness = picked ? Overlay.SelectedLineThickness : Overlay.LineThickness;
+            list.AddCircle(centre, Overlay.MarkerRadius, RingOf(actor, picked), 0, thickness);
         }
     }
 
-    private uint RingOf(GposeCharacter actor, bool picked)
+    private uint RingOf(GposeCharacter actor, bool strong)
     {
         if (choreography.RowOf(actor) is not { } row || choreography.Rows.Find(row) is not { Listed: true })
-            return picked ? uint.MaxValue : NobodysRing;
-        return ActorColours.Faded(ActorColours.Of(row), picked ? 1f : OtherRing);
+            return strong ? uint.MaxValue : NobodysRing;
+        return ActorColours.Faded(ActorColours.Of(row), strong ? 1f : OtherRing);
     }
 
-    /// <summary>A row's path from its start through its marks, a numbered ring at each mark and an arrow for each rotation, with those of <paramref name="action"/> in the selection's colour.</summary>
-    private static void DrawRow(
-        ImDrawListPtr list,
-        EditorView view,
-        ActorRow row,
-        int? action,
-        uint colour,
-        float thickness,
-        int sides
-    )
+    /// <summary>A row's start, its path over the ground through its marks, a numbered ring at each, a badge for each emote and an arrow for each rotation, with the selected one's in the selection's colour.</summary>
+    private void DrawRow(ImDrawListPtr list, EditorView view, ActorRow row, bool isSelected)
     {
+        var own = ActorColours.Of(row.Id);
+        var colour =
+            isSelected ? own
+            : choreography.Rows.Selected is null ? ActorColours.Faded(own, UnselectedPath)
+            : EditorColours.OtherMarkerRing;
+        var thickness = isSelected ? Overlay.SelectedLineThickness : Overlay.LineThickness;
+        var selected = isSelected ? choreography.Rows.SelectedAction : null;
         var actions = row.Schedule.Actor.Actions;
         var at = row.Schedule.Actor.Position;
+        DrawStart(list, view, row, at, isSelected && selected is null, colour);
         var mark = 0;
+        var emotes = 0f;
         for (var i = 0; i < actions.Count; i++)
         {
-            var markColour = i == action ? EditorColours.Selected : colour;
+            var target = new ActorTarget(null, row.Id, i);
+            var markColour = i == selected ? EditorColours.Selected : colour;
             if (actions[i] is MoveAction move)
             {
                 Overlay.DrawEdge(list, view, at, move.Mark, colour, thickness);
-                at = move.Mark;
-                Overlay.DrawRing(list, view, at, MarkRadius, markColour, thickness, sides);
-                DrawNumber(list, view, at, ++mark, markColour);
+                (at, emotes) = (move.Mark, 0f);
+                Overlay.DrawRing(
+                    list,
+                    view,
+                    at,
+                    MarkRadius,
+                    markColour,
+                    thickness,
+                    isSelected ? SelectedSides : OtherSides
+                );
+                var place = view.ToScreenBeyondNear(at);
+                mark++;
+                if (place is { } centre)
+                    DrawBadge(
+                        list,
+                        centre,
+                        ImGui.GetFont(),
+                        BadgeText,
+                        mark.ToString(CultureInfo.InvariantCulture),
+                        markColour,
+                        thickness
+                    );
+                Add(new ActorMarker(place, row.Id, i, IsCharacter: false), target);
+            }
+            else if (actions[i] is EmoteAction emote && view.ToScreenBeyondNear(at) is { } there)
+            {
+                var name = choreography.Emotes.Find(emote.Emote)?.Name ?? string.Empty;
+                var width = MathF.Max(WidthOf(name) + Scaled(BetweenNames), Scaled(EmoteEvery));
+                // The first is as near as its badge allows, and the rest clear of each other's names.
+                var place = there + new Vector2(emotes == 0f ? Scaled(FirstEmote) : emotes + (width / 2f), 0f);
+                emotes = MathF.Max(place.X - there.X + (width / 2f), Scaled(ClearOfCharacter) + width);
+                DrawEmote(list, place, name, there.X + Scaled(ClearOfCharacter), markColour, thickness);
+                Add(new ActorMarker(place, row.Id, i, IsCharacter: false), target);
             }
 
             if (actions[i].Rotation is { } rotation)
@@ -126,12 +162,69 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         }
     }
 
-    private static void DrawNumber(ImDrawListPtr list, EditorView view, Vector3 at, int number, uint colour)
+    /// <summary>A flag where a row starts, which can be clicked at its foot or on the flag.</summary>
+    private void DrawStart(ImDrawListPtr list, EditorView view, ActorRow row, Vector3 at, bool selected, uint colour)
     {
-        if (view.ToScreenBeyondNear(at) is not { } place)
+        var target = new ActorTarget(null, row.Id, null);
+        var shown = selected ? EditorColours.Selected : colour;
+        if (
+            view.ToScreenBeyondNear(at) is not { } foot
+            || view.ToScreenBeyondNear(at + (Vector3.UnitY * PoleHeight)) is not { } top
+        )
             return;
-        var text = number.ToString(CultureInfo.InvariantCulture);
-        list.AddText(place - (ImGui.CalcTextSize(text) / 2f), colour, text);
+        var (length, height) = (Scaled(FlagLength), Scaled(FlagHeight));
+        list.AddLine(foot, top, shown, Overlay.SelectedLineThickness);
+        list.AddTriangleFilled(top, top + new Vector2(length, height / 2f), top + new Vector2(0f, height), shown);
+        list.AddCircleFilled(foot, PoleFoot, shown);
+        Add(new ActorMarker(foot, row.Id, null, IsCharacter: false), target);
+        var middle = top + new Vector2(length / 3f, height / 2f);
+        Add(new ActorMarker(middle, row.Id, null, IsCharacter: false), target);
+    }
+
+    private static void DrawEmote(
+        ImDrawListPtr list,
+        Vector2 centre,
+        string name,
+        float left,
+        uint colour,
+        float thickness
+    )
+    {
+        DrawBadge(list, centre, UiBuilder.IconFont, EmoteIcon, EmoteGlyph, colour, thickness);
+        var at = new Vector2(MathF.Max(centre.X - (WidthOf(name) / 2f), left), centre.Y + Scaled(NameGap));
+        list.AddText(ImGui.GetFont(), Scaled(NameText), at + Vector2.One, EditorColours.GuideShadow, name);
+        list.AddText(ImGui.GetFont(), Scaled(NameText), at, colour, name);
+    }
+
+    /// <summary>How wide an emote's name is, as it's drawn.</summary>
+    private static float WidthOf(string name) => ImGui.CalcTextSize(name).X * (Scaled(NameText) / ImGui.GetFontSize());
+
+    private static float Scaled(float pixels) => pixels * ImGuiHelpers.GlobalScale;
+
+    private static void DrawBadge(
+        ImDrawListPtr list,
+        Vector2 centre,
+        ImFontPtr font,
+        float height,
+        string text,
+        uint colour,
+        float thickness
+    )
+    {
+        var radius = Scaled(BadgeRadius);
+        list.AddCircleFilled(centre, radius, EditorColours.Marker);
+        list.AddCircle(centre, radius, colour, 0, thickness);
+        var scaled = Scaled(height);
+        Vector2 size;
+        using (ImRaii.PushFont(font))
+            size = ImGui.CalcTextSize(text) * (scaled / ImGui.GetFontSize());
+        list.AddText(font, scaled, centre - (size / 2f), colour, text);
+    }
+
+    private void Add(ActorMarker marker, ActorTarget target)
+    {
+        markers.Add(marker);
+        targets.Add(target);
     }
 }
 #endif

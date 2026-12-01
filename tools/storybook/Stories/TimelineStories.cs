@@ -12,18 +12,18 @@ using Vista.Plugin.Ui.Windows;
 
 namespace Storybook.Stories;
 
-/// <summary>The Timeline over a map that stands in for the world.</summary>
+/// <summary>The Timeline over the world as it draws it.</summary>
 internal abstract class TimelineStory : Story
 {
     private const int FirstIndex = 201;
-    private const ushort World = 74;
+    private const ushort HomeWorld = 74;
 
     // The made-up characters' races, as the game numbers them: Midlander and Elezen men and women, and a Lalafell.
     private static readonly int[] Races = [101, 201, 501, 601, 1101];
 
-    private readonly PointGizmo gizmo = new();
     private readonly TimelineWindow window;
-    private readonly Map map;
+    private readonly PointGizmo gizmo = new();
+    private readonly World world;
 
     protected TimelineStory(int characters, Func<TimelineStory, int, ActorAction[]> actions)
     {
@@ -35,7 +35,7 @@ internal abstract class TimelineStory : Story
         Game = FakeGame.In(CameraMode.View);
         Session = new ChoreographySession(Game, new Faults(() => Game.State.Mode));
         window = new TimelineWindow(Game, Session, gizmo);
-        map = new Map(Session, gizmo);
+        world = new World(Session, gizmo);
 
         var entries = Enumerable.Range(0, characters).Select(i => Entry(i, actions(this, i)));
         var listed = entries.Where(entry => entry.Actor.Actions.Count > 0).ToList();
@@ -46,6 +46,9 @@ internal abstract class TimelineStory : Story
 
     protected GameSession Game { get; }
 
+    /// <summary>Whether the Timeline itself is drawn, over the world.</summary>
+    protected virtual bool ShowsWindow => true;
+
     protected ChoreographySession Session { get; }
 
     public override void Draw(Vector2 origin, Vector2 size, float dt)
@@ -53,7 +56,9 @@ internal abstract class TimelineStory : Story
         Session.Watch();
         Session.MoveOn(null, dt);
         Session.Place();
-        map.Draw(origin, size);
+        world.Draw(origin, size);
+        if (!ShowsWindow)
+            return;
         var at = origin + new Vector2(20f, size.Y - 490f);
         Show(window, Vector2.Max(at, origin + new Vector2(20f)), new Vector2(MathF.Min(size.X - 40f, 980f), 460f));
     }
@@ -89,7 +94,7 @@ internal abstract class TimelineStory : Story
             new GposeCharacter(FirstIndex + i, NameOf(i), ObjectKind.Pc, (ulong)i, 0)
             {
                 NameBytes = [],
-                WorldId = World,
+                WorldId = HomeWorld,
             }
         );
         GposeCharacters.Places[FirstIndex + i] = (HomeOf(i), 0f);
@@ -102,7 +107,7 @@ internal abstract class TimelineStory : Story
             i + 1,
             new ActorCharacter(
                 NameOf(i),
-                World,
+                HomeWorld,
                 CharacterKind.Player,
                 Races[i % Races.Length],
                 FirstIndex + i,
@@ -126,7 +131,7 @@ internal class TimelineWithActors : TimelineStory
     public override string Name => "Timeline/Six actors";
 
     private static MoveAction Walk(float x, float z, double? start = null, float? facing = null) =>
-        new(start, new Vector3(x, 0f, z), Gait.Walk, facing);
+        new(start, World.OnGround(x, z), Gait.Walk, facing);
 
     private static ActorAction[] Cast(TimelineWithActors s, int i) =>
         (i % 6) switch
@@ -150,7 +155,7 @@ internal class TimelineWithActors : TimelineStory
             2 => [s.Does("Bow", Once, start: 3.0), s.Does("Clap", new EmoteLength.Seconds(9.0), start: 12.0)],
             3 => [Walk(0f, -1f, 1.0), s.Does("Step Dance", Open)],
             4 => [s.Does("Sit on Ground", Open, start: 0.0), Walk(6f, 3f, 18.0)],
-            _ => [new MoveAction(4.0, new Vector3(9f, 0f, 1f), Gait.Run), s.Does("Psych", Once)],
+            _ => [new MoveAction(4.0, World.OnGround(9f, 1f), Gait.Run), s.Does("Psych", Once)],
         };
 }
 
@@ -216,4 +221,37 @@ internal sealed class TimelineWithAnActorMissing : TimelineWithActors
     }
 
     public override string Name => "Timeline/An actor missing";
+}
+
+internal class TimelineWorld : TimelineWithActors
+{
+    public TimelineWorld() => Session.SelectAction(1, 1);
+
+    public override string Name => "Timeline world/A move selected";
+
+    protected override bool ShowsWindow => false;
+}
+
+internal sealed class TimelineWorldWithAnEmote : TimelineWorld
+{
+    public TimelineWorldWithAnEmote() => Session.SelectAction(1, 2);
+
+    public override string Name => "Timeline world/An emote selected";
+}
+
+internal sealed class TimelineWorldWithAStart : TimelineWorld
+{
+    public TimelineWorldWithAStart() => Session.SelectRow(1);
+
+    public override string Name => "Timeline world/An actor selected";
+}
+
+internal sealed class TimelineWorldWithTwenty : TimelineWithActors
+{
+    public TimelineWorldWithTwenty()
+        : base(20) => Session.SelectAction(1, 1);
+
+    public override string Name => "Timeline world/Twenty actors";
+
+    protected override bool ShowsWindow => false;
 }

@@ -14,13 +14,13 @@ namespace Vista.Plugin.Choreography;
 /// <summary>What the timeline adds to the editor layer while it's open: its drawings, its gizmo, and clicks on actors and the ground.</summary>
 internal sealed class ChoreographyLayer(GameSession game, ChoreographySession choreography, PointGizmo points)
 {
-    /// <summary>The marker of a click on an actor, told from a track marker's by being below 0.</summary>
+    /// <summary>The marker of a click on anything of an actor's, told from a track marker's by being below 0.</summary>
     private const int ActorMarker = -1;
 
     private readonly ChoreographyOverlay overlay = new(choreography);
     private readonly ActionGizmo gizmo = new(choreography, points);
     private readonly DoubleClick ground = new();
-    private GposeCharacter? aimed;
+    private ActorTarget? aimed;
 
     // The game's own window that was under the mouse as the button went down.
     private string? pressedOn;
@@ -118,7 +118,7 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
         gizmo.Abandon();
     }
 
-    /// <summary>The marker of the actor under <paramref name="cursor"/>, if any; while a marker is <paramref name="held"/>, a click stays with the actor it was pressed on.</summary>
+    /// <summary>The marker of what's an actor's under <paramref name="cursor"/>, if anything; while a marker is <paramref name="held"/>, a click stays with what it was pressed on.</summary>
     public int? Hover(Vector2 cursor, bool held)
     {
         if (!Takes)
@@ -129,7 +129,7 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
         return hovered is null ? null : ActorMarker;
     }
 
-    /// <summary>Acts on a click on an actor, or a double click on the ground with an actor selected. False when it's the editor's, as the first of the two is.</summary>
+    /// <summary>Acts on a click on an actor, a mark, an emote or a start, or a double click on the ground with an actor selected. False when it's the editor's, as the first of the two is.</summary>
     public bool Take(ClickOutcome outcome, Vector2 cursor)
     {
         if (outcome is { Kind: ClickKind.Select, Index: ActorMarker })
@@ -149,12 +149,22 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
         return true;
     }
 
-    /// <summary>Selects the actor pressed on while they're still there, or nobody when they were selected.</summary>
+    /// <summary>Selects what was pressed on while it's still there: the character, or nobody when they were selected, or a row and the action of it.</summary>
     private void SelectAimed()
     {
-        if (!Takes || aimed is not { } pressed || !IsThere(pressed))
+        if (!Takes || aimed is not { } pressed)
             return;
-        choreography.SelectActor(pressed == choreography.SelectedActor ? null : pressed);
+        if (pressed.Row is { } row)
+        {
+            if (pressed.Action is { } action)
+                choreography.SelectAction(row, action);
+            else
+                choreography.SelectRow(row);
+        }
+        else if (pressed.Character is { } character && IsThere(character))
+        {
+            choreography.SelectActor(character == choreography.SelectedActor ? null : character);
+        }
     }
 
     private bool IsThere(GposeCharacter actor)

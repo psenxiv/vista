@@ -14,7 +14,7 @@
   <ItemGroup>
     <!-- The plugin's sources that a fake in Fakes/ is compiled in the place of. -->
     <Replaced Include="$(PluginDir)obj/**;$(PluginDir)bin/**" />
-    <Replaced Include="$(PluginDir)Choreography/GposeCharacters.cs;$(PluginDir)Choreography/ActorPuppet.cs" />
+    <Replaced Include="$(PluginDir)Choreography/GposeCharacters.cs;$(PluginDir)Choreography/ActorPuppet.cs;$(PluginDir)Game/Ground.cs" />
     <Compile Include="$(PluginDir)**/*.cs" Exclude="@(Replaced)" LinkBase="Plugin" />
     <EmbeddedResource Include="$(PluginDir)Guide/*.md" LogicalName="Vista.Guide.%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(PluginDir)Demo/*.json" LogicalName="Vista.Demo.%(Filename)%(Extension)" />
