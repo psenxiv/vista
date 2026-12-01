@@ -101,6 +101,10 @@ public sealed class ActorSchedule
         );
     }
 
+    /// <summary>The actor with an order's turn done: as an emote begins, or as a move ends.</summary>
+    public ActorMoment Turned(int order) =>
+        At(Actor.Orders[order] is EmoteOrder ? Blocks[order].Acts : Blocks[order].End);
+
     /// <summary>When the run of an emote that <paramref name="time"/> is in ends, or its first run before that.</summary>
     public double RunEnd(int order, double time)
     {

@@ -27,9 +27,9 @@ internal sealed class BlockingOverlay(BlockingSession blocking)
         var list = ImGui.GetBackgroundDrawList();
         var selected = blocking.Rows.Selected;
         foreach (var row in blocking.Rows.Rows)
-            if (row != selected)
+            if (row != selected && blocking.IsHere(row.Id))
                 DrawRow(list, view, row, null, OtherRow, Overlay.LineThickness);
-        if (selected is not null)
+        if (selected is not null && blocking.IsHere(selected.Id))
             DrawRow(list, view, selected, blocking.Rows.SelectedOrder, SelectedRow, Overlay.SelectedLineThickness);
         DrawActors(list, view);
     }

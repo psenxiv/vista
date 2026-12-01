@@ -48,7 +48,13 @@ internal sealed class OrderGizmo(BlockingSession blocking, PointGizmo points)
     public void Draw(EditorView view)
     {
         var shows = blocking is { PanelOpen: true, CanEdit: true };
-        if (!shows || blocking.Rows.Selected is not { Listed: true } row || abandoned || Interrupted(row))
+        if (
+            !shows
+            || blocking.Rows.Selected is not { Listed: true } row
+            || !blocking.IsHere(row.Id)
+            || abandoned
+            || Interrupted(row)
+        )
         {
             Cancel();
             return;
@@ -147,13 +153,11 @@ internal sealed class OrderGizmo(BlockingSession blocking, PointGizmo points)
     {
         if (selected is not { } order)
             return new Handle(schedule.Actor.Position, schedule.Actor.Rotation, Moves: true);
-        var block = schedule.Blocks[order];
-        var own = schedule.Actor.Orders[order].Rotation;
-        if (schedule.Actor.Orders[order] is MoveOrder move)
-            return new Handle(move.Mark, own ?? schedule.At(block.End).Rotation, Moves: true);
-        // An emote's turn is over as it begins, and an endless one has no end to look at.
-        var acting = schedule.At(block.Acts);
-        return new Handle(acting.Position, own ?? acting.Rotation, Moves: false);
+        var turned = schedule.Turned(order);
+        var rotation = schedule.Actor.Orders[order].Rotation ?? turned.Rotation;
+        return schedule.Actor.Orders[order] is MoveOrder move
+            ? new Handle(move.Mark, rotation, Moves: true)
+            : new Handle(turned.Position, rotation, Moves: false);
     }
 
     private static Vector3 OnGround(Vector3 mark) =>
@@ -162,7 +166,8 @@ internal sealed class OrderGizmo(BlockingSession blocking, PointGizmo points)
             Y = Footing.Height(mark.Y, Ground.Within(mark, Footing.Reach)),
         };
 
-    private static float RotationOf(float yaw) => Angles.Wrap(yaw - MathF.PI);
+    /// <summary>The rotation an actor has facing the way a camera's <paramref name="yaw"/> does.</summary>
+    public static float RotationOf(float yaw) => Angles.Wrap(yaw - MathF.PI);
 
     private static bool Same(float a, float b) => MathF.Abs(Angles.Delta(a, b)) <= GizmoEdit.Tolerance;
 

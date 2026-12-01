@@ -15,9 +15,6 @@ internal sealed class BlockingLayer(GameSession game, BlockingSession blocking, 
     /// <summary>The marker of a click on an actor, told from a track marker's by being below 0.</summary>
     private const int ActorMarker = -1;
 
-    /// <summary>How many framework updates may pass with nothing drawn before a drag and a press count as over.</summary>
-    private const int MaxUndrawn = 10;
-
     private readonly BlockingOverlay overlay = new(blocking);
     private readonly OrderGizmo gizmo = new(blocking, points);
     private GposeActor? aimed;
@@ -69,9 +66,9 @@ internal sealed class BlockingLayer(GameSession game, BlockingSession blocking, 
     /// <summary>Ends a drag of the gizmo once nothing has been drawn for a while. Call each framework update.</summary>
     public void NoticeUndrawn()
     {
-        if (undrawn++ < MaxUndrawn)
+        if (undrawn++ < BlockingSession.MostUndrawn)
             return;
-        undrawn = MaxUndrawn;
+        undrawn = BlockingSession.MostUndrawn;
         Takes = false;
         gizmo.Abandon();
     }

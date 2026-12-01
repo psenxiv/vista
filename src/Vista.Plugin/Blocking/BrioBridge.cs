@@ -15,9 +15,14 @@ internal sealed class BrioBridge
 
     private bool failed;
 
+    /// <summary>Lets Brio be asked again after its call has failed.</summary>
+    public void Retry() => failed = false;
+
     /// <summary>Has Brio put the model of the actor at <paramref name="index"/> there, keeping its scale. False when Brio isn't there or wouldn't.</summary>
     public bool Move(int index, Vector3 position, Quaternion rotation)
     {
+        if (failed)
+            return false;
         try
         {
             return move.HasFunction
@@ -26,8 +31,7 @@ internal sealed class BrioBridge
         }
         catch (Exception ex)
         {
-            if (!failed)
-                Plugin.Log.Warning(ex, "[blocking] Brio's call failed");
+            Plugin.Log.Warning(ex, "[blocking] Brio's call failed");
             failed = true;
             return false;
         }

@@ -11,6 +11,9 @@ namespace Vista.Plugin.Blocking;
 /// <summary>The actors' rows, the timeline's clock, and when the actors are held. The panel only asks; every write to an actor is made from the framework update.</summary>
 internal sealed partial class BlockingSession
 {
+    /// <summary>How many framework updates in a row may pass undrawn before whatever the mouse holds counts as let go.</summary>
+    public const int MostUndrawn = 10;
+
     /// <summary>How often, in milliseconds, rows whose actor isn't found are looked for while the panel is open.</summary>
     private const long MatchEvery = 250;
 

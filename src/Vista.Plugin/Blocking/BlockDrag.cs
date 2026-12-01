@@ -15,9 +15,6 @@ internal sealed class BlockDrag(BlockingSession blocking)
     /// <summary>How near, in pixels, a block snaps to the end of a run.</summary>
     private const float SnapReach = 8f;
 
-    /// <summary>How many framework updates in a row a drag outlives without being drawn.</summary>
-    private const int MostUndrawn = 10;
-
     private Press? press;
     private int undrawn;
 
@@ -30,15 +27,15 @@ internal sealed class BlockDrag(BlockingSession blocking)
     /// <summary>True when the block held is on row <paramref name="row"/>.</summary>
     public bool IsOn(int row) => press?.Row == row;
 
-    /// <summary>Remembers a press on a block of <paramref name="row"/>, drawn until <paramref name="end"/>; nothing changes until the mouse moves.</summary>
-    public void Begin(BlockRow laid, BlockingRow row, BlockHit hit, double end)
+    /// <summary>Remembers a press on a block of <paramref name="row"/>; nothing changes until the mouse moves.</summary>
+    public void Begin(BlockRow laid, BlockingRow row, BlockHit hit)
     {
         End();
-        press = new Press(laid, row, hit, end, ImGui.GetMousePos().X);
+        press = new Press(laid, row, hit, ImGui.GetMousePos().X);
     }
 
-    /// <summary>Carries on the drag, or ends it when it's no longer <paramref name="held"/> or can't go on. Call each frame, after drawing its row.</summary>
-    public void Continue(bool held)
+    /// <summary>Carries on the drag, or ends it when it's no longer <paramref name="held"/> or can't go on; <paramref name="drawnTo"/> gives where a block is drawn to. Call each frame, after drawing its row.</summary>
+    public void Continue(bool held, Func<OrderBlock, double> drawnTo)
     {
         if (press is not { } p)
             return;
@@ -50,10 +47,13 @@ internal sealed class BlockDrag(BlockingSession blocking)
         }
 
         var pixels = ImGui.GetMousePos().X - p.X;
-        if (!p.Dragged && MathF.Abs(pixels) <= BeginsAfter)
-            return;
         if (!p.Dragged)
-            BeginMoving(p);
+        {
+            if (MathF.Abs(pixels) <= BeginsAfter)
+                return;
+            BeginMoving(p, drawnTo);
+        }
+
         p.Actor = Moved(p, pixels);
         blocking.Edit(p.Row, p.Actor);
     }
@@ -70,8 +70,11 @@ internal sealed class BlockDrag(BlockingSession blocking)
         blocking.Dragging = false;
     }
 
-    private void BeginMoving(Press p)
+    /// <summary>Begins from the row as it is now, since a field or a measured emote may have changed it since the press.</summary>
+    private void BeginMoving(Press p, Func<OrderBlock, double> drawnTo)
     {
+        var schedule = blocking.Rows.Find(p.Row)!.Schedule;
+        (p.Schedule, p.Actor, p.End) = (schedule, schedule.Actor, drawnTo(schedule.Blocks[p.Order]));
         p.Dragged = true;
         p.Rest = ImGui.GetIO().KeyCtrl;
         blocking.Dragging = true;
@@ -81,16 +84,17 @@ internal sealed class BlockDrag(BlockingSession blocking)
     /// <summary>Ends a drag whose row has stopped being drawn, since nothing then reports the mouse letting go.</summary>
     private void EndUndrawn(IFramework framework)
     {
-        if (++undrawn > MostUndrawn)
+        if (++undrawn > BlockingSession.MostUndrawn)
             End();
     }
 
-    /// <summary>True while the row is there, nothing else has changed its orders, and they can be changed.</summary>
+    /// <summary>True while the row and the block are there and can be changed and, once dragged, nothing else has changed the orders.</summary>
     private bool CanGoOn(Press p) =>
         blocking.CanEdit
         && (!p.Dragged || blocking.Dragging)
+        && blocking.IsHere(p.Row)
         && blocking.Rows.Find(p.Row) is { } row
-        && ReferenceEquals(row.Schedule.Actor, p.Actor);
+        && (p.Dragged ? ReferenceEquals(row.Schedule.Actor, p.Actor) : p.Order < row.Schedule.Blocks.Count);
 
     /// <summary>The actor with the block or edge moved <paramref name="pixels"/> from the press, and as it was then at none.</summary>
     private static Actor Moved(Press p, float pixels)
@@ -105,20 +109,21 @@ internal sealed class BlockDrag(BlockingSession blocking)
     }
 
     /// <summary>A block as it was when it was pressed, and what its drag has made of the actor.</summary>
-    private sealed class Press(BlockRow laid, BlockingRow row, BlockHit hit, double end, float x)
+    private sealed class Press(BlockRow laid, BlockingRow row, BlockHit hit, float x)
     {
         public BlockRow Laid { get; } = laid;
 
         public int Row { get; } = row.Id;
 
-        public ActorSchedule Schedule { get; } = row.Schedule;
+        /// <summary>The row's schedule as the drag began.</summary>
+        public ActorSchedule Schedule { get; set; } = row.Schedule;
 
         public int Order { get; } = row.Schedule.Blocks[hit.Block].Order;
 
         public bool OnEdge { get; } = hit.RightEdge;
 
-        /// <summary>Where the block was drawn to.</summary>
-        public double End { get; } = end;
+        /// <summary>Where the block was drawn to as the drag began.</summary>
+        public double End { get; set; }
 
         public float X { get; } = x;
 

@@ -54,6 +54,12 @@ internal sealed class BlockingActor
     /// <summary>True in the territory their orders were made in.</summary>
     public bool Here => Plugin.ClientState.TerritoryType == Territory;
 
+    /// <summary>True while they're in GPose, in the territory their orders were made in, whether or not they can be written to.</summary>
+    public unsafe bool Present =>
+        Here
+        && Target is { } target
+        && (GposeActors.TryFind(target, out _, out var refused, anyMode: true) || !refused.Gone);
+
     /// <summary>Why they aren't written to, or null when nothing's wrong.</summary>
     public unsafe string? Problem =>
         !Here || Target is not { } target ? Missing

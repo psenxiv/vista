@@ -263,9 +263,7 @@ internal sealed class BlockInspector(GameSession game, BlockingSession blocking)
         public Order Order => Schedule.Actor.Orders[Index];
 
         /// <summary>The way the actor faces once the order has turned them.</summary>
-        public float Facing => Schedule.At(Order is EmoteOrder ? Block.Acts : Block.End).Rotation;
-
-        private OrderBlock Block => Schedule.Blocks[Index];
+        public float Facing => Schedule.Turned(Index).Rotation;
     }
 }
 #endif

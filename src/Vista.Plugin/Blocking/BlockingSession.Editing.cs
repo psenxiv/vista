@@ -10,9 +10,12 @@ namespace Vista.Plugin.Blocking;
 /// <summary>Selecting actors and their orders, and changing the orders.</summary>
 internal sealed partial class BlockingSession
 {
+    /// <summary>True when a row's orders were made in the territory the player is in.</summary>
+    public bool IsHere(int row) => cast.Of(row) is { Here: true };
+
     /// <summary>The selected row's actor, or null with none selected or while they aren't found.</summary>
     public GposeActor? SelectedActor =>
-        Rows.Selected is { } row && cast.Of(row.Id) is { Here: true } actor ? actor.Target : null;
+        Rows.Selected is { } row && cast.Of(row.Id) is { Present: true } actor ? actor.Target : null;
 
     /// <summary>The gait the next move is added with.</summary>
     public Gait NextGait { get; set; }
@@ -72,7 +75,7 @@ internal sealed partial class BlockingSession
     /// <summary>Gives a row the actor an edit made, taking hold of nobody.</summary>
     public void Edit(int row, Actor actor)
     {
-        if (CanEdit)
+        if (CanEdit && IsHere(row))
             Rows.Set(row, actor);
     }
 
@@ -104,7 +107,7 @@ internal sealed partial class BlockingSession
     /// <summary>Moves where a row's orders start from, taking hold of nobody; call each frame while it's dragged.</summary>
     public void MoveStart(int row, Vector3 position, float rotation)
     {
-        if (CanEdit && Rows.Find(row) is { Listed: true } found)
+        if (CanEdit && IsHere(row) && Rows.Find(row) is { Listed: true } found)
             Rows.Set(row, OrderEditing.MoveStart(found.Schedule, position, rotation));
     }
 
@@ -115,7 +118,7 @@ internal sealed partial class BlockingSession
             return;
         var camera = game.CameraPosition;
         if (Rows.Selected is { } row && Ground.Below(camera) is { } ground && game.CameraAngles is { } look)
-            MoveStart(row.Id, camera with { Y = ground }, Angles.Wrap(look.Yaw - MathF.PI));
+            MoveStart(row.Id, camera with { Y = ground }, OrderGizmo.RotationOf(look.Yaw));
     }
 
     private static Gait Other(Gait gait) => gait == Gait.Walk ? Gait.Run : Gait.Walk;
@@ -136,7 +139,11 @@ internal sealed partial class BlockingSession
     /// <summary>The selected row and its actor when they can be given orders, read first from where they stand when they have none; otherwise null.</summary>
     private (BlockingRow Row, BlockingActor Actor)? ReadyForOrders()
     {
-        if (!CanEdit || Rows.Selected is not { } row || cast.Of(row.Id) is not { Here: true, Target: { } target } actor)
+        if (
+            !CanEdit
+            || Rows.Selected is not { } row
+            || cast.Of(row.Id) is not { Present: true, Target: { } target } actor
+        )
             return null;
         if (row.Listed)
             return (row, actor);

@@ -72,7 +72,7 @@ internal sealed class EmoteCatalogue
     public void Used(GameEmote emote) =>
         recent = [emote, .. recent.Where(other => other.Id != emote.Id).Take(MostRecent - 1)];
 
-    /// <summary>A row as an emote, or null for one with no name, no main timeline or only a face's.</summary>
+    /// <summary>A row as an emote, or null for one with no name, no main timeline or only a face's, one that puts the character in a mode that can't be left, or one played once after an opening, which can't be run again as a whole.</summary>
     private static GameEmote? Read(Emote row)
     {
         var name = row.Name.ExtractText();
@@ -82,13 +82,11 @@ internal sealed class EmoteCatalogue
         if (timeline.Key.ExtractText().StartsWith(Facial, StringComparison.Ordinal))
             return null;
         var mode = (CharacterModes)(row.EmoteMode.ValueNullable?.ConditionMode ?? 0);
-        return new GameEmote(
-            row.RowId,
-            name,
-            (ushort)main.RowId,
-            (ushort)row.ActionTimeline[1].RowId,
-            mode is CharacterModes.EmoteLoop or CharacterModes.InPositionLoop
-        );
+        var loops = mode is CharacterModes.EmoteLoop or CharacterModes.InPositionLoop;
+        var intro = (ushort)row.ActionTimeline[1].RowId;
+        if ((mode != default && !GposeActors.Allowed(mode)) || (!loops && intro != 0))
+            return null;
+        return new GameEmote(row.RowId, name, (ushort)main.RowId, intro, loops);
     }
 }
 #endif

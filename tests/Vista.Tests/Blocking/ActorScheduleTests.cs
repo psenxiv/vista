@@ -136,6 +136,19 @@ public class ActorScheduleTests
     }
 
     [Fact]
+    public void TurnedIsTheActorAsAMoveEndsAndAsAnEmoteBegins()
+    {
+        // Walking 2 s to z 4 and a 0.25 s turn left to 2.25, then a 0.25 s turn back to 0 and an endless wave.
+        var schedule = Schedule([Walk(0f, 0f, 4f, QuarterTurn), Open(0f)]);
+
+        Assert.Equal(MathF.PI / 2f, schedule.Turned(0).Rotation, Radians);
+        Near(new Vector3(0f, 0f, 4f), schedule.Turned(0).Position, Yalms);
+        Assert.Equal(0f, schedule.Turned(1).Rotation, Radians);
+        Assert.Equal(Activity.Emoting, schedule.Turned(1).Activity);
+        Near(new Vector3(0f, 0f, 4f), schedule.Turned(1).Position, Yalms);
+    }
+
+    [Fact]
     public void ARotationTheActorAlreadyHasTakesNoTime()
     {
         var schedule = Schedule([Walk(0f, 0f, 4f, 0.4f * Deg)]);

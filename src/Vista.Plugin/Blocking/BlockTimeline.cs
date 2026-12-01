@@ -202,7 +202,7 @@ internal sealed class BlockTimeline(GameSession game, BlockingSession blocking)
         if (ImGui.IsItemClicked())
             Press(row, actor, hit);
         if (drag.IsOn(actor.Id))
-            drag.Continue(ImGui.IsItemActive());
+            drag.Continue(ImGui.IsItemActive(), EndOf);
         if (drag.Laid is null ? hit is { RightEdge: true } && blocking.CanEdit : drag.OnEdge)
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
     }
@@ -297,7 +297,7 @@ internal sealed class BlockTimeline(GameSession game, BlockingSession blocking)
     {
         Select(actor.Id, hit?.Block);
         if (hit is { } on && blocking.CanEdit)
-            drag.Begin(row, actor, on, EndOf(actor.Schedule.Blocks[on.Block]));
+            drag.Begin(row, actor, on);
     }
 
     /// <summary>Selects a row here, and an order of it, leaving the list where it's scrolled to.</summary>
