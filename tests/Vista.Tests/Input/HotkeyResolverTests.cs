@@ -360,4 +360,130 @@ public class HotkeyResolverTests
         state.Release();
         Assert.Equal(new HotkeyContext(CameraMode.Off, false, false, false), HotkeyContext.Of(state));
     }
+
+    // One cell per entry in HotkeyResolver.Presses order: Acts then Hidden as T or F, or "-" when the press isn't Vista's.
+    // Read from the resolver's rules before the blocks panel: Play and Restart need Edit or Live; the three add keys, Alt+R,
+    // Undo and Redo need Edit; R needs Edit; G needs the overlay; Alt+C needs a mode; Delete needs Edit and points; Escape needs Live.
+    public static TheoryData<CameraMode, bool, string> BlocksDefaultTable =>
+        new()
+        {
+            { CameraMode.Off, false, "- - - - - - - TF - - - - -" },
+            { CameraMode.View, false, "- - - - - - - TF TT - - - -" },
+            { CameraMode.Editing, false, "TT TT TT TT TT TT FT TT TT - TT TT -" },
+            { CameraMode.Live, false, "TT TT - - - - - TF TT - - - TF" },
+            { CameraMode.Off, true, "- - - - - - - TF - - - - -" },
+            { CameraMode.View, true, "- - - - - - - TF TT - - - -" },
+            { CameraMode.Editing, true, "TT TT TT TT TT TT TT TT TT TT TT TT -" },
+            { CameraMode.Live, true, "TT TT - - - - - TF TT - - - TF" },
+        };
+
+    [Theory]
+    [MemberData(nameof(BlocksDefaultTable))]
+    public void WithNoBlocksPanelEveryPressResolvesAsItAlwaysHas(CameraMode mode, bool selected, string table)
+    {
+        var context = new HotkeyContext(mode, true, selected, selected);
+        var cells = table.Split(' ');
+        Assert.Equal(HotkeyResolver.Presses.Count, cells.Length);
+        for (var i = 0; i < cells.Length; i++)
+        {
+            var hotkey = HotkeyResolver.Presses[i].Hotkey;
+            var press = HotkeyResolver.Resolve(hotkey.Key, hotkey.Modifiers, context);
+            var actual = press is { } p ? $"{(p.Acts ? 'T' : 'F')}{(p.Hidden ? 'T' : 'F')}" : "-";
+            Assert.Equal(cells[i], actual);
+            Assert.False(press?.ForBlocks ?? false);
+        }
+    }
+
+    private static readonly BlockKeys Panel = new(Open: true, OrderSelected: false, GizmoShown: false);
+
+    [Theory]
+    [InlineData(Key.Space, Modifiers.None)]
+    [InlineData(Key.Space, Modifiers.Ctrl)]
+    [InlineData(Key.Z, Modifiers.Ctrl)]
+    [InlineData(Key.Y, Modifiers.Ctrl)]
+    public void WithThePanelOpenViewPlaysRestartsUndoesAndRedoesTheBlocks(Key key, Modifiers modifiers)
+    {
+        var press = HotkeyResolver.Resolve(key, modifiers, View with { Blocks = Panel });
+        Assert.True(press?.ForBlocks);
+        Assert.Equal((true, true), (press?.Acts, press?.Hidden));
+        Assert.Null(HotkeyResolver.Resolve(key, modifiers, View));
+    }
+
+    [Theory]
+    [InlineData(Key.Space, Modifiers.None)]
+    [InlineData(Key.Space, Modifiers.Ctrl)]
+    [InlineData(Key.Z, Modifiers.Ctrl)]
+    [InlineData(Key.Y, Modifiers.Ctrl)]
+    public void WithThePanelOpenEditAndLiveKeepTheirOwnPresses(Key key, Modifiers modifiers)
+    {
+        var open = new BlockKeys(true, true, true);
+        foreach (var context in new[] { Edit, Live })
+            Assert.Equal(
+                HotkeyResolver.Resolve(key, modifiers, context),
+                HotkeyResolver.Resolve(key, modifiers, context with { Blocks = open })
+            );
+        Assert.False(HotkeyResolver.Resolve(key, modifiers, Edit with { Blocks = open })?.ForBlocks ?? false);
+    }
+
+    [Fact]
+    public void WithThePanelClosedNothingIsForBlocks()
+    {
+        var closed = new BlockKeys(false, true, true);
+        Assert.Null(HotkeyResolver.Resolve(Key.Space, Modifiers.None, View with { Blocks = closed }));
+        Assert.Null(HotkeyResolver.Resolve(Key.Delete, Modifiers.None, View with { Blocks = closed }));
+        Assert.Null(HotkeyResolver.Resolve(Key.R, Modifiers.None, View with { Blocks = closed }));
+        Assert.Null(HotkeyResolver.Resolve(Key.Delete, Modifiers.None, Edit with { Blocks = closed }));
+    }
+
+    [Fact]
+    public void DeleteAndBackspaceDeleteTheSelectedBlockWhenNoPointsAreSelected()
+    {
+        var blocks = new BlockKeys(true, OrderSelected: true, GizmoShown: false);
+        var expected = new HotkeyPress(HotkeyTable.DeleteSelectedPoints, Acts: true, Hidden: true, ForBlocks: true);
+        foreach (var context in new[] { Edit, View })
+        foreach (var key in new[] { Key.Delete, Key.Backspace })
+            Assert.Equal(expected, HotkeyResolver.Resolve(key, Modifiers.None, context with { Blocks = blocks }));
+
+        Assert.Null(HotkeyResolver.Resolve(Key.Delete, Modifiers.None, View with { Blocks = Panel }));
+        Assert.Null(HotkeyResolver.Resolve(Key.Delete, Modifiers.None, Live with { Blocks = blocks }));
+    }
+
+    [Fact]
+    public void DeleteWithPointsSelectedInEditStaysThePoints()
+    {
+        var blocks = new BlockKeys(true, OrderSelected: true, GizmoShown: true);
+        Assert.Equal(
+            new HotkeyPress(HotkeyTable.DeleteSelectedPoints, Acts: true, Hidden: true),
+            HotkeyResolver.Resolve(Key.Delete, Modifiers.None, Edit with { PointsSelected = true, Blocks = blocks })
+        );
+        Assert.Null(
+            HotkeyResolver.Resolve(Key.Delete, Modifiers.None, View with { PointsSelected = true, Blocks = blocks })
+        );
+    }
+
+    [Fact]
+    public void RGoesToThePointGizmoFirstThenToTheBlocksWhenShown()
+    {
+        var blocks = new BlockKeys(true, OrderSelected: false, GizmoShown: true);
+        Assert.Equal(
+            new HotkeyPress(HotkeyTable.GizmoToggle, Acts: true, Hidden: true),
+            HotkeyResolver.Resolve(Key.R, Modifiers.None, Edit with { GizmoTarget = true, Blocks = blocks })
+        );
+        Assert.Equal(
+            new HotkeyPress(HotkeyTable.GizmoToggle, Acts: true, Hidden: true, ForBlocks: true),
+            HotkeyResolver.Resolve(Key.R, Modifiers.None, Edit with { Blocks = blocks })
+        );
+        Assert.Equal(
+            new HotkeyPress(HotkeyTable.GizmoToggle, Acts: true, Hidden: true, ForBlocks: true),
+            HotkeyResolver.Resolve(Key.R, Modifiers.None, View with { Blocks = blocks })
+        );
+        Assert.Null(HotkeyResolver.Resolve(Key.R, Modifiers.None, View with { Blocks = Panel }));
+        Assert.Null(HotkeyResolver.Resolve(Key.R, Modifiers.None, Live with { Blocks = blocks }));
+    }
+
+    [Fact]
+    public void OfLeavesTheBlocksDefault()
+    {
+        Assert.Equal(default, HotkeyContext.Of(new SessionState()).Blocks);
+    }
 }

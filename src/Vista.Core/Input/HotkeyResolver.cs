@@ -55,20 +55,31 @@ public static class HotkeyResolver
     private static HotkeyPress? In(HotkeyEntry entry, HotkeyContext context)
     {
         var editing = context.Mode == CameraMode.Editing;
+        var viewing = context.Mode == CameraMode.View;
+        var blocks = context.Blocks.Open;
         var owned = editing || context.Mode == CameraMode.Live;
         return entry switch
         {
-            _ when entry == HotkeyTable.Play || entry == HotkeyTable.Restart => owned ? new(entry, true, true) : null,
-            _ when entry == HotkeyTable.GizmoToggle => editing
-                ? new(entry, context.GizmoTarget && !context.CleanFeed, true)
-                : null,
+            _ when entry == HotkeyTable.Play || entry == HotkeyTable.Restart => owned ? new(entry, true, true)
+            : viewing && blocks ? new(entry, true, true, true)
+            : null,
+            _ when entry == HotkeyTable.GizmoToggle => editing && context.GizmoTarget
+                ? new(entry, !context.CleanFeed, true)
+            : (editing || viewing) && blocks && context.Blocks.GizmoShown ? new(entry, true, true, true)
+            : editing ? new(entry, false, true)
+            : null,
             _ when entry == HotkeyTable.ColourByTurnSpeed => context.OverlayShown ? new(entry, true, editing)
             : editing && context.CleanFeed ? new(entry, false, true)
             : null,
             _ when entry == HotkeyTable.CleanFeed => context.Mode != CameraMode.Off ? new(entry, true, true) : null,
             _ when entry == HotkeyTable.DeleteSelectedPoints => editing && context.PointsSelected
                 ? new(entry, !context.CleanFeed, true)
-                : null,
+            : (editing || viewing) && blocks && context.Blocks.OrderSelected && !context.PointsSelected
+                ? new(entry, true, true, true)
+            : null,
+            _ when entry == HotkeyTable.Undo || entry == HotkeyTable.Redo => editing ? new(entry, true, true)
+            : viewing && blocks ? new(entry, true, true, true)
+            : null,
             _ when entry == HotkeyTable.RestoreGameUi => context.Mode == CameraMode.Live
                 ? new(entry, true, false)
                 : null,

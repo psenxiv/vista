@@ -8,7 +8,8 @@ public readonly record struct HotkeyContext(
     bool OverlayShown,
     bool PointsSelected,
     bool GizmoTarget,
-    bool CleanFeed = false
+    bool CleanFeed = false,
+    BlockKeys Blocks = default
 )
 {
     /// <summary>The context <paramref name="session"/> is in now.</summary>
