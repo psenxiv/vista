@@ -16,12 +16,18 @@ internal sealed unsafe class ActorPuppet
     private const ushort Walk = 13;
     private const ushort Run = 22;
 
+    /// <summary>How far, in yalms, the actor or its model can be from where it was just put before something else is holding it there.</summary>
+    private const float Held = 0.05f;
+
     /// <summary>How many animation slots are held still: base, upper body, facial and add.</summary>
     private const int Slots = 4;
 
     private GposeActor? actor;
     private ActorMemory? before;
+    private readonly BrioBridge brio = new();
     private ActorObserver observer = new();
+    private bool overridden;
+    private bool throughBrio;
     private string? leaving;
     private (Activity Activity, EmoteOrder? Emote, double Began)? shown;
     private int? shownOrder;
@@ -43,8 +49,22 @@ internal sealed unsafe class ActorPuppet
     {
         var found = GposeActors.TryFind(target, out var character, out var refused);
         refusal = found ? null : refused.Why;
-        return found ? (character->Position, character->Rotation) : null;
+        return found ? Shown(character) : null;
     }
+
+    /// <summary>Where the actor is seen to be and which way it faces, which is its model's place when another plugin moved only that.</summary>
+    private static (Vector3 Position, float Rotation) Shown(Character* character)
+    {
+        var model = character->DrawObject->Object;
+        var position = (Vector3)model.Position - (Vector3)character->DrawOffset;
+        if (!Apart(position, character->Position))
+            return (character->Position, character->Rotation);
+        var rotation = (Quaternion)model.Rotation;
+        return (position, 2f * MathF.Atan2(rotation.Y, rotation.W));
+    }
+
+    /// <summary>True when two places are further apart on the level than moving the actor leaves them.</summary>
+    private static bool Apart(Vector3 a, Vector3 b) => CameraRotation.Sideways(a - b) > Held;
 
     /// <summary>Takes hold of <paramref name="target"/>, remembering how it was. Writes nothing yet. Returns why it was refused, or null.</summary>
     public string? Take(GposeActor target)
@@ -107,6 +127,7 @@ internal sealed unsafe class ActorPuppet
         var ground = Ground.Within(moment.Position, Footing.Reach);
         var position = moment.Position with { Y = Footing.Height(moment.Position.Y, ground) };
         Move(character, position, moment.Rotation, position, moment.Rotation);
+        Insist(target, character, position, moment.Rotation);
         observer.Wrote(position);
 
         var now = (moment.Activity, moment.Emote, moment.Began);
@@ -141,11 +162,18 @@ internal sealed unsafe class ActorPuppet
         }
 
         var why = leaving ?? reason;
+        var (wasOverridden, wasThroughBrio) = (overridden, throughBrio);
         // Forgotten first, so a fault while putting it back isn't repeated every frame.
         Clear();
         try
         {
             PutBack(character, memory);
+            if (wasOverridden)
+            {
+                character->Position = memory.Position;
+                character->Rotation = memory.Rotation;
+                SetModel(target, character, memory.ModelPosition, memory.ModelRotation, wasThroughBrio);
+            }
         }
         finally
         {
@@ -179,6 +207,8 @@ internal sealed unsafe class ActorPuppet
         before = null;
         leaving = null;
         shown = null;
+        overridden = false;
+        throughBrio = false;
         Refusal = null;
     }
 
@@ -203,6 +233,36 @@ internal sealed unsafe class ActorPuppet
         character->SetPosition(position.X, position.Y, position.Z);
         character->DefaultRotation = defaultRotation;
         character->SetRotation(rotation);
+    }
+
+    /// <summary>Puts the actor and its model there when another plugin kept them from going: Brio answers for an actor it has moved, and Ktisis can keep a model from following.</summary>
+    private void Insist(GposeActor target, Character* character, Vector3 position, float rotation)
+    {
+        var expected = position + (Vector3)character->DrawOffset;
+        var refused = Vector3.Distance(character->Position, position) > Held;
+        if (!refused && !overridden && !Apart(character->DrawObject->Object.Position, expected))
+            return;
+
+        if (!overridden)
+            Plugin.Log.Information(
+                "[blocking] something else holds the {What:l}, so it's put there directly",
+                refused ? "actor" : "model"
+            );
+        overridden = true;
+        // Only an actor Brio has already moved goes through it, since its call makes it hold the actor from then on.
+        throughBrio |= refused;
+        character->Position = position;
+        character->Rotation = rotation;
+        SetModel(target, character, expected, Quaternion.CreateFromAxisAngle(Vector3.UnitY, rotation), throughBrio);
+    }
+
+    /// <summary>Puts the model there, through Brio when asked and it's there, so that it doesn't put the model back.</summary>
+    private void SetModel(GposeActor target, Character* character, Vector3 position, Quaternion rotation, bool asksBrio)
+    {
+        if (asksBrio && brio.Move(target.Index, position, rotation))
+            return;
+        character->DrawObject->Object.Position = position;
+        character->DrawObject->Object.Rotation = rotation;
     }
 
     /// <summary>Starts the moment's animation at its first frame, interrupting whatever plays.</summary>
@@ -313,7 +373,10 @@ internal sealed unsafe class ActorPuppet
         }
 
         StandNormally(character, memory.BaseOverride);
-        var looped = memory.Mode is CharacterModes.EmoteLoop or CharacterModes.InPositionLoop;
+        // An idle pose chosen with /cpose is an emote too, in the normal mode.
+        var looped =
+            memory.Mode is CharacterModes.EmoteLoop or CharacterModes.InPositionLoop
+            || memory is { Mode: CharacterModes.Normal, PoseType: EmoteController.PoseType.Idle };
         var replayed = looped && memory.Emote != 0 && PlayEmote(character, memory.Emote);
         if (!replayed)
         {
