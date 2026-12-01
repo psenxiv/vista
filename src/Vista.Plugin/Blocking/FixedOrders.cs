@@ -16,7 +16,7 @@ internal static class FixedOrders
         Vector3 position,
         float rotation,
         FixedEmotes emotes,
-        EmoteLengths lengths,
+        Func<uint, EmoteRun> runs,
         GaitSpeeds speeds,
         float turn,
         bool waveTwice,
@@ -41,21 +41,23 @@ internal static class FixedOrders
         };
         if (emotes.Wave is { } wave)
         {
-            var length = lengths.Of(wave) * (waveTwice ? 2.0 : 1.0);
-            orders.Add(new EmoteOrder(null, wave.Id, waveTwice, cutWave ? CutSeconds : length));
+            EmoteLength length = cutWave
+                ? new EmoteLength.Seconds(CutSeconds)
+                : new EmoteLength.Times(waveTwice ? 2 : 1);
+            orders.Add(new EmoteOrder(null, wave.Id, length));
         }
 
         if (emotes.Bow is { } bow)
         {
-            orders.Add(new EmoteOrder(null, bow.Id, Loop: false, lengths.Of(bow), rightAgain));
-            orders.Add(new EmoteOrder(null, bow.Id, Loop: false, lengths.Of(bow)));
+            orders.Add(new EmoteOrder(null, bow.Id, new EmoteLength.Times(1), rightAgain));
+            orders.Add(new EmoteOrder(null, bow.Id, new EmoteLength.Times(1)));
         }
 
-        var schedule = new ActorSchedule(new Actor(position, rotation, orders), speeds, turn);
+        var schedule = new ActorSchedule(new Actor(position, rotation, orders), speeds, runs, turn);
         if (emotes.Dance is not { } dance)
             return schedule;
-        orders.Add(new EmoteOrder(schedule.End + DanceAfter, dance.Id, Loop: true, Seconds: null));
-        return new ActorSchedule(new Actor(position, rotation, orders), speeds, turn);
+        orders.Add(new EmoteOrder(schedule.End + DanceAfter, dance.Id, new EmoteLength.Open()));
+        return new ActorSchedule(new Actor(position, rotation, orders), speeds, runs, turn);
     }
 
     /// <summary>The level direction a character at <paramref name="rotation"/> faces.</summary>

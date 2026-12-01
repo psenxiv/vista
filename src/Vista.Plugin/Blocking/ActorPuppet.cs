@@ -295,7 +295,7 @@ internal sealed unsafe class ActorPuppet
             case Activity.Running:
                 StartBase(character, Run);
                 break;
-            case Activity.Emoting when emote is not null && moment.Emote is { Loop: true } && !emote.Loops:
+            case Activity.Emoting when emote is not null && moment.Emote is { Repeats: true } && !emote.Loops:
                 StartBase(character, emote.Main);
                 break;
             case Activity.Emoting when emote is not null:
@@ -345,7 +345,7 @@ internal sealed unsafe class ActorPuppet
                 Measure(character, emote, into);
                 var intro = emote.Intro == 0 ? 0f : intros.GetValueOrDefault(emote.Id, float.NaN);
                 if (!float.IsNaN(intro))
-                    AnimationSeek.Set(character, Math.Max(into - intro, 0.0), order.Loop || emote.Loops, still);
+                    AnimationSeek.Set(character, Math.Max(into - intro, 0.0), order.Repeats || emote.Loops, still);
                 break;
         }
     }

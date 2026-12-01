@@ -407,18 +407,13 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
         if (Chosen is null || emotes is null || lengths is null)
             return;
         schedule = turnsOnly
-            ? TurnOrders.Schedule(position, rotation, emotes, lengths, moves, Angles.Radians(turn))
-            : FixedOrders.Schedule(
-                position,
-                rotation,
-                emotes,
-                lengths,
-                moves,
-                Angles.Radians(turn),
-                waveTwice,
-                cutWave
-            );
+            ? TurnOrders.Schedule(position, rotation, emotes, Runs, moves, Angles.Radians(turn))
+            : FixedOrders.Schedule(position, rotation, emotes, Runs, moves, Angles.Radians(turn), waveTwice, cutWave);
     }
+
+    /// <summary>How long one of the fixed emotes takes the chosen actor.</summary>
+    private EmoteRun Runs(uint emote) =>
+        emotes?.ById(emote) is { } found && lengths is not null ? lengths.Of(found) : default;
 
     /// <summary>Reads the timeline's end. With no actor, the playlist is read only in Live, so editing a scene isn't slowed.</summary>
     private void ReadEnd()

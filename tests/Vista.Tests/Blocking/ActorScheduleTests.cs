@@ -23,7 +23,7 @@ public class ActorScheduleTests
 
     /// <summary>The schedule of an actor at the origin facing +Z, or with another rotation.</summary>
     private static ActorSchedule Schedule(Order[] orders, float rotation = 0f) =>
-        new(new Actor(Vector3.Zero, rotation, orders), Speeds, Turn);
+        new(new Actor(Vector3.Zero, rotation, orders), Speeds, Runs, Turn);
 
     private static MoveOrder Walk(float x, float y, float z, float? rotation = null, double? start = null) =>
         new(start, new Vector3(x, y, z), Gait.Walk, rotation);
@@ -31,12 +31,17 @@ public class ActorScheduleTests
     private static MoveOrder Run(float x, float y, float z, float? rotation = null, double? start = null) =>
         new(start, new Vector3(x, y, z), Gait.Run, rotation);
 
-    /// <summary>An emote for 3 seconds that doesn't loop.</summary>
+    private const uint Sit = 50;
+
+    /// <summary>One run of Wave takes 1.5 s. Sit opens with 0.5 s and then each run takes 2 s.</summary>
+    private static EmoteRun Runs(uint emote) => emote == Sit ? new EmoteRun(0.5, 2.0) : new EmoteRun(0.0, 1.5);
+
+    /// <summary>An emote for 3 seconds.</summary>
     private static EmoteOrder Emote(float? rotation = null, double? start = null) =>
-        new(start, Wave, false, 3.0, rotation);
+        new(start, Wave, new EmoteLength.Seconds(3.0), rotation);
 
     private static EmoteOrder Open(float? rotation = null, double? start = null) =>
-        new(start, Wave, true, null, rotation);
+        new(start, Wave, new EmoteLength.Open(), rotation);
 
     private static void BlockIs(ActorSchedule schedule, int order, double start, double end)
     {
@@ -99,7 +104,12 @@ public class ActorScheduleTests
     [Fact]
     public void AnActorWalksFromWhereTheyStart()
     {
-        var schedule = new ActorSchedule(new Actor(new Vector3(10f, 5f, 20f), 0f, [Walk(10f, 5f, 24f)]), Speeds, Turn);
+        var schedule = new ActorSchedule(
+            new Actor(new Vector3(10f, 5f, 20f), 0f, [Walk(10f, 5f, 24f)]),
+            Speeds,
+            Runs,
+            Turn
+        );
 
         // From z 20 to 24 is 4 yalms, 2 s; halfway is 22.
         BlockIs(schedule, 0, 0.0, 2.0);
@@ -225,7 +235,7 @@ public class ActorScheduleTests
     public void AnActorTurnsHalfRoundInASecondUnlessGiven()
     {
         // A quarter turn, 0.5 s, before 3 s of emote.
-        var schedule = new ActorSchedule(new Actor(Vector3.Zero, 0f, [Emote(MathF.PI / 2f)]), Speeds);
+        var schedule = new ActorSchedule(new Actor(Vector3.Zero, 0f, [Emote(MathF.PI / 2f)]), Speeds, Runs);
 
         BlockIs(schedule, 0, 0.0, 3.5);
         Faces(schedule, 0.25, MathF.PI / 4f);
@@ -456,14 +466,45 @@ public class ActorScheduleTests
     }
 
     [Fact]
-    public void ALoopingEmoteWithALengthEnds()
+    public void AnEmoteOfSecondsEndsAndTheActorStands()
     {
-        var schedule = Schedule([new EmoteOrder(null, Wave, true, 6.0)]);
+        var schedule = Schedule([new EmoteOrder(null, Wave, new EmoteLength.Seconds(6.0))]);
 
         BlockIs(schedule, 0, 0.0, 6.0);
         Assert.False(schedule.Endless);
         Assert.Equal(6.0, schedule.End, Seconds);
         Shows(schedule, 6.0, Activity.Standing, 6.0);
+    }
+
+    [Theory]
+    // 1.5 s a run.
+    [InlineData(Wave, 1, 1.5)]
+    [InlineData(Wave, 3, 4.5)]
+    // 0.5 s of opening, once, and 2 s a run.
+    [InlineData(Sit, 1, 2.5)]
+    [InlineData(Sit, 3, 6.5)]
+    public void AnEmoteOfTimesLastsItsOpeningAndThatManyRuns(uint emote, int times, double seconds)
+    {
+        var order = new EmoteOrder(null, emote, new EmoteLength.Times(times));
+        var schedule = Schedule([order, Walk(0f, 0f, 4f)]);
+
+        BlockIs(schedule, 0, 0.0, seconds);
+        Shows(schedule, seconds - 0.01, Activity.Emoting, 0.0);
+        Shows(schedule, seconds, Activity.Walking, seconds);
+    }
+
+    [Fact]
+    public void AnEmotesRunsComeAfterItsTurn() =>
+        // A 0.25 s turn and two runs of 1.5 s.
+        BlockIs(Schedule([new EmoteOrder(null, Wave, new EmoteLength.Times(2), QuarterTurn)]), 0, 0.0, 3.25);
+
+    [Fact]
+    public void AnEmoteRepeatsUnlessItIsOneRun()
+    {
+        Assert.False(new EmoteOrder(null, Wave, new EmoteLength.Times(1)).Repeats);
+        Assert.True(new EmoteOrder(null, Wave, new EmoteLength.Times(2)).Repeats);
+        Assert.True(new EmoteOrder(null, Wave, new EmoteLength.Seconds(1.0)).Repeats);
+        Assert.True(new EmoteOrder(null, Wave, new EmoteLength.Open()).Repeats);
     }
 
     [Fact]
@@ -493,7 +534,7 @@ public class ActorScheduleTests
     [Fact]
     public void WithNoOrdersTheActorStandsAtTheStart()
     {
-        var schedule = new ActorSchedule(new Actor(new Vector3(1f, 2f, 3f), 1f, []), Speeds);
+        var schedule = new ActorSchedule(new Actor(new Vector3(1f, 2f, 3f), 1f, []), Speeds, Runs);
 
         Assert.Empty(schedule.Blocks);
         Assert.Equal(0.0, schedule.End, Seconds);
@@ -503,10 +544,6 @@ public class ActorScheduleTests
         IsAt(schedule, 5.0, 1f, 2f, 3f);
         Faces(schedule, 5.0, 1f);
     }
-
-    [Fact]
-    public void AnOpenEmoteWithLoopOffIsRefused() =>
-        Assert.Throws<ArgumentException>(() => Schedule([new EmoteOrder(null, Wave, false, null)]));
 
     [Fact]
     public void AnOrderJoinedToAnOpenEmoteIsRefused() =>
@@ -539,14 +576,18 @@ public class ActorScheduleTests
         (start, mark, runs, rotation) => (Order)new MoveOrder(start, mark, runs ? Gait.Run : Gait.Walk, rotation)
     );
 
+    private static readonly Gen<EmoteLength> AnyLength = Gen.OneOf(
+        Gen.Int[1, 10].Select(count => (EmoteLength)new EmoteLength.Times(count)),
+        Gen.Double[0.1, 20.0].Select(seconds => (EmoteLength)new EmoteLength.Seconds(seconds)),
+        Gen.Const<EmoteLength>(new EmoteLength.Open())
+    );
+
     private static readonly Gen<Order> AnyEmote = Gen.Select(
         AnyStart,
-        Gen.Bool,
-        Gen.Bool,
-        Gen.Double[0.1, 20.0],
+        Gen.OneOfConst(Wave, Sit),
+        AnyLength,
         AnyTurn,
-        (start, loops, open, seconds, rotation) =>
-            (Order)new EmoteOrder(start, Wave, loops, loops && open ? null : seconds, rotation)
+        (start, emote, length, rotation) => (Order)new EmoteOrder(start, emote, length, rotation)
     );
 
     /// <summary>Up to six orders, where one after an open emote is given a start of its own, since it's never joined.</summary>
@@ -556,7 +597,7 @@ public class ActorScheduleTests
             orders
                 .Select(
                     (order, i) =>
-                        i > 0 && orders[i - 1] is EmoteOrder { Seconds: null }
+                        i > 0 && orders[i - 1] is EmoteOrder { Length: EmoteLength.Open }
                             ? order with
                             {
                                 Start = order.Start ?? 10.0 * i,
@@ -587,7 +628,7 @@ public class ActorScheduleTests
             .Sample(
                 (actor, speeds, shares) =>
                 {
-                    var schedule = new ActorSchedule(actor, speeds, Turn);
+                    var schedule = new ActorSchedule(actor, speeds, Runs, Turn);
 
                     Assert.Equal(Enumerable.Range(0, actor.Orders.Count), schedule.Blocks.Select(b => b.Order));
                     var end = 0.0;

@@ -15,13 +15,13 @@ internal static class TurnOrders
         Vector3 position,
         float rotation,
         FixedEmotes emotes,
-        EmoteLengths lengths,
+        Func<uint, EmoteRun> runs,
         GaitSpeeds speeds,
         float turn
     )
     {
         var orders = new List<Order>();
-        ActorSchedule Laid() => new(new Actor(position, rotation, orders), speeds, turn);
+        ActorSchedule Laid() => new(new Actor(position, rotation, orders), speeds, runs, turn);
         double After(double pause) => orders.Count == 0 ? pause : Laid().End + pause;
         float Facing(float degrees) => Angles.Wrap(rotation + Angles.Radians(degrees));
 
@@ -33,7 +33,7 @@ internal static class TurnOrders
         foreach (var degrees in new[] { 90f, -90f, 180f, 0f })
         {
             if (emotes.Bow is { } bow)
-                orders.Add(new EmoteOrder(null, bow.Id, Loop: false, lengths.Of(bow), Facing(degrees)));
+                orders.Add(new EmoteOrder(null, bow.Id, new EmoteLength.Times(1), Facing(degrees)));
         }
 
         // After a walk and after a run, there and back.

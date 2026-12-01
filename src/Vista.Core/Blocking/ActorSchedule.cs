@@ -16,8 +16,8 @@ public sealed class ActorSchedule
 
     private readonly IReadOnlyList<Stretch> stretches;
 
-    /// <summary>Lays out <paramref name="actor"/>'s orders; refuses an open emote with Loop off, and an order joined to an open one.</summary>
-    public ActorSchedule(Actor actor, GaitSpeeds speeds, float turnSpeed = TurnSpeed)
+    /// <summary>Lays out <paramref name="actor"/>'s orders, with how long their emotes take from <paramref name="runs"/>; refuses an order joined to an open emote.</summary>
+    public ActorSchedule(Actor actor, GaitSpeeds speeds, Func<uint, EmoteRun> runs, float turnSpeed = TurnSpeed)
     {
         var layout = new Layout(actor.Position, actor.Rotation, turnSpeed);
         var blocks = new List<OrderBlock>();
@@ -28,7 +28,8 @@ public sealed class ActorSchedule
             if (actor.Orders[i] is EmoteOrder emote)
             {
                 layout.Turn(i, emote.Rotation);
-                var until = EndOf(emote, layout.Time, i + 1 < actor.Orders.Count ? actor.Orders[i + 1] : null);
+                var next = i + 1 < actor.Orders.Count ? actor.Orders[i + 1] : null;
+                var until = EndOf(emote, layout.Time, runs, next);
                 Endless = double.IsPositiveInfinity(until);
                 End = Endless ? layout.Time : until;
                 layout.Emote(i, emote, until);
@@ -73,12 +74,12 @@ public sealed class ActorSchedule
         order.Start is { } start && start - earliest >= BlockingTimeline.SameSeconds ? start : earliest;
 
     /// <summary>When <paramref name="emote"/> ends, its turn done at <paramref name="turned"/> and <paramref name="next"/> the order after it.</summary>
-    private static double EndOf(EmoteOrder emote, double turned, Order? next)
+    private static double EndOf(EmoteOrder emote, double turned, Func<uint, EmoteRun> runs, Order? next)
     {
-        if (emote.Seconds is { } seconds)
+        if (emote.Length is EmoteLength.Times { Count: var count })
+            return turned + runs(emote.Emote).EndOf(count);
+        if (emote.Length is EmoteLength.Seconds { Value: var seconds })
             return turned + seconds;
-        if (!emote.Loop)
-            throw new ArgumentException("An open emote needs Loop on");
         if (next is null)
             return double.PositiveInfinity;
         if (next.Start is null)

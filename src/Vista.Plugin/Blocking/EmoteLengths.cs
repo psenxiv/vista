@@ -8,7 +8,7 @@ namespace Vista.Plugin.Blocking;
 /// <summary>How long one run of an emote takes a character of one race and sex, from the game's own animation files.</summary>
 internal sealed class EmoteLengths
 {
-    /// <summary>The length used for an emote whose file isn't found.</summary>
+    /// <summary>One run of an emote whose file isn't found, in seconds.</summary>
     private const double Unknown = 3.0;
 
     // Midlander men's and women's, which the races without a file of their own use.
@@ -16,7 +16,7 @@ internal sealed class EmoteLengths
     private const int Woman = 201;
 
     private readonly int race;
-    private readonly Dictionary<uint, double> known = [];
+    private readonly Dictionary<uint, EmoteRun> known = [];
 
     private EmoteLengths(int race) => this.race = race;
 
@@ -32,18 +32,19 @@ internal sealed class EmoteLengths
         return new EmoteLengths(human ? ((Human*)drawn)->RaceSexId : Man);
     }
 
-    /// <summary>One run of <paramref name="emote"/>, in seconds, with its opening movement.</summary>
-    public double Of(GameEmote emote)
+    /// <summary>How long <paramref name="emote"/> takes.</summary>
+    public EmoteRun Of(GameEmote emote)
     {
-        if (known.TryGetValue(emote.Id, out var length))
-            return length;
+        if (known.TryGetValue(emote.Id, out var run))
+            return run;
         var main = Read(emote.Main);
-        var found = main is { } seconds ? seconds + (Read(emote.Intro) ?? 0.0) : Unknown;
+        var found = new EmoteRun(Read(emote.Intro) ?? 0.0, main ?? Unknown);
         Plugin.Log.Information(
-            "[blocking] emote {Emote} takes race {Race} {Seconds:0.00} s{From:l}",
+            "[blocking] emote {Emote} takes race {Race} {Opening:0.00} s and then {Seconds:0.00} s a run{From:l}",
             emote.Id,
             race,
-            found,
+            found.Opening,
+            found.Seconds,
             main is null ? ", its file not being found" : string.Empty
         );
         return known[emote.Id] = found;
