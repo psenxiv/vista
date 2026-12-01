@@ -8,7 +8,7 @@ using Vista.Plugin.Game;
 
 namespace Storybook.Stories;
 
-/// <summary>The world as the timeline draws it, from a camera that stays where it is: click what can be clicked, double-click the ground to add a move, and drag the selected mark or start, or turn it while the gizmo rotates. The gizmo itself isn't drawn.</summary>
+/// <summary>The world as the timeline draws it, from a camera that can be moved: click what can be clicked, double-click the ground to add a move, and drag the selected mark or start, or turn it while the gizmo rotates. The gizmo itself isn't drawn.</summary>
 internal sealed class World(ChoreographySession session, PointGizmo gizmo)
 {
     private const float Still = 4f;
@@ -16,11 +16,9 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
     private const float Edge = 16f;
     private const uint Ground = 0x22FFFFFF;
 
-    private static readonly Vector3 Eye = new(-2f, 7.5f, 17f);
-    private static readonly Vector3 Looks = new(-1f, 0f, 1f);
-
     private readonly ChoreographyOverlay overlay = new(session);
     private readonly DoubleClick ground = new();
+    private readonly OrbitCamera camera = new();
     private EditorView view;
     private ActorRow? held;
     private int? action;
@@ -35,25 +33,20 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
             | ImGuiWindowFlags.NoMove
             | ImGuiWindowFlags.NoBringToFrontOnFocus
             | ImGuiWindowFlags.NoBackground;
-        view = ViewOf(origin, size);
+        view = camera.View(origin, size);
         ImGui.SetNextWindowPos(origin);
         ImGui.SetNextWindowSize(size);
         ImGui.Begin("World", Flags);
         ImGui.SetCursorScreenPos(origin);
-        ImGui.InvisibleButton("world", size);
+        const ImGuiButtonFlags Buttons =
+            ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle;
+        ImGui.InvisibleButton("world", size, Buttons);
+        camera.TakeMouse(held is not null, size.Y);
         DrawGround();
         DrawCharacters();
         overlay.Draw(view);
         TakeMouse();
         ImGui.End();
-    }
-
-    private static EditorView ViewOf(Vector2 origin, Vector2 size)
-    {
-        const float Near = 0.1f;
-        var look = Matrix4x4.CreateLookAt(Eye, Looks, Vector3.UnitY);
-        var lens = Matrix4x4.CreatePerspectiveFieldOfView(0.8f, size.X / size.Y, Near, 1000f);
-        return new EditorView(look * lens, look, lens, Near, origin, size);
     }
 
     /// <summary>A grid on the ground, so that its shape can be seen.</summary>
@@ -87,28 +80,32 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
     public static Vector3 OnGround(float x, float z) =>
         new(x, Vista.Plugin.Game.Ground.HeightAt(new Vector3(x, 0f, z)), z);
 
-    /// <summary>Where the ground is under <paramref name="at"/> on screen, as if it were flat.</summary>
-    private Vector3 PlaceOf(Vector2 at)
+    /// <summary>Where the ground is under <paramref name="at"/> on screen, as if it were flat, or null above the horizon.</summary>
+    private Vector3? PlaceOf(Vector2 at)
     {
         Matrix4x4.Invert(view.ViewProjection, out var back);
         var x = ((at.X - view.Origin.X) / view.Size.X * 2f) - 1f;
         var y = 1f - ((at.Y - view.Origin.Y) / view.Size.Y * 2f);
         var far = Vector4.Transform(new Vector4(x, y, 1f, 1f), back);
-        var direction = (new Vector3(far.X, far.Y, far.Z) / far.W) - Eye;
-        var place = Eye + (direction * (-Eye.Y / direction.Y));
+        var direction = (new Vector3(far.X, far.Y, far.Z) / far.W) - camera.Eye;
+        if (direction.Y >= 0f)
+            return null;
+        var place = camera.Eye + (direction * (-camera.Eye.Y / direction.Y));
         return OnGround(place.X, place.Z);
     }
 
     private void TakeMouse()
     {
         var mouse = ImGui.GetMousePos();
+        var left = ImGui.IsMouseDown(ImGuiMouseButton.Left) || ImGui.IsMouseReleased(ImGuiMouseButton.Left);
         if (ImGui.IsItemActivated())
-            (press, dragged, held, action) = (mouse, false, Grabbed(mouse), session.Rows.SelectedAction);
+            (press, dragged, held, action) = (mouse, !left, left ? Grabbed(mouse) : null, session.Rows.SelectedAction);
         dragged |= ImGui.IsItemActive() && Vector2.Distance(mouse, press) > Still;
-        if (ImGui.IsItemActive() && dragged && held is { } row)
-            Drag(row, PlaceOf(mouse), gizmo.Mode == GizmoMode.Rotate);
+        if (ImGui.IsItemActive() && dragged && held is { } row && PlaceOf(mouse) is { } place)
+            Drag(row, place, gizmo.Mode == GizmoMode.Rotate);
         if (!ImGui.IsItemDeactivated())
             return;
+        held = null;
         session.Dragging = false;
         if (!dragged && session.CanEdit)
             Click();
@@ -158,7 +155,8 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
 
         if (!ground.Click(press, ImGui.GetTime()))
             return;
-        if (session.SelectedActor is not null && !ImGui.GetIO().KeyCtrl && !ImGui.GetIO().KeyShift)
-            session.AddMove(PlaceOf(press));
+        var plain = !ImGui.GetIO().KeyCtrl && !ImGui.GetIO().KeyShift;
+        if (session.SelectedActor is not null && plain && PlaceOf(press) is { } place)
+            session.AddMove(place);
     }
 }
