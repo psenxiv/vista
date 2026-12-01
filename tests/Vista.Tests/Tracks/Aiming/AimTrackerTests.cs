@@ -538,6 +538,30 @@ public class AimTrackerTests
         );
     }
 
+    [Fact]
+    public void ACharacterWalkingThroughTheCameraLeavesTheUpSquareWhereTheAimSnapsOntoIt()
+    {
+        // Found by the property above: after a 2 s hitch the aim snaps onto almost the way up was, so the up carried over lies along it.
+        var point = new ControlPoint(new Vector3(0f, -1f, 9.779E-14f), 2f, -1f, 0.5903614f);
+        var track = TrackEditing.Append(TrackEditing.Empty(AimMode.WatchTarget), point);
+        var walk = new Walk(
+            [
+                (new Vector3(-3.7313433f, -3f, 15.085663f), 0f),
+                (new Vector3(0f, -1.2798615f, 13.355556f), 0.2542572f),
+                (new Vector3(0f, 1.7894738f, 9.779E-14f), -0.84615386f),
+                (new Vector3(0f, -3.7894738f, 9.779E-14f), -0.84615386f),
+            ],
+            [0.5f, 1.2631578f, 2.6540728f]
+        );
+        var characters = new NearbyCharacters();
+        var playback = new TrackPlayback(WithTarget(track, "Guard", null, (0f, 1f)), characters);
+        foreach (var (time, dt) in new[] { (0.0, 4.435E-21f), (0.0, 0f), (2.0, 2f) })
+        {
+            characters.Update([walk.At(time)]);
+            AssertWellFormed(playback.Advance(dt)!.Value, $"At {time} s");
+        }
+    }
+
     // With no time passed, the eased Follow yaw stays at 0, where the first frame left it, without looking at the character's
     // facing, so even a facing that isn't finite can't leave it NaN.
     [Fact]

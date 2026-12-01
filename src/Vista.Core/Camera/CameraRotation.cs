@@ -11,6 +11,9 @@ public static class CameraRotation
     /// <summary>How close a vector's length must be to zero to treat it as degenerate.</summary>
     private const float DegenerateLength = 1e-6f;
 
+    /// <summary>An up with less than this left once made square, within 6° of the forward, has lost enough of it to rounding to show.</summary>
+    private const float NearlyAlong = 0.1f;
+
     /// <summary>The rotation taking local forward (0,0,-1) to <paramref name="yaw"/>/<paramref name="pitch"/>'s facing, and local up (0,1,0) to that facing's upright up, rolled about the forward by <paramref name="roll"/>.</summary>
     /// <remarks>Composed from the three turns, so a quaternion's sign follows its angles: yaw π and −π give opposite signs, and a blend between unwrapped angles turns the way they do.</remarks>
     public static Quaternion FromAngles(float yaw, float pitch, float roll)
@@ -75,7 +78,11 @@ public static class CameraRotation
     {
         var squared = up - (forward * Vector3.Dot(forward, up));
         var length = squared.Length();
-        return length < DegenerateLength ? Upright(forward) : squared / length;
+        if (length < DegenerateLength)
+            return Upright(forward);
+        var unit = squared / length;
+        // What's left of an up nearly along the forward is mostly rounding, so it's made square again.
+        return length < NearlyAlong ? Vector3.Normalize(unit - (forward * Vector3.Dot(forward, unit))) : unit;
     }
 
     /// <summary>The length of <paramref name="forward"/>'s level part: 0 facing straight up or down, 1 facing level.</summary>

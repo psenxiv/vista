@@ -230,4 +230,23 @@ public class CameraRotationTests
         Near(forward, CameraRotation.Forward(rotation), 1e-5f);
         Near(new Vector3(0f, 0f, 1f), CameraRotation.Up(rotation), 1e-5f);
     }
+
+    [Theory]
+    // Nearly along the facing, 1 part sideways to this many along it.
+    [InlineData(10f)]
+    [InlineData(1000f)]
+    [InlineData(50000f)]
+    public void AnUpNearlyAlongTheFacingIsStillMadeSquareToIt(float along)
+    {
+        var forward = Vector3.Normalize(new Vector3(0.3f, -0.7f, 0.5f));
+        // (0.7, 0.3, 0) is square to it: 0.21 − 0.21.
+        var side = Vector3.Normalize(new Vector3(0.7f, 0.3f, 0f));
+
+        var up = CameraRotation.SquareUp(Vector3.Normalize((forward * along) + side), forward);
+
+        Assert.Equal(0f, Vector3.Dot(up, forward), 1e-6f);
+        Assert.Equal(1f, up.Length(), 1e-6f);
+        // The side it leant to, as near as a float can hold a lean that slight.
+        Assert.True(Vector3.Dot(up, side) > 0.99f, $"{up}");
+    }
 }
