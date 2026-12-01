@@ -1,0 +1,609 @@
+using System.Numerics;
+using CsCheck;
+using Vista.Core.Blocking;
+using Vista.Core.Camera;
+using Xunit;
+using static Vista.Tests.Fixtures;
+
+namespace Vista.Tests.Blocking;
+
+public class ActorScheduleTests
+{
+    private const double Seconds = 0.001;
+    private const float Yalms = 0.001f;
+    private const float Radians = 0.001f;
+
+    private const uint Wave = 16;
+
+    /// <summary>A walk covers 2 yalms a second and a run 4.</summary>
+    private static readonly GaitSpeeds Speeds = new(2f, 4f);
+
+    /// <summary>The schedule of an actor at the origin facing +Z, or with another rotation.</summary>
+    private static ActorSchedule Schedule(Order[] orders, float rotation = 0f) =>
+        new(new Actor(Vector3.Zero, rotation, orders), Speeds);
+
+    private static MoveOrder Walk(float x, float y, float z, float? rotation = null, double? start = null) =>
+        new(start, new Vector3(x, y, z), Gait.Walk, rotation);
+
+    private static MoveOrder Run(float x, float y, float z, float? rotation = null, double? start = null) =>
+        new(start, new Vector3(x, y, z), Gait.Run, rotation);
+
+    /// <summary>An emote for 3 seconds that doesn't loop.</summary>
+    private static EmoteOrder Emote(float? rotation = null, double? start = null) =>
+        new(start, Wave, false, 3.0, rotation);
+
+    private static EmoteOrder Open(float? rotation = null, double? start = null) =>
+        new(start, Wave, true, null, rotation);
+
+    private static void BlockIs(ActorSchedule schedule, int order, double start, double end)
+    {
+        Assert.Equal(order, schedule.Blocks[order].Order);
+        Assert.Equal(start, schedule.Blocks[order].Start, Seconds);
+        Assert.Equal(end, schedule.Blocks[order].End, Seconds);
+    }
+
+    private static void Shows(ActorSchedule schedule, double time, Activity activity, double began)
+    {
+        var moment = schedule.At(time);
+        Assert.Equal(activity, moment.Activity);
+        Assert.Equal(began, moment.Began, Seconds);
+    }
+
+    private static void IsAt(ActorSchedule schedule, double time, float x, float y, float z) =>
+        Near(new Vector3(x, y, z), schedule.At(time).Position, Yalms);
+
+    private static void Faces(ActorSchedule schedule, double time, float rotation) =>
+        Assert.Equal(rotation, schedule.At(time).Rotation, Radians);
+
+    [Fact]
+    public void AWalkTakesItsDistanceOverTheWalkSpeed()
+    {
+        var schedule = Schedule([Walk(0f, 0f, 4f)]);
+
+        // 4 yalms at 2 yalms a second is 2 s, and half of it is 2 yalms along.
+        BlockIs(schedule, 0, 0.0, 2.0);
+        Assert.Equal(2.0, schedule.End, Seconds);
+        Assert.False(schedule.Endless);
+        Shows(schedule, 1.0, Activity.Walking, 0.0);
+        Assert.Equal(0, schedule.At(1.0).Order);
+        IsAt(schedule, 1.0, 0f, 0f, 2f);
+        Shows(schedule, 2.0, Activity.Standing, 2.0);
+        Assert.Null(schedule.At(2.0).Order);
+        IsAt(schedule, 2.0, 0f, 0f, 4f);
+    }
+
+    [Fact]
+    public void ARunTakesItsDistanceOverTheRunSpeed()
+    {
+        var schedule = Schedule([Run(0f, 0f, 4f)]);
+
+        // 4 yalms at 4 yalms a second is 1 s.
+        BlockIs(schedule, 0, 0.0, 1.0);
+        Shows(schedule, 0.5, Activity.Running, 0.0);
+        IsAt(schedule, 0.5, 0f, 0f, 2f);
+    }
+
+    [Fact]
+    public void HeightTakesNoTime()
+    {
+        var schedule = Schedule([Walk(0f, 3f, 4f)]);
+
+        // Still 4 level yalms, so 2 s, and halfway up 3 is 1.5.
+        BlockIs(schedule, 0, 0.0, 2.0);
+        IsAt(schedule, 1.0, 0f, 1.5f, 2f);
+    }
+
+    [Fact]
+    public void AnActorWalksFromWhereTheyStart()
+    {
+        var schedule = new ActorSchedule(new Actor(new Vector3(10f, 5f, 20f), 0f, [Walk(10f, 5f, 24f)]), Speeds);
+
+        // From z 20 to 24 is 4 yalms, 2 s; halfway is 22.
+        BlockIs(schedule, 0, 0.0, 2.0);
+        IsAt(schedule, 1.0, 10f, 5f, 22f);
+    }
+
+    [Fact]
+    public void AMoveTurnsToItsDirectionWhileSettingOff()
+    {
+        var schedule = Schedule([Walk(4f, 0f, 0f)]);
+
+        // +X is a quarter turn left of +Z, turned to over the first 0.25 s of the 2 s walk.
+        BlockIs(schedule, 0, 0.0, 2.0);
+        Shows(schedule, 0.125, Activity.Walking, 0.0);
+        Faces(schedule, 0.125, MathF.PI / 4f);
+        IsAt(schedule, 0.125, 0.25f, 0f, 0f);
+        Faces(schedule, 0.25, MathF.PI / 2f);
+        Faces(schedule, 1.0, MathF.PI / 2f);
+        Faces(schedule, 3.0, MathF.PI / 2f);
+    }
+
+    [Fact]
+    public void AMoveThatArrivesSoonerFinishesItsTurnAsItArrives()
+    {
+        var schedule = Schedule([Walk(0.2f, 0f, 0f)]);
+
+        // 0.2 yalms at 2 yalms a second is 0.1 s, so half the quarter turn is done at 0.05 and all of it at 0.1.
+        BlockIs(schedule, 0, 0.0, 0.1);
+        Faces(schedule, 0.05, MathF.PI / 4f);
+        Faces(schedule, 0.1, MathF.PI / 2f);
+    }
+
+    [Theory]
+    // 0.4° from the direction of travel counts as facing it; 0.6° doesn't, so +Z's 0 is turned to.
+    [InlineData(0.4f, 0.4f)]
+    [InlineData(-0.4f, -0.4f)]
+    [InlineData(0.6f, 0f)]
+    [InlineData(-0.6f, 0f)]
+    public void AMoveKeepsARotationThatCountsAsItsDirection(float degrees, float expected)
+    {
+        var schedule = Schedule([Walk(0f, 0f, 4f)], degrees * Deg);
+
+        Faces(schedule, 1.0, expected * Deg);
+    }
+
+    [Fact]
+    public void AMovesRotationIsTurnedToAfterArriving()
+    {
+        var schedule = Schedule([Walk(0f, 0f, 4f, QuarterTurn)]);
+
+        // 2 s of walking and a 0.25 s turn; halfway through the turn is an eighth of a turn.
+        BlockIs(schedule, 0, 0.0, 2.25);
+        Faces(schedule, 1.0, 0f);
+        Shows(schedule, 2.125, Activity.Standing, 2.0);
+        Assert.Equal(0, schedule.At(2.125).Order);
+        IsAt(schedule, 2.125, 0f, 0f, 4f);
+        Faces(schedule, 2.125, MathF.PI / 4f);
+        Faces(schedule, 2.25, MathF.PI / 2f);
+        Shows(schedule, 3.0, Activity.Standing, 2.0);
+    }
+
+    [Fact]
+    public void ARotationTheActorAlreadyHasTakesNoTime()
+    {
+        var schedule = Schedule([Walk(0f, 0f, 4f, 0.4f * Deg)]);
+
+        // 0.4° counts as the same as the 0 walked at, which is kept.
+        BlockIs(schedule, 0, 0.0, 2.0);
+        Faces(schedule, 3.0, 0f);
+    }
+
+    [Fact]
+    public void AnEmotesRotationIsTurnedToBeforeIt()
+    {
+        var emote = Emote(QuarterTurn);
+        var schedule = Schedule([emote]);
+
+        // A 0.25 s turn and 3 s of emote.
+        BlockIs(schedule, 0, 0.0, 3.25);
+        Shows(schedule, 0.125, Activity.Standing, 0.0);
+        Assert.Equal(0, schedule.At(0.125).Order);
+        Assert.Null(schedule.At(0.125).Emote);
+        Faces(schedule, 0.125, MathF.PI / 4f);
+        Shows(schedule, 0.25, Activity.Emoting, 0.25);
+        Assert.Equal(emote, schedule.At(0.25).Emote);
+        Assert.Equal(0, schedule.At(0.25).Order);
+        foreach (var time in new[] { 0.25, 3.2 })
+        {
+            Faces(schedule, time, MathF.PI / 2f);
+            IsAt(schedule, time, 0f, 0f, 0f);
+        }
+
+        Shows(schedule, 3.25, Activity.Standing, 3.25);
+        Assert.Null(schedule.At(3.25).Emote);
+    }
+
+    [Theory]
+    // Half of 180° to the left, whichever way round π is written.
+    [InlineData(180f, 90f)]
+    [InlineData(-180f, 90f)]
+    // Within 0.5° of half a turn also goes left: half of 179.6°, and of the 180.4° from 0 left round to −179.6°.
+    [InlineData(179.6f, 89.8f)]
+    [InlineData(-179.6f, 90.2f)]
+    // Further from it, half of the short way: 179.4° right is shorter than 180.6° left.
+    [InlineData(-179.4f, -89.7f)]
+    [InlineData(170f, 85f)]
+    [InlineData(-170f, -85f)]
+    public void ATurnGoesTheShortWayAndLeftForHalfATurn(float degrees, float halfway)
+    {
+        var schedule = Schedule([Emote(degrees * Deg)]);
+
+        // 0.125 s is half of the 0.25 s turn.
+        Faces(schedule, 0.125, halfway * Deg);
+    }
+
+    [Fact]
+    public void RotationsAreGivenWithinHalfATurnWithPiForMinusPi()
+    {
+        // −π is the same way as π, and 270° is −90°.
+        Faces(Schedule([], -MathF.PI), 0.0, MathF.PI);
+        Faces(Schedule([], 1.5f * MathF.PI), 0.0, -MathF.PI / 2f);
+
+        // From 170° a turn to −160° is 30° on through 180°: 200° is −160°, and 4/5 of the way is 194°, −166°.
+        var schedule = Schedule([Emote(-160f * Deg)], 170f * Deg);
+        Faces(schedule, 0.2, -166f * Deg);
+        Faces(schedule, 1.0, -160f * Deg);
+    }
+
+    [Fact]
+    public void AMoveOfNoDistanceTakesNoTimeAndKeepsItsRotation()
+    {
+        var schedule = Schedule([Walk(0f, 0f, 0f)], 1f);
+
+        BlockIs(schedule, 0, 0.0, 0.0);
+        Shows(schedule, 0.0, Activity.Standing, 0.0);
+        Faces(schedule, 0.0, 1f);
+        Assert.Null(schedule.At(0.0).Order);
+    }
+
+    [Fact]
+    public void AMoveOfNoDistanceStillTurnsToItsRotation()
+    {
+        var schedule = Schedule([Walk(0f, 0f, 0f, QuarterTurn)]);
+
+        BlockIs(schedule, 0, 0.0, 0.25);
+        Faces(schedule, 0.125, MathF.PI / 4f);
+        Faces(schedule, 1.0, MathF.PI / 2f);
+    }
+
+    [Theory]
+    // 0.0018 yalms at 2 yalms a second is 0.9 ms, less than 1 ms: no distance.
+    [InlineData(0.0018f, 0f)]
+    // 0.003 yalms is 1.5 ms: a walk, facing +X.
+    [InlineData(0.003f, MathF.PI / 2f)]
+    public void AMoveOfUnderAMillisecondGoesToItsMarkAndKeepsItsRotation(float x, float rotation)
+    {
+        var schedule = Schedule([Walk(x, 0f, 0f)]);
+
+        Near(new Vector3(x, 0f, 0f), schedule.At(1.0).Position, 0.0001f);
+        Faces(schedule, 1.0, rotation);
+    }
+
+    [Fact]
+    public void AMoveStraightUpGoesToItsMarkAtOnce()
+    {
+        var schedule = Schedule([Walk(0f, 3f, 0f)], 1f);
+
+        // No level distance, so no time and no direction.
+        BlockIs(schedule, 0, 0.0, 0.0);
+        IsAt(schedule, 0.0, 0f, 3f, 0f);
+        Faces(schedule, 0.0, 1f);
+    }
+
+    // Each walks to z 4 and on to z 8: two 2 s walks, one straight after the other.
+    public static TheoryData<Order[]> WalksThatCarryOn() =>
+        new(
+            [Walk(0f, 0f, 4f), Walk(0f, 0f, 8f)],
+            // At its own start, where the first ends, and under a millisecond after.
+            [Walk(0f, 0f, 4f), Walk(0f, 0f, 8f, start: 2.0)],
+            [Walk(0f, 0f, 4f), Walk(0f, 0f, 8f, start: 2.0005)],
+            // With a rotation the actor already has, and with a move of no distance between.
+            [Walk(0f, 0f, 4f, 0f), Walk(0f, 0f, 8f)],
+            [Walk(0f, 0f, 4f), Walk(0f, 0f, 4f), Walk(0f, 0f, 8f)]
+        );
+
+    [Theory]
+    [MemberData(nameof(WalksThatCarryOn))]
+    public void AWalkStraightAfterAWalkCarriesOn(Order[] orders)
+    {
+        var schedule = Schedule(orders);
+        var second = orders.Length - 1;
+
+        BlockIs(schedule, 0, 0.0, 2.0);
+        BlockIs(schedule, second, 2.0, 4.0);
+        Shows(schedule, 3.0, Activity.Walking, 0.0);
+        Assert.Equal(second, schedule.At(3.0).Order);
+        IsAt(schedule, 3.0, 0f, 0f, 6f);
+    }
+
+    [Fact]
+    public void ARunStraightAfterARunCarriesOn()
+    {
+        var schedule = Schedule([Run(0f, 0f, 4f), Run(0f, 0f, 8f)]);
+
+        // 1 s each.
+        Shows(schedule, 1.5, Activity.Running, 0.0);
+    }
+
+    [Fact]
+    public void AJoinedWalkTurnsToItsDirectionWithoutBreakingItsStride()
+    {
+        var schedule = Schedule([Walk(0f, 0f, 4f), Walk(4f, 0f, 4f)]);
+
+        // From +Z to +X over the 0.25 s after the first mark.
+        Shows(schedule, 2.125, Activity.Walking, 0.0);
+        Faces(schedule, 2.125, MathF.PI / 4f);
+        Faces(schedule, 2.25, MathF.PI / 2f);
+    }
+
+    [Fact]
+    public void ARunStraightAfterAWalkStartsItsOwnAnimation() =>
+        Shows(Schedule([Walk(0f, 0f, 4f), Run(0f, 0f, 8f)]), 2.5, Activity.Running, 2.0);
+
+    [Fact]
+    public void ATurnBetweenTwoWalksBreaksTheStride()
+    {
+        var schedule = Schedule([Walk(0f, 0f, 4f, QuarterTurn), Walk(0f, 0f, 8f)]);
+
+        // Standing from 2 through the 0.25 s turn, then walking again.
+        Shows(schedule, 2.1, Activity.Standing, 2.0);
+        Shows(schedule, 3.0, Activity.Walking, 2.25);
+    }
+
+    [Theory]
+    // A whole second, and 2 ms, which is more than the 1 ms that counts as no time.
+    [InlineData(3.0)]
+    [InlineData(2.002)]
+    public void ATimeBetweenTwoWalksBreaksTheStride(double start)
+    {
+        var schedule = Schedule([Walk(0f, 0f, 4f), Walk(0f, 0f, 8f, start: start)]);
+
+        Assert.Equal(Activity.Walking, schedule.At(3.5).Activity);
+        Assert.Equal(start, schedule.At(3.5).Began, 0.0001);
+    }
+
+    [Fact]
+    public void StandingRunsOnFromOneTurnThroughAGapAndIntoTheNext()
+    {
+        var schedule = Schedule([Walk(0f, 0f, 4f, QuarterTurn), Emote(0f, 3.0)]);
+
+        // The walk's turn is 2 to 2.25, then a gap to 3, then the emote's turn to 3.25: one spell of standing from 2.
+        Shows(schedule, 2.1, Activity.Standing, 2.0);
+        Shows(schedule, 2.5, Activity.Standing, 2.0);
+        Shows(schedule, 3.1, Activity.Standing, 2.0);
+        Shows(schedule, 3.25, Activity.Emoting, 3.25);
+    }
+
+    [Fact]
+    public void TheSameEmoteTwiceStartsAgain()
+    {
+        var schedule = Schedule([Emote(), Emote()]);
+
+        // 3 s each.
+        Shows(schedule, 1.0, Activity.Emoting, 0.0);
+        Shows(schedule, 3.0, Activity.Emoting, 3.0);
+        Shows(schedule, 5.9, Activity.Emoting, 3.0);
+    }
+
+    [Fact]
+    public void AnOrderWithItsOwnStartWaitsForTheOneBeforeAndGoesBackOnceThereIsRoom()
+    {
+        // The walk ends at 2, after the 1 the emote wants; a run ends at 1.
+        BlockIs(Schedule([Walk(0f, 0f, 4f), Emote(start: 1.0)]), 1, 2.0, 5.0);
+        BlockIs(Schedule([Run(0f, 0f, 4f), Emote(start: 1.0)]), 1, 1.0, 4.0);
+    }
+
+    [Fact]
+    public void BetweenOrdersTheActorStandsWhereTheyAre()
+    {
+        var schedule = Schedule([Walk(0f, 0f, 4f), Emote(start: 5.0)]);
+
+        // The walk ends at 2 and the emote starts at 5.
+        foreach (var time in new[] { 2.0, 4.9 })
+        {
+            Shows(schedule, time, Activity.Standing, 2.0);
+            IsAt(schedule, time, 0f, 0f, 4f);
+            Assert.Null(schedule.At(time).Order);
+        }
+
+        Shows(schedule, 5.0, Activity.Emoting, 5.0);
+        Assert.Equal(1, schedule.At(5.0).Order);
+    }
+
+    [Fact]
+    public void AnOpenEmoteLastOfAllIsEndless()
+    {
+        var schedule = Schedule([Walk(0f, 0f, 4f), Open()]);
+
+        // It counts only as its start, where the 2 s walk ends.
+        Assert.True(schedule.Endless);
+        Assert.Equal(2.0, schedule.Blocks[1].Start, Seconds);
+        Assert.Equal(double.PositiveInfinity, schedule.Blocks[1].End);
+        Assert.Equal(2.0, schedule.End, Seconds);
+        Shows(schedule, 1000.0, Activity.Emoting, 2.0);
+        Assert.Equal(1, schedule.At(1000.0).Order);
+        IsAt(schedule, 1000.0, 0f, 0f, 4f);
+    }
+
+    [Fact]
+    public void AnEndlessEmoteCountsItsTurn() =>
+        // The 2 s walk and the 0.25 s turn.
+        Assert.Equal(2.25, Schedule([Walk(0f, 0f, 4f), Open(QuarterTurn)]).End, Seconds);
+
+    [Fact]
+    public void AnOpenEmoteLastsUntilTheNextOrder()
+    {
+        var schedule = Schedule([Walk(0f, 0f, 4f), Open(), Walk(0f, 0f, 8f, start: 5.0)]);
+
+        BlockIs(schedule, 1, 2.0, 5.0);
+        BlockIs(schedule, 2, 5.0, 7.0);
+        Shows(schedule, 4.9, Activity.Emoting, 2.0);
+        Shows(schedule, 5.0, Activity.Walking, 5.0);
+        Assert.False(schedule.Endless);
+        Assert.Equal(7.0, schedule.End, Seconds);
+    }
+
+    [Fact]
+    public void AnOpenEmoteNeverEndsBeforeItsTurn()
+    {
+        var schedule = Schedule([Walk(0f, 0f, 4f), Open(QuarterTurn), Walk(0f, 0f, 8f, start: 2.1)]);
+
+        // The turn is 2 to 2.25, past the 2.1 wanted.
+        BlockIs(schedule, 1, 2.0, 2.25);
+        BlockIs(schedule, 2, 2.25, 4.25);
+        Shows(schedule, 2.2, Activity.Standing, 2.0);
+        Shows(schedule, 2.25, Activity.Walking, 2.25);
+    }
+
+    [Fact]
+    public void ALoopingEmoteWithALengthEnds()
+    {
+        var schedule = Schedule([new EmoteOrder(null, Wave, true, 6.0)]);
+
+        BlockIs(schedule, 0, 0.0, 6.0);
+        Assert.False(schedule.Endless);
+        Assert.Equal(6.0, schedule.End, Seconds);
+        Shows(schedule, 6.0, Activity.Standing, 6.0);
+    }
+
+    [Fact]
+    public void BeforeTheFirstOrderTheActorStandsAtTheStart()
+    {
+        var schedule = Schedule([Walk(0f, 0f, 4f, start: 3.0)], 1f);
+
+        BlockIs(schedule, 0, 3.0, 5.0);
+        Shows(schedule, 1.0, Activity.Standing, 0.0);
+        Assert.Null(schedule.At(1.0).Order);
+        IsAt(schedule, 1.0, 0f, 0f, 0f);
+        Faces(schedule, 1.0, 1f);
+        Shows(schedule, 3.0, Activity.Walking, 3.0);
+    }
+
+    [Fact]
+    public void TimesBelowZeroAnswerAsZero()
+    {
+        var schedule = Schedule([Walk(4f, 0f, 0f)]);
+
+        Assert.Equal(schedule.At(0.0), schedule.At(-1.0));
+        Shows(schedule, -1.0, Activity.Walking, 0.0);
+        IsAt(schedule, -1.0, 0f, 0f, 0f);
+        Faces(schedule, -1.0, 0f);
+    }
+
+    [Fact]
+    public void WithNoOrdersTheActorStandsAtTheStart()
+    {
+        var schedule = new ActorSchedule(new Actor(new Vector3(1f, 2f, 3f), 1f, []), Speeds);
+
+        Assert.Empty(schedule.Blocks);
+        Assert.Equal(0.0, schedule.End, Seconds);
+        Assert.False(schedule.Endless);
+        Shows(schedule, 5.0, Activity.Standing, 0.0);
+        Assert.Null(schedule.At(5.0).Order);
+        IsAt(schedule, 5.0, 1f, 2f, 3f);
+        Faces(schedule, 5.0, 1f);
+    }
+
+    [Fact]
+    public void AnOpenEmoteWithLoopOffIsRefused() =>
+        Assert.Throws<ArgumentException>(() => Schedule([new EmoteOrder(null, Wave, false, null)]));
+
+    [Fact]
+    public void AnOrderJoinedToAnOpenEmoteIsRefused() =>
+        Assert.Throws<ArgumentException>(() => Schedule([Open(), Walk(0f, 0f, 4f)]));
+
+    /// <summary>A start of its own, or joined.</summary>
+    private static readonly Gen<double?> AnyStart = Gen.Select(
+        Gen.Bool,
+        Gen.Double[0.0, 60.0],
+        (own, start) => own ? start : (double?)null
+    );
+
+    private static readonly Gen<float?> AnyTurn = Gen.Select(
+        Gen.Bool,
+        Gen.Float[-MathF.PI, MathF.PI],
+        (turns, rotation) => turns ? rotation : (float?)null
+    );
+
+    /// <summary>Any mark, or now and then one fixed mark, so that some moves have no distance or only height.</summary>
+    private static readonly Gen<Vector3> AnyMark = Gen.Frequency(
+        (3, AnyPosition),
+        (1, Gen.Float[-5f, 5f].Select(y => new Vector3(1f, y, 1f)))
+    );
+
+    private static readonly Gen<Order> AnyMove = Gen.Select(
+        AnyStart,
+        AnyMark,
+        Gen.Bool,
+        AnyTurn,
+        (start, mark, runs, rotation) => (Order)new MoveOrder(start, mark, runs ? Gait.Run : Gait.Walk, rotation)
+    );
+
+    private static readonly Gen<Order> AnyEmote = Gen.Select(
+        AnyStart,
+        Gen.Bool,
+        Gen.Bool,
+        Gen.Double[0.1, 20.0],
+        AnyTurn,
+        (start, loops, open, seconds, rotation) =>
+            (Order)new EmoteOrder(start, Wave, loops, loops && open ? null : seconds, rotation)
+    );
+
+    /// <summary>Up to six orders, where one after an open emote is given a start of its own, since it's never joined.</summary>
+    private static readonly Gen<Order[]> AnyOrders = Gen.Frequency((3, AnyMove), (2, AnyEmote))
+        .Array[0, 6]
+        .Select(orders =>
+            orders
+                .Select(
+                    (order, i) =>
+                        i > 0 && orders[i - 1] is EmoteOrder { Seconds: null }
+                            ? order with
+                            {
+                                Start = order.Start ?? 10.0 * i,
+                            }
+                            : order
+                )
+                .ToArray()
+        );
+
+    private static readonly Gen<Actor> AnyActor = Gen.Select(
+        AnyMark,
+        Gen.Float[-MathF.PI, MathF.PI],
+        AnyOrders,
+        (position, rotation, orders) => new Actor(position, rotation, orders)
+    );
+
+    private static readonly Gen<GaitSpeeds> AnySpeeds = Gen.Select(
+        Gen.Float[0.5f, 5f],
+        Gen.Float[1f, 10f],
+        (walk, run) => new GaitSpeeds(walk, run)
+    );
+
+    [Fact]
+    [Trait("Category", "Property")]
+    public void ASchedulesBlocksFollowOnAndItsActorNeverJumps()
+    {
+        Gen.Select(AnyActor, AnySpeeds, Gen.Double[0.0, 1.0].Array[40])
+            .Sample(
+                (actor, speeds, shares) =>
+                {
+                    var schedule = new ActorSchedule(actor, speeds);
+
+                    Assert.Equal(Enumerable.Range(0, actor.Orders.Count), schedule.Blocks.Select(b => b.Order));
+                    var end = 0.0;
+                    foreach (var block in schedule.Blocks)
+                    {
+                        Assert.True(block.Start >= end && block.End >= block.Start, $"{block} after {end}");
+                        end = block.End;
+                    }
+
+                    // Times throughout and a little past the end, and either side of where each block and each turn starts and ends.
+                    var edges = schedule
+                        .Blocks.SelectMany(b => new[] { b.Start, b.Start + 0.25, b.End - 0.25, b.End })
+                        .Where(double.IsFinite);
+                    var times = shares.Select(s => s * (schedule.End + 2.0)).Concat(edges);
+                    var emoting = new Dictionary<int, (Vector3 Position, float Rotation)>();
+                    foreach (var time in times)
+                    {
+                        var before = schedule.At(time - 0.0005);
+                        var after = schedule.At(time + 0.0005);
+
+                        // In 1 ms no more than the faster gait covers, and 0.01 yalms over.
+                        var moved = CameraRotation.Sideways(after.Position - before.Position);
+                        Assert.InRange(moved, 0f, (MathF.Max(speeds.Walk, speeds.Run) * 0.001f) + 0.01f);
+
+                        foreach (var moment in new[] { before, after }.Where(m => m.Activity == Activity.Emoting))
+                        {
+                            var place = (moment.Position, moment.Rotation);
+                            Assert.Equal(emoting.GetValueOrDefault(moment.Order!.Value, place), place);
+                            emoting[moment.Order.Value] = place;
+                        }
+                    }
+                },
+                iter: 1000,
+                print: Kept<(Actor Actor, GaitSpeeds Speeds, double[] Shares)>(x =>
+                    $"{x.Actor}\n{string.Join("\n", x.Actor.Orders)}\n{x.Speeds}\nShares: {string.Join(", ", x.Shares)}"
+                )
+            );
+    }
+}

@@ -12,6 +12,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 
 ### Core
 
+- `Blocking`: an actor's orders, where they are, which way they face and what they're doing at a time, where their feet go on the ground, and the timeline's clock, by itself or following Live.
 - `Camera`: the camera's pose (`CameraState`), angle and rotation maths, free-cam motion and fly speed, screen projection, and the rules every frame written must keep.
 - `Display`: what the editor draws, as numbers: the camera glyph, track paths and turn heat, marker hit tests, the timing graph and its view, a view's zoom kept between frames, tick spacing, row text fitting, edge scrolling, panel widths, the track name size, the scrub bar over a playing track or playlist, the Playlist panel's heading while Live plays the playlist, the active frame with its aspect choices, masks and guide lines, and where the slate's number goes and the colour of its flashes.
 - `Editing`: turning input into edits: pose field limits, gizmo matrices and drags, clicks on markers and list rows, block moves of dragged rows, wheel notches, and field values held until let go.
@@ -46,6 +47,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Camera/Angles`: the degree constant, degrees and radians, wrapping to half a turn, the shortest signed difference between two angles, and unwrapping a sequence of angles.
 - `Camera/Vectors`: the angle between two vectors, the signed angle about an axis, normalising or flattening with a fallback, and whether a vector is finite.
 - `Camera/CameraRotation`: rotations from yaw, pitch and roll and back, the facing at a yaw and pitch and the yaw and pitch of a facing, rotations from a forward and up and their basis matrix, the forward and up of a rotation, squaring an up to a forward, rolling an up about a forward, the upright up, and the shortest rotation between two directions.
+- `Blocking/Turning`: an actor's turn: how long it takes, which way round, when two rotations count as the same, and a rotation wrapped to (−π, π].
 - `Camera/CameraState`: a camera frame from a rotation or from angles, its forward and its roll.
 - `Camera/FreeCamMotion`: a free-cam step, turn and roll, the look-at distance, and a look-at point from angles or a rotation.
 - `Editing/PoseMatrix`: a pose to and from the gizmo's matrix, and a matrix's unit forward and up.
@@ -61,6 +63,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Limits
 
 - `Editing/EditLimits`: the range of each pose field (pitch, angle, FoV, coordinates): a value that isn't finite changes nothing, a finite one is clamped or wrapped; and an angle in degrees as the fields show it.
+- `Blocking/Footing`: how far the ground can be from the line between marks, and the height an actor stands at.
 - `Display/ActiveFrame` and `FrameGuides`: the custom frame's and the guides' defaults and ranges, and clamping to them.
 - `Display/SettingRange`: a saved setting kept in its range, or its default when it isn't finite.
 - `Session/SlateLimits`: the count-in's and the flash's default and range, clamping to it, and the whole number nearest a field's value.
