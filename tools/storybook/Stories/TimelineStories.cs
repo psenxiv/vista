@@ -2,8 +2,11 @@ using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Plugin;
 using Storybook.Fakes;
+using Vista.Core.Camera;
 using Vista.Core.Choreography;
+using Vista.Core.Scenes;
 using Vista.Core.Session;
+using Vista.Core.Tracks;
 using Vista.Plugin.Choreography;
 using Vista.Plugin.Editor;
 using Vista.Plugin.Game;
@@ -23,10 +26,16 @@ internal abstract class TimelineStory : Story
 
     private readonly TimelineWindow window;
     private readonly PointGizmo gizmo = new();
-    private readonly World world;
+    private readonly Func<int, Vector3> home;
 
-    protected TimelineStory(int characters, Func<TimelineStory, int, ActorAction[]> actions)
+    protected TimelineStory(
+        int characters,
+        Func<TimelineStory, int, ActorAction[]> actions,
+        Func<int, Vector3>? home = null
+    )
     {
+        Ground.Flat = home is not null;
+        this.home = home ?? HomeOf;
         var folder = Directory.CreateTempSubdirectory("storybook");
         Services.Set(Fake.Of<IDalamudPluginInterface>(("get_ConfigDirectory", _ => folder)));
         GposeCharacters.Everyone.Clear();
@@ -35,7 +44,7 @@ internal abstract class TimelineStory : Story
         Game = FakeGame.In(CameraMode.View);
         Session = new ChoreographySession(Game, new Faults(() => Game.State.Mode));
         window = new TimelineWindow(Game, Session, gizmo);
-        world = new World(Session, gizmo);
+        World = new World(Session, gizmo) { Edge = home is null ? 16f : 34f };
 
         var entries = Enumerable.Range(0, characters).Select(i => Entry(i, actions(this, i)));
         var listed = entries.Where(entry => entry.Actor.Actions.Count > 0).ToList();
@@ -45,6 +54,8 @@ internal abstract class TimelineStory : Story
     }
 
     protected GameSession Game { get; }
+
+    protected World World { get; }
 
     /// <summary>Whether the Timeline itself is drawn, over the world.</summary>
     protected virtual bool ShowsWindow => true;
@@ -56,7 +67,7 @@ internal abstract class TimelineStory : Story
         Session.Watch();
         Session.MoveOn(null, dt);
         Session.Place();
-        world.Draw(origin, size);
+        World.Draw(origin, size);
         if (!ShowsWindow)
             return;
         var at = origin + new Vector2(20f, size.Y - 490f);
@@ -88,7 +99,7 @@ internal abstract class TimelineStory : Story
         return i < names.Length ? names[i] : $"Villager {i - names.Length + 1}";
     }
 
-    protected static void Join(int i)
+    protected void Join(int i)
     {
         GposeCharacters.Everyone.Add(
             new GposeCharacter(FirstIndex + i, NameOf(i), ObjectKind.Pc, (ulong)i, 0)
@@ -97,12 +108,12 @@ internal abstract class TimelineStory : Story
                 WorldId = HomeWorld,
             }
         );
-        GposeCharacters.Places[FirstIndex + i] = (HomeOf(i), 0f);
+        GposeCharacters.Places[FirstIndex + i] = (home(i), 0f);
     }
 
     private static Vector3 HomeOf(int i) => new(-9f + (i % 8 * 2.6f), 0f, -6f + (i / 8 * 2.5f));
 
-    private static ActorEntry Entry(int i, ActorAction[] actions) =>
+    private ActorEntry Entry(int i, ActorAction[] actions) =>
         new(
             i + 1,
             new ActorCharacter(
@@ -113,7 +124,7 @@ internal abstract class TimelineStory : Story
                 FirstIndex + i,
                 Services.Territory
             ),
-            new Actor(HomeOf(i), 0f, actions)
+            new Actor(home(i), 0f, actions)
         );
 }
 
@@ -131,7 +142,7 @@ internal class TimelineWithActors : TimelineStory
     public override string Name => "Timeline/Six actors";
 
     private static MoveAction Walk(float x, float z, double? start = null, float? facing = null) =>
-        new(start, World.OnGround(x, z), Gait.Walk, facing);
+        new(start, Stories.World.OnGround(x, z), Gait.Walk, facing);
 
     private static ActorAction[] Cast(TimelineWithActors s, int i) =>
         (i % 6) switch
@@ -155,7 +166,7 @@ internal class TimelineWithActors : TimelineStory
             2 => [s.Does("Bow", Once, start: 3.0), s.Does("Clap", new EmoteLength.Seconds(9.0), start: 12.0)],
             3 => [Walk(0f, -1f, 1.0), s.Does("Step Dance", Open)],
             4 => [s.Does("Sit on Ground", Open, start: 0.0), Walk(6f, 3f, 18.0)],
-            _ => [new MoveAction(4.0, World.OnGround(9f, 1f), Gait.Run), s.Does("Psych", Once)],
+            _ => [new MoveAction(4.0, Stories.World.OnGround(9f, 1f), Gait.Run), s.Does("Psych", Once)],
         };
 }
 
@@ -254,4 +265,75 @@ internal sealed class TimelineWorldWithTwenty : TimelineWithActors
     public override string Name => "Timeline world/Twenty actors";
 
     protected override bool ShowsWindow => false;
+}
+
+/// <summary>The show, filmed by its playlist: C for a camera to move yourself, O for what the timeline draws.</summary>
+internal class TheShow : TimelineStory
+{
+    private readonly Dictionary<Guid, TrackEvaluator> evaluators;
+    private bool filmed = true;
+    private bool started;
+
+    public TheShow()
+        : base(
+            Stories.Show.Everyone,
+            (story, i) =>
+                Stories.Show.ActionsOf(
+                    i,
+                    (name, seconds, start, facing) =>
+                        ((TheShow)story).Does(name, new EmoteLength.Seconds(seconds), facing, start) with
+                        {
+                            TurnSpeed = 20f,
+                        }
+                ),
+            Stories.Show.HomeOf
+        )
+    {
+        Game.State.LoadScene(Stories.Show.Filmed());
+        evaluators = Game.State.Scene.Tracks.ToDictionary(track => track.Id, track => new TrackEvaluator(track));
+        World.Shot = () => filmed ? Frame() : null;
+        World.Overlaid = false;
+        Session.Drag(0.0);
+    }
+
+    public override string Name => "Show/Half a minute";
+
+    protected override bool ShowsWindow => false;
+
+    public override void Draw(Vector2 origin, Vector2 size, float dt)
+    {
+        base.Draw(origin, size, dt);
+        // It plays by itself once it's open, and stands still for a picture.
+        if (!started && dt > 0f)
+            Session.Restart();
+        started |= dt > 0f;
+    }
+
+    public override void Press(char key, bool ctrl)
+    {
+        if (key == 'c')
+            filmed = !filmed;
+        else if (key == 'o')
+            World.Overlaid = !World.Overlaid;
+        else
+            base.Press(key, ctrl);
+    }
+
+    /// <summary>The playlist's frame at the playhead.</summary>
+    private CameraState? Frame()
+    {
+        if (Game.State.SelectedPlaylistRow is not var (timeline, _))
+            return null;
+        var at = timeline.At(Session.Playhead);
+        var entry = PlaylistEditing.Selected(Game.State.Scene).Entries[at.Index];
+        var track = evaluators[entry.TrackId];
+        return track.Evaluate(at.Time, Stories.Show.CentreOf(Game.State.Scene, entry.TrackId));
+    }
+}
+
+internal sealed class TheShowWithItsTimeline : TheShow
+{
+    public override string Name => "Show/With its timeline";
+
+    protected override bool ShowsWindow => true;
 }

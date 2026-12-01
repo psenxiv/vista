@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Vista.Core.Camera;
 using Vista.Core.Choreography;
 using Vista.Core.Editing;
 using Vista.Plugin.Choreography;
@@ -13,13 +14,23 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
 {
     private const float Still = 4f;
     private const float Grid = 2f;
-    private const float Edge = 16f;
     private const uint Ground = 0x22FFFFFF;
+    private const uint Figure = 0xE0E8E0D8;
 
     private readonly ChoreographyOverlay overlay = new(session);
     private readonly DoubleClick ground = new();
     private readonly OrbitCamera camera = new();
     private EditorView view;
+
+    /// <summary>How far the ground is drawn.</summary>
+    public float Edge { get; init; } = 16f;
+
+    /// <summary>Whether what the timeline draws is drawn, or only the characters, each in their own colour.</summary>
+    public bool Overlaid { get; set; } = true;
+
+    /// <summary>The frame to see it from, or null to see it from the camera that can be moved.</summary>
+    public Func<CameraState?> Shot { get; set; } = () => null;
+
     private ActorRow? held;
     private int? action;
     private Vector2 press;
@@ -33,7 +44,8 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
             | ImGuiWindowFlags.NoMove
             | ImGuiWindowFlags.NoBringToFrontOnFocus
             | ImGuiWindowFlags.NoBackground;
-        view = camera.View(origin, size);
+        var shot = Shot();
+        view = shot is { } frame ? ViewOf(frame, origin, size) : camera.View(origin, size);
         ImGui.SetNextWindowPos(origin);
         ImGui.SetNextWindowSize(size);
         ImGui.Begin("World", Flags);
@@ -41,12 +53,23 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
         const ImGuiButtonFlags Buttons =
             ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle;
         ImGui.InvisibleButton("world", size, Buttons);
-        camera.TakeMouse(held is not null, size.Y);
+        if (shot is null)
+            camera.TakeMouse(held is not null, size.Y);
         DrawGround();
         DrawCharacters();
-        overlay.Draw(view);
-        TakeMouse();
+        if (Overlaid)
+            overlay.Draw(view);
+        if (Overlaid && shot is null)
+            TakeMouse();
         ImGui.End();
+    }
+
+    private static EditorView ViewOf(CameraState frame, Vector2 origin, Vector2 size)
+    {
+        const float Near = 0.1f;
+        var look = Matrix4x4.CreateLookAt(frame.Position, frame.LookAt, frame.Up);
+        var lens = Matrix4x4.CreatePerspectiveFieldOfView(frame.Fov, size.X / size.Y, Near, 1000f);
+        return new EditorView(look * lens, look, lens, Near, origin, size);
     }
 
     /// <summary>A grid on the ground, so that its shape can be seen.</summary>
@@ -70,7 +93,9 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
             var row = session.RowOf(who) is { } id ? session.Rows.Find(id) : null;
             var moment = row is { Listed: true } ? row.Schedule.At(session.Playhead) : (ActorMoment?)null;
             var facing = GposeCharacters.Places[who.Index].Facing;
-            StickFigure.Draw(list, view, OnGround(feet.X, feet.Z), facing, moment);
+            var emote = moment?.Emote is { } doing ? session.Emotes.Find(doing.Emote)?.Name : null;
+            var colour = row is null || Overlaid ? Figure : ActorColours.Of(row.Id);
+            StickFigure.Draw(list, view, OnGround(feet.X, feet.Z), facing, moment, emote ?? string.Empty, colour);
         }
     }
 
