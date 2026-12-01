@@ -227,4 +227,28 @@ public class BlockRowTests
         Assert.Empty(Row.Ticks(0.0, 0.0, 8.0));
         Assert.Empty(Row.Ticks(0.0, double.NaN, 8.0));
     }
+
+    [Fact]
+    public void AViewOfNoLengthIsAllAtItsStart()
+    {
+        var empty = new BlockRow(new TimingView(3f, 3f), 50f, 1000f);
+
+        Assert.Equal(50f, empty.X(5.0), 1e-3f);
+        Assert.Equal(3.0, empty.Time(400f), 1e-6);
+        Assert.Equal(0.0, empty.Seconds(8f), 1e-6);
+    }
+
+    [Fact]
+    public void TicksStartWithTheFirstRunEndInView()
+    {
+        // View 4 to 10 s over 600 px: 100 px a second. Runs end at 3, 5, 7, 9 and 11 s.
+        var row = new BlockRow(new TimingView(4f, 10f), 50f, 600f);
+
+        var ticks = row.Ticks(1.0, 2.0, 100.0);
+
+        Assert.Equal(3, ticks.Count);
+        Assert.Equal(150f, ticks[0], 1e-2f);
+        Assert.Equal(350f, ticks[1], 1e-2f);
+        Assert.Equal(550f, ticks[2], 1e-2f);
+    }
 }

@@ -235,4 +235,18 @@ public class OrderDragTests
 
         Assert.Same(schedule.Actor, Drag(schedule, 1, by, snap: snap));
     }
+
+    [Fact]
+    public void TheFirstBlockHasNothingToSnapTo() =>
+        StartsAre(OrderEditing.Drag(Schedule([Emote(start: 1.0)]), 0, 1.0, rest: false, snap: 0.5), 2.0);
+
+    [Fact]
+    public void SnappingCountsTheOpenEmotesOwnStartAndTurn()
+    {
+        // The open wave is at 1 and its quarter turn takes 0.25 s, so its runs of 1.5 s end at 2.75, 4.25, 5.75 and 7.25.
+        var schedule = Schedule([Open(QuarterTurn, 1.0), Walk(0f, 0f, 4f, start: 5.0)]);
+
+        StartsAre(OrderEditing.Drag(schedule, 1, 0.6, rest: false, snap: 0.2), 1.0, 5.75);
+        StartsAre(OrderEditing.Drag(schedule, 1, 0.4, rest: false, snap: 0.2), 1.0, 5.4);
+    }
 }

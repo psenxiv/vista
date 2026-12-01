@@ -261,4 +261,16 @@ public class OrderResizeTests
         Assert.Same(schedule.Actor, Whole(schedule, end));
         Assert.Same(schedule.Actor, Free(schedule, end));
     }
+
+    [Fact]
+    public void AnOpeningTakesUpRoom()
+    {
+        // Sit opens for 0.5 s and then takes 2 s a run, so before a walk at 5.9 two runs fit (4.5) and a third (6.5) doesn't.
+        var sit = new EmoteOrder(0.0, Sit, new EmoteLength.Times(1));
+        var schedule = Schedule([sit, Walk(0f, 0f, 4f, start: 5.9)]);
+
+        var resized = (EmoteOrder)OrderEditing.Resize(schedule, 0, 8.0, whole: true).Orders[0];
+
+        Assert.Equal(new EmoteLength.Times(2), resized.Length);
+    }
 }

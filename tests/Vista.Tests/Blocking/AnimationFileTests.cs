@@ -101,4 +101,8 @@ public class AnimationFileTests
         changed[at] = to;
         return changed;
     }
+
+    [Fact]
+    public void AnEntryThatIsOnlyItsMarkAndSizeIsSkipped() =>
+        Assert.Equal(2.0, AnimationFile.Seconds(File(Entry("TMXX", 8, 0), Entry("TMDH", 16, 60)))!.Value, 0.000001);
 }

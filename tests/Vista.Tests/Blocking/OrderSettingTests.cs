@@ -262,4 +262,21 @@ public class OrderSettingTests
     {
         Assert.True(ReferenceEquals(Both.Actor, set(Both)), what);
     }
+
+    [Fact]
+    public void ALengthThatIsntOpenLeavesTheNextOrderJoined() =>
+        StartsAre(
+            OrderEditing.SetLength(Schedule([Waves(1, start: 0.0), Emote()]), 0, new EmoteLength.Times(2)),
+            0.0,
+            null
+        );
+
+    [Fact]
+    public void MakingAnOpenEmoteOpenChangesNothing()
+    {
+        // The wave's turn ends at 0.25, past the 0.1 the next order wants, so it's drawn later than its own start.
+        var schedule = Schedule([Open(QuarterTurn, 0.0), Emote(start: 0.1)]);
+
+        Assert.Same(schedule.Actor, OrderEditing.SetLength(schedule, 0, new EmoteLength.Open()));
+    }
 }

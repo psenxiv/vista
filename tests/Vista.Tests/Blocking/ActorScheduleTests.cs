@@ -145,6 +145,8 @@ public class ActorScheduleTests
         Near(new Vector3(0f, 0f, 4f), schedule.Turned(0).Position, Yalms);
         Assert.Equal(0f, schedule.Turned(1).Rotation, Radians);
         Assert.Equal(Activity.Emoting, schedule.Turned(1).Activity);
+        // One with an end is over by then.
+        Assert.Equal(Activity.Emoting, Schedule([Emote()]).Turned(0).Activity);
         Near(new Vector3(0f, 0f, 4f), schedule.Turned(1).Position, Yalms);
     }
 

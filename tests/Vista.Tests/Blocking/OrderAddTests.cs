@@ -230,4 +230,16 @@ public class OrderAddTests
         Assert.Equal(10f * Deg, emote.TurnSpeed!.Value, 0.0001f);
         Assert.Equal(0.1f, move.Speed!.Value, 0.0001f);
     }
+
+    [Fact]
+    public void AnOpenEmoteAddedLastIsJoinedAndEndless()
+    {
+        // After a walk of 0 to 2, at a playhead in it.
+        var schedule = Schedule([Walk(0f, 0f, 4f, start: 0.0)]);
+        var (actor, order) = OrderEditing.Add(schedule, Open(), 1.0);
+
+        Assert.Equal(1, order);
+        StartsAre(actor, 0.0, null);
+        Assert.True(schedule.With(actor).Endless);
+    }
 }
