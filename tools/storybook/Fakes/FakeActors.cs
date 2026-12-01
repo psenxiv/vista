@@ -36,7 +36,7 @@ internal static unsafe class GposeCharacters
         refusal = default;
         // Someone who's there has nothing to point at, and nothing wrong with them.
         if (!Plugin.ClientState.IsGPosing || !Everyone.Contains(actor))
-            refusal = new ActorRefusal(ActorProblem.NotInGpose, "they've gone", Gone: true);
+            refusal = new ActorRefusal(ActorProblem.Missing, "they've gone", Gone: true);
         return false;
     }
 }

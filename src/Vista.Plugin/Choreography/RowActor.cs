@@ -69,7 +69,7 @@ internal sealed class RowActor
     /// <summary>Why they aren't written to, or null when nothing's wrong.</summary>
     public unsafe string? Problem =>
         !Here ? ActorProblem.AnotherArea
-        : Target is not { } target ? ActorProblem.NotInGpose
+        : Target is not { } target ? ActorProblem.Missing
         : GposeCharacters.TryFind(target, out _, out var refused) ? Puppet.Problem ?? Refusal?.Problem
         : refused.Problem;
 

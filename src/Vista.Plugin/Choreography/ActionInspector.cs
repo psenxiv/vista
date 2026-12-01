@@ -109,13 +109,13 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     private void DrawActor(ActorRow row)
     {
         var problem = choreography.ProblemOf(row.Id);
-        DrawCharacter(row, problem == ActorProblem.NotInGpose);
+        DrawCharacter(row, problem == ActorProblem.Missing);
         var enabled = choreography.CanEdit && game.State.Mode == CameraMode.Editing && row.Listed;
         using (ImRaii.Disabled(!enabled))
             if (ImGui.Button("Move start here"))
                 choreography.BringStartToCamera();
         Tooltip.OnHover("Move start position to the camera");
-        if (problem is null or ActorProblem.NotInGpose)
+        if (problem is null or ActorProblem.Missing)
             return;
         ImGui.SameLine();
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Amber))

@@ -5,7 +5,7 @@ namespace Vista.Plugin.Choreography;
 internal static class ActorProblem
 {
     public const string AnotherArea = "Made in another area";
-    public const string NotInGpose = "Not in GPose";
+    public const string Missing = "Missing";
     public const string PuttingBack = "Still being put back";
     public const string Fixed = "Can't be moved";
     public const string Busy = "Busy with something Vista can't interrupt";

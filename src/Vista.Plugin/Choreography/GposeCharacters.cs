@@ -53,11 +53,11 @@ internal static unsafe class GposeCharacters
         character = null;
         refusal = default;
         if (!Plugin.ClientState.IsGPosing)
-            refusal = new ActorRefusal(ActorProblem.NotInGpose, "not in GPose", Gone: true);
+            refusal = new ActorRefusal(ActorProblem.Missing, "not in GPose", Gone: true);
         else if (At(actor.Index) is not { } obj)
-            refusal = new ActorRefusal(ActorProblem.NotInGpose, "there's no actor at its index", Gone: true);
+            refusal = new ActorRefusal(ActorProblem.Missing, "there's no actor at its index", Gone: true);
         else if (!Is((GameObject*)obj.Address, actor))
-            refusal = new ActorRefusal(ActorProblem.NotInGpose, "another actor is at its index", Gone: true);
+            refusal = new ActorRefusal(ActorProblem.Missing, "another actor is at its index", Gone: true);
         else if (Unwritable((GameObject*)obj.Address, anyMode) is { } why)
             refusal = why;
         else

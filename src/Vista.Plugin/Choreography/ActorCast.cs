@@ -192,7 +192,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
         if (!actor.Here)
             return new ActorRefusal(ActorProblem.AnotherArea, "their actions were made in another territory");
         if (actor.Target is not { } target)
-            return new ActorRefusal(ActorProblem.NotInGpose, "they weren't found in GPose");
+            return new ActorRefusal(ActorProblem.Missing, "they weren't found in GPose");
         return HeldByAnother(actor, target) ? StillHeld : actor.Puppet.Take(target);
     }
 
