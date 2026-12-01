@@ -326,12 +326,15 @@ internal sealed class BlockTimeline(GameSession game, BlockingSession blocking)
             );
     }
 
-    /// <summary>The wheel anywhere but over the names zooms around the mouse, while nothing is held.</summary>
+    /// <summary>The wheel anywhere but over the names zooms around the mouse, and a drag of the right button slides the view, while nothing is held.</summary>
     private void Zoom(BlockRow row, float top, float bottom)
     {
         var (min, max) = (new Vector2(row.Left, top), new Vector2(row.Left + row.Width, bottom));
-        if (drag.Laid is null && !scrubbing && IconButton.RowHovered(min, max))
-            zoom.Zoom((float)row.Time(ImGui.GetMousePos().X), ImGui.GetIO().MouseWheel, Length);
+        if (drag.Laid is not null || scrubbing || !IconButton.RowHovered(min, max))
+            return;
+        zoom.Zoom((float)row.Time(ImGui.GetMousePos().X), ImGui.GetIO().MouseWheel, Length);
+        if (zoom.Zoomed && ImGui.IsMouseDown(ImGuiMouseButton.Right))
+            zoom.Set(zoom.View(0, Length).Drag(-ImGui.GetIO().MouseDelta.X, row.Width, Length), Length);
     }
 }
 #endif

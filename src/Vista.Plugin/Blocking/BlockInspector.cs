@@ -65,12 +65,26 @@ internal sealed class BlockInspector(GameSession game, BlockingSession blocking)
             return;
         ImGui.AlignTextToFramePadding();
         if (row is null)
-            ImGui.TextDisabled("Click a character to select them.");
+            DrawChoice();
         else if (order is { } index)
             using (ImRaii.Disabled(!blocking.CanEdit))
                 DrawOrder(new Shown(row.Id, index, row.Schedule));
         else
             DrawActor(row);
+    }
+
+    /// <summary>What to do with nobody selected, and the characters there are to choose from.</summary>
+    private void DrawChoice()
+    {
+        ImGui.TextDisabled("Click a character to select them, or");
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(Layout.DialogWidth);
+        using var combo = ImRaii.Combo("##actor", "Choose one");
+        if (!combo)
+            return;
+        foreach (var (actor, _) in blocking.Actors)
+            if (ImGui.Selectable($"{actor.Name} ({actor.Index})"))
+                blocking.SelectActor(actor);
     }
 
     /// <summary>What can be done with an actor with no block selected, and why they can't be given orders if so.</summary>
