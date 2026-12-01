@@ -19,10 +19,10 @@ public class FollowingLiveTests
     /// <summary>One game frame: the clock shows this frame's presses, then follows Live through it.</summary>
     private static void Frame(SessionState state, BlockingClock clock, float dt)
     {
-        var before = state.LiveTake!.Value;
+        var before = state.CurrentTake!.Value;
         clock.Follow(before, before, 0.0, Ends);
         state.LiveFrame(dt);
-        clock.Follow(before, state.LiveTake!.Value, dt, Ends);
+        clock.Follow(before, state.CurrentTake!.Value, dt, Ends);
     }
 
     /// <summary>A frame, then the time expected after it.</summary>
@@ -59,7 +59,7 @@ public class FollowingLiveTests
 
         // The playlist has 0.5 s left and the timeline takes the whole frame.
         FrameTo(2.5, state, clock, 1f);
-        Assert.True(state.LiveTake!.Value.Finished);
+        Assert.True(state.CurrentTake!.Value.Finished);
         FrameTo(3.5, state, clock, 1f);
 
         // Playing again starts from 0 and moves in the same frame.
@@ -89,7 +89,7 @@ public class FollowingLiveTests
         // The count-in, then the flash, whose last frame also holds.
         FrameTo(0.0, state, clock, 1f);
         FrameTo(0.0, state, clock, 0.1f);
-        Assert.False(state.LiveTake!.Value.Holding);
+        Assert.False(state.CurrentTake!.Value.Holding);
         FrameTo(0.5, state, clock, 0.5f);
     }
 

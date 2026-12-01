@@ -77,7 +77,7 @@ public sealed class SessionState
     public IPlayingShot? LivePlaylist => Mode == CameraMode.Live && !UsesBoard ? playlistDirector : null;
 
     /// <summary>Where the playlist Live plays is; null unless in Live with the scene not using its switchboard.</summary>
-    public LiveTake? LiveTake =>
+    public LiveTake? CurrentTake =>
         LivePlaylist is null
             ? null
             : new LiveTake(

@@ -15,7 +15,7 @@ public class SessionLiveTakeTests
     private static readonly SlateSettings NoSlate = new(false, 1, false, 100, false);
     private static readonly SlateSettings BothOn = new(true, 1, true, 100, false);
 
-    private static LiveTake Take(SessionState state) => state.LiveTake!.Value;
+    private static LiveTake Take(SessionState state) => state.CurrentTake!.Value;
 
     /// <summary>Asserts everything a take says, its head within <see cref="Tolerance"/>.</summary>
     private static void AssertTake(LiveTake expected, SessionState state)
@@ -29,11 +29,11 @@ public class SessionLiveTakeTests
     {
         var state = EditingWithSlate(() => NoSlate);
 
-        Assert.Null(state.LiveTake);
+        Assert.Null(state.CurrentTake);
         state.Release(CameraMode.View);
-        Assert.Null(state.LiveTake);
+        Assert.Null(state.CurrentTake);
         state.Release();
-        Assert.Null(state.LiveTake);
+        Assert.Null(state.CurrentTake);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class SessionLiveTakeTests
         CutLive(state);
 
         Assert.Equal(CameraMode.Live, state.Mode);
-        Assert.Null(state.LiveTake);
+        Assert.Null(state.CurrentTake);
     }
 
     [Fact]

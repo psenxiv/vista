@@ -7,9 +7,6 @@ namespace Vista.Core.Blocking;
 /// <summary>An actor's orders laid out in time, and where the actor is at any of it.</summary>
 public sealed class ActorSchedule
 {
-    /// <summary>Times closer than this, in seconds, count as the same.</summary>
-    private const double Tolerance = 0.001;
-
     private readonly IReadOnlyList<Stretch> stretches;
 
     /// <summary>Lays out <paramref name="actor"/>'s orders; refuses an open emote with Loop off, and an order joined to an open one.</summary>
@@ -66,7 +63,7 @@ public sealed class ActorSchedule
 
     /// <summary>When an order starts, with the one before it ending at <paramref name="earliest"/>.</summary>
     private static double StartOf(Order order, double earliest) =>
-        order.Start is { } start && start - earliest >= Tolerance ? start : earliest;
+        order.Start is { } start && start - earliest >= BlockingTimeline.SameSeconds ? start : earliest;
 
     /// <summary>When <paramref name="emote"/> ends, its turn done at <paramref name="turned"/> and <paramref name="next"/> the order after it.</summary>
     private static double EndOf(EmoteOrder emote, double turned, Order? next)
@@ -138,7 +135,7 @@ public sealed class ActorSchedule
         {
             var offset = move.Mark - position;
             var seconds = (double)CameraRotation.Sideways(offset) / speed;
-            if (seconds < Tolerance)
+            if (seconds < BlockingTimeline.SameSeconds)
             {
                 position = move.Mark;
                 return;

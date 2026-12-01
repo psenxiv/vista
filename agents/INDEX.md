@@ -64,6 +64,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 - `Editing/EditLimits`: the range of each pose field (pitch, angle, FoV, coordinates): a value that isn't finite changes nothing, a finite one is clamped or wrapped; and an angle in degrees as the fields show it.
 - `Blocking/Footing`: how far the ground can be from the line between marks, and the height an actor stands at.
+- `Blocking/BlockingTimeline`: the shortest timeline, its end from its rows, and when two times on it are the same.
 - `Display/ActiveFrame` and `FrameGuides`: the custom frame's and the guides' defaults and ranges, and clamping to them.
 - `Display/SettingRange`: a saved setting kept in its range, or its default when it isn't finite.
 - `Session/SlateLimits`: the count-in's and the flash's default and range, clamping to it, and the whole number nearest a field's value.
