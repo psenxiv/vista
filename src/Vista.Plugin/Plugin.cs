@@ -179,6 +179,7 @@ public sealed class Plugin : IDalamudPlugin
         choreographyLayer = new ChoreographyLayer(game, choreography, pointGizmo);
         editorLayer.Actors = choreographyLayer;
         windows.AddWindow(timelineWindow);
+        trackEditor.Timeline = timelineWindow;
         game.FrameMoved = choreography.MoveOn;
 #endif
 
