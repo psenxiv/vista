@@ -171,7 +171,8 @@ public sealed class Plugin : IDalamudPlugin
 
 #if DEBUG
         blocking = new BlockingSession(game, faults);
-        blockingWindow = new BlockingWindow(game, blocking);
+        blockingWindow = new BlockingWindow(game, blocking, pointGizmo);
+        editorLayer.StartGizmo = new StartGizmo(blocking, pointGizmo);
         windows.AddWindow(blockingWindow);
         game.FrameMoved = blocking.MoveOn;
 #endif

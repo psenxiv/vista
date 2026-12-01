@@ -11,6 +11,9 @@ using Vista.Core.Tracks;
 using Vista.Plugin.Game;
 using Vista.Plugin.Session;
 using static Vista.Plugin.Ui.Widgets.Refusal;
+#if DEBUG
+using Vista.Plugin.Blocking;
+#endif
 
 namespace Vista.Plugin.Editor;
 
@@ -36,6 +39,11 @@ internal sealed class EditorLayer
     private readonly Overlay overlay = new();
     private readonly ClickSelection clicks = new();
 
+#if DEBUG
+    /// <summary>The gizmo on the chosen actor's starting position.</summary>
+    public StartGizmo? StartGizmo { get; set; }
+#endif
+
     /// <summary>True while the edited track's path is drawn by how fast its camera turns.</summary>
     public bool Heat { get; set; }
 
@@ -57,6 +65,9 @@ internal sealed class EditorLayer
             clicks.Reset();
             gizmo.Cancel();
             anchorGizmo.Cancel(session);
+#if DEBUG
+            StartGizmo?.Cancel();
+#endif
         }
         if (!session.OverlayShown)
             return;
@@ -119,6 +130,13 @@ internal sealed class EditorLayer
             TakeClicks(view, markers, edited);
     }
 
+    /// <summary>True when the cursor was over a gizmo, or dragging it, at the last draw.</summary>
+    private bool GizmoHot =>
+#if DEBUG
+        StartGizmo is { Hot: true } ||
+#endif
+        gizmo.Hot || anchorGizmo.Hot;
+
     /// <summary>Makes the markers under the mouse clickable, and runs the gizmos and marker clicks.</summary>
     private void TakeClicks(EditorView view, List<TrackMarker> markers, Guid edited)
     {
@@ -127,7 +145,7 @@ internal sealed class EditorLayer
 
         // The window takes the mouse only over a marker, so those clicks never reach the game.
         var flags = BaseFlags;
-        if (hovered is null && !clicks.HoldingMarker && !(gizmo.Hot || anchorGizmo.Hot))
+        if (hovered is null && !clicks.HoldingMarker && !GizmoHot)
             flags |= ImGuiWindowFlags.NoInputs;
 
         ImGuiHelpers.ForceNextWindowMainViewport();
@@ -139,19 +157,19 @@ internal sealed class EditorLayer
             ImGuizmo.BeginFrame();
             gizmo.Draw(view, session);
             anchorGizmo.Draw(view, session);
+#if DEBUG
+            // Two gizmos at once would fight over the mouse.
+            if (session.Selection.Point is null && session.Selection.Anchor is null)
+                StartGizmo?.Draw(view);
+            else
+                StartGizmo?.Cancel();
+#endif
 
             // Dalamud hides presses from ImGui unless it wants the mouse, so read the button itself.
             var overUi = io.WantCaptureMouse && !ImGui.IsWindowHovered();
             var look = game.CameraAngles ?? (0f, 0f);
             Apply(
-                clicks.Update(
-                    PhysicalKeys.IsDown(VirtualKey.LBUTTON),
-                    io.MousePos,
-                    look,
-                    overUi,
-                    gizmo.Hot || anchorGizmo.Hot,
-                    hovered
-                ),
+                clicks.Update(PhysicalKeys.IsDown(VirtualKey.LBUTTON), io.MousePos, look, overUi, GizmoHot, hovered),
                 markers
             );
         }

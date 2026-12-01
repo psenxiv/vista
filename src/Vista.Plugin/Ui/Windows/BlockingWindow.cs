@@ -7,6 +7,7 @@ using Vista.Core.Display;
 using Vista.Core.Editing;
 using Vista.Core.Tracks.Aiming;
 using Vista.Plugin.Blocking;
+using Vista.Plugin.Editor;
 using Vista.Plugin.Session;
 using Vista.Plugin.Ui.Widgets;
 
@@ -19,22 +20,30 @@ internal sealed class BlockingWindow : Window
     private readonly BlockingSession blocking;
     private readonly PendingEdit<float> fields = new(() => true);
 
-    public BlockingWindow(GameSession game, BlockingSession blocking)
+    private readonly PointGizmo gizmo;
+
+    public BlockingWindow(GameSession game, BlockingSession blocking, PointGizmo gizmo)
         : base("Blocking###vista-blocking", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse)
     {
         this.game = game;
         this.blocking = blocking;
+        this.gizmo = gizmo;
         RespectCloseHotkey = false;
     }
 
-    /// <summary>Drops an unfinished field edit, since a closed window never reports it letting go.</summary>
-    public override void OnClose() => fields.Clear();
+    /// <summary>Drops an unfinished field edit, since a closed window never reports it letting go, and the gizmo it turned on.</summary>
+    public override void OnClose()
+    {
+        fields.Clear();
+        blocking.MovesStart = false;
+    }
 
     public override void Draw()
     {
         using var style = WindowStyle.Push();
         using var disabled = ImRaii.Disabled(game.SelfTestRunning);
         DrawActors();
+        DrawStart();
         DrawSpeeds();
         DrawToggles();
         DrawTransport();
@@ -59,6 +68,26 @@ internal sealed class BlockingWindow : Window
 
     private static string Label(GposeActor actor) =>
         $"{NearbyCharacters.Label(actor.Name, actor.World)} ({actor.Index})";
+
+    /// <summary>Moving the starting position: the gizmo, what it does, and bringing the start to the camera.</summary>
+    private void DrawStart()
+    {
+        using var off = ImRaii.Disabled(!blocking.CanMoveStart);
+        var moves = blocking.MovesStart;
+        if (ImGui.Checkbox("Move the starting position", ref moves))
+            blocking.MovesStart = moves;
+        ImGui.SameLine();
+        using (ImRaii.Disabled(!moves))
+        {
+            var rotating = gizmo.Mode == GizmoMode.Rotate;
+            if (ImGui.Button(rotating ? "Move###start-mode" : "Rotate###start-mode"))
+                gizmo.Toggle();
+        }
+
+        ImGui.SameLine();
+        if (ImGui.Button("Bring to camera"))
+            blocking.BringStartToCamera();
+    }
 
     private void DrawSpeeds()
     {

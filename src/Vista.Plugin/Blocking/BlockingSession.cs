@@ -1,6 +1,7 @@
 #if DEBUG
 using System.Numerics;
 using Vista.Core.Blocking;
+using Vista.Core.Camera;
 using Vista.Core.Display;
 using Vista.Core.Session;
 using Vista.Plugin.Game;
@@ -54,6 +55,16 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
 
     /// <summary>The actor chosen, whether or not it's held.</summary>
     public GposeActor? Chosen { get; private set; }
+
+    /// <summary>Where the orders start from and which way the actor faces there, or null with none chosen.</summary>
+    public (Vector3 Position, float Rotation)? Start => Chosen is null ? null : (position, rotation);
+
+    /// <summary>Whether the gizmo that moves the starting position is shown.</summary>
+    public bool MovesStart { get; set; }
+
+    /// <summary>True when the starting position can be moved: in GPose and Edit, with an actor chosen.</summary>
+    public bool CanMoveStart =>
+        Chosen is not null && !Stopped && game.State.Mode == CameraMode.Editing && Plugin.ClientState.IsGPosing;
 
     /// <summary>The timeline's end, as of the last frame.</summary>
     public TimelineEnd End { get; private set; } = BlockingTimeline.Of([], null, playlistLoops: false);
@@ -172,6 +183,24 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
             game.State.SeekLive(time);
         clock.Seek(time);
         dragged = true;
+    }
+
+    /// <summary>Moves where the orders start from, and the actor with them; call each frame while it's dragged.</summary>
+    public void MoveStart(Vector3 to, float facing)
+    {
+        if (!CanMoveStart || !Vectors.IsFinite(to) || !float.IsFinite(facing))
+            return;
+        (position, rotation) = (to, facing);
+        Rebuild();
+        dragged = true;
+    }
+
+    /// <summary>Moves where the orders start from to the ground under the free camera, facing the way it looks.</summary>
+    public void BringStartToCamera()
+    {
+        var camera = game.CameraPosition;
+        if (Ground.Below(camera) is { } ground && game.CameraAngles is { } look)
+            MoveStart(camera with { Y = ground }, Angles.Wrap(look.Yaw - MathF.PI));
     }
 
     /// <summary>Lets go of the actor when it must be, and notices the mode and GPose changing. Runs each framework update before anything else of blocking's, and again before placing the actor.</summary>
