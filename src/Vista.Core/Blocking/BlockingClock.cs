@@ -73,7 +73,7 @@ public sealed class BlockingClock
     public void Follow(LiveTake before, LiveTake after, double dt, TimelineEnd end)
     {
         following = true;
-        if (after.AtStart || !before.Finished || !after.Finished)
+        if (after.AtStart || after.Scrubbing || !before.Finished || !after.Finished)
             pressed = null;
 
         if (after.Scrubbing || after.AtStart || after.Holding)

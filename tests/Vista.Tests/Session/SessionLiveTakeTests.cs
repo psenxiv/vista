@@ -1,6 +1,8 @@
 using Vista.Core.Blocking;
 using Vista.Core.Scenes;
 using Vista.Core.Session;
+using Vista.Core.Tracks;
+using Vista.Core.Tracks.Playback;
 using Xunit;
 using static Vista.Tests.Fixtures;
 using static Vista.Tests.Session.SessionFixtures;
@@ -229,7 +231,70 @@ public class SessionLiveTakeTests
         AssertTake(new LiveTake(false, false, true, !loops, false, 0.0), state);
 
         state.SeekLive(0.0);
-        Assert.True(Take(state).AtStart);
+        AssertTake(new LiveTake(true, false, true, false, false, 0.0), state);
+    }
+
+    [Fact]
+    public void SeekLiveToZeroIsTheFirstEntryEvenWhenItHasNoLength()
+    {
+        // A one-point track with no hold, twice: both entries are at 0.
+        var state = EditingOnePoint(() => NoSlate);
+        Assert.Null(state.AddToPlaylist([state.EditedTrackId]));
+        state.Cue();
+        state.SeekLive(5.0);
+
+        state.SeekLive(0.0);
+
+        AssertTake(new LiveTake(true, false, true, false, false, 0.0), state);
+        Assert.Equal(0, state.LivePlaylist!.EntryIndex);
+    }
+
+    [Fact]
+    public void SeekLiveInEditAfterLeavingLiveDoesNothing()
+    {
+        var state = CuedWithSlate(() => NoSlate);
+        state.Edit();
+
+        state.SeekLive(1.0);
+
+        state.Cue();
+        AssertTake(new LiveTake(true, false, true, false, false, 0.0), state);
+    }
+
+    [Fact]
+    public void SeekLiveGoesRoundALastTrackThatLoops()
+    {
+        // The 2 s track looping: 7 s in is 1 s into its fourth round.
+        var state = EditingWithSlate(() => NoSlate);
+        Assert.Null(state.ChangeTrack(t => TrackEditing.SetLoop(t, true)));
+        state.Cue();
+
+        state.SeekLive(7.0);
+
+        AssertTake(new LiveTake(false, false, true, false, false, 1.0), state);
+    }
+
+    [Fact]
+    public void ThePlaylistRowIsLaidOutAsLiveLaysItOut()
+    {
+        // The 2 s track going there and back, 4 s a round: three rounds, a track with no points, then for ever.
+        var state = EditingWithSlate(() => NoSlate);
+        var track = state.EditedTrackId;
+        Assert.Null(state.ChangeTrack(t => TrackEditing.SetDirection(t, PlaybackDirection.PingPong)));
+        Assert.Null(state.SetEntryLoops(EntryId(state, 0), 3));
+        Assert.Null(state.ChangeTrack(t => TrackEditing.SetLoop(t, true)));
+        Assert.Null(state.AddTrack());
+        Assert.Null(state.AddToPlaylist([state.EditedTrackId]));
+        Assert.Null(state.AddToPlaylist([track]));
+        var row = state.SelectedPlaylistRow!.Value.Timeline;
+
+        Assert.Equal([0.0, 12.0], row.Segments.Select(s => Math.Round(s.Start, 3)));
+        Assert.Equal([3, 1], row.Segments.Select(s => s.Passes));
+        Assert.Equal([false, true], row.Segments.Select(s => s.LoopsForever));
+        Assert.Equal(16.0, row.Total, Tolerance);
+
+        state.Cue();
+        Assert.Equal(row.Segments, state.LivePlaylist!.Timeline!.Segments);
     }
 
     [Fact]

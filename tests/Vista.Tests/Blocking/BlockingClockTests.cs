@@ -272,6 +272,20 @@ public class BlockingClockTests
     }
 
     [Fact]
+    public void ScrubbingAFinishedPlaylistDropsAnEarlierPlay()
+    {
+        var clock = SeekedPastThePlaylist();
+        clock.Play(Ends);
+        Frame(clock, FinishedPaused);
+
+        Frame(clock, FinishedPaused with { Scrubbing = true });
+        At(12.0, clock, playing: false);
+        Frame(clock, FinishedPaused);
+
+        At(12.0, clock, playing: false);
+    }
+
+    [Fact]
     public void ACountInThenAPauseThenPlayingOn()
     {
         var clock = new BlockingClock();

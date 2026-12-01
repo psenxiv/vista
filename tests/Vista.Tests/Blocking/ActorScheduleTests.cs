@@ -592,6 +592,14 @@ public class ActorScheduleTests
                         var moved = CameraRotation.Sideways(after.Position - before.Position);
                         Assert.InRange(moved, 0f, (MathF.Max(speeds.Walk, speeds.Run) * 0.001f) + 0.01f);
 
+                        // The order under way is the block the time is in.
+                        foreach (var (at, moment) in new[] { (time - 0.0005, before), (time + 0.0005, after) })
+                        {
+                            var t = Math.Max(at, 0.0);
+                            var held = schedule.Blocks.Where(b => b.Start <= t && t < b.End).Select(b => (int?)b.Order);
+                            Assert.Equal(held.LastOrDefault(), moment.Order);
+                        }
+
                         foreach (var moment in new[] { before, after }.Where(m => m.Activity == Activity.Emoting))
                         {
                             var place = (moment.Position, moment.Rotation);

@@ -406,9 +406,11 @@ public sealed class SessionState
             return;
         Slate.Cancel();
         playlistDirector.EndScrub();
+        if (time <= 0.0)
+            playlistDirector.Restart();
+        else
+            playlistDirector.Seek(PlaylistSeek.At(timeline, PlaylistEditing.Selected(Scene).Loops, time), moved: true);
         playlistDirector.Pause();
-        var head = PlaylistSeek.At(timeline, PlaylistEditing.Selected(Scene).Loops, time);
-        playlistDirector.Seek(head, moved: time > 0.0);
     }
 
     /// <summary>True when the mode's switchboard has a shot on Program, so its Play/Pause and Restart can act.</summary>
@@ -574,11 +576,7 @@ public sealed class SessionState
         var selected = PlaylistEditing.Selected(Scene);
         if (UsesBoard || !PlaylistEditing.CanPlay(Scene, selected))
             return null;
-        var items = PlaylistItems(selected);
-        return (
-            new PlaylistTimeline(items, items.Select(i => new TrackEvaluator(i.Track).Duration).ToArray()),
-            selected.Loops
-        );
+        return (new PlaylistPlayback(PlaylistItems(selected)).Timeline, selected.Loops);
     }
 
     /// <summary>Starts an Edit preview from the scrub head, or from the beginning when asked or when the scrub head is where the shot finishes.</summary>

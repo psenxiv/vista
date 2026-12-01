@@ -39,6 +39,22 @@ public class FollowingLiveTests
     }
 
     [Fact]
+    public void AStillShotPlaysAgainOnceSeekedBackToItsStart()
+    {
+        var state = EditingOnePoint(() => NoSlate);
+        state.Cue();
+        var clock = new BlockingClock();
+        Seek(5.0, state, clock);
+        FrameTo(5.0, state, clock, 0.5f);
+        Seek(0.0, state, clock);
+        FrameTo(0.0, state, clock, 0.5f);
+
+        // Its one frame was shown while it was paused, so the first frame played moves on.
+        state.Play();
+        FrameTo(0.5, state, clock, 0.5f);
+    }
+
+    [Fact]
     public void ATakeFromCueThroughPauseScrubFinishAndReplay()
     {
         var state = CuedWithSlate(() => NoSlate);
