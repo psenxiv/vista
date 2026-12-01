@@ -114,9 +114,6 @@ internal sealed partial class ChoreographySession
     /// <summary>True when the panel's Play, Restart and playhead do something.</summary>
     public bool CanPlay => game.State.Mode != CameraMode.Off && !Stopped && !game.SelfTestRunning;
 
-    /// <summary>Whether the timeline starts again when it reaches its end, outside Live.</summary>
-    public bool Repeats { get; set; }
-
     /// <summary>What placing every actor takes a frame, in milliseconds, averaged over the last 60.</summary>
     public double CostMilliseconds => cost.Milliseconds;
 
@@ -251,16 +248,7 @@ internal sealed partial class ChoreographySession
         if (before is { } was && game.State.CurrentTake is { } now)
             clock.Follow(was, now, dt, End);
         else
-            AdvanceAlone(dt);
-    }
-
-    /// <summary>Moves the timeline on by itself, starting it again at the end when it repeats.</summary>
-    private void AdvanceAlone(float dt)
-    {
-        var played = clock.Playing;
-        clock.Advance(dt, End);
-        if (Repeats && played && !clock.Playing && clock.AtEnd(End))
-            clock.Restart();
+            clock.Advance(dt, End);
     }
 
     /// <summary>Takes hold of the actors that are to be taken and places every one that's held.</summary>
@@ -301,6 +289,8 @@ internal sealed partial class ChoreographySession
             var moment = row.Schedule.At(clock.Time);
             var emote = moment.Emote is { } action ? Emotes.Find(action.Emote) : null;
             actor.Puppet.Place(moment, emote, still: dragging || !clock.Playing, dragging, restart);
+            // One who's gone joins in again when they're back.
+            actor.Asked |= !actor.Puppet.Busy;
             if (actor.Puppet.Measured is { } measure)
                 actor.Lengths?.Saw(measure);
             if (!Dragging && actor.Lengths is { Changed: true } lengths)

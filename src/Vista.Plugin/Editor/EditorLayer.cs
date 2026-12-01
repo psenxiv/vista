@@ -62,11 +62,9 @@ internal sealed class EditorLayer
     public void Draw()
     {
         var editing = session.OverlayEditable;
-        var shown = session.OverlayShown;
         var clickable = editing;
 #if DEBUG
         Actors?.Update(editing);
-        shown |= Actors is { Shown: true };
         clickable |= Actors is { Takes: true };
 #endif
         if (!clickable)
@@ -81,14 +79,13 @@ internal sealed class EditorLayer
             gizmo.Cancel();
             anchorGizmo.Cancel(session);
         }
-        if (!shown)
+        if (!session.OverlayShown)
             return;
         if (EditorView.Read() is not { } view)
             return;
 
         var markers = new List<TrackMarker>();
-        if (session.OverlayShown)
-            DrawTracks(view, markers, editing);
+        DrawTracks(view, markers, editing);
 #if DEBUG
         Actors?.Draw(view);
 #endif

@@ -7,6 +7,9 @@ namespace Vista.Plugin.Choreography;
 /// <summary>The rows' actors, and those whose row is gone but may return or is still being let go of: who each is in this GPose, taking hold of them and letting go. A fault with one never keeps another held.</summary>
 internal sealed class ActorCast(ActorRows rows, Faults faults)
 {
+    /// <summary>How often, in milliseconds, taking hold of an actor who can't be yet is tried.</summary>
+    private const long TryEvery = 250;
+
     /// <summary>Why someone an earlier row still holds isn't taken.</summary>
     public static readonly ActorRefusal StillHeld = new(
         ActorProblem.PuttingBack,
@@ -119,7 +122,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
     {
         for (var i = 0; i < rows.Rows.Count; i++)
             if (rows.Rows[i].Listed && Of(rows.Rows[i].Id) is { } actor)
-                actor.Asked = true;
+                (actor.Asked, actor.TriesAt) = (true, 0);
     }
 
     /// <summary>Drops every asking to take hold.</summary>
@@ -129,19 +132,21 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
             actor.Asked = false;
     }
 
-    /// <summary>Tries once to take hold of each actor that's asked for, finding who they are first.</summary>
+    /// <summary>Takes hold of each actor that's asked for, finding who they are first, and tries again a little later with one that can't be yet.</summary>
     public void TakeAsked()
     {
-        if (!AnyAsked())
+        var now = Environment.TickCount64;
+        if (!actors.Exists(actor => actor.Asked && now >= actor.TriesAt))
             return;
         Match();
         foreach (var actor in actors)
         {
-            if (!actor.Asked)
+            if (!actor.Asked || now < actor.TriesAt)
                 continue;
-            actor.Asked = false;
+            actor.TriesAt = now + TryEvery;
             if (actor is { Leaving: false, Puppet.Holds: false } && RowOf(actor) is { Listed: true })
                 Take(actor);
+            actor.Asked = actor is { Leaving: false, Puppet.Holds: false, Here: true };
         }
     }
 
@@ -200,14 +205,6 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
         if (actor.Target is not { } target)
             return new ActorRefusal(ActorProblem.Missing, "they weren't found in GPose");
         return HeldByAnother(actor, target) ? StillHeld : actor.Puppet.Take(target);
-    }
-
-    private bool AnyAsked()
-    {
-        foreach (var actor in actors)
-            if (actor.Asked)
-                return true;
-        return false;
     }
 
     private static bool IsUnmatched(RowActor actor) =>

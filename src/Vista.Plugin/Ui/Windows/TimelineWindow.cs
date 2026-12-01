@@ -111,10 +111,6 @@ internal sealed class TimelineWindow : Window
             if (IconButton.Draw("timeline-go-to-start", FontAwesomeIcon.StepBackward, "Go to start"))
                 choreography.GoToStart();
         }
-
-        ImGui.SameLine();
-        if (IconButton.Toggle("timeline-repeat", FontAwesomeIcon.Retweet, choreography.Repeats, "Repeat"))
-            choreography.Repeats = !choreography.Repeats;
     }
 
     /// <summary>Where the playhead is, and dimmed, the timeline's length.</summary>

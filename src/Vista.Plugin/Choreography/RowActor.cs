@@ -42,8 +42,11 @@ internal sealed class RowActor
     /// <summary>How long their emotes take, from their first action on.</summary>
     public EmoteLengths? Lengths { get; set; }
 
-    /// <summary>True when they're to be taken hold of at the next chance.</summary>
+    /// <summary>True while they're to be taken hold of as soon as they can be.</summary>
     public bool Asked { get; set; }
+
+    /// <summary>When taking hold of them is next tried, once it couldn't be, as <see cref="Environment.TickCount64"/> counts.</summary>
+    public long TriesAt { get; set; }
 
     /// <summary>True once their row has had actions, so that undoing can bring them back.</summary>
     public bool MayReturn { get; set; }

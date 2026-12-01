@@ -5,7 +5,6 @@ using Dalamud.Game.ClientState.Keys;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Vista.Core.Editing;
 using Vista.Core.Input;
-using Vista.Core.Session;
 using Vista.Plugin.Editor;
 using Vista.Plugin.Game;
 using Vista.Plugin.Session;
@@ -29,8 +28,8 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
     private bool wasEditing;
     private int undrawn;
 
-    /// <summary>True while the actors and their paths are drawn: in View and Edit, whatever else is.</summary>
-    public bool Shown => choreography.PanelOpen && game.State.Mode is CameraMode.View or CameraMode.Editing;
+    /// <summary>True while the actors and their paths are drawn: whenever the tracks are, with the timeline open.</summary>
+    private bool Shown => choreography.PanelOpen && game.State.OverlayShown;
 
     /// <summary>True while clicks in the world are the panel's first.</summary>
     public bool Takes { get; private set; }
@@ -47,7 +46,7 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
             ? new TimelineKeys(
                 Open: true,
                 ActionSelected: choreography.Rows.SelectedAction is not null,
-                GizmoShown: choreography.Rows.Selected is { Listed: true } row && choreography.IsHere(row.Id)
+                GizmoShown: Shown && choreography.Rows.Selected is { Listed: true } row && choreography.IsHere(row.Id)
             )
             : default;
 
@@ -77,7 +76,7 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
     /// <summary>Reads whether clicks are taken this frame. Call first thing each draw.</summary>
     public void Update(bool editing)
     {
-        var takes = choreography is { PanelOpen: true, CanEdit: true };
+        var takes = Shown && choreography.CanEdit;
         Switched = takes && (!Takes || editing != wasEditing);
         Takes = takes;
         wasEditing = editing;
