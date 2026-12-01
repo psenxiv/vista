@@ -289,7 +289,7 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
             return;
         var moment = schedule.At(clock.Time);
         var emote = moment.Emote is { } order ? emotes?.ById(order.Emote) : null;
-        puppet.Place(moment, emote, animation, still: dragging || !clock.Playing, dragging, restart);
+        puppet.Place(moment, emote, animation, clock.Time, still: dragging || !clock.Playing, dragging, restart);
         Refusal = puppet.Refusal;
     }
 

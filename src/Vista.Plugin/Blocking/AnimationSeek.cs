@@ -1,0 +1,104 @@
+#if DEBUG
+using FFXIVClientStructs.FFXIV.Client.Game.Character;
+using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
+using FFXIVClientStructs.Havok.Animation.Playback.Control.Default;
+
+namespace Vista.Plugin.Blocking;
+
+/// <summary>Puts the animation a character is playing at a moment, by moving the game's own animation on; no bone is posed.</summary>
+internal static unsafe class AnimationSeek
+{
+    /// <summary>How far, in seconds, a playing animation may be from its moment before it's moved. An animation takes a frame or two to load after it's started.</summary>
+    private const float Slack = 0.1f;
+
+    /// <summary>How close, in seconds, another part's animation must be in length to the body's to be the same one.</summary>
+    private const float SameLength = 0.05f;
+
+    /// <summary>How long the body's animation is, or null while none plays.</summary>
+    public static float? Length(Character* character)
+    {
+        if (Skeletons(character) is not { } skeleton)
+            return null;
+        for (var index = 0; index < Count(skeleton, 0); index++)
+        {
+            if (
+                Control(skeleton, 0, index) is { } control
+                && Duration((hkaDefaultAnimationControl*)control) is > 0f and var length
+            )
+                return length;
+        }
+
+        return null;
+    }
+
+    /// <summary>Puts every part's animation at <paramref name="seconds"/>, going round when <paramref name="loops"/> and otherwise stopping at the end; while it plays, only once it's far from there.</summary>
+    public static void Set(Character* character, double seconds, bool loops, bool still)
+    {
+        if (Skeletons(character) is not { } found || Length(character) is not { } length)
+            return;
+        var skeleton = (FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton*)found;
+        if (!still && !loops && seconds >= length)
+            return;
+
+        for (var part = 0; part < skeleton->PartialSkeletonCount; part++)
+        for (var index = 0; index < Count(found, part); index++)
+        {
+            if (Control(found, part, index) is not { } at)
+                continue;
+            var control = (hkaDefaultAnimationControl*)at;
+            var duration = Duration(control);
+            if (duration <= 0f || MathF.Abs(duration - length) > SameLength)
+                continue;
+            var moment = (float)(loops ? seconds % duration : Math.Min(seconds, duration - 0.001));
+            var off = MathF.Abs(control->hkaAnimationControl.LocalTime - moment);
+            if (loops)
+                off = MathF.Min(off, duration - off);
+            if (still || off > Slack)
+                control->hkaAnimationControl.LocalTime = moment;
+        }
+    }
+
+    private static nint? Skeletons(Character* character)
+    {
+        var drawn = character->DrawObject;
+        if (drawn == null || drawn->Object.GetObjectType() != ObjectType.CharacterBase)
+            return null;
+        var skeleton = ((CharacterBase*)drawn)->Skeleton;
+        return skeleton == null || skeleton->PartialSkeletons == null || skeleton->PartialSkeletonCount == 0
+            ? null
+            : (nint)skeleton;
+    }
+
+    private static int Count(nint skeleton, int part)
+    {
+        var animated = ((FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton*)skeleton)
+            ->PartialSkeletons[part]
+            .GetHavokAnimatedSkeleton(0);
+        return animated == null || animated->AnimationControls.Data == null ? 0 : animated->AnimationControls.Length;
+    }
+
+    /// <summary>A part's animation that isn't on its way out, or null.</summary>
+    private static nint? Control(nint skeleton, int part, int index)
+    {
+        if (index >= Count(skeleton, part))
+            return null;
+        var animated = ((FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton*)skeleton)
+            ->PartialSkeletons[part]
+            .GetHavokAnimatedSkeleton(0);
+        var control = animated->AnimationControls[index].Value;
+        if (
+            control == null
+            || control->EaseStatus
+                is hkaDefaultAnimationControl.EaseStatusEnum.EasingOut
+                    or hkaDefaultAnimationControl.EaseStatusEnum.EasedOut
+            || control->hkaAnimationControl.Binding.ptr == null
+            || control->hkaAnimationControl.Binding.ptr->Animation.ptr == null
+        )
+            return null;
+        return (nint)control;
+    }
+
+    private static float Duration(hkaDefaultAnimationControl* control) =>
+        control->hkaAnimationControl.Binding.ptr->Animation.ptr->Duration;
+}
+#endif

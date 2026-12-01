@@ -25,6 +25,9 @@ internal sealed unsafe class ActorPuppet
     private GposeActor? actor;
     private ActorMemory? before;
     private readonly BrioBridge brio = new();
+
+    // How long each emote's opening movement is, by emote, as seen.
+    private readonly Dictionary<uint, float> intros = [];
     private ActorObserver observer = new();
     private bool overridden;
     private bool throughBrio;
@@ -98,6 +101,7 @@ internal sealed unsafe class ActorPuppet
         ActorMoment moment,
         GameEmote? emote,
         GaitSpeeds animation,
+        double time,
         bool still,
         bool dragging,
         bool restart
@@ -140,6 +144,7 @@ internal sealed unsafe class ActorPuppet
 
         shownOrder = moment.Order;
         SetSpeeds(character, moment.Activity, animation, still);
+        Seek(character, moment, emote, animation, time - moment.Began, still);
     }
 
     /// <summary>Puts the held actor back as it was and lets go of it. One that can't be written to now is tried again at the next call; one that's gone is forgotten.</summary>
@@ -290,6 +295,38 @@ internal sealed unsafe class ActorPuppet
             default:
                 StandNormally(character, 0);
                 StartIdle(character);
+                break;
+        }
+    }
+
+    /// <summary>Puts the animation as far through as the moment is into it, when the game plays what was started. An emote that begins with a movement of its own is only known past that once the movement has been seen.</summary>
+    private void Seek(
+        Character* character,
+        ActorMoment moment,
+        GameEmote? emote,
+        GaitSpeeds animation,
+        double into,
+        bool still
+    )
+    {
+        var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
+        switch (moment.Activity)
+        {
+            case Activity.Walking when playing == Walk:
+                AnimationSeek.Set(character, into * animation.Walk, loops: true, still);
+                break;
+            case Activity.Running when playing == Run:
+                AnimationSeek.Set(character, into * animation.Run, loops: true, still);
+                break;
+            case Activity.Emoting when emote is { Intro: not 0 } && playing == emote.Intro:
+                if (AnimationSeek.Length(character) is { } length)
+                    intros[emote.Id] = length;
+                AnimationSeek.Set(character, into, loops: false, still);
+                break;
+            case Activity.Emoting when emote is not null && moment.Emote is { } order && playing == emote.Main:
+                var intro = emote.Intro == 0 ? 0f : intros.GetValueOrDefault(emote.Id, float.NaN);
+                if (!float.IsNaN(intro))
+                    AnimationSeek.Set(character, Math.Max(into - intro, 0.0), order.Loop || emote.Loops, still);
                 break;
         }
     }
