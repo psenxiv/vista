@@ -169,14 +169,14 @@ internal sealed partial class ChoreographySession
     }
 
     /// <summary>Lays a row with no actions out from where its actor stands, with how long their emotes take; why it can't, or null.</summary>
-    private string? WhyNotRead(RowActor actor, GposeCharacter target)
+    private ActorRefusal? WhyNotRead(RowActor actor, GposeCharacter target)
     {
         if (cast.HeldByAnother(actor, target))
-            return "they're still being let go of";
+            return ActorCast.StillHeld;
         if (ActorPuppet.Where(target, out var refusal) is not var (position, rotation))
             return refusal;
         if (!Vectors.IsFinite(position) || !float.IsFinite(rotation))
-            return "where they stand isn't a number";
+            return new ActorRefusal(ActorProblem.NoPosition, "where they stand isn't a number");
         var lengths = actor.Lengths ??= EmoteLengths.For(target, Emotes);
         Rows.Relay(actor.Row, lengths.Runs());
         if (Rows.Find(actor.Row) is not { } row)

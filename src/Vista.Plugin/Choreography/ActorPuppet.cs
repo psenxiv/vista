@@ -65,16 +65,16 @@ internal sealed unsafe class ActorPuppet
     public bool Holds => Busy && leaving is null;
 
     /// <summary>Why the held actor wasn't written to this frame, or null.</summary>
-    public string? Refusal => refusal?.Why;
+    public string? Problem => refusal?.Problem;
 
     /// <summary>How long an emote's animation was seen to be as of the last placing, when that's newly known.</summary>
     public EmoteMeasure? Measured { get; private set; }
 
     /// <summary>Where <paramref name="target"/> is and which way it faces; null with why when it can't be moved.</summary>
-    public static (Vector3 Position, float Rotation)? Where(GposeCharacter target, out string? refusal)
+    public static (Vector3 Position, float Rotation)? Where(GposeCharacter target, out ActorRefusal? refusal)
     {
         var found = GposeCharacters.TryFind(target, out var character, out var refused);
-        refusal = found ? null : refused.Why;
+        refusal = found ? null : refused;
         return found ? Shown(character) : null;
     }
 
@@ -96,12 +96,12 @@ internal sealed unsafe class ActorPuppet
     private static bool Apart(Vector3 a, Vector3 b) => CameraRotation.Sideways(a - b) > Held;
 
     /// <summary>Takes hold of <paramref name="target"/>, remembering how it was. Writes nothing yet. Returns why it was refused, or null.</summary>
-    public string? Take(GposeCharacter target)
+    public ActorRefusal? Take(GposeCharacter target)
     {
         if (Busy)
-            return "an actor is still being let go";
+            return new ActorRefusal(ActorProblem.PuttingBack, "an actor is still being let go");
         if (!GposeCharacters.TryFind(target, out var character, out var refused))
-            return refused.Why;
+            return refused;
 
         Plugin.Log.Information(
             "[actors] taking hold of index {Index}, kind {Kind}, base id {Base}: entity id {Entity:X}, local player {Local}",
@@ -143,7 +143,7 @@ internal sealed unsafe class ActorPuppet
 
         if (!Vectors.IsFinite(moment.Position) || !float.IsFinite(moment.Rotation))
         {
-            Refuse(new ActorRefusal("where it should be isn't a number", Gone: false));
+            Refuse(new ActorRefusal(ActorProblem.NoPosition, "where it should be isn't a number"));
             return;
         }
 

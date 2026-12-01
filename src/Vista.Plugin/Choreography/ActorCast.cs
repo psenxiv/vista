@@ -7,6 +7,9 @@ namespace Vista.Plugin.Choreography;
 /// <summary>The rows' actors, and those whose row is gone but may return or is still being let go of: who each is in this GPose, taking hold of them and letting go. A fault with one never keeps another held.</summary>
 internal sealed class ActorCast(ActorRows rows, Faults faults)
 {
+    /// <summary>Why someone an earlier row still holds isn't taken.</summary>
+    public static readonly ActorRefusal StillHeld = new(ActorProblem.PuttingBack, "they're still being let go of");
+
     private readonly List<RowActor> actors = [];
     private readonly List<SeenCharacter> seen = [];
     private readonly HashSet<int> claimed = [];
@@ -184,13 +187,13 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
     private void Take(RowActor actor) => actor.Refuse(WhyNotTaken(actor));
 
     /// <summary>Takes hold of an actor, or says why not.</summary>
-    private string? WhyNotTaken(RowActor actor)
+    private ActorRefusal? WhyNotTaken(RowActor actor)
     {
         if (!actor.Here)
-            return "their actions were made in another territory";
+            return new ActorRefusal(ActorProblem.AnotherArea, "their actions were made in another territory");
         if (actor.Target is not { } target)
-            return "they weren't found in GPose";
-        return HeldByAnother(actor, target) ? "they're still being let go of" : actor.Puppet.Take(target);
+            return new ActorRefusal(ActorProblem.NotInGpose, "they weren't found in GPose");
+        return HeldByAnother(actor, target) ? StillHeld : actor.Puppet.Take(target);
     }
 
     private bool AnyAsked()

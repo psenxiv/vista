@@ -7,9 +7,6 @@ namespace Vista.Plugin.Choreography;
 /// <summary>One row's actor, as one character has it: what tells them, where they're found in this GPose, what holds them, and how long their emotes take.</summary>
 internal sealed class RowActor
 {
-    /// <summary>The problem of one who isn't in this GPose, or whose actions were made in another territory.</summary>
-    public const string Missing = "missing";
-
     private readonly ActorCharacter who;
 
     /// <summary>The actor of row <paramref name="row"/> given to <paramref name="who"/>, who hasn't been found yet.</summary>
@@ -58,7 +55,7 @@ internal sealed class RowActor
     public bool Faulted { get; set; }
 
     /// <summary>Why they weren't taken hold of when that was last tried, or null.</summary>
-    public string? Refusal { get; private set; }
+    public ActorRefusal? Refusal { get; private set; }
 
     /// <summary>True in the territory their actions were made in.</summary>
     public bool Here => Plugin.ClientState.TerritoryType == Territory;
@@ -71,10 +68,10 @@ internal sealed class RowActor
 
     /// <summary>Why they aren't written to, or null when nothing's wrong.</summary>
     public unsafe string? Problem =>
-        !Here || Target is not { } target ? Missing
-        : GposeCharacters.TryFind(target, out _, out var refused) ? Puppet.Refusal ?? Refusal
-        : refused.Gone ? Missing
-        : refused.Why;
+        !Here ? ActorProblem.AnotherArea
+        : Target is not { } target ? ActorProblem.NotInGpose
+        : GposeCharacters.TryFind(target, out _, out var refused) ? Puppet.Problem ?? Refusal?.Problem
+        : refused.Problem;
 
     /// <summary>True when <paramref name="actor"/> has their name, world and kind.</summary>
     public bool Resembles(GposeCharacter actor) =>
@@ -101,10 +98,10 @@ internal sealed class RowActor
     }
 
     /// <summary>Keeps why they weren't taken hold of, logging it as it changes.</summary>
-    public void Refuse(string? why)
+    public void Refuse(ActorRefusal? why)
     {
-        if (why is not null && why != Refusal)
-            Plugin.Log.Information("[actors] didn't take hold of index {Index}: {Why:l}", LastIndex, why);
+        if (why is { } now && why != Refusal)
+            Plugin.Log.Information("[actors] didn't take hold of index {Index}: {Why:l}", LastIndex, now.Why);
         Refusal = why;
     }
 

@@ -36,7 +36,7 @@ internal static unsafe class GposeCharacters
         refusal = default;
         // Someone who's there has nothing to point at, and nothing wrong with them.
         if (!Plugin.ClientState.IsGPosing || !Everyone.Contains(actor))
-            refusal = new ActorRefusal("they've gone", Gone: true);
+            refusal = new ActorRefusal(ActorProblem.NotInGpose, "they've gone", Gone: true);
         return false;
     }
 }
@@ -52,17 +52,17 @@ internal sealed class ActorPuppet
 
     public bool Holds => Busy;
 
-    public string? Refusal => null;
+    public string? Problem => null;
 
     public EmoteMeasure? Measured => null;
 
-    public static (Vector3 Position, float Rotation)? Where(GposeCharacter target, out string? refusal)
+    public static (Vector3 Position, float Rotation)? Where(GposeCharacter target, out ActorRefusal? refusal)
     {
         refusal = null;
         return GposeCharacters.Places[target.Index];
     }
 
-    public string? Take(GposeCharacter target)
+    public ActorRefusal? Take(GposeCharacter target)
     {
         Target = target;
         before = GposeCharacters.Places[target.Index];

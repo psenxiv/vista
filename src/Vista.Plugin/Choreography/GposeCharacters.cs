@@ -53,11 +53,11 @@ internal static unsafe class GposeCharacters
         character = null;
         refusal = default;
         if (!Plugin.ClientState.IsGPosing)
-            refusal = new ActorRefusal("not in GPose", Gone: true);
+            refusal = new ActorRefusal(ActorProblem.NotInGpose, "not in GPose", Gone: true);
         else if (At(actor.Index) is not { } obj)
-            refusal = new ActorRefusal("there's no actor at its index", Gone: true);
+            refusal = new ActorRefusal(ActorProblem.NotInGpose, "there's no actor at its index", Gone: true);
         else if (!Is((GameObject*)obj.Address, actor))
-            refusal = new ActorRefusal("another actor is at its index", Gone: true);
+            refusal = new ActorRefusal(ActorProblem.NotInGpose, "another actor is at its index", Gone: true);
         else if (Unwritable((GameObject*)obj.Address, anyMode) is { } why)
             refusal = why;
         else
@@ -77,15 +77,15 @@ internal static unsafe class GposeCharacters
     private static ActorRefusal? Unwritable(GameObject* obj, bool anyMode)
     {
         if (IsLocalPlayer(obj))
-            return new ActorRefusal("it's the local player", Gone: false);
+            return new ActorRefusal(ActorProblem.Fixed, "it's the local player");
         if (obj->EntityId != NoEntity)
-            return new ActorRefusal("it has entity id", Gone: false, obj->EntityId);
+            return new ActorRefusal(ActorProblem.Fixed, "it has entity id", Value: obj->EntityId);
         if (!obj->IsCharacter())
-            return new ActorRefusal("it isn't a character", Gone: false);
+            return new ActorRefusal(ActorProblem.Fixed, "it isn't a character");
         if (obj->DrawObject == null)
-            return new ActorRefusal("its model isn't drawn", Gone: false);
+            return new ActorRefusal(ActorProblem.NotLoaded, "its model isn't drawn");
         var mode = ((Character*)obj)->Mode;
-        return anyMode || Allowed(mode) ? null : new ActorRefusal("it's in mode", Gone: false, (uint)mode);
+        return anyMode || Allowed(mode) ? null : new ActorRefusal(ActorProblem.Busy, "it's in mode", Value: (uint)mode);
     }
 
     /// <summary>True when the object is the local player; with nothing to compare with, it's taken to be.</summary>

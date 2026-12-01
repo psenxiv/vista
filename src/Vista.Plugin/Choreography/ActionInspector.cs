@@ -109,13 +109,13 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     private void DrawActor(ActorRow row)
     {
         var problem = choreography.ProblemOf(row.Id);
-        DrawCharacter(row, problem == RowActor.Missing);
+        DrawCharacter(row, problem == ActorProblem.NotInGpose);
         var enabled = choreography.CanEdit && game.State.Mode == CameraMode.Editing && row.Listed;
         using (ImRaii.Disabled(!enabled))
-            if (ImGui.Button("Bring to camera"))
+            if (ImGui.Button("Move start here"))
                 choreography.BringStartToCamera();
         Tooltip.OnHover("Move start position to the camera");
-        if (problem is null or RowActor.Missing)
+        if (problem is null or ActorProblem.NotInGpose)
             return;
         ImGui.SameLine();
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Amber))
@@ -129,7 +129,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         using (ImRaii.Disabled(!AnyoneElse(row)))
         {
             ImGui.SetNextItemWidth(CharacterWidth * ImGuiHelpers.GlobalScale);
-            var name = choreography.NameOf(row.Id) + (missing ? $" ({RowActor.Missing})" : string.Empty);
+            var name = choreography.NameOf(row.Id) + (missing ? " (missing)" : string.Empty);
             using var combo = ImRaii.Combo("##character", name);
             if (combo)
                 DrawOthers(row);
@@ -191,7 +191,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
 
     private void DrawTurnSpeed(Shown shown)
     {
-        Label("Turns at");
+        Label("Turn speed");
         var speed = Angles.Degrees(shown.Action.TurnSpeed ?? ActorSchedule.TurnSpeed);
         Field(
             shown,
