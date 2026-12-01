@@ -53,6 +53,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private const string AddSomething = "Double-click the ground or add an emote";
 
     private readonly ViewZoom<int> zoom = new();
+    private readonly PlayheadFollow follow = new();
     private readonly ActionDrag drag = new(choreography);
     private readonly List<(double Start, double End, bool Resizable)> extents = [];
     private readonly List<double> cuts = [];
@@ -107,11 +108,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     {
         ShowSelected();
         var view = zoom.View(0, Length);
-        if (choreography.Playing && !scrubbing)
-        {
-            zoom.Show((float)choreography.Playhead, Length);
-            view = zoom.View(0, Length);
-        }
+        var dt = ImGui.GetIO().DeltaTime;
+        view = follow.Next(view, (float)choreography.Playhead, choreography.Playing && !scrubbing, dt, Length);
+        zoom.Set(view, Length);
 
         var names = Scaled(NameWidth);
         var room = width - names - ImGui.GetStyle().ScrollbarSize - ImGui.GetStyle().WindowPadding.X;
@@ -468,8 +467,11 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         if (drag.Laid is not null || scrubbing || !IconButton.RowHovered(min, max))
             return;
         zoom.Zoom((float)row.Time(ImGui.GetMousePos().X), ImGui.GetIO().MouseWheel, Length);
-        if (zoom.Zoomed && ImGui.IsMouseDown(ImGuiMouseButton.Right))
-            zoom.Set(zoom.View(0, Length).Drag(-ImGui.GetIO().MouseDelta.X, row.Width, Length), Length);
+        var slid = ImGui.GetIO().MouseDelta.X;
+        if (!zoom.Zoomed || slid == 0f || !ImGui.IsMouseDown(ImGuiMouseButton.Right))
+            return;
+        zoom.Set(zoom.View(0, Length).Drag(-slid, row.Width, Length), Length);
+        follow.Hold();
     }
 }
 #endif

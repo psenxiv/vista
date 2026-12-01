@@ -109,6 +109,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Views
 
 - `Display/ViewZoom`: a timing graph's or scrub bar's zoom kept between frames, slid to keep a time in view.
+- `Display/PlayheadFollow`: a zoomed view that scrolls with a playing playhead at its middle.
 
 ### Field edits
 
