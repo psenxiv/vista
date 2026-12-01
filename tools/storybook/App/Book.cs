@@ -63,7 +63,7 @@ internal sealed class Book(string? first)
         if (ImGui.Checkbox("In GPose", ref inGpose))
             Services.InGpose = inGpose;
         ImGui.SetNextItemWidth(-60f);
-        if (ImGui.SliderFloat("Scale", ref scale, 0.75f, 2f, "%.2f"))
+        if (ImGui.SliderFloat("Scale", ref scale, 0.25f, 2f, "%.2f"))
             Look.Scale(scale);
         ImGui.Separator();
         foreach (var (name, make) in AllStories.List)
