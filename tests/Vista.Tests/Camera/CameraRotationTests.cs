@@ -89,6 +89,23 @@ public class CameraRotationTests
     }
 
     [Fact]
+    public void ViewAnglesAreTheWayTheViewLooksWhereverItIs()
+    {
+        // A view looking along (−3, 0, 0) is level and a quarter turn round; along (0, 5, −5), 45° up at yaw 0; and along
+        // (0, −1, 1), 45° down the other way.
+        var eye = new Vector3(40f, 7f, -25f);
+        (float Yaw, float Pitch) Looking(Vector3 along) =>
+            CameraRotation.ViewAngles(Matrix4x4.CreateLookAt(eye, eye + along, Vector3.UnitY));
+
+        Assert.Equal(QuarterTurn, Looking(new Vector3(-3f, 0f, 0f)).Yaw, 1e-5f);
+        Assert.Equal(0f, Looking(new Vector3(-3f, 0f, 0f)).Pitch, 1e-5f);
+        Assert.Equal(0f, Looking(new Vector3(0f, 5f, -5f)).Yaw, 1e-5f);
+        Assert.Equal(45f * Deg, Looking(new Vector3(0f, 5f, -5f)).Pitch, 1e-5f);
+        Assert.Equal(MathF.PI, MathF.Abs(Looking(new Vector3(0f, -1f, 1f)).Yaw), 1e-5f);
+        Assert.Equal(-45f * Deg, Looking(new Vector3(0f, -1f, 1f)).Pitch, 1e-5f);
+    }
+
+    [Fact]
     public void PitchJustShortOfStraightUpKeepsItsTilt()
     {
         // (0, 1, −1e-4) is atan(1e-4) ≈ 1e-4 short of straight up: pitch π/2 − 1e-4 = 1.5706963. Its unit y,

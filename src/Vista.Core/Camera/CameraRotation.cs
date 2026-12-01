@@ -49,6 +49,10 @@ public static class CameraRotation
         // Pitch against the level part, not asin(y): asin loses precision near straight up or down.
         (MathF.Atan2(-direction.X, -direction.Z), MathF.Atan2(direction.Y, Sideways(direction)));
 
+    /// <summary>The yaw and pitch a view matrix looks along: its third column is backward.</summary>
+    public static (float Yaw, float Pitch) ViewAngles(Matrix4x4 view) =>
+        YawPitch(-new Vector3(view.M13, view.M23, view.M33));
+
     /// <summary><paramref name="up"/> rolled about unit <paramref name="forward"/> by <paramref name="roll"/> radians, positive rolling right.</summary>
     public static Vector3 RollUp(Vector3 up, Vector3 forward, float roll) =>
         Vector3.Transform(up, Quaternion.CreateFromAxisAngle(forward, roll));

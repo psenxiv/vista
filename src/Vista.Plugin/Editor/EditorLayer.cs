@@ -12,6 +12,7 @@ using Vista.Plugin.Game;
 using Vista.Plugin.Session;
 using static Vista.Plugin.Ui.Widgets.Refusal;
 #if DEBUG
+using Vista.Core.Camera;
 using Vista.Plugin.Blocking;
 #endif
 
@@ -20,7 +21,8 @@ namespace Vista.Plugin.Editor;
 /// <summary>Everything drawn over the game in Edit and View: every shown track, and in Edit marker clicks and the gizmo.</summary>
 internal sealed class EditorLayer
 {
-    private const float HitRadius = Overlay.MarkerRadius + 4f;
+    /// <summary>How near a marker's centre, in pixels, the mouse must be to be over it.</summary>
+    public const float HitRadius = Overlay.MarkerRadius + 4f;
 
     private const ImGuiWindowFlags BaseFlags =
         ImGuiWindowFlags.NoBackground
@@ -40,8 +42,8 @@ internal sealed class EditorLayer
     private readonly ClickSelection clicks = new();
 
 #if DEBUG
-    /// <summary>The gizmo on the selected actor's starting position.</summary>
-    public StartGizmo? StartGizmo { get; set; }
+    /// <summary>What the blocks panel draws in the world and takes clicks with while it's open.</summary>
+    public BlockingLayer? Blocks { get; set; }
 #endif
 
     /// <summary>True while the edited track's path is drawn by how fast its camera turns.</summary>
@@ -60,24 +62,47 @@ internal sealed class EditorLayer
     public void Draw()
     {
         var editing = session.OverlayEditable;
-        if (!editing)
+        var shown = session.OverlayShown;
+        var clickable = editing;
+#if DEBUG
+        Blocks?.Update(editing);
+        shown |= Blocks is { Shown: true };
+        clickable |= Blocks is { Takes: true };
+#endif
+        if (!clickable)
         {
             clicks.Reset();
-            gizmo.Cancel();
-            anchorGizmo.Cancel(session);
 #if DEBUG
-            StartGizmo?.Cancel();
+            Blocks?.CancelGizmo();
 #endif
         }
-        if (!session.OverlayShown)
+        if (!editing)
+        {
+            gizmo.Cancel();
+            anchorGizmo.Cancel(session);
+        }
+        if (!shown)
             return;
         if (EditorView.Read() is not { } view)
             return;
+
+        var markers = new List<TrackMarker>();
+        if (session.OverlayShown)
+            DrawTracks(view, markers, editing);
+#if DEBUG
+        Blocks?.Draw(view);
+#endif
+        if (clickable)
+            TakeClicks(view, markers, editing);
+    }
+
+    /// <summary>Draws every shown track and anchor, adding their markers.</summary>
+    private void DrawTracks(EditorView view, List<TrackMarker> markers, bool editing)
+    {
         var selectedAnchor = editing ? session.Selection.Anchor : null;
 
         var scene = session.Scene;
         var edited = session.EditedTrackId;
-        var markers = new List<TrackMarker>();
 
         // Other tracks first, so the edited track draws on top.
         foreach (var other in SceneEditing.OthersShown(scene, edited))
@@ -126,22 +151,27 @@ internal sealed class EditorLayer
                     MarkerKind.SceneAnchor
                 )
             );
-        if (editing)
-            TakeClicks(view, markers, edited);
     }
 
     /// <summary>True when the cursor was over a gizmo, or dragging it, at the last draw.</summary>
     private bool GizmoHot =>
 #if DEBUG
-        StartGizmo is { Hot: true } ||
+        Blocks is { GizmoHot: true } ||
 #endif
         gizmo.Hot || anchorGizmo.Hot;
 
-    /// <summary>Makes the markers under the mouse clickable, and runs the gizmos and marker clicks.</summary>
-    private void TakeClicks(EditorView view, List<TrackMarker> markers, Guid edited)
+    /// <summary>Makes the markers under the mouse clickable, and runs the gizmos and marker clicks, the tracks' own only while <paramref name="editing"/>.</summary>
+    private void TakeClicks(EditorView view, List<TrackMarker> markers, bool editing)
     {
         var io = ImGui.GetIO();
-        var hovered = TrackMarkerHitTest.Nearest(markers, edited, io.MousePos, HitRadius);
+        var hovered = editing
+            ? TrackMarkerHitTest.Nearest(markers, session.EditedTrackId, io.MousePos, HitRadius)
+            : null;
+#if DEBUG
+        if (Blocks is { Switched: true })
+            clicks.Reset();
+        hovered ??= Blocks?.Hover(io.MousePos, clicks.HoldingMarker);
+#endif
 
         // The window takes the mouse only over a marker, so those clicks never reach the game.
         var flags = BaseFlags;
@@ -155,23 +185,41 @@ internal sealed class EditorLayer
         if (ImGui.Begin("##vista-editor", flags))
         {
             ImGuizmo.BeginFrame();
-            gizmo.Draw(view, session);
-            anchorGizmo.Draw(view, session);
+            if (editing)
+            {
+                gizmo.Draw(view, session);
+                anchorGizmo.Draw(view, session);
+            }
 #if DEBUG
             // Two gizmos at once would fight over the mouse.
-            if (session.Selection.Point is null && session.Selection.Anchor is null)
-                StartGizmo?.Draw(view);
+            if (editing && (session.Selection.Point is not null || session.Selection.Anchor is not null))
+                Blocks?.CancelGizmo();
             else
-                StartGizmo?.Cancel();
+                Blocks?.DrawGizmo(view);
 #endif
 
             // Dalamud hides presses from ImGui unless it wants the mouse, so read the button itself.
             var overUi = io.WantCaptureMouse && !ImGui.IsWindowHovered();
             var look = game.CameraAngles ?? (0f, 0f);
-            Apply(
-                clicks.Update(PhysicalKeys.IsDown(VirtualKey.LBUTTON), io.MousePos, look, overUi, GizmoHot, hovered),
-                markers
+#if DEBUG
+            // In View the camera isn't Vista's, so read where it looks from what's shown.
+            if (session.Mode == CameraMode.View)
+                look = CameraRotation.ViewAngles(view.GizmoView);
+            overUi |= Blocks is { Switched: true };
+#endif
+            var outcome = clicks.Update(
+                PhysicalKeys.IsDown(VirtualKey.LBUTTON),
+                io.MousePos,
+                look,
+                overUi,
+                GizmoHot,
+                hovered
             );
+#if DEBUG
+            if (Blocks?.Take(outcome, io.MousePos) == true || !editing)
+                outcome = default;
+#endif
+            Apply(outcome, markers);
         }
 
         ImGui.End();

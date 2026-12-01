@@ -68,6 +68,9 @@ public sealed class Plugin : IDalamudPlugin
 
     [PluginService]
     internal static IDataManager Data { get; private set; } = null!;
+
+    [PluginService]
+    internal static IGameGui GameGui { get; private set; } = null!;
 #endif
 
     /// <summary>True while the game moves the player between areas.</summary>
@@ -105,6 +108,7 @@ public sealed class Plugin : IDalamudPlugin
 #if DEBUG
     private readonly SelfTestRunner selfTest;
     private readonly BlockingSession blocking;
+    private readonly BlockingLayer blockingLayer;
     private readonly BlockingWindow blockingWindow;
 #endif
 
@@ -172,7 +176,8 @@ public sealed class Plugin : IDalamudPlugin
 #if DEBUG
         blocking = new BlockingSession(game, faults);
         blockingWindow = new BlockingWindow(game, blocking, pointGizmo);
-        editorLayer.StartGizmo = new StartGizmo(blocking, pointGizmo);
+        blockingLayer = new BlockingLayer(game, blocking, pointGizmo);
+        editorLayer.Blocks = blockingLayer;
         windows.AddWindow(blockingWindow);
         game.FrameMoved = blocking.MoveOn;
 #endif
@@ -343,6 +348,7 @@ public sealed class Plugin : IDalamudPlugin
         sceneFiles.Tick();
         editorKeys.Update(game, pointGizmo, editorLayer);
 #if DEBUG
+        blockingLayer.NoticeUndrawn();
         faults.Guard("placing the actors", blocking.Place);
 #endif
         game.RefreshCharacters();

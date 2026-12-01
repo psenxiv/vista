@@ -1,0 +1,129 @@
+#if DEBUG
+using System.Numerics;
+using Vista.Core.Editing;
+using Vista.Core.Session;
+using Vista.Plugin.Editor;
+using Vista.Plugin.Game;
+using Vista.Plugin.Session;
+
+namespace Vista.Plugin.Blocking;
+
+/// <summary>What the blocks panel adds to the editor layer while it's open: its drawings, its gizmo, and clicks on actors and the ground.</summary>
+internal sealed class BlockingLayer(GameSession game, BlockingSession blocking, PointGizmo points)
+{
+    /// <summary>The marker of a click on an actor, told from a track marker's by being below 0.</summary>
+    private const int ActorMarker = -1;
+
+    /// <summary>How many framework updates may pass with nothing drawn before a drag and a press count as over.</summary>
+    private const int MaxUndrawn = 10;
+
+    private readonly BlockingOverlay overlay = new(blocking);
+    private readonly OrderGizmo gizmo = new(blocking, points);
+    private GposeActor? aimed;
+    private bool wasEditing;
+    private int undrawn;
+
+    /// <summary>True while the actors and their paths are drawn: in View and Edit, whatever else is.</summary>
+    public bool Shown => blocking.PanelOpen && game.State.Mode is CameraMode.View or CameraMode.Editing;
+
+    /// <summary>True while clicks in the world are the panel's first.</summary>
+    public bool Takes { get; private set; }
+
+    /// <summary>True on the frame the panel begins to take clicks, or Edit does or stops while it does: a press from before that is nobody's.</summary>
+    public bool Switched { get; private set; }
+
+    /// <summary>True when the cursor was over the gizmo, or dragging it, at the last draw.</summary>
+    public bool GizmoHot => gizmo.Hot;
+
+    /// <summary>Reads whether clicks are taken this frame. Call first thing each draw.</summary>
+    public void Update(bool editing)
+    {
+        var takes = blocking is { PanelOpen: true, CanEdit: true };
+        Switched = takes && (!Takes || editing != wasEditing);
+        Takes = takes;
+        wasEditing = editing;
+    }
+
+    /// <summary>Draws the actors' markers, paths and marks while they're shown.</summary>
+    public void Draw(EditorView view)
+    {
+        if (Shown)
+            overlay.Draw(view);
+    }
+
+    /// <summary>Draws the gizmo into the current window. Call inside the editor window.</summary>
+    public void DrawGizmo(EditorView view)
+    {
+        undrawn = 0;
+        gizmo.Draw(view);
+    }
+
+    /// <summary>Ends a drag of the gizmo, for when it isn't drawn. Call while drawing.</summary>
+    public void CancelGizmo()
+    {
+        undrawn = 0;
+        gizmo.Cancel();
+    }
+
+    /// <summary>Ends a drag of the gizmo once nothing has been drawn for a while. Call each framework update.</summary>
+    public void NoticeUndrawn()
+    {
+        if (undrawn++ < MaxUndrawn)
+            return;
+        undrawn = MaxUndrawn;
+        Takes = false;
+        gizmo.Abandon();
+    }
+
+    /// <summary>The marker of the actor under <paramref name="cursor"/>, if any; while a marker is <paramref name="held"/>, a click stays with the actor it was pressed on.</summary>
+    public int? Hover(Vector2 cursor, bool held)
+    {
+        if (!Takes)
+            return null;
+        var hovered = overlay.Nearest(cursor);
+        if (!held)
+            aimed = hovered;
+        return hovered is null ? null : ActorMarker;
+    }
+
+    /// <summary>Acts on a click on an actor, or on the ground with an actor selected. False when it's the editor's.</summary>
+    public bool Take(ClickOutcome outcome, Vector2 cursor)
+    {
+        if (outcome is { Kind: ClickKind.Select, Index: ActorMarker })
+        {
+            SelectAimed();
+            return true;
+        }
+
+        if (!Takes || outcome.Kind != ClickKind.Deselect || blocking.SelectedActor is null)
+            return false;
+        AddMove(cursor);
+        return true;
+    }
+
+    /// <summary>Selects the actor pressed on while they're still there, or nobody when they were selected.</summary>
+    private void SelectAimed()
+    {
+        if (!Takes || aimed is not { } pressed || !IsThere(pressed))
+            return;
+        blocking.SelectActor(pressed == blocking.SelectedActor ? null : pressed);
+    }
+
+    private bool IsThere(GposeActor actor)
+    {
+        foreach (var (there, _) in blocking.Actors)
+            if (there == actor)
+                return true;
+        return false;
+    }
+
+    /// <summary>Gives the selected actor a move to the ground under <paramref name="cursor"/>, unless Ctrl or Shift is held.</summary>
+    private void AddMove(Vector2 cursor)
+    {
+        if (PhysicalKeys.IsDown(HotkeyKeys.Ctrl) || PhysicalKeys.IsDown(HotkeyKeys.Shift))
+            return;
+        if (Plugin.GameGui.ScreenToWorld(cursor, out var mark))
+            blocking.AddMove(mark);
+    }
+}
+#endif

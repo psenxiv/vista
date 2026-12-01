@@ -106,20 +106,7 @@ internal sealed class Overlay
         var colour = AnchorColour(selected, edited);
         DrawLink(list, view, world.Position, firstPoint, edited);
 
-        for (var i = 0; i < AnchorSegments; i++)
-        {
-            var a = MathF.Tau * i / AnchorSegments;
-            var b = MathF.Tau * (i + 1) / AnchorSegments;
-            DrawEdge(
-                list,
-                view,
-                world.Position + Ring(a, AnchorRadius),
-                world.Position + Ring(b, AnchorRadius),
-                colour,
-                selected ? SelectedLineThickness : LineThickness
-            );
-        }
-
+        DrawRing(list, view, world.Position, AnchorRadius, colour, selected ? SelectedLineThickness : LineThickness);
         DrawArrow(list, view, world, AnchorArrow, colour, selected ? SelectedLineThickness : LineThickness);
         if (name is not null)
             DrawName(list, view, world.Position, name, nameSize);
@@ -223,7 +210,26 @@ internal sealed class Overlay
         list.AddText(ImGui.GetFont(), ImGui.GetFontSize() * size, origin, EditorColours.NameText, name);
     }
 
-    private static void DrawArrow(
+    /// <summary>A ring on the ground round <paramref name="centre"/>.</summary>
+    public static void DrawRing(
+        ImDrawListPtr list,
+        EditorView view,
+        Vector3 centre,
+        float radius,
+        uint colour,
+        float thickness
+    )
+    {
+        for (var i = 0; i < AnchorSegments; i++)
+        {
+            var a = MathF.Tau * i / AnchorSegments;
+            var b = MathF.Tau * (i + 1) / AnchorSegments;
+            DrawEdge(list, view, centre + Ring(a, radius), centre + Ring(b, radius), colour, thickness);
+        }
+    }
+
+    /// <summary>An arrow on the ground from <paramref name="world"/>'s position along its yaw.</summary>
+    public static void DrawArrow(
         ImDrawListPtr list,
         EditorView view,
         Anchor world,
@@ -333,7 +339,8 @@ internal sealed class Overlay
             list.AddTriangleFilled(left, tip, right, palette.UpLine);
     }
 
-    private static void DrawEdge(
+    /// <summary>A line, only what's in front of the near plane.</summary>
+    public static void DrawEdge(
         ImDrawListPtr list,
         EditorView view,
         Vector3 from,
