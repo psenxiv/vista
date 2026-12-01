@@ -31,6 +31,7 @@ public class BlockRowTests
 
     [Theory]
     [InlineData(1.0, 2.0, 150f, 250f)] // 50 + 100 and 50 + 200.
+    [InlineData(0.0, 0.0, 50f, 58f)] // Empty, as the view starts.
     [InlineData(1.0, 1.0, 150f, 158f)] // Empty: widened to MinWidth 8.
     [InlineData(9.99, 10.0, 1042f, 1050f)] // 1 px wide at the end: widened to 8 and kept in the row, 1050 - 8.
     [InlineData(-1.0, 1.0, 50f, 150f)] // Held to the row's start.
@@ -47,6 +48,7 @@ public class BlockRowTests
     [Theory]
     [InlineData(11.0, 12.0)]
     [InlineData(-2.0, -1.0)]
+    [InlineData(-1.0, 0.0)] // Ends as the view starts.
     public void SpanOutOfViewIsNull(double start, double end) => Assert.Null(Row.Span(start, end));
 
     [Fact]

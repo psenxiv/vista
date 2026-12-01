@@ -33,7 +33,7 @@ public readonly record struct BlockRow(TimingView View, float Left, float Width)
     /// <summary>Where a block drawn from <paramref name="start"/> to <paramref name="end"/> sits, held to the row and at least <see cref="MinWidth"/> wide, or null when it isn't in view; an infinite end goes to the row's end.</summary>
     public (float From, float To)? Span(double start, double end)
     {
-        if (end < View.From || start > View.To)
+        if (end < View.From || (end == View.From && start < end) || start > View.To)
             return null;
 
         var from = Math.Clamp(X(start), Left, Right);
