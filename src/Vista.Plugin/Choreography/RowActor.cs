@@ -7,7 +7,8 @@ namespace Vista.Plugin.Choreography;
 /// <summary>One row's actor, as one character has it: what tells them, where they're found in this GPose, what holds them, and how long their emotes take.</summary>
 internal sealed class RowActor
 {
-    private const string Missing = "missing";
+    /// <summary>The problem of one who isn't in this GPose, or whose actions were made in another territory.</summary>
+    public const string Missing = "missing";
 
     private readonly ActorCharacter who;
 

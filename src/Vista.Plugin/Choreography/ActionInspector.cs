@@ -14,7 +14,7 @@ using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>The selected block's fields, or what can be done with the selected actor.</summary>
+/// <summary>The selected block's fields, or the selected actor's character and what can be done with them.</summary>
 internal sealed class ActionInspector(GameSession game, ChoreographySession choreography)
 {
     private const string TurnSpeedFormat = "%.0f°/s";
@@ -23,7 +23,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     private const string TimesFormat = "%.0f x";
     private const float TitleRadius = 5.5f;
     private const float TitleLeft = 9f;
-    private const float ReassignWidth = 150f;
+    private const float CharacterWidth = 190f;
 
     private static readonly string[] LengthKinds = ["Times", "Seconds", "∞"];
 
@@ -110,29 +110,38 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     /// <summary>What can be done with an actor with no action selected, and why they can't be given any if so.</summary>
     private void DrawActor(ActorRow row)
     {
-        Title(row.Id, choreography.NameOf(row.Id));
+        var problem = choreography.ProblemOf(row.Id);
+        DrawCharacter(row, problem == RowActor.Missing);
         var enabled = choreography.CanEdit && game.State.Mode == CameraMode.Editing && row.Listed;
         using (ImRaii.Disabled(!enabled))
             if (ImGui.Button("Bring to camera"))
                 choreography.BringStartToCamera();
         Tooltip.OnHover("Move where they start from to the ground under the camera");
-        ImGui.SameLine();
-        DrawReassign(row);
-        if (choreography.ProblemOf(row.Id) is not { } problem)
+        if (problem is null or RowActor.Missing)
             return;
         ImGui.SameLine();
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Amber))
             ImGui.TextUnformatted(problem);
     }
 
-    /// <summary>The characters a row's actions can be given to.</summary>
-    private void DrawReassign(ActorRow row)
+    /// <summary>The character an actor is given to and whether they're missing, as a list of those the actions can be given to instead.</summary>
+    private void DrawCharacter(ActorRow row, bool missing)
     {
-        using var disabled = ImRaii.Disabled(!choreography.CanEdit || !row.Listed || !choreography.IsHere(row.Id));
-        ImGui.SetNextItemWidth(ReassignWidth * ImGuiHelpers.GlobalScale);
-        using var combo = ImRaii.Combo("##reassign", "Reassign to...");
-        if (!combo)
-            return;
+        Ring(row.Id);
+        using (ImRaii.Disabled(!choreography.CanEdit || !row.Listed || !choreography.IsHere(row.Id)))
+        {
+            ImGui.SetNextItemWidth(CharacterWidth * ImGuiHelpers.GlobalScale);
+            var name = choreography.NameOf(row.Id) + (missing ? $" ({RowActor.Missing})" : string.Empty);
+            using var combo = ImRaii.Combo("##character", name);
+            if (combo)
+                DrawOthers(row);
+        }
+
+        Next();
+    }
+
+    private void DrawOthers(ActorRow row)
+    {
         var anyone = false;
         foreach (var (actor, _) in choreography.Actors)
         {
@@ -144,7 +153,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         }
 
         if (!anyone)
-            ImGui.TextDisabled("Everyone here has actions already");
+            ImGui.TextDisabled("Nobody here is free");
     }
 
     private void DrawAction(Shown shown)
@@ -297,15 +306,20 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     /// <summary>The actor's ring and what's selected, in their colour.</summary>
     private static void Title(int row, string text)
     {
+        Ring(row);
         var colour = ActorColours.Of(row);
-        var at = ImGui.GetCursorScreenPos();
-        var centre = at + new Vector2(TitleLeft, ImGui.GetFrameHeight() / 2f);
-        ImGui.GetWindowDrawList().AddCircleFilled(centre, TitleRadius, ImGui.GetColorU32(colour));
-        ImGui.SetCursorScreenPos(at with { X = at.X + (TitleLeft * 2f) });
         ImGui.AlignTextToFramePadding();
         using (ImRaii.PushColor(ImGuiCol.Text, colour))
             ImGui.TextUnformatted(text);
         Next();
+    }
+
+    private static void Ring(int row)
+    {
+        var at = ImGui.GetCursorScreenPos();
+        var centre = at + new Vector2(TitleLeft, ImGui.GetFrameHeight() / 2f);
+        ImGui.GetWindowDrawList().AddCircleFilled(centre, TitleRadius, ImGui.GetColorU32(ActorColours.Of(row)));
+        ImGui.SetCursorScreenPos(at with { X = at.X + (TitleLeft * 2f) });
     }
 
     /// <summary>The gap between one thing that can be set and the next.</summary>
