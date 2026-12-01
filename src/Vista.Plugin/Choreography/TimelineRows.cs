@@ -46,7 +46,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private const float HeadHeight = 13f;
     private const float PlayheadThickness = 1.5f;
 
-    private const string ShiftHint = "Alt + drag shifts it in time";
+    private const string ShiftHint = "Alt + drag to shift";
 
     // What to do first, and then once a character is selected.
     private const string SelectSomeone = "Select a character to start";

@@ -108,8 +108,8 @@ internal sealed class TimelineWindow : Window
             if (IconButton.Draw("timeline-play", icon, tooltip))
                 choreography.TogglePlay();
             ImGui.SameLine();
-            if (IconButton.Draw("timeline-restart", FontAwesomeIcon.StepBackward, "Restart"))
-                choreography.Restart();
+            if (IconButton.Draw("timeline-go-to-start", FontAwesomeIcon.StepBackward, "Go to start"))
+                choreography.GoToStart();
         }
 
         ImGui.SameLine();

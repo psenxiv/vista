@@ -114,7 +114,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         using (ImRaii.Disabled(!enabled))
             if (ImGui.Button("Bring to camera"))
                 choreography.BringStartToCamera();
-        Tooltip.OnHover("Move where they start from to the ground under the camera");
+        Tooltip.OnHover("Move start position to the camera");
         if (problem is null or RowActor.Missing)
             return;
         ImGui.SameLine();
@@ -185,9 +185,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             (s, value) => ActionEditing.SetSpeed(s, shown.Index, value)
         );
         ImGui.SameLine();
-        if (
-            Reset("reset-speed", $"Back to the usual {move.Gait.ToString().ToLowerInvariant()}", move.Speed is not null)
-        )
+        if (Reset("reset-speed", $"Reset {move.Gait.ToString().ToLowerInvariant()} speed", move.Speed is not null))
             Change(shown, s => ActionEditing.SetSpeed(s, shown.Index, null));
     }
 
@@ -204,7 +202,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             (s, value) => ActionEditing.SetTurnSpeed(s, shown.Index, Angles.Radians(value))
         );
         ImGui.SameLine();
-        if (Reset("reset-turn", "Back to the usual turn speed", shown.Action.TurnSpeed is not null))
+        if (Reset("reset-turn", "Reset turn speed", shown.Action.TurnSpeed is not null))
             Change(shown, s => ActionEditing.SetTurnSpeed(s, shown.Index, null));
     }
 
@@ -231,7 +229,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
                 (s, value) => ActionEditing.SetRotation(s, shown.Index, Angles.Radians(value))
             );
         ImGui.SameLine();
-        if (IconButton.RowAction("clear-rotation", FontAwesomeIcon.Times, "Clear the rotation", rotation is not null))
+        if (IconButton.RowAction("clear-rotation", FontAwesomeIcon.Times, "Clear rotation", rotation is not null))
             Change(shown, s => ActionEditing.SetRotation(s, shown.Index, null));
     }
 

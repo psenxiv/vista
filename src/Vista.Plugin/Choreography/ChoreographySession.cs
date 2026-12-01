@@ -156,6 +156,24 @@ internal sealed partial class ChoreographySession
         moved = true;
     }
 
+    /// <summary>Plays from the start while playing, otherwise goes to it and stays paused: Live where the timeline follows it, or the timeline alone.</summary>
+    public void GoToStart()
+    {
+        if (Playing)
+        {
+            Restart();
+            return;
+        }
+
+        if (!CanPlay)
+            return;
+        if (FollowsLive(out _))
+            game.GoToStart();
+        else
+            clock.Seek(0.0);
+        moved = true;
+    }
+
     /// <summary>Puts the playhead at <paramref name="time"/> while it's dragged, pausing Live there too; call each frame it's held.</summary>
     public void Drag(double time)
     {
