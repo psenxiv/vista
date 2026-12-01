@@ -30,10 +30,18 @@ public readonly record struct BlockRow(TimingView View, float Left, float Width)
     /// <summary>How long a distance of <paramref name="pixels"/> across the row is.</summary>
     public double Seconds(float pixels) => PixelsPerSecond > 0.0 ? pixels / PixelsPerSecond : 0.0;
 
+    /// <summary>Where a playhead dragged to <paramref name="x"/> goes on a timeline ending at <paramref name="end"/>: held to the view, and exactly the end at the right of a view that reaches it.</summary>
+    public double HeadAt(float x, double end)
+    {
+        if (x >= Right && View.To >= end * (1.0 - PlaylistScrub.EndSlack))
+            return end;
+        return Math.Clamp(Time(x), View.From, View.To);
+    }
+
     /// <summary>Where a block drawn from <paramref name="start"/> to <paramref name="end"/> sits, held to the row and at least <see cref="MinWidth"/> wide, or null when it isn't in view; an infinite end goes to the row's end.</summary>
     public (float From, float To)? Span(double start, double end)
     {
-        if (end < View.From || (end == View.From && start < end) || start > View.To)
+        if (end < View.From || (end == View.From && start < end) || IsPastView(start))
             return null;
 
         var from = Math.Clamp(X(start), Left, Right);
@@ -75,8 +83,7 @@ public readonly record struct BlockRow(TimingView View, float Left, float Width)
         var block = blocks[index];
         var (from, to) = Span(block.Start, block.End)!.Value;
         var reach = to - from < NarrowWidth ? (to - from) / 3f : EdgeReach;
-        var cutOff = block.End > View.To;
-        return new BlockHit(index, block.Resizable && !cutOff && x >= to - reach);
+        return new BlockHit(index, block.Resizable && !IsPastView(block.End) && x >= to - reach);
     }
 
     /// <summary>Where each run after the <paramref name="first"/> ends, before <paramref name="end"/> and in view, or none when they would be closer than <see cref="MinTickGap"/>.</summary>
@@ -91,4 +98,7 @@ public readonly record struct BlockRow(TimingView View, float Left, float Width)
             ticks.Add(X(time));
         return ticks;
     }
+
+    /// <summary>True when <paramref name="time"/> is right of the view, by more than the view's floats can round.</summary>
+    private bool IsPastView(double time) => time > View.To + BlockingTimeline.SameSeconds;
 }

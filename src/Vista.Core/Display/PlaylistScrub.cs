@@ -10,7 +10,7 @@ namespace Vista.Core.Display;
 public sealed class PlaylistScrub(PlaylistTimeline timeline, Scene scene, Guid playing, TimingView? view = null)
 {
     /// <summary>How far short of the playlist's end, as a share of it, a view still reaches it: the view's floats can round that far off.</summary>
-    private const double EndSlack = 1e-6;
+    internal const double EndSlack = 1e-6;
 
     private readonly TimingView shown = view ?? TimingView.Whole((float)timeline.Total);
 

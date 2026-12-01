@@ -1,141 +1,88 @@
 #if DEBUG
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Vista.Core.Blocking;
 using Vista.Core.Display;
+using Vista.Core.Input;
 using Vista.Core.Session;
 using Vista.Plugin.Blocking;
 using Vista.Plugin.Editor;
-using Vista.Plugin.Game;
 using Vista.Plugin.Session;
 using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Ui.Windows;
 
-/// <summary>The blocking proof of concept: who's selected, their orders, and the timeline's controls. Closing it doesn't let go of anyone.</summary>
+/// <summary>The blocking proof of concept: the toolbar, the timeline, the selected block's fields and the emotes. Closing it lets go of nobody.</summary>
 internal sealed class BlockingWindow : Window
 {
     private readonly GameSession game;
     private readonly BlockingSession blocking;
     private readonly PointGizmo gizmo;
+    private readonly BlockTimeline timeline;
+    private readonly BlockInspector inspector;
+    private readonly EmotePicker emotes;
 
     public BlockingWindow(GameSession game, BlockingSession blocking, PointGizmo gizmo)
-        : base("Blocking###vista-blocking", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse)
+        : base("Blocking###vista-blocks")
     {
         this.game = game;
         this.blocking = blocking;
         this.gizmo = gizmo;
+        timeline = new BlockTimeline(game, blocking);
+        inspector = new BlockInspector(game, blocking);
+        emotes = new EmotePicker(blocking);
         RespectCloseHotkey = false;
+        // The wheel zooms and scrolls the timeline; it must never scroll the window as well.
+        Flags = ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+        Size = new Vector2(900f, 420f);
+        SizeCondition = ImGuiCond.FirstUseEver;
+        SizeConstraints = Layout.AtLeast(new Vector2(720f, 320f));
     }
 
     public override void OnOpen() => blocking.PanelOpen = true;
 
-    public override void OnClose() => blocking.PanelOpen = false;
+    public override void OnClose()
+    {
+        timeline.Close();
+        inspector.Close();
+        blocking.PanelOpen = false;
+    }
 
     public override void Draw()
     {
         using var style = WindowStyle.Push();
         using var disabled = ImRaii.Disabled(game.SelfTestRunning);
-        DrawActors();
-        using (ImRaii.Disabled(!blocking.CanEdit))
-            DrawOrders();
-        DrawRows();
+        DrawToolbar();
+        var below = BlockInspector.Height + EmotePicker.Height + (ImGui.GetStyle().ItemSpacing.Y * 2f);
+        timeline.Draw(MathF.Max(ImGui.GetContentRegionAvail().Y - below, BlockTimeline.LeastHeight));
+        inspector.Draw();
+        emotes.Draw();
+    }
+
+    private void DrawToolbar()
+    {
         DrawTransport();
-        if (ImGui.Button(gizmo.ToggleTarget == GizmoMode.Rotate ? "Rotate###mode" : "Move###mode"))
-            gizmo.Toggle();
-    }
-
-    private void DrawActors()
-    {
-        var selected = blocking.SelectedActor;
-        ImGui.SetNextItemWidth(Layout.DialogWidth);
-        using var combo = ImRaii.Combo("Actor", selected is null ? "Choose an actor" : Label(selected));
-        if (!combo)
-            return;
-        foreach (var (actor, _) in blocking.Actors)
-        {
-            if (ImGui.Selectable(Label(actor), actor == selected))
-                blocking.SelectActor(actor);
-        }
-    }
-
-    private static string Label(GposeActor actor) => $"{actor.Name} ({actor.Index})";
-
-    /// <summary>Giving the selected actor orders, and changing the selected one.</summary>
-    private void DrawOrders()
-    {
-        if (ImGui.Button(blocking.NextGait == Gait.Walk ? "Walk###gait" : "Run###gait"))
-            blocking.ToggleGait();
         ImGui.SameLine();
-        using (ImRaii.Disabled(game.State.Mode != CameraMode.Editing))
-        {
-            if (ImGui.Button("Move under the camera") && Ground.Below(game.CameraPosition) is { } ground)
-                blocking.AddMove(game.CameraPosition with { Y = ground });
-            ImGui.SameLine();
-            if (ImGui.Button("Bring the start to the camera"))
-                blocking.BringStartToCamera();
-        }
-
+        DrawTime();
         ImGui.SameLine();
-        if (ImGui.Button("Delete"))
-            blocking.DeleteSelected();
+        DrawGait();
         ImGui.SameLine();
-        if (ImGui.Button("Turns routine"))
-            blocking.AddTurnsRoutine();
-
-        foreach (var emote in blocking.Emotes.Recent)
-        {
-            if (ImGui.Button($"{emote.Name}##{emote.Id}"))
-                blocking.AddEmote(emote);
-            ImGui.SameLine();
-        }
-
-        ImGui.NewLine();
+        DrawGizmoMode();
+        ImGui.SameLine();
+        DrawOrderButtons();
+        ImGui.SameLine();
+        DrawSelectedName();
     }
-
-    private void DrawRows()
-    {
-        foreach (var row in blocking.Rows.Rows.ToArray())
-        {
-            if (!row.Listed)
-                continue;
-            using var id = ImRaii.PushId(row.Id);
-            var chosen = row.Id == blocking.Rows.Selected?.Id;
-            if (ImGui.Selectable(blocking.NameOf(row.Id), chosen && blocking.Rows.SelectedOrder is null))
-                blocking.SelectRow(row.Id);
-            Warn(blocking.ProblemOf(row.Id));
-            foreach (var block in row.Schedule.Blocks)
-            {
-                var text =
-                    $"    {Describe(row.Schedule.Actor.Orders[block.Order])}, {block.Start:0.00} to {block.End:0.00}";
-                if (ImGui.Selectable($"{text}##{block.Order}", chosen && blocking.Rows.SelectedOrder == block.Order))
-                    blocking.SelectOrder(row.Id, block.Order);
-            }
-        }
-    }
-
-    private string Describe(Order order) =>
-        order switch
-        {
-            MoveOrder move => move.Gait.ToString(),
-            EmoteOrder emote => blocking.Emotes.Find(emote.Emote)?.Name ?? "Emote",
-            _ => string.Empty,
-        };
 
     private void DrawTransport()
     {
         using (ImRaii.Disabled(!blocking.CanPlay))
         {
-            var playing = blocking.Playing;
-            if (
-                IconButton.Draw(
-                    "blocking-play",
-                    playing ? FontAwesomeIcon.Pause : FontAwesomeIcon.Play,
-                    playing ? "Pause" : "Play"
-                )
-            )
+            var (icon, tooltip) = blocking.Playing ? (FontAwesomeIcon.Pause, "Pause") : (FontAwesomeIcon.Play, "Play");
+            if (IconButton.Draw("blocking-play", icon, tooltip))
                 blocking.TogglePlay();
             ImGui.SameLine();
             if (IconButton.Draw("blocking-restart", FontAwesomeIcon.StepBackward, "Restart"))
@@ -143,48 +90,84 @@ internal sealed class BlockingWindow : Window
         }
 
         ImGui.SameLine();
-        var repeats = blocking.Repeats;
-        if (ImGui.Checkbox("Repeat", ref repeats))
-            blocking.Repeats = repeats;
+        if (IconButton.Toggle("blocking-repeat", FontAwesomeIcon.Redo, blocking.Repeats, "Repeat"))
+            blocking.Repeats = !blocking.Repeats;
         ImGui.SameLine();
         if (ImGui.Button("Release"))
             blocking.Release();
-        ImGui.SameLine();
-        using (ImRaii.Disabled(!blocking.CanPlay))
-            DrawPlayhead();
-        ImGui.SameLine();
-        var end = blocking.End;
-        ImGui.TextUnformatted(
-            $"{Units.Seconds(blocking.Playhead)} of {Units.Seconds(end.Seconds)}{(end.Endless ? ", endless" : string.Empty)}"
-        );
-        ImGui.SameLine();
-        ImGui.TextDisabled($"{blocking.CostMilliseconds:0.00} ms");
     }
 
-    /// <summary>The playhead's slider; at its right end it gives the end exactly, not the nearest float.</summary>
-    private void DrawPlayhead()
+    /// <summary>The playhead's time, with the room it takes at the end so that what follows stays put.</summary>
+    private void DrawTime()
     {
-        var end = (float)blocking.End.Seconds;
-        var time = (float)blocking.Playhead;
-        ImGui.SetNextItemWidth(Layout.DialogWidth);
-        ImGui.SliderFloat(
-            "##playhead",
-            ref time,
-            0f,
-            end,
-            " ",
-            ImGuiSliderFlags.NoInput | ImGuiSliderFlags.AlwaysClamp
-        );
-        if (ImGui.IsItemActive())
-            blocking.Drag(time >= end ? blocking.End.Seconds : time);
+        var left = ImGui.GetCursorPosX();
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(TimeText(blocking.Playhead));
+        ImGui.SameLine(left + ImGui.CalcTextSize(TimeText(blocking.End.Seconds)).X);
+        ImGui.Dummy(Vector2.Zero);
     }
 
-    private static void Warn(string? text)
+    private string TimeText(double time)
     {
-        if (text is null)
-            return;
-        using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Amber))
-            ImGui.TextUnformatted(text);
+        var endless = blocking.End.Endless ? ", endless" : string.Empty;
+        return $"{Units.SecondsValue(time)} of {Units.Seconds(blocking.End.Seconds)}{endless}";
+    }
+
+    /// <summary>Whether the next move is a walk or a run, which changes the selected move too.</summary>
+    private void DrawGait()
+    {
+        var text = MathF.Max(ImGui.CalcTextSize(nameof(Gait.Walk)).X, ImGui.CalcTextSize(nameof(Gait.Run)).X);
+        var size = new Vector2(text + (ImGui.GetStyle().FramePadding.X * 2f), 0f);
+        using (ImRaii.Disabled(!blocking.CanEdit))
+            if (ImGui.Button($"{blocking.NextGait}###gait", size))
+                blocking.ToggleGait();
+        Tooltip.OnHover("Walk or run, for the next move and the selected one");
+    }
+
+    /// <summary>The gizmo's Move, in whichever space was used last, and Rotate.</summary>
+    private void DrawGizmoMode()
+    {
+        var rotates = gizmo.Mode == GizmoMode.Rotate;
+        if (IconButton.Toggle("blocking-move", FontAwesomeIcon.ArrowsAlt, !rotates, GizmoTip("Move", rotates)))
+            SetRotates(false);
+        ImGui.SameLine();
+        if (IconButton.Toggle("blocking-rotate", FontAwesomeIcon.SyncAlt, rotates, GizmoTip("Rotate", !rotates)))
+            SetRotates(true);
+    }
+
+    private void SetRotates(bool rotates)
+    {
+        if (rotates != (gizmo.Mode == GizmoMode.Rotate))
+            gizmo.SetMode(gizmo.ToggleTarget);
+    }
+
+    /// <summary>A gizmo button's tooltip, with the key on the one it would switch to, in Edit.</summary>
+    private string GizmoTip(string action, bool next) =>
+        next && game.State.Mode == CameraMode.Editing ? HotkeyTable.GizmoToggle.Hotkey.Tooltip(action) : action;
+
+    private void DrawOrderButtons()
+    {
+        using (ImRaii.Disabled(!blocking.CanEdit || blocking.Rows.SelectedOrder is null))
+            if (IconButton.Draw("blocking-delete", FontAwesomeIcon.Trash, "Delete block", danger: true))
+                blocking.DeleteSelected();
+        ImGui.SameLine();
+        using (ImRaii.Disabled(!blocking.CanEdit || blocking.Rows.Selected is null))
+            if (ImGui.Button("Turns routine"))
+                blocking.AddTurnsRoutine();
+    }
+
+    /// <summary>The selected actor's name, as much as fits, and at the right what placing the actors costs.</summary>
+    private void DrawSelectedName()
+    {
+        var cost = FormattableString.Invariant($"{blocking.CostMilliseconds:0.00} ms");
+        var costWidth = ImGui.CalcTextSize(cost).X;
+        var name = blocking.Rows.Selected is { } row ? blocking.NameOf(row.Id) : string.Empty;
+        var room = ImGui.GetContentRegionAvail().X - costWidth - ImGui.GetStyle().ItemSpacing.X;
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(RowFit.Ellipsis(name, room, text => ImGui.CalcTextSize(text).X));
+        ImGui.SameLine();
+        Layout.RightAlign(costWidth);
+        ImGui.TextDisabled(cost);
     }
 }
 #endif

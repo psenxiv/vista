@@ -30,6 +30,45 @@ public class BlockRowTests
     }
 
     [Theory]
+    [InlineData(350f, 3.0)] // (350 - 50) / 100.
+    [InlineData(40f, 0.0)] // Left of the row: the view's start.
+    [InlineData(1200f, 10.0)] // Right of the row: the view's end.
+    public void HeadAtIsHeldToTheView(float x, double time) => Assert.Equal(time, Row.HeadAt(x, 10.0), 1e-6);
+
+    [Fact]
+    public void HeadAtTheRightOfTheWholeViewIsTheEndExactly()
+    {
+        // As floats these are 10.1000004, 10.3000002 and 33.2999992: above, above and below.
+        foreach (var end in new[] { 10.1, 10.3, 33.3 })
+        {
+            var row = new BlockRow(TimingView.Whole((float)end), 50f, 1000f);
+
+            Assert.Equal(end, row.HeadAt(1050f, end), 0.0);
+        }
+    }
+
+    [Fact]
+    public void ABlockAtTheWholeViewsEndIsInItWhateverItsFloatRoundsTo()
+    {
+        // 33.3 as a float is 33.2999992, so the view ends short of the block's own end.
+        var row = new BlockRow(TimingView.Whole(33.3f), 50f, 1000f);
+
+        Assert.Equal(new BlockHit(0, true), row.Hit([B(5, 33.3)], 1049f));
+        // Empty at the very end: the last 8 px.
+        Assert.Equal((1042f, 1050f), row.Span(33.3, 33.3));
+    }
+
+    [Fact]
+    public void HeadAtTheRightOfAZoomedViewIsTheViewsEnd()
+    {
+        // 2 to 4 s of 10: not the timeline's end.
+        var row = new BlockRow(new TimingView(2f, 4f), 50f, 1000f);
+
+        Assert.Equal(4.0, row.HeadAt(2000f, 10.0), 1e-6);
+        Assert.Equal(2.0, row.HeadAt(0f, 10.0), 1e-6);
+    }
+
+    [Theory]
     [InlineData(1.0, 2.0, 150f, 250f)] // 50 + 100 and 50 + 200.
     [InlineData(0.0, 0.0, 50f, 58f)] // Empty, as the view starts.
     [InlineData(1.0, 1.0, 150f, 158f)] // Empty: widened to MinWidth 8.

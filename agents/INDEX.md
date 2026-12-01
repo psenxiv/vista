@@ -29,7 +29,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 
 ### Plugin
 
-- `Blocking` (debug builds only): GPose's actors and the one check before anything is written to one, holding each row's actor and letting go of them, their emotes and how long those take, selecting actors and changing their orders, and drawing and clicking them in the world.
+- `Blocking` (debug builds only): GPose's actors and the one check before anything is written to one, holding each row's actor and letting go of them, their emotes and how long those take, selecting actors and changing their orders, drawing and clicking them in the world, and what the Blocking window is made of: its timeline, the drags on it, and the selected block's and emotes' fields.
 - `Editor`: what's drawn over the game: in Edit and View the overlay and the point and anchor gizmos, in View, Edit and Live the framing guides, and in Live the slate; editor keys and colours.
 - `Game`: reading and writing the game: the camera and its hook, the frame time, the free-cam, input blocking, movement lock, the UI toggle, the slate's chimes, ground and nearby characters, and faults.
 - `SelfTest`: running `/vista selftest` in the game.
@@ -67,6 +67,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Blocking/Footing`: how far the ground can be from the line between marks, and the height an actor stands at.
 - `Blocking/AnimationFile`: how long one of the game's animation files plays.
 - `Blocking/BlockingTimeline`: the shortest timeline, its end from its rows, and when two times on it are the same.
+- `Display/LengthChoice`: the length an emote starts with when another kind of length is chosen for it.
 - `Blocking/OrderEditing`: the limits of an order's speed, turn speed and length, and holding an order to them.
 - `Display/ActiveFrame` and `FrameGuides`: the custom frame's and the guides' defaults and ranges, and clamping to them.
 - `Display/SettingRange`: a saved setting kept in its range, or its default when it isn't finite.
@@ -100,7 +101,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Hit tests
 
 - `Display/MarkerHitTest`: the item nearest a click within a radius, with ties to the earlier or the later; `TrackMarkerHitTest` ranks the kinds of track marker on it.
-- `Display/BlockRow`: where a row of blocks is on screen, which block and which edge a click is on, and where each run of an emote ends.
+- `Display/BlockRow`: where a row of blocks is on screen, where a dragged playhead goes on it, which block and which edge a click is on, and where each run of an emote ends.
 
 ### Views
 
