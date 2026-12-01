@@ -22,7 +22,6 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
 
     private const float MarkRadius = 8.5f;
     private const float MarkThickness = 1.75f;
-    private const float FacingRadius = 3f;
 
     private const float MarkInset = 3.5f;
 
@@ -79,8 +78,8 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
                 Shown(ActorColours.Faded(colour, StandingAlpha))
             );
 
-    /// <summary>A move: a block round at its end, with its gait where there's room, and in that end its mark with its <paramref name="number"/> and, when it has one, the way the actor turns to face there.</summary>
-    public void Move(double start, double end, Gait gait, int number, float? facing)
+    /// <summary>A move: a block round at its end, with its gait where there's room, and in that end its mark with its <paramref name="number"/>.</summary>
+    public void Move(double start, double end, Gait gait, int number)
     {
         if (Drawn(start, end) is not var (from, to))
             return;
@@ -93,13 +92,6 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
 
         list.AddCircleFilled(mark, radius, Shown(solid ? colour : ActionColours.MarkInside));
         list.AddCircle(mark, radius, Line, 0, MarkThickness);
-        if (facing is { } rotation)
-        {
-            // Seen from above with the ground's south downwards.
-            var towards = new Vector2(MathF.Sin(rotation), MathF.Cos(rotation));
-            list.AddCircleFilled(mark + (towards * radius), FacingRadius, Shown(ActionColours.Outline));
-        }
-
         var text = number.ToString(CultureInfo.InvariantCulture);
         var size = ImGui.CalcTextSize(text);
         if (size.X <= radius * 2f)

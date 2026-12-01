@@ -37,7 +37,7 @@ internal sealed class TimelineWindow : Window
         RespectCloseHotkey = false;
         // The wheel zooms and scrolls the timeline; it must never scroll the window as well.
         Flags = ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
-        Size = new Vector2(980f, 440f);
+        Size = new Vector2(980f, 460f);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = Layout.AtLeast(new Vector2(720f, 320f));
     }

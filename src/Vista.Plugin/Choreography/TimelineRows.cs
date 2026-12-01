@@ -24,8 +24,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     /// <summary>A row's height once there are more than <see cref="MostTall"/>, when what each actor is doing isn't written out.</summary>
     private const float CompactHeight = 28f;
     private const int MostTall = 8;
-    private const float RulerHeight = 26f;
-    private const float ShotsHeight = 26f;
+    private const float RulerHeight = 38f;
+    private const float ShotsHeight = 32f;
 
     /// <summary>The shots' own height within their row.</summary>
     private const float ShotHeight = 22f;
@@ -35,6 +35,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     /// <summary>The closest, in pixels, two of the ruler's labels are.</summary>
     private const float LabelGap = 60f;
+
+    /// <summary>How far above the ruler's foot its ticks and the playhead's handle end, clear of the shots.</summary>
+    private const float RulerFoot = 6f;
     private const float TickLength = 7f;
     private const float MinorTickLength = 3f;
     private const int MinorTicks = 5;
@@ -138,6 +141,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private void DrawSeconds(TimelineRow row, Vector2 min, Vector2 max)
     {
         var list = ImGui.GetWindowDrawList();
+        max.Y -= Scaled(RulerFoot);
         var step = Ticks.Step(row.View.Span, Math.Max((int)(row.Width / Scaled(LabelGap)), 1));
         var format = Ticks.Format(step);
         var graph = new TimingGraph(min, max - min, Length, 0f) { TimeFrom = row.View.From, TimeTo = row.View.To };
@@ -370,7 +374,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var end = EndOf(block);
         if (schedule.Actor.Actions[block.ActionIndex] is MoveAction move)
         {
-            strip.Move(block.Start, end, move.Gait, mark, move.Rotation);
+            strip.Move(block.Start, end, move.Gait, mark);
             return;
         }
 
@@ -454,7 +458,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     /// <summary>The playhead's line between two heights, while it's in view.</summary>
     private void DrawPlayhead(TimelineRow row, float top, float bottom)
     {
-        var x = row.X(choreography.Playhead);
+        var x = MathF.Round(row.X(choreography.Playhead));
         if (x < row.Left - PlayheadThickness || x > row.Left + row.Width + PlayheadThickness)
             return;
         ImGui
@@ -475,7 +479,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             return;
         var list = ImGui.GetWindowDrawList();
         var colour = ImGui.GetColorU32(EditorColours.Playhead);
-        var foot = top + Scaled(RulerHeight);
+        var foot = top + Scaled(RulerHeight - RulerFoot);
         list.AddRectFilled(
             new Vector2(x - HeadWidth, foot - HeadHeight),
             new Vector2(x + HeadWidth, foot - HeadWidth),

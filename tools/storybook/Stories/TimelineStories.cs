@@ -54,8 +54,8 @@ internal abstract class TimelineStory : Story
         Session.MoveOn(null, dt);
         Session.Place();
         map.Draw(origin, size);
-        var at = origin + new Vector2(20f, size.Y - 470f);
-        Show(window, Vector2.Max(at, origin + new Vector2(20f)), new Vector2(MathF.Min(size.X - 40f, 980f), 440f));
+        var at = origin + new Vector2(20f, size.Y - 490f);
+        Show(window, Vector2.Max(at, origin + new Vector2(20f)), new Vector2(MathF.Min(size.X - 40f, 980f), 460f));
     }
 
     public override void Press(char key, bool ctrl)

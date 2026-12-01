@@ -18,6 +18,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
 {
     private const string TurnSpeedFormat = "%.0f°/s";
     private const string SpeedFormat = Units.YalmsPerSecondField + " y/s";
+    private const string RotationField = "rotation";
     private const string TimesFormat = "%.0f x";
     private const float TitleRadius = 5.5f;
     private const float TitleLeft = 9f;
@@ -175,16 +176,20 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     /// <summary>The action's rotation as a dial and a field, or dimmed, the way the actor faces without one.</summary>
     private void DrawRotation(Shown shown)
     {
-        Label("Faces");
+        Label("Rotation");
         var rotation = shown.Action.Rotation;
         var facing = rotation ?? shown.Facing;
-        var dialled = RotationDial.Draw("dial", facing, rotation is not null, ActorColours.Of(shown.Row));
+        // The dial follows the field while that holds a value.
+        var field = FieldId(shown, RotationField);
+        var held = pending.HeldBy == field;
+        var pointing = held ? Angles.Radians(pending.ValueOr(field, 0f)) : facing;
+        var dialled = RotationDial.Draw("dial", pointing, held || rotation is not null, ActorColours.Of(shown.Row));
         Drag(shown, dialled, ImGui.IsItemActive());
         ImGui.SameLine();
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim(), rotation is null))
             Field(
                 shown,
-                "rotation",
+                RotationField,
                 EditLimits.AngleDegrees(facing),
                 Units.DegreesField,
                 RotationRange,
@@ -297,13 +302,15 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         Func<ActorSchedule, float, Actor> change
     ) =>
         pending.Draw(
-            $"{name}-{shown.Row}-{shown.Index}",
+            FieldId(shown, name),
             current,
             format,
             Layout.FieldWidth,
             range,
             value => Change(shown, s => change(s, value))
         );
+
+    private static string FieldId(Shown shown, string name) => $"{name}-{shown.Row}-{shown.Index}";
 
     /// <summary>Changes an action as it's drawn now, unless it's become another since it was shown.</summary>
     private void Change(Shown shown, Func<ActorSchedule, Actor> change)
