@@ -1,0 +1,155 @@
+using System.Numerics;
+using CsCheck;
+using Vista.Core.Choreography;
+using Xunit;
+using static Vista.Tests.Fixtures;
+
+namespace Vista.Tests.Choreography;
+
+/// <summary>Actions, schedules and generators the choreography tests share.</summary>
+internal static class ChoreographyFixtures
+{
+    internal const uint Wave = 16;
+    internal const uint Sit = 50;
+
+    /// <summary>A walk covers 2 yalms a second and a run 4.</summary>
+    internal static readonly GaitSpeeds Speeds = new(2f, 4f);
+
+    /// <summary>A whole turn a second, so a quarter turn takes 0.25 s. It eases in and out, as 3x² − 2x³, so halfway through it is half done.</summary>
+    internal const float Turn = MathF.Tau;
+
+    /// <summary>One run of Wave takes 1.5 s. Sit opens with 0.5 s and then each run takes 2 s.</summary>
+    internal static EmoteRun Runs(uint emote) => emote == Sit ? new EmoteRun(0.5, 2.0) : new EmoteRun(0.0, 1.5);
+
+    /// <summary>Wol, a player of race 101, last seen at index 201 in territory 132.</summary>
+    internal static readonly ActorCharacter Someone = new("Wol", 74, CharacterKind.Player, 101, 201, 132);
+
+    /// <summary>The schedule of an actor at the origin facing +Z, or with another rotation.</summary>
+    internal static ActorSchedule Schedule(ActorAction[] actions, float rotation = 0f) =>
+        new(new Actor(Vector3.Zero, rotation, actions), Runs, Speeds, Turn);
+
+    internal static MoveAction Walk(float x, float y, float z, float? rotation = null, double? start = null) =>
+        new(start, new Vector3(x, y, z), Gait.Walk, rotation);
+
+    internal static MoveAction Run(float x, float y, float z, float? rotation = null, double? start = null) =>
+        new(start, new Vector3(x, y, z), Gait.Run, rotation);
+
+    /// <summary>An emote for 3 seconds.</summary>
+    internal static EmoteAction Emote(float? rotation = null, double? start = null) =>
+        new(start, Wave, new EmoteLength.Seconds(3.0), rotation);
+
+    /// <summary>A number of runs of Wave, 1.5 s each.</summary>
+    internal static EmoteAction Waves(int times, float? rotation = null, double? start = null) =>
+        new(start, Wave, new EmoteLength.Times(times), rotation);
+
+    internal static EmoteAction Open(float? rotation = null, double? start = null) =>
+        new(start, Wave, new EmoteLength.Open(), rotation);
+
+    /// <summary>Asserts when block <paramref name="action"/> starts and ends, within a millisecond.</summary>
+    internal static void BlockIs(ActorSchedule schedule, int action, double start, double end)
+    {
+        Assert.Equal(action, schedule.Blocks[action].ActionIndex);
+        Assert.Equal(start, schedule.Blocks[action].Start, 0.001);
+        Assert.Equal(end, schedule.Blocks[action].End, 0.001);
+    }
+
+    /// <summary>Asserts the starts <paramref name="actor"/>'s actions have of their own, null where joined, within a microsecond.</summary>
+    internal static void StartsAre(Actor actor, params double?[] starts)
+    {
+        Assert.Equal(starts.Select(s => s is null), actor.Actions.Select(o => o.Start is null));
+        foreach (var (start, action) in starts.Zip(actor.Actions))
+            Assert.Equal(start ?? 0.0, action.Start ?? 0.0, 1e-6);
+    }
+
+    /// <summary>A start of its own, or joined.</summary>
+    private static readonly Gen<double?> AnyStart = Gen.Select(
+        Gen.Bool,
+        Gen.Double[0.0, 60.0],
+        (own, start) => own ? start : (double?)null
+    );
+
+    internal static readonly Gen<float?> AnyRotation = Gen.Select(
+        Gen.Bool,
+        Gen.Float[-MathF.PI, MathF.PI],
+        (turns, rotation) => turns ? rotation : (float?)null
+    );
+
+    /// <summary>A move's own speed, or its gait's.</summary>
+    internal static readonly Gen<float?> AnySpeed = Gen.Select(
+        Gen.Bool,
+        Gen.Float[0.5f, 10f],
+        (own, speed) => own ? speed : (float?)null
+    );
+
+    /// <summary>An action's own turn speed, or the usual one.</summary>
+    internal static readonly Gen<float?> AnyTurnSpeed = Gen.Select(
+        Gen.Bool,
+        Gen.Float[0.5f, 20f],
+        (own, speed) => own ? speed : (float?)null
+    );
+
+    /// <summary>Any mark, or now and then one fixed mark, so that some moves have no distance or only height.</summary>
+    internal static readonly Gen<Vector3> AnyMark = Gen.Frequency(
+        (3, AnyPosition),
+        (1, Gen.Float[-5f, 5f].Select(y => new Vector3(1f, y, 1f)))
+    );
+
+    private static readonly Gen<ActorAction> AnyMove = Gen.Select(
+        AnyStart,
+        AnyMark,
+        Gen.Bool,
+        AnyRotation,
+        AnySpeed,
+        AnyTurnSpeed,
+        (start, mark, runs, rotation, speed, turn) =>
+            (ActorAction)
+                new MoveAction(start, mark, runs ? Gait.Run : Gait.Walk, rotation) { Speed = speed, TurnSpeed = turn }
+    );
+
+    internal static readonly Gen<EmoteLength> AnyLength = Gen.OneOf(
+        Gen.Int[1, 10].Select(count => (EmoteLength)new EmoteLength.Times(count)),
+        Gen.Double[0.1, 20.0].Select(seconds => (EmoteLength)new EmoteLength.Seconds(seconds)),
+        Gen.Const<EmoteLength>(new EmoteLength.Open())
+    );
+
+    private static readonly Gen<ActorAction> AnyEmote = Gen.Select(
+        AnyStart,
+        Gen.OneOfConst(Wave, Sit),
+        AnyLength,
+        AnyRotation,
+        AnyTurnSpeed,
+        (start, emote, length, rotation, turn) =>
+            (ActorAction)new EmoteAction(start, emote, length, rotation) { TurnSpeed = turn }
+    );
+
+    /// <summary>Any move or emote, joined or not.</summary>
+    internal static readonly Gen<ActorAction> AnyAction = Gen.Frequency((3, AnyMove), (2, AnyEmote));
+
+    internal static readonly Gen<GaitSpeeds> AnySpeeds = Gen.Select(
+        Gen.Float[0.5f, 5f],
+        Gen.Float[1f, 10f],
+        (walk, run) => new GaitSpeeds(walk, run)
+    );
+
+    /// <summary>One to six actions, added one after another as the panel adds them, so some are joined and some start in gaps, for an actor anywhere.</summary>
+    internal static readonly Gen<Actor> AnyActor = Gen.Select(
+        AnyMark,
+        Gen.Float[-MathF.PI, MathF.PI],
+        Gen.Select(AnyAction, Gen.Double[0.0, 60.0]).Array[1, 6],
+        (position, rotation, added) =>
+            added.Aggregate(
+                new Actor(position, rotation, []),
+                (actor, next) => ActionEditing.Add(new ActorSchedule(actor, Runs, Speeds), next.Item1, next.Item2).Actor
+            )
+    );
+
+    internal static readonly Gen<ActorCharacter> AnyWho = Gen.Select(
+        Gen.OneOfConst("", "Wol", "Y'shtola Rhul", "\"\\é\n"),
+        Gen.UShort,
+        Gen.OneOfConst(CharacterKind.Player, CharacterKind.BattleNpc, CharacterKind.EventNpc),
+        Gen.Int[0, 1804],
+        Gen.Int[201, 242],
+        Gen.UInt,
+        (name, world, kind, race, index, territory) => new ActorCharacter(name, world, kind, race, index, territory)
+    );
+}

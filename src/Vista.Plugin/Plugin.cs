@@ -16,7 +16,7 @@ using Vista.Plugin.Session;
 using Vista.Plugin.Ui.Main;
 using Vista.Plugin.Ui.Windows;
 #if DEBUG
-using Vista.Plugin.Blocking;
+using Vista.Plugin.Choreography;
 using Vista.Plugin.SelfTest;
 #endif
 
@@ -107,9 +107,9 @@ public sealed class Plugin : IDalamudPlugin
     private readonly FilePickerWindow filePickerWindow;
 #if DEBUG
     private readonly SelfTestRunner selfTest;
-    private readonly BlockingSession blocking;
-    private readonly BlockingLayer blockingLayer;
-    private readonly BlockingWindow blockingWindow;
+    private readonly ChoreographySession choreography;
+    private readonly ChoreographyLayer choreographyLayer;
+    private readonly TimelineWindow timelineWindow;
 #endif
 
     private static readonly VirtualKey EscapeKey = HotkeyKeys.Virtual(HotkeyTable.RestoreGameUi.Hotkey.Key);
@@ -174,12 +174,12 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(setupWindow);
 
 #if DEBUG
-        blocking = new BlockingSession(game, faults);
-        blockingWindow = new BlockingWindow(game, blocking, pointGizmo);
-        blockingLayer = new BlockingLayer(game, blocking, pointGizmo);
-        editorLayer.Blocks = blockingLayer;
-        windows.AddWindow(blockingWindow);
-        game.FrameMoved = blocking.MoveOn;
+        choreography = new ChoreographySession(game, faults);
+        timelineWindow = new TimelineWindow(game, choreography, pointGizmo);
+        choreographyLayer = new ChoreographyLayer(game, choreography, pointGizmo);
+        editorLayer.Blocks = choreographyLayer;
+        windows.AddWindow(timelineWindow);
+        game.FrameMoved = choreography.MoveOn;
 #endif
 
         sceneFiles.SetupNeeded += (_, _) => setupWindow.IsOpen = true;
@@ -227,8 +227,8 @@ public sealed class Plugin : IDalamudPlugin
             case "selftest":
                 selfTest.Start();
                 break;
-            case "blocking":
-                blockingWindow.Toggle();
+            case "timeline":
+                timelineWindow.Toggle();
                 break;
 #endif
             default:
@@ -243,7 +243,7 @@ public sealed class Plugin : IDalamudPlugin
         faults.Guard("stopping after a fault", StopAfterFaults);
         faults.Guard("releasing on an area transition", ReleaseBetweenAreas);
 #if DEBUG
-        faults.Guard("letting go of the actors", blocking.Watch);
+        faults.Guard("letting go of the actors", choreography.Watch);
 #endif
         faults.Guard("syncing the input hooks", Input.SyncHookState);
         faults.Guard("watching the movement counter", NoticeCounterCleared);
@@ -259,7 +259,7 @@ public sealed class Plugin : IDalamudPlugin
         while (faults.TryTake(out var fault))
         {
 #if DEBUG
-            Faults.Attempt("letting go of the actors", () => blocking.LetGo(SessionState.FaultReason(fault.Where)));
+            Faults.Attempt("letting go of the actors", () => choreography.LetGo(SessionState.FaultReason(fault.Where)));
 #endif
             game.Release(SessionState.FaultReason(fault.Where));
             if (game.State.ReportFault(fault.Where))
@@ -348,8 +348,8 @@ public sealed class Plugin : IDalamudPlugin
         sceneFiles.Tick();
         editorKeys.Update(game, pointGizmo, editorLayer);
 #if DEBUG
-        blockingLayer.NoticeUndrawn();
-        faults.Guard("placing the actors", blocking.Place);
+        choreographyLayer.NoticeUndrawn();
+        faults.Guard("placing the actors", choreography.Place);
 #endif
         game.RefreshCharacters();
         if (game.State.Slate.TakeCue() is { } cue)
@@ -451,7 +451,7 @@ public sealed class Plugin : IDalamudPlugin
             }
         );
 #if DEBUG
-        Faults.Attempt("letting go of the actors", () => blocking?.Unload());
+        Faults.Attempt("letting go of the actors", () => choreography?.Unload());
 #endif
         Faults.Attempt("closing the windows", windows.RemoveAllWindows);
         Faults.Attempt("disposing the User Guide", guideWindow.Dispose);

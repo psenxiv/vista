@@ -1,6 +1,6 @@
 using System.Numerics;
-using Vista.Core.Blocking;
 using Vista.Core.Camera;
+using Vista.Core.Choreography;
 using Vista.Core.Editing;
 using Vista.Core.Scenes;
 using Vista.Core.Tracks;
@@ -412,7 +412,7 @@ public sealed class SessionState
         }
     }
 
-    /// <summary>Puts Live's playlist at <paramref name="time"/> on the blocking timeline, paused, ending any slate or scrub. No effect without one, or for a time that isn't finite.</summary>
+    /// <summary>Puts Live's playlist at <paramref name="time"/> on the choreography timeline, paused, ending any slate or scrub. No effect without one, or for a time that isn't finite.</summary>
     public void SeekLive(double time)
     {
         if (playlistDirector.Timeline is not { } timeline || !double.IsFinite(time))

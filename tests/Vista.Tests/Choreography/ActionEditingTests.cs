@@ -1,0 +1,161 @@
+using System.Numerics;
+using CsCheck;
+using Vista.Core.Choreography;
+using Xunit;
+using static Vista.Tests.Choreography.ChoreographyFixtures;
+using static Vista.Tests.Fixtures;
+
+namespace Vista.Tests.Choreography;
+
+public class ActionEditingTests
+{
+    /// <summary>One edit, with what it is for a counterexample.</summary>
+    private sealed record Edit(string Text, Func<ActorSchedule, Actor> Make);
+
+    /// <summary>An edit of one of the actions there are, or nothing when there are none.</summary>
+    private static Edit On(int pick, string text, Func<ActorSchedule, int, Actor> make) =>
+        new(
+            $"{text} on {pick}",
+            s => s.Actor.Actions.Count == 0 ? s.Actor : make(s, Math.Min(pick, s.Actor.Actions.Count - 1))
+        );
+
+    private static readonly Gen<int> AnyPick = Gen.Int[0, 5];
+
+    /// <summary>Any distance, or a multiple of half a second, so that some edits land exactly on an edge.</summary>
+    private static readonly Gen<double> AnyDistance = Gen.OneOf(
+        Gen.Double[-20.0, 20.0],
+        Gen.Int[-40, 40].Select(halves => halves * 0.5)
+    );
+
+    private static readonly Gen<Edit> AnyAdd = Gen.Select(
+        AnyAction,
+        AnyDistance,
+        (action, at) => new Edit($"Add {action} at {at + 20.0}", s => ActionEditing.Add(s, action, at + 20.0).Actor)
+    );
+
+    private static readonly Gen<(double By, bool Ctrl, double Snap)> AnyDrag = Gen.Select(
+        AnyDistance,
+        Gen.Bool,
+        Gen.OneOfConst(0.0, 0.25, 2.0)
+    );
+
+    /// <summary>A drag that asserts it's the same again after going back to where it began, and that nothing before it moved.</summary>
+    private static Actor DragAndBack(ActorSchedule s, int action, (double By, bool Ctrl, double Snap) drag)
+    {
+        var dragged = ActionEditing.Drag(s, action, drag.By, drag.Ctrl, drag.Snap);
+        Assert.Same(s.Actor, ActionEditing.Drag(s, action, 0.0, drag.Ctrl, drag.Snap));
+        var after = s.With(dragged);
+        for (var i = 0; i < action; i++)
+            Assert.Equal(s.Blocks[i].Start, after.Blocks[i].Start, 1e-6);
+        return dragged;
+    }
+
+    private static readonly Gen<Edit> AnyEdit = Gen.Frequency(
+        (4, AnyAdd),
+        (4, Gen.Select(AnyPick, AnyDrag, (pick, drag) => On(pick, $"Drag {drag}", (s, i) => DragAndBack(s, i, drag)))),
+        (
+            3,
+            Gen.Select(
+                AnyPick,
+                AnyDistance,
+                Gen.Bool,
+                (pick, end, whole) =>
+                    On(pick, $"Resize {end + 20.0} {whole}", (s, i) => ActionEditing.Resize(s, i, end + 20.0, whole))
+            )
+        ),
+        (1, AnyPick.Select(pick => On(pick, "Delete", ActionEditing.Delete))),
+        (
+            2,
+            Gen.Select(
+                AnyPick,
+                AnyLength,
+                (pick, length) => On(pick, $"SetLength {length}", (s, i) => ActionEditing.SetLength(s, i, length))
+            )
+        ),
+        (
+            1,
+            Gen.Select(
+                AnyPick,
+                AnyMark,
+                (pick, mark) => On(pick, $"SetMark {mark}", (s, i) => ActionEditing.SetMark(s, i, mark))
+            )
+        ),
+        (
+            1,
+            Gen.Select(
+                AnyPick,
+                AnyRotation,
+                (pick, to) => On(pick, $"SetRotation {to}", (s, i) => ActionEditing.SetRotation(s, i, to))
+            )
+        ),
+        (
+            1,
+            Gen.Select(
+                AnyPick,
+                AnySpeed,
+                (pick, speed) => On(pick, $"SetSpeed {speed}", (s, i) => ActionEditing.SetSpeed(s, i, speed))
+            )
+        ),
+        (
+            1,
+            Gen.Select(
+                AnyPick,
+                AnyTurnSpeed,
+                (pick, speed) => On(pick, $"SetTurnSpeed {speed}", (s, i) => ActionEditing.SetTurnSpeed(s, i, speed))
+            )
+        ),
+        (
+            1,
+            Gen.Select(
+                AnyPick,
+                Gen.OneOfConst(Gait.Walk, Gait.Run),
+                (pick, gait) => On(pick, $"SetGait {gait}", (s, i) => ActionEditing.SetGait(s, i, gait))
+            )
+        ),
+        (
+            1,
+            Gen.Select(
+                AnyMark,
+                Gen.Float[-MathF.PI, MathF.PI],
+                (at, to) => new Edit($"MoveStart {at} {to}", s => ActionEditing.MoveStart(s, at, to))
+            )
+        )
+    );
+
+    [Fact]
+    [Trait("Category", "Property")]
+    public void HoweverAnActorIsEditedTheirOrdersCanBeLaidOutAndNeverOverlap()
+    {
+        Gen.Select(AnyEdit.Array[1, 12], AnySpeeds)
+            .Sample(
+                (edits, speeds) =>
+                {
+                    var schedule = new ActorSchedule(new Actor(Vector3.Zero, 0f, []), Runs, speeds);
+                    foreach (var edit in edits)
+                    {
+                        schedule = schedule.With(edit.Make(schedule));
+                        var actions = schedule.Actor.Actions;
+
+                        // The first action has its own start, and so has any after an open emote.
+                        for (var i = 0; i < actions.Count; i++)
+                            if (i == 0 || actions[i - 1] is EmoteAction { Length: EmoteLength.Open })
+                                Assert.True(actions[i].Start is >= 0.0, $"{edit.Text}: action {i} is {actions[i]}");
+
+                        var end = 0.0;
+                        foreach (var block in schedule.Blocks)
+                        {
+                            Assert.True(
+                                end <= block.Start && block.Start <= block.Acts && block.Acts <= block.End,
+                                $"{edit.Text}: {block} after {end}"
+                            );
+                            end = block.End;
+                        }
+                    }
+                },
+                iter: 1000,
+                print: Kept<(Edit[] Edits, GaitSpeeds Speeds)>(x =>
+                    $"{x.Speeds}\n{string.Join("\n", x.Edits.Select(e => e.Text))}"
+                )
+            );
+    }
+}

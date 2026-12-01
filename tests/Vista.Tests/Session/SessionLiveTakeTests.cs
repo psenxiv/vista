@@ -1,4 +1,4 @@
-using Vista.Core.Blocking;
+using Vista.Core.Choreography;
 using Vista.Core.Scenes;
 using Vista.Core.Session;
 using Vista.Core.Tracks;

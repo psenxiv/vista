@@ -12,7 +12,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 
 ### Core
 
-- `Blocking`: an actor's orders and their editing, the rows, who their actors are and which is selected, undoing and redoing edits of them, the file they're kept in, where an actor is, which way they face and what they're doing at a time, where their feet go on the ground, how long an emote goes on for and an animation file plays, and the timeline's clock, by itself or following Live.
+- `Choreography`: an actor's actions and their editing, the rows, who their actors are and which is selected, undoing and redoing edits of them, the file they're kept in, where an actor is, which way they face and what they're doing at a time, where their feet go on the ground, how long an emote goes on for and an animation file plays, and the timeline's clock, by itself or following Live.
 - `Camera`: the camera's pose (`CameraState`), angle and rotation maths, free-cam motion and fly speed, screen projection, and the rules every frame written must keep.
 - `Display`: what the editor draws, as numbers: the camera glyph, track paths and turn heat, marker hit tests, the timing graph and its view, a view's zoom kept between frames, tick spacing, row text fitting, edge scrolling, panel widths, the track name size, the scrub bar over a playing track or playlist, the Playlist panel's heading while Live plays the playlist, the active frame with its aspect choices, masks and guide lines, and where the slate's number goes and the colour of its flashes.
 - `Editing`: turning input into edits: pose field limits, gizmo matrices and drags, clicks on markers and list rows, block moves of dragged rows, wheel notches, and field values held until let go.
@@ -29,14 +29,14 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 
 ### Plugin
 
-- `Blocking` (debug builds only): GPose's actors and the one check before anything is written to one, holding each row's actor and letting go of them, their emotes and how long those take, selecting actors and changing their orders, drawing and clicking them in the world, and what the Blocking window is made of: its timeline, the drags on it, and the selected block's and emotes' fields.
+- `Choreography` (debug builds only): GPose's actors and the one check before anything is written to one, holding each row's actor and letting go of them, their emotes and how long those take, selecting actors and changing their actions, drawing and clicking them in the world, and what the Timeline window is made of: its timeline, the drags on it, and the selected block's and emotes' fields.
 - `Editor`: what's drawn over the game: in Edit and View the overlay and the point and anchor gizmos, in View, Edit and Live the framing guides, and in Live the slate; editor keys and colours.
 - `Game`: reading and writing the game: the camera and its hook, the frame time, the free-cam, input blocking, movement lock, the UI toggle, the slate's chimes, ground and nearby characters, and faults.
 - `SelfTest`: running `/vista selftest` in the game.
 - `Session`: carrying the session's mode changes out in the game, and the save folder and scene files.
 - `Ui/Main`: the main Vista window, with its menu bar (the Monitor menu in a class of its own), its Hierarchy and Playlist panels, its point list, and the scrub bar over the edited track or, in Live, the playlist it plays.
 - `Ui/Widgets`: the ImGui pieces the windows share.
-- `Ui/Windows`: every other window: Camera, Point, Timing, Target, Watch and Follow Target, Switchboard (with the Use switchboard toggle and the scrub bar over its Program shot), User Guide, Setup, Welcome, Blocking (debug builds only) and the scene, preset and playlist picker, with one source per kind it lists.
+- `Ui/Windows`: every other window: Camera, Point, Timing, Target, Watch and Follow Target, Switchboard (with the Use switchboard toggle and the scrub bar over its Program shot), User Guide, Setup, Welcome, Timeline (debug builds only) and the scene, preset and playlist picker, with one source per kind it lists.
 - `Guide` and `Demo` hold the User Guide's Markdown pages and the demo scene, embedded in the plugin.
 
 ## Helper homes
@@ -48,7 +48,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Camera/Angles`: the degree constant, degrees and radians, wrapping to half a turn, the shortest signed difference between two angles, and unwrapping a sequence of angles.
 - `Camera/Vectors`: the angle between two vectors, the signed angle about an axis, normalising or flattening with a fallback, and whether a vector is finite.
 - `Camera/CameraRotation`: rotations from yaw, pitch and roll and back, the facing at a yaw and pitch and the yaw and pitch of a facing or a view matrix, rotations from a forward and up and their basis matrix, the forward and up of a rotation, squaring an up to a forward, rolling an up about a forward, the upright up, and the shortest rotation between two directions.
-- `Blocking/Turning`: an actor's turn: which way round, when two rotations count as the same, and a rotation wrapped to (−π, π].
+- `Choreography/Turning`: an actor's turn: which way round, when two rotations count as the same, and a rotation wrapped to (−π, π].
 - `Camera/CameraState`: a camera frame from a rotation or from angles, its forward and its roll.
 - `Camera/FreeCamMotion`: a free-cam step, turn and roll, the look-at distance, and a look-at point from angles or a rotation.
 - `Editing/PoseMatrix`: a pose to and from the gizmo's matrix, and a matrix's unit forward and up.
@@ -64,11 +64,11 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Limits
 
 - `Editing/EditLimits`: the range of each pose field (pitch, angle, FoV, coordinates): a value that isn't finite changes nothing, a finite one is clamped or wrapped; and an angle in degrees as the fields show it.
-- `Blocking/Footing`: how far the ground can be from the line between marks, and the height an actor stands at.
-- `Blocking/AnimationFile`: how long one of the game's animation files plays.
-- `Blocking/BlockingTimeline`: the shortest timeline, its end from its rows, and when two times on it are the same.
+- `Choreography/Footing`: how far the ground can be from the line between marks, and the height an actor stands at.
+- `Choreography/AnimationFile`: how long one of the game's animation files plays.
+- `Choreography/TimelineLength`: the shortest timeline, its end from its rows, and when two times on it are the same.
 - `Display/LengthChoice`: the length an emote starts with when another kind of length is chosen for it.
-- `Blocking/OrderEditing`: the limits of an order's speed, turn speed and length, holding an order to them, and whether it's within them.
+- `Choreography/ActionEditing`: the limits of an action's speed, turn speed and length, holding an action to them, and whether it's within them.
 - `Display/ActiveFrame` and `FrameGuides`: the custom frame's and the guides' defaults and ranges, and clamping to them.
 - `Display/SettingRange`: a saved setting kept in its range, or its default when it isn't finite.
 - `Session/SlateLimits`: the count-in's and the flash's default and range, clamping to it, and the whole number nearest a field's value.
@@ -88,7 +88,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Editing/ListEdit`: finding an item by a test, and a copy of a list with one item replaced or items inserted.
 - `Editing/RowPicking`: a click on a list row, with Ctrl and Shift, and what a drag carries.
 - `Editing/BlockMove`: the new order when rows are dragged as a block, and applying an order to a list.
-- `Blocking/OrderEditing`: adding, dragging, resizing, deleting and setting an actor's orders, which orders are joined, and how far one can go before it meets the next.
+- `Choreography/ActionEditing`: adding, dragging, resizing, deleting and setting an actor's actions, which actions are joined, and how far one can go before it meets the next.
 - `Scenes/SceneEditing` and `PlaylistEditing`: finding a track, playlist or playlist entry by id, and refusing unknown ones with their "no such" message; the selected playlist; whether a playlist has an entry that can play; playlist names and the create, rename, duplicate, delete and select rules.
 - `Scenes/SwitchboardEditing`: the slot count, the track or playlist a slot points at, the name a slot shows, whether a slot can play and the hint when it can't, is empty or the switchboard is off, assigning, renaming and clearing a slot, the toggles, whether the scene uses the switchboard and that toggle's tooltips, emptying the slots on a deleted track or playlist, and keeping Program, Next and resume points in step with the slots; what an empty Program says to do.
 
@@ -101,7 +101,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Hit tests
 
 - `Display/MarkerHitTest`: the item nearest a click within a radius, with ties to the earlier or the later; `TrackMarkerHitTest` ranks the kinds of track marker on it.
-- `Display/BlockRow`: where a row of blocks is on screen, where a dragged playhead goes on it, which block and which edge a click is on, and where each run of an emote ends.
+- `Display/TimelineRow`: where a row of blocks is on screen, where a dragged playhead goes on it, which block and which edge a click is on, and where each run of an emote ends.
 
 ### Views
 
@@ -177,7 +177,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `PathShapes`: the path shapes the movement sweep and the camera regression scene play, as positions, and the field of view their points are recorded at.
 - `TrackRuns`: playing a track, or hand-made motion, and measuring it: a run's frame at a time, length and point arrive and depart times; clocks (fixed steps, and the evaluator, a playback or the Director stepped within a frame budget); and measures: steps and snaps, picture twist, the largest change or value over samples and when, world turn rate, speed, and well-formed on every frame.
 - `Session/SessionFixtures`: the sessions the session tests start from, ones with the slate on included, track and entry ids by index, and a control point at head height.
-- `Blocking/BlockingFixtures`: orders, the schedules they make and their emotes' runs, block and start assertions, who a row's actor is, and generators of orders, actors and who they are.
+- `Choreography/ChoreographyFixtures`: actions, the schedules they make and their emotes' runs, block and start assertions, who a row's actor is, and generators of actions, actors and who they are.
 - `Tracks/Timing/TimingFixtures`: key times, key drags, and asserting a track's key times within tolerance.
 - `Tracks/Playback/PlaybackFixtures`: the tracks and playlist items the playback tests play, and generated played tracks and playlist scenes.
 - `Scenes/SceneFixtures` and `TempFolder`: scenes told apart by name, format 1 scene and preset files, and a scene folder in a temporary directory, which can block its backups.

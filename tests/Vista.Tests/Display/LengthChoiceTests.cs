@@ -1,14 +1,14 @@
-using Vista.Core.Blocking;
+using Vista.Core.Choreography;
 using Vista.Core.Display;
 using Xunit;
-using static Vista.Tests.Blocking.BlockingFixtures;
+using static Vista.Tests.Choreography.ChoreographyFixtures;
 
 namespace Vista.Tests.Display;
 
 public class LengthChoiceTests
 {
     // Sit opens with 0.5 s and each run then takes 2 s, so n runs last 0.5 + 2n.
-    private static EmoteOrder Sitting(EmoteLength length, float? rotation = null) => new(1.0, Sit, length, rotation);
+    private static EmoteAction Sitting(EmoteLength length, float? rotation = null) => new(1.0, Sit, length, rotation);
 
     [Theory]
     [InlineData(4.5, 2)] // (4.5 - 0.5) / 2 = 2.
@@ -41,7 +41,7 @@ public class LengthChoiceTests
     }
 
     [Fact]
-    public void AnOpenOneLastsUntilTheNextOrder()
+    public void AnOpenOneLastsUntilTheNextAction()
     {
         // From 1 s to the wave's start at 8: 7 s, and (7 - 0.5) / 2 = 3.25 runs.
         var schedule = Schedule([Sitting(new EmoteLength.Open()), Waves(1, start: 8.0)]);

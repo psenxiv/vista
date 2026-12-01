@@ -2,7 +2,7 @@ using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Vista.Core.Tracks.Aiming;
 #if DEBUG
-using Vista.Plugin.Blocking;
+using Vista.Plugin.Choreography;
 #endif
 
 namespace Vista.Plugin.Game;
@@ -20,7 +20,7 @@ internal static class CharacterTable
                 continue;
 #if DEBUG
             // In GPose the originals stay in the table, under the same names as the copies.
-            if (Plugin.ClientState.IsGPosing && !GposeActors.Includes(obj))
+            if (Plugin.ClientState.IsGPosing && !GposeCharacters.Includes(obj))
                 continue;
 #endif
             var name = obj.Name.TextValue;

@@ -6,7 +6,7 @@ using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
 using Vista.Plugin.Game;
 #if DEBUG
-using Vista.Core.Blocking;
+using Vista.Core.Choreography;
 #endif
 
 namespace Vista.Plugin.Session;

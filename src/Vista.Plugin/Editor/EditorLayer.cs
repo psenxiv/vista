@@ -13,7 +13,7 @@ using Vista.Plugin.Session;
 using static Vista.Plugin.Ui.Widgets.Refusal;
 #if DEBUG
 using Vista.Core.Camera;
-using Vista.Plugin.Blocking;
+using Vista.Plugin.Choreography;
 #endif
 
 namespace Vista.Plugin.Editor;
@@ -42,8 +42,8 @@ internal sealed class EditorLayer
     private readonly ClickSelection clicks = new();
 
 #if DEBUG
-    /// <summary>What the blocks panel draws in the world and takes clicks with while it's open.</summary>
-    public BlockingLayer? Blocks { get; set; }
+    /// <summary>What the timeline draws in the world and takes clicks with while it's open.</summary>
+    public ChoreographyLayer? Blocks { get; set; }
 #endif
 
     /// <summary>True while the edited track's path is drawn by how fast its camera turns.</summary>

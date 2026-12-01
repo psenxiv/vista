@@ -9,7 +9,7 @@ public readonly record struct HotkeyContext(
     bool PointsSelected,
     bool GizmoTarget,
     bool CleanFeed = false,
-    BlockKeys Blocks = default
+    TimelineKeys Blocks = default
 )
 {
     /// <summary>The context <paramref name="session"/> is in now.</summary>

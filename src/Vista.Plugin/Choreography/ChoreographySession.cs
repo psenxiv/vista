@@ -1,0 +1,321 @@
+#if DEBUG
+using System.Diagnostics;
+using System.Numerics;
+using Vista.Core.Choreography;
+using Vista.Core.Session;
+using Vista.Plugin.Game;
+using Vista.Plugin.Session;
+
+namespace Vista.Plugin.Choreography;
+
+/// <summary>The actors' rows, the timeline's clock, and when the actors are held. The panel only asks; every write to an actor is made from the framework update.</summary>
+internal sealed partial class ChoreographySession
+{
+    /// <summary>How many framework updates in a row may pass undrawn before whatever the mouse holds counts as let go.</summary>
+    public const int MostUndrawn = 10;
+
+    /// <summary>How often, in milliseconds, rows whose actor isn't found are looked for while the panel is open.</summary>
+    private const long MatchEvery = 250;
+
+    private readonly GameSession game;
+    private readonly Faults faults;
+    private readonly TimelineClock clock = new();
+    private readonly ActorCast cast;
+    private readonly FrameCost cost = new();
+    private readonly List<SeenCharacter> seen = [];
+    private List<(GposeCharacter Actor, Vector3 Feet)> shown = [];
+    private List<(GposeCharacter Actor, Vector3 Feet)> spare = [];
+    private EmoteCatalogue? emotes;
+    private bool panelOpen;
+    private bool releaseRequested;
+    private long lastMatch;
+
+    private bool wasGposing;
+    private CameraMode lastMode;
+
+    // False after the mode or GPose changed, until a frame has passed: what that does to the clock isn't playing or moving it.
+    private bool settled;
+
+    // Set by the panel between frames, and taken by the next one.
+    private bool moved;
+    private bool scrubbed;
+
+    // As of the last frame placed, to see playing begin, time go back and a scrub end.
+    private bool wasPlaying;
+    private bool wasScrubbing;
+    private double lastTime;
+
+    public ChoreographySession(GameSession game, Faults faults)
+    {
+        this.game = game;
+        this.faults = faults;
+        cast = new ActorCast(Rows, faults);
+    }
+
+    /// <summary>The actors' rows and which is selected.</summary>
+    public ActorRows Rows { get; } = new();
+
+    /// <summary>The characters in GPose and where they're seen to stand, as of the last framework update; none while the panel is closed.</summary>
+    public IReadOnlyList<(GposeCharacter Actor, Vector3 Feet)> Actors => shown;
+
+    /// <summary>The game's emotes, read the first time they're asked for.</summary>
+    public EmoteCatalogue Emotes => emotes ??= new EmoteCatalogue();
+
+    /// <summary>Whether the panel is open; closing it ends a drag and lets go of nobody.</summary>
+    public bool PanelOpen
+    {
+        get => panelOpen;
+        set
+        {
+            panelOpen = value;
+            Dragging &= value;
+        }
+    }
+
+    /// <summary>Whether a block, an edge or a start is being dragged: until it's let go every actor is held still, nobody new is taken, and nothing is laid out again for other emote lengths.</summary>
+    public bool Dragging { get; set; }
+
+    /// <summary>True when actions can be changed: in View or Edit in GPose, with Vista not stopped and no self-test running.</summary>
+    public bool CanEdit =>
+        game.State.Mode is CameraMode.View or CameraMode.Editing
+        && Plugin.ClientState.IsGPosing
+        && !Stopped
+        && !game.SelfTestRunning;
+
+    /// <summary>The timeline's end, as of the last frame.</summary>
+    public TimelineEnd End { get; private set; } = TimelineLength.Of([], null, playlistLoops: false);
+
+    /// <summary>Where the playhead is drawn, in seconds.</summary>
+    public double Playhead => clock.Playhead(End);
+
+    /// <summary>True while time moves on, or Live's playlist is held by the slate.</summary>
+    public bool Playing => FollowsLive(out var take) && !take.Finished ? game.State.IsPlaying : clock.Playing;
+
+    /// <summary>True when the panel's Play, Restart and playhead do something.</summary>
+    public bool CanPlay => game.State.Mode != CameraMode.Off && !Stopped && !game.SelfTestRunning;
+
+    /// <summary>Whether the timeline starts again when it reaches its end, outside Live.</summary>
+    public bool Repeats { get; set; }
+
+    /// <summary>What placing every actor takes a frame, in milliseconds, averaged over the last 60.</summary>
+    public double CostMilliseconds => cost.Milliseconds;
+
+    private bool Stopped => game.State.Stopped || faults.Any;
+
+    /// <summary>The name shown for a row's actor.</summary>
+    public string NameOf(int row) => cast.Of(row)?.Name ?? string.Empty;
+
+    /// <summary>Why a row's actor isn't written to, or null when nothing's wrong.</summary>
+    public string? ProblemOf(int row) => cast.Of(row)?.Problem;
+
+    /// <summary>Lets go of every actor at the next framework update.</summary>
+    public void Release() => releaseRequested = true;
+
+    /// <summary>Plays or pauses: Live where the timeline follows it, or the timeline alone outside it and past a finished playlist.</summary>
+    public void TogglePlay()
+    {
+        if (!CanPlay)
+            return;
+        if (FollowsLive(out var take) && (!take.Finished || clock.AtEnd(End)))
+            game.TogglePlay();
+        else if (clock.Playing)
+            clock.Pause();
+        else
+            clock.Play(End);
+    }
+
+    /// <summary>Plays from the start: Live where the timeline follows it, or the timeline alone.</summary>
+    public void Restart()
+    {
+        if (!CanPlay)
+            return;
+        if (FollowsLive(out _))
+            game.RestartPlay();
+        else
+            clock.Restart();
+        moved = true;
+    }
+
+    /// <summary>Puts the playhead at <paramref name="time"/> while it's dragged, pausing Live there too; call each frame it's held.</summary>
+    public void Drag(double time)
+    {
+        if (!CanPlay)
+            return;
+        if (FollowsLive(out _))
+            game.State.SeekLive(time);
+        clock.Seek(time);
+        scrubbed = true;
+    }
+
+    /// <summary>Lets go of the actors that must be, and notices the mode and GPose changing. Runs each framework update before anything else of the choreography's, and again before placing them.</summary>
+    public void Watch()
+    {
+        cast.Watch(LetGoReason());
+        if (releaseRequested && !FollowsLive(out _))
+            clock.Pause();
+        releaseRequested = false;
+        Dragging &= !Stopped;
+
+        var mode = game.State.Mode;
+        var gposing = Plugin.ClientState.IsGPosing;
+        if (mode == lastMode && gposing == wasGposing)
+            return;
+        clock.Pause();
+        if (mode != lastMode && mode == CameraMode.Live)
+            clock.Seek(0.0);
+        lastMode = mode;
+        wasGposing = gposing;
+        settled = false;
+        Dragging = false;
+        cast.AskNone();
+    }
+
+    /// <summary>Lets go of every actor, or forgets them once GPose has ended, when Vista stops or unloads.</summary>
+    public void LetGo(string reason)
+    {
+        Dragging = false;
+        clock.Pause();
+        cast.LetGo(reason);
+    }
+
+    /// <summary>Lets go of every actor for the last time, forgetting those that can't be put back now.</summary>
+    public void Unload()
+    {
+        LetGo("plugin unload");
+        cast.Forget("it couldn't be put back before unloading");
+    }
+
+    /// <summary>Puts the actors where the timeline has them. Runs each framework update, after the keys.</summary>
+    public void Place()
+    {
+        Watch();
+        ReadActors();
+        if (Stopped)
+            return;
+        ReadEnd();
+        var start = Stopwatch.GetTimestamp();
+        PlaceActors();
+        cost.Add(start);
+    }
+
+    /// <summary>Moves the timeline on by a frame of <paramref name="dt"/>, which Live began at <paramref name="before"/>. Runs from the camera hook, after Live's own frame.</summary>
+    public void MoveOn(LiveTake? before, float dt)
+    {
+        if (Stopped || game.State.Mode == CameraMode.Off)
+            return;
+        if (before is { } was && game.State.CurrentTake is { } now)
+            clock.Follow(was, now, dt, End);
+        else
+            AdvanceAlone(dt);
+    }
+
+    /// <summary>Moves the timeline on by itself, starting it again at the end when it repeats.</summary>
+    private void AdvanceAlone(float dt)
+    {
+        var played = clock.Playing;
+        clock.Advance(dt, End);
+        if (Repeats && played && !clock.Playing && clock.AtEnd(End))
+            clock.Restart();
+    }
+
+    /// <summary>Takes hold of the actors that are to be taken and places every one that's held.</summary>
+    private void PlaceActors()
+    {
+        if (game.State.CurrentTake is { } take)
+            clock.Follow(take, take, 0.0, End);
+
+        var scrubbing = scrubbed || game.State.CurrentTake is { Scrubbing: true };
+        var plays = settled && !scrubbing && clock.Playing;
+        var began = plays && !wasPlaying;
+        var wentBack = plays && clock.Time < lastTime;
+        var scrubs = scrubbing && (!wasScrubbing || clock.Time != lastTime);
+        var restart = began || wentBack || (moved && !scrubbing) || (wasScrubbing && !scrubbing);
+        if ((began || wentBack || moved || scrubs) && game.State.Mode != CameraMode.Off)
+            cast.AskAll();
+        settled = true;
+        moved = false;
+        scrubbed = false;
+        wasPlaying = clock.Playing;
+        wasScrubbing = scrubbing;
+        lastTime = clock.Time;
+
+        if (!Dragging)
+            cast.TakeAsked();
+        for (var i = 0; i < Rows.Rows.Count && !Stopped; i++)
+            Place(Rows.Rows[i], scrubbing || Dragging, restart);
+    }
+
+    /// <summary>Puts a row's actor where the timeline has them, when they're held.</summary>
+    private void Place(ActorRow row, bool dragging, bool restart)
+    {
+        if (cast.Of(row.Id) is not { Puppet.Holds: true } actor)
+            return;
+        try
+        {
+            var moment = row.Schedule.At(clock.Time);
+            var emote = moment.Emote is { } action ? Emotes.Find(action.Emote) : null;
+            actor.Puppet.Place(moment, emote, still: dragging || !clock.Playing, dragging, restart);
+            if (actor.Puppet.Measured is { } measure)
+                actor.Lengths?.Saw(measure);
+            if (!Dragging && actor.Lengths is { Changed: true } lengths)
+                Rows.Relay(row.Id, lengths.Runs());
+        }
+        catch (Exception ex)
+        {
+            cast.Fault("placing an actor", actor, ex);
+        }
+    }
+
+    /// <summary>Reads who's in GPose while the panel is open, and looks there for rows' actors that aren't found.</summary>
+    private void ReadActors()
+    {
+        var now = Environment.TickCount64;
+        if (panelOpen && Plugin.ClientState.IsGPosing && now - lastMatch >= MatchEvery)
+        {
+            lastMatch = now;
+            cast.Match();
+        }
+
+        // Filled apart, so that whoever still has the last one sees no change in it.
+        spare.Clear();
+        seen.Clear();
+        if (panelOpen)
+            GposeCharacters.List(seen);
+        foreach (var actor in seen)
+            if (actor.Drawn)
+                spare.Add((actor.Actor, actor.Feet));
+        (shown, spare) = (spare, shown);
+    }
+
+    /// <summary>Why every held actor must be let go of now, or null.</summary>
+    private string? LetGoReason() =>
+        !Plugin.ClientState.IsLoggedIn ? "logged out"
+        : Stopped ? "Vista stopped"
+        : game.State.Mode == CameraMode.Off ? "Off"
+        : releaseRequested ? "Release"
+        : null;
+
+    /// <summary>True in Live without the switchboard, where the timeline follows the playlist.</summary>
+    private bool FollowsLive(out LiveTake take)
+    {
+        take = game.State.CurrentTake ?? default;
+        return game.State.CurrentTake is not null;
+    }
+
+    /// <summary>Reads the timeline's end. The playlist is read only when it's needed, so editing a scene isn't slowed.</summary>
+    private void ReadEnd()
+    {
+        var needed = panelOpen || game.State.Mode == CameraMode.Live || AnyListed();
+        var row = needed ? game.State.SelectedPlaylistRow : null;
+        End = TimelineLength.Of(Rows.Ends, row?.Timeline, row?.Loops ?? false);
+    }
+
+    private bool AnyListed()
+    {
+        for (var i = 0; i < Rows.Rows.Count; i++)
+            if (Rows.Rows[i].Listed)
+                return true;
+        return false;
+    }
+}
+#endif

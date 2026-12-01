@@ -1,4 +1,4 @@
-using Vista.Core.Blocking;
+using Vista.Core.Choreography;
 
 namespace Vista.Core.Display;
 
@@ -6,20 +6,20 @@ namespace Vista.Core.Display;
 public static class LengthChoice
 {
     /// <summary>The whole number of runs nearest to how long the emote lasts, at least one.</summary>
-    public static EmoteLength.Times AsTimes(ActorSchedule schedule, int order)
+    public static EmoteLength.Times AsTimes(ActorSchedule schedule, int action)
     {
-        var run = schedule.RunOf((EmoteOrder)schedule.Actor.Orders[order]);
-        var runs = (Lasts(schedule, order) - run.Opening) / run.Seconds;
+        var run = schedule.RunOf((EmoteAction)schedule.Actor.Actions[action]);
+        var runs = (Lasts(schedule, action) - run.Opening) / run.Seconds;
         return new EmoteLength.Times((int)Math.Max(Math.Round(runs, MidpointRounding.AwayFromZero), 1.0));
     }
 
     /// <summary>The seconds the emote lasts.</summary>
-    public static EmoteLength.Seconds AsSeconds(ActorSchedule schedule, int order) => new(Lasts(schedule, order));
+    public static EmoteLength.Seconds AsSeconds(ActorSchedule schedule, int action) => new(Lasts(schedule, action));
 
     /// <summary>How long an emote goes on for after its turn, or one run for an endless one.</summary>
-    private static double Lasts(ActorSchedule schedule, int order)
+    private static double Lasts(ActorSchedule schedule, int action)
     {
-        var (_, _, end, acts) = schedule.Blocks[order];
-        return double.IsPositiveInfinity(end) ? schedule.RunEnd(order, acts) - acts : end - acts;
+        var (_, _, end, acts) = schedule.Blocks[action];
+        return double.IsPositiveInfinity(end) ? schedule.RunEnd(action, acts) - acts : end - acts;
     }
 }

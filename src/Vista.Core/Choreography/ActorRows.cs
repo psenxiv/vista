@@ -1,0 +1,139 @@
+using Vista.Core.Editing;
+
+namespace Vista.Core.Choreography;
+
+/// <summary>The actors' rows on the timeline, and which row and action is selected.</summary>
+public sealed class ActorRows
+{
+    private readonly List<ActorRow> rows = [];
+    private int lastId;
+    private int? selected;
+
+    /// <summary>Every row in the order they were added, those with no actions too.</summary>
+    public IReadOnlyList<ActorRow> Rows => rows;
+
+    /// <summary>The selected row, if any.</summary>
+    public ActorRow? Selected => selected is { } id ? Find(id) : null;
+
+    /// <summary>The selected action of the selected row, if any.</summary>
+    public int? SelectedAction { get; private set; }
+
+    /// <summary>When each listed row ends, and whether it's endless.</summary>
+    public IEnumerable<(double End, bool Endless)> Ends =>
+        rows.Where(r => r.Listed).Select(r => (r.Schedule.End, r.Schedule.Endless));
+
+    /// <summary>The row with <paramref name="id"/>, if there is one.</summary>
+    public ActorRow? Find(int id) => IndexOf(id) is var index and >= 0 ? rows[index] : null;
+
+    /// <summary>Adds a row, not selected, and gives its id.</summary>
+    public int Add(ActorCharacter who, ActorSchedule schedule)
+    {
+        rows.Add(new ActorRow(++lastId, who, schedule));
+        return lastId;
+    }
+
+    /// <summary>Sets who a row's actor is.</summary>
+    public void SetWho(int id, ActorCharacter who)
+    {
+        if (Find(id) is { } row)
+            Replace(row with { Who = who });
+    }
+
+    /// <summary>The listed rows as they are, and what's selected.</summary>
+    public ChoreographySnapshot Snapshot() =>
+        new(
+            [.. rows.Where(r => r.Listed).Select(r => new ActorEntry(r.Id, r.Who, r.Schedule.Actor))],
+            selected,
+            SelectedAction
+        );
+
+    /// <summary>Puts the listed rows and the selection back as they were. A row still here keeps its lengths and who it is, one that isn't is laid out with <paramref name="runs"/>, and the rows selected now and then are kept with no actions when they had none.</summary>
+    public void Restore(ChoreographySnapshot snapshot, Func<ActorEntry, Func<uint, EmoteRun>> runs)
+    {
+        var restored = snapshot.Actors.Select(entry => Restored(entry, runs)).ToList();
+        foreach (var row in rows.Where(r => restored.All(kept => kept.Id != r.Id)))
+        {
+            if (row.Id == snapshot.Row)
+                restored.Add(row with { Schedule = row.Schedule.With(row.Schedule.Actor with { Actions = [] }) });
+            else if (row.Id == selected && !row.Listed)
+                restored.Add(row);
+        }
+
+        rows.Clear();
+        rows.AddRange(restored);
+        lastId = Math.Max(lastId, rows.Select(r => r.Id).DefaultIfEmpty().Max());
+        selected = null;
+        SelectedAction = null;
+        if (snapshot.Row is { } id)
+            SelectAction(id, snapshot.ActionIndex ?? -1);
+    }
+
+    /// <summary>Selects a row and no action of it, or no row when there's none with <paramref name="id"/>; the one selected before goes if it has no actions.</summary>
+    public void Select(int? id)
+    {
+        var left = Selected;
+        selected = id is { } wanted ? Find(wanted)?.Id : null;
+        SelectedAction = null;
+        if (left is { Listed: false } && left.Id != selected)
+            Remove(left.Id);
+    }
+
+    /// <summary>Selects a row and an action of it, or only the row when it has no such action.</summary>
+    public void SelectAction(int id, int action)
+    {
+        if (Find(id) is not { } row)
+            return;
+        Select(id);
+        SelectedAction = HasAction(row, action) ? action : null;
+    }
+
+    /// <summary>Gives a row another actor, and selects <paramref name="action"/> when given, or keeps the selected one while there is one; a listed row left with no actions is removed.</summary>
+    public void Set(int id, Actor actor, int? action = null)
+    {
+        if (Find(id) is not { } row)
+            return;
+        if (row.Listed && actor.Actions.Count == 0)
+        {
+            Remove(id);
+            return;
+        }
+
+        if (!ReferenceEquals(actor, row.Schedule.Actor))
+            Replace(row with { Schedule = row.Schedule.With(actor) });
+        if ((action ?? KeptAction(id)) is { } wanted)
+            SelectAction(id, wanted);
+    }
+
+    /// <summary>Lays a row's actor out again with other lengths for their emotes' runs.</summary>
+    public void Relay(int id, Func<uint, EmoteRun> runs)
+    {
+        if (Find(id) is { } row)
+            Replace(row with { Schedule = row.Schedule.With(runs) });
+    }
+
+    /// <summary>Removes a row, deselecting it.</summary>
+    public void Remove(int id)
+    {
+        rows.RemoveAll(r => r.Id == id);
+        if (selected != id)
+            return;
+        selected = null;
+        SelectedAction = null;
+    }
+
+    private int IndexOf(int id) => ListEdit.IndexOf(rows, r => r.Id == id);
+
+    private int? KeptAction(int id) => id == selected ? SelectedAction : null;
+
+    /// <summary>The row of <paramref name="entry"/>, its schedule kept when its actor is the same.</summary>
+    private ActorRow Restored(ActorEntry entry, Func<ActorEntry, Func<uint, EmoteRun>> runs)
+    {
+        if (Find(entry.Id) is not { } row)
+            return new ActorRow(entry.Id, entry.Who, new ActorSchedule(entry.Actor, runs(entry)));
+        return row.Schedule.Actor == entry.Actor ? row : row with { Schedule = row.Schedule.With(entry.Actor) };
+    }
+
+    private void Replace(ActorRow row) => rows[IndexOf(row.Id)] = row;
+
+    private static bool HasAction(ActorRow row, int action) => action >= 0 && action < row.Schedule.Blocks.Count;
+}

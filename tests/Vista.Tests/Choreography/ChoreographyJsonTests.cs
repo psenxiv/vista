@@ -1,0 +1,267 @@
+using System.Globalization;
+using System.Numerics;
+using System.Text.Json.Nodes;
+using CsCheck;
+using Vista.Core.Choreography;
+using Xunit;
+using static Vista.Tests.Choreography.ChoreographyFixtures;
+using static Vista.Tests.Fixtures;
+
+namespace Vista.Tests.Choreography;
+
+public class ChoreographyJsonTests
+{
+    /// <summary>One actor with every kind of action and length, and one with none of the optional values.</summary>
+    private const string File = """
+        {
+          "format": 1,
+          "actors": [
+            {
+              "id": 4,
+              "name": "Wol",
+              "world": 74,
+              "kind": "Player",
+              "race": 101,
+              "index": 201,
+              "territory": 132,
+              "position": { "x": 1.5, "y": -2, "z": 3.25 },
+              "rotation": 0.5,
+              "actions": [
+                {
+                  "kind": "walk",
+                  "start": 2.5,
+                  "rotation": -1.5,
+                  "turnSpeed": 4,
+                  "mark": { "x": 4, "y": 5, "z": 6 },
+                  "speed": 1.25
+                },
+                { "kind": "emote", "start": null, "rotation": 1, "turnSpeed": 2, "emote": 16, "length": { "kind": "times", "count": 3 } },
+                { "kind": "emote", "start": null, "rotation": null, "turnSpeed": null, "emote": 50, "length": { "kind": "seconds", "seconds": 7.5 } },
+                { "kind": "emote", "start": 40, "rotation": null, "turnSpeed": null, "emote": 50, "length": { "kind": "open" } },
+                { "kind": "run", "start": 60, "rotation": null, "turnSpeed": null, "mark": { "x": 0, "y": 0, "z": 9 } }
+              ]
+            },
+            {
+              "id": 2,
+              "name": "",
+              "world": 0,
+              "kind": "EventNpc",
+              "race": 0,
+              "index": 203,
+              "territory": 0,
+              "position": { "x": 0, "y": 0, "z": 0 },
+              "rotation": 0,
+              "actions": [
+                { "kind": "emote", "start": 0, "rotation": null, "turnSpeed": null, "emote": 16, "length": { "kind": "open" } }
+              ]
+            }
+          ]
+        }
+        """;
+
+    private static readonly IReadOnlyList<ActorEntry> Actors =
+    [
+        new(
+            4,
+            new ActorCharacter("Wol", 74, CharacterKind.Player, 101, 201, 132),
+            new Actor(
+                new Vector3(1.5f, -2f, 3.25f),
+                0.5f,
+                [
+                    new MoveAction(2.5, new Vector3(4f, 5f, 6f), Gait.Walk, -1.5f) { Speed = 1.25f, TurnSpeed = 4f },
+                    new EmoteAction(null, 16, new EmoteLength.Times(3), 1f) { TurnSpeed = 2f },
+                    new EmoteAction(null, 50, new EmoteLength.Seconds(7.5)),
+                    new EmoteAction(40.0, 50, new EmoteLength.Open()),
+                    new MoveAction(60.0, new Vector3(0f, 0f, 9f), Gait.Run),
+                ]
+            )
+        ),
+        new(
+            2,
+            new ActorCharacter("", 0, CharacterKind.EventNpc, 0, 203, 0),
+            new Actor(Vector3.Zero, 0f, [new EmoteAction(0.0, 16, new EmoteLength.Open())])
+        ),
+    ];
+
+    // Record equality compares lists by reference, so the actions are compared by element and then swapped in.
+    private static void SameActors(IReadOnlyList<ActorEntry> expected, IReadOnlyList<ActorEntry> actual)
+    {
+        Assert.Equal(expected.Count, actual.Count);
+        foreach (var (want, got) in expected.Zip(actual))
+        {
+            Assert.Equal(want.Actor.Actions, got.Actor.Actions);
+            Assert.Equal(want, got with { Actor = got.Actor with { Actions = want.Actor.Actions } });
+        }
+    }
+
+    [Fact]
+    public void AFileIsReadBack() => SameActors(Actors, ChoreographyJson.Read(File));
+
+    [Fact]
+    public void AFileIsWrittenAsItIsRead() =>
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(File), JsonNode.Parse(ChoreographyJson.Write(Actors))));
+
+    [Fact]
+    public void AFileOfNobodyIsReadBack() => Assert.Empty(ChoreographyJson.Read(ChoreographyJson.Write([])));
+
+    private static readonly Gen<(ActorCharacter Who, Actor Actor)[]> AnyCast = Gen.Select(AnyWho, AnyActor).Array[0, 4];
+
+    [Fact]
+    [Trait("Category", "Property")]
+    public void WhateverActorsDoIsReadBackAsItWasWritten() =>
+        AnyCast.Sample(
+            cast =>
+            {
+                var entries = cast.Select((c, i) => new ActorEntry(i + 1, c.Who, c.Actor)).ToList();
+                SameActors(entries, ChoreographyJson.Read(ChoreographyJson.Write(entries)));
+            },
+            iter: 1000,
+            print: Kept<(ActorCharacter Who, Actor Actor)[]>(cast =>
+                string.Join(
+                    "\n",
+                    cast.Select(c =>
+                        $"{c.Who}\n{c.Actor.Position} {c.Actor.Rotation}\n{string.Join("\n", c.Actor.Actions)}"
+                    )
+                )
+            )
+        );
+
+    [Theory]
+    [InlineData("actions/1/length/count", "1")]
+    [InlineData("actions/1/length/count", "99")]
+    [InlineData("actions/2/length/seconds", "0.1")]
+    [InlineData("actions/2/length/seconds", "600")]
+    [InlineData("actions/0/speed", "0.1")]
+    [InlineData("actions/0/speed", "20")]
+    // 10 and 1440 degrees in radians.
+    [InlineData("actions/0/turnSpeed", "0.17453293")]
+    [InlineData("actions/0/turnSpeed", "25.132742")]
+    [InlineData("actions/0/start", "0")]
+    [InlineData("race", "0")]
+    [InlineData("id", "1")]
+    public void AValueAtTheEdgeOfItsRangeIsRead(string path, string value) =>
+        Assert.Equal(2, ChoreographyJson.Read(With(path, value)).Count);
+
+    [Theory]
+    // Out of range.
+    [InlineData("actions/1/length/count", "0")]
+    [InlineData("actions/1/length/count", "100")]
+    [InlineData("actions/1/length/count", "1.5")]
+    [InlineData("actions/2/length/seconds", "0.09")]
+    [InlineData("actions/2/length/seconds", "600.1")]
+    [InlineData("actions/0/speed", "0.09")]
+    [InlineData("actions/0/speed", "20.1")]
+    [InlineData("actions/0/turnSpeed", "0.1744")]
+    [InlineData("actions/0/turnSpeed", "25.14")]
+    [InlineData("actions/1/turnSpeed", "0")]
+    [InlineData("actions/0/start", "-0.1")]
+    [InlineData("actions/3/start", "-1")]
+    [InlineData("race", "-1")]
+    [InlineData("id", "0")]
+    [InlineData("world", "65536")]
+    // Too large for its type, so not finite once read.
+    [InlineData("position/x", "1e39")]
+    [InlineData("position/y", "1e39")]
+    [InlineData("position/z", "-1e39")]
+    [InlineData("rotation", "1e39")]
+    [InlineData("actions/0/mark/x", "1e39")]
+    [InlineData("actions/0/mark/y", "-1e39")]
+    [InlineData("actions/0/mark/z", "1e39")]
+    [InlineData("actions/0/rotation", "1e39")]
+    [InlineData("actions/0/start", "1e309")]
+    [InlineData("actions/3/start", "1e309")]
+    [InlineData("actions/0/speed", "1e39")]
+    [InlineData("actions/0/turnSpeed", "1e39")]
+    [InlineData("actions/2/length/seconds", "1e309")]
+    [InlineData("rotation", "\"NaN\"")]
+    // Not one of the kinds there are.
+    [InlineData("kind", "\"Companion\"")]
+    [InlineData("kind", "1")]
+    [InlineData("kind", "\"BattleNpc, EventNpc\"")]
+    [InlineData("actions/0/kind", "\"fly\"")]
+    [InlineData("actions/0/kind", "0")]
+    [InlineData("actions/1/length/kind", "\"twice\"")]
+    // Two kinds at once, which read together as one past the last.
+    [InlineData("actions/0/kind", "\"run, emote\"")]
+    [InlineData("actions/1/length/kind", "\"seconds, open\"")]
+    // Null where there must be a value.
+    [InlineData("name", "null")]
+    [InlineData("kind", "null")]
+    [InlineData("position", "null")]
+    [InlineData("actions", "null")]
+    [InlineData("actions/0", "null")]
+    [InlineData("actions/0/mark", "null")]
+    [InlineData("actions/1/emote", "null")]
+    [InlineData("actions/1/length", "null")]
+    [InlineData("actions/1/length/count", "null")]
+    [InlineData("actions/2/length/seconds", "null")]
+    // A first action with no start of its own, and one joined after an open emote.
+    [InlineData("actions/0/start", "null")]
+    [InlineData("actions/4/start", "null")]
+    // A entry with no actions, and two entries of one id.
+    [InlineData("actions", "[]")]
+    [InlineData("id", "2")]
+    public void AMalformedValueIsRefused(string path, string value) => Refused(With(path, value));
+
+    [Theory]
+    [InlineData("id")]
+    [InlineData("name")]
+    [InlineData("world")]
+    [InlineData("kind")]
+    [InlineData("race")]
+    [InlineData("index")]
+    [InlineData("territory")]
+    [InlineData("position")]
+    [InlineData("position/z")]
+    [InlineData("rotation")]
+    [InlineData("actions")]
+    [InlineData("actions/0/kind")]
+    [InlineData("actions/0/start")]
+    [InlineData("actions/0/rotation")]
+    [InlineData("actions/0/turnSpeed")]
+    [InlineData("actions/0/mark")]
+    [InlineData("actions/1/emote")]
+    [InlineData("actions/1/length")]
+    [InlineData("actions/1/length/kind")]
+    [InlineData("actions/1/length/count")]
+    [InlineData("actions/2/length/seconds")]
+    public void AMissingValueIsRefused(string path) => Refused(With(path, null));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not json")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("""{ "actors": [] }""")]
+    [InlineData("""{ "format": 0, "actors": [] }""")]
+    [InlineData("""{ "format": 2, "actors": [] }""")]
+    [InlineData("""{ "format": "1", "actors": [] }""")]
+    [InlineData("""{ "format": 1 }""")]
+    [InlineData("""{ "format": 1, "actors": null }""")]
+    [InlineData("""{ "format": 1, "actors": [null] }""")]
+    public void AnythingElseIsRefused(string json) => Refused(json);
+
+    private static void Refused(string json) => Assert.Throws<InvalidDataException>(() => ChoreographyJson.Read(json));
+
+    /// <summary><see cref="File"/> with a value of its first entry replaced by <paramref name="json"/>, or taken away when that's null.</summary>
+    private static string With(string path, string? json)
+    {
+        // Numbers are put in as text, since one too large can't be held as a number.
+        const string Placeholder = "put in below";
+        var root = JsonNode.Parse(File)!;
+        var steps = path.Split('/');
+        var parent = steps[..^1].Aggregate(root["actors"]![0]!, (node, step) => Child(node, step)!);
+        Assert.True(parent is JsonArray || parent.AsObject().ContainsKey(steps[^1]), path);
+        if (json is null)
+            parent.AsObject().Remove(steps[^1]);
+        else if (parent is JsonArray items)
+            items[Index(steps[^1])] = Placeholder;
+        else
+            parent[steps[^1]] = Placeholder;
+        return root.ToJsonString().Replace($"\"{Placeholder}\"", json);
+    }
+
+    private static JsonNode? Child(JsonNode node, string step) => node is JsonArray ? node[Index(step)] : node[step];
+
+    private static int Index(string step) => int.Parse(step, CultureInfo.InvariantCulture);
+}
