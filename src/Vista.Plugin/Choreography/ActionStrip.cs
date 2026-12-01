@@ -2,6 +2,8 @@
 using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Vista.Core.Choreography;
 using Vista.Core.Display;
@@ -23,17 +25,19 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     private const float MarkRadius = 8.5f;
     private const float MarkThickness = 1.75f;
 
-    private const float MarkInset = 3.5f;
-
     // A block stops this far, in pixels, short of where it ends, so that it's clear of the next.
     private const float EndGap = 2f;
 
-    // The arrowheads of a move's gait: half their height, and how far apart they begin.
-    private const float ArrowWidth = 3.5f;
-    private const float ArrowHeight = 4f;
-    private const float ArrowEvery = 5f;
-    private const float ArrowThickness = 1.75f;
-    private const float ArrowTextGap = 6f;
+    // A move's figure and the line from it to its mark: dashes for a walk and solid for a run, when there's room for two.
+    private const float FigureSize = 14f;
+    private const float FigureInset = 1.5f;
+    private const float FigureGap = 4f;
+    private const float PathThickness = 1.75f;
+    private const float DashLength = 4f;
+    private const float DashEvery = 7.5f;
+    private const float LeastPath = DashLength + DashEvery;
+    private const float MarkGap = 2f;
+    private const float MarkInset = 2f;
 
     private const float LiftedGap = 2.5f;
     private const float SlotThickness = 2.5f;
@@ -49,8 +53,6 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
 
     /// <summary>Opacities of what isn't the selected actor's, and of the line they stand on.</summary>
     private const float TintAlpha = 0.28f;
-    private const float MoveAlpha = 0.3f;
-    private const float MoveTintAlpha = 0.16f;
     private const float QuietAlpha = 0.75f;
     private const float StandingAlpha = 0.16f;
 
@@ -78,17 +80,19 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
                 Shown(ActorColours.Faded(colour, StandingAlpha))
             );
 
-    /// <summary>A move: a block round at its end, with its gait where there's room, and in that end its mark with its <paramref name="number"/>.</summary>
+    /// <summary>A move: a figure walking or running, and a line to its mark with its <paramref name="number"/>.</summary>
     public void Move(double start, double end, Gait gait, int number)
     {
         if (Drawn(start, end) is not var (from, to))
             return;
         var list = ImGui.GetWindowDrawList();
-        var radius = MathF.Min(MathF.Min(MarkRadius, HalfBlock - MarkInset), (to - from) / 2f);
-        var inset = MathF.Min(MarkInset, ((to - from) / 2f) - radius);
-        var mark = new Vector2(to - inset - radius, Middle);
-        Pill(list, from, to, Shown(ActorColours.Faded(colour, solid ? MoveAlpha : MoveTintAlpha)));
-        Says(list, gait, from + TextPadding, mark.X - radius - MarkInset);
+        var radius = MathF.Min(MathF.Min(MarkRadius, HalfBlock), (to - from) / 2f);
+        var mark = new Vector2(to - radius - MathF.Min(MarkInset, ((to - from) / 2f) - radius), Middle);
+        var path = Figure(list, from + FigureInset, mark.X - radius, gait);
+        // With no room for the figure, any line shows where the move starts.
+        var least = path > from + FigureInset ? LeastPath : DashLength;
+        if (mark.X - radius - MarkGap - path >= least)
+            Path(list, path, mark.X - radius - MarkGap, gait);
 
         list.AddCircleFilled(mark, radius, Shown(solid ? colour : ActionColours.MarkInside));
         list.AddCircle(mark, radius, Line, 0, MarkThickness);
@@ -203,53 +207,32 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     private (float From, float To)? Drawn(double start, double end) =>
         row.Span(start, end) is var (from, to) ? (from, to - EndGap) : null;
 
-    /// <summary>A move's gait between <paramref name="from"/> and <paramref name="to"/>, as arrowheads and then in words, as far as there's room.</summary>
-    private void Says(ImDrawListPtr list, Gait gait, float from, float to)
+    /// <summary>A move's figure, if there's room for it before <paramref name="to"/>; where its line begins.</summary>
+    private float Figure(ImDrawListPtr list, float from, float to, Gait gait)
     {
-        var count = gait == Gait.Run ? 2 : 1;
-        if (from + ((count - 1) * ArrowEvery) + ArrowWidth > to)
-            return;
-        var text = Arrows(list, from, count) + ArrowTextGap;
-        if (text + Width(gait.ToString()) <= to)
-            list.AddText(new Vector2(text, TextTop), Line, gait.ToString());
+        var icon = (gait == Gait.Run ? FontAwesomeIcon.Running : FontAwesomeIcon.Walking).ToIconString();
+        var height = FigureSize * ImGuiHelpers.GlobalScale;
+        Vector2 size;
+        using (ImRaii.PushFont(UiBuilder.IconFont))
+            size = ImGui.CalcTextSize(icon) * (height / ImGui.GetFontSize());
+        if (from + size.X > to)
+            return from;
+        list.AddText(UiBuilder.IconFont, height, new Vector2(from, Middle - (size.Y / 2f)), Line, icon);
+        return from + size.X + FigureGap;
     }
 
-    /// <summary>A move's block: round at its end, and with an emote's corners at its start.</summary>
-    private void Pill(ImDrawListPtr list, float from, float to, uint fill)
+    /// <summary>A move's line, evenly dashed from end to end for a walk.</summary>
+    private void Path(ImDrawListPtr list, float from, float to, Gait gait)
     {
-        var (top, bottom) = (BlockTop, BlockBottom);
-        var middle = MathF.Round((from + to) / 2f);
-        // Two rounded blocks cut where they meet, since one has the same rounding all round and its own edge is soft.
-        Half(from, to + Rounding, from, middle, Rounding, ImDrawFlags.RoundCornersLeft);
-        Half(from - Rounding, to, middle, to, HalfBlock, ImDrawFlags.RoundCornersRight);
-
-        void Half(float left, float right, float cutFrom, float cutTo, float rounding, ImDrawFlags corners)
+        var room = to - from;
+        var dashes = gait == Gait.Walk ? 1 + (int)((room - DashLength) / DashEvery) : 1;
+        var length = gait == Gait.Walk ? DashLength : room;
+        var every = (room - DashLength) / MathF.Max(dashes - 1, 1f);
+        for (var i = 0; i < dashes; i++)
         {
-            list.PushClipRect(new Vector2(cutFrom, top), new Vector2(cutTo, bottom), true);
-            list.AddRectFilled(
-                new Vector2(left, top),
-                new Vector2(right, bottom),
-                fill,
-                MathF.Min(rounding, right - left),
-                corners
-            );
-            list.PopClipRect();
+            var left = from + (i * every);
+            list.AddLine(new Vector2(left, Middle), new Vector2(left + length, Middle), Line, PathThickness);
         }
-    }
-
-    /// <summary>Arrowheads along the line from <paramref name="from"/>: one for a walk and two for a run. Where they end.</summary>
-    private float Arrows(ImDrawListPtr list, float from, int count)
-    {
-        for (var i = 0; i < count; i++)
-        {
-            var left = from + (i * ArrowEvery);
-            list.PathLineTo(new Vector2(left, Middle - ArrowHeight));
-            list.PathLineTo(new Vector2(left + ArrowWidth, Middle));
-            list.PathLineTo(new Vector2(left, Middle + ArrowHeight));
-            list.PathStroke(Line, ImDrawFlags.None, ArrowThickness);
-        }
-
-        return from + ((count - 1) * ArrowEvery) + ArrowWidth;
     }
 
     private void Endless(ImDrawListPtr list, float right) =>

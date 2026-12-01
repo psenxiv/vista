@@ -50,8 +50,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private const float HeadHeight = 13f;
     private const float PlayheadThickness = 1.5f;
 
-    /// <summary>How much of a row's height above or below it the mouse is once it has left it.</summary>
-    private const float ClearOfRow = 0.25f;
+    private const string ShiftHint = "Alt + drag shifts it in time";
 
     private const float InvitationGap = 4f;
 
@@ -261,7 +260,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         if (ImGui.IsItemClicked())
             Press(row, actor, hit);
         if (drag.IsOn(actor.Id))
-            drag.Continue(ImGui.IsItemActive(), LeftRow(min.Y, max.Y), EndOf);
+            drag.Continue(ImGui.IsItemActive(), EndOf);
         if (drag.Laid is null ? hit is { RightEdge: true } && choreography.CanEdit : drag.OnEdge)
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
     }
@@ -388,14 +387,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private bool IsCarried(ActorRow actor, int action) =>
         drag.IsOn(actor.Id) && drag.Carried is { } carry && carry.ActionIndex == action;
 
-    /// <summary>True when the mouse is clear of a row from <paramref name="top"/> to <paramref name="bottom"/>.</summary>
-    private static bool LeftRow(float top, float bottom)
-    {
-        var (y, clear) = (ImGui.GetMousePos().Y, (bottom - top) * ClearOfRow);
-        return y < top - clear || y > bottom + clear;
-    }
-
-    /// <summary>The block being carried, under the mouse, and a bar where it would go.</summary>
+    /// <summary>The block being carried, under the mouse, and a bar where it would go, or at its own place how to shift it instead.</summary>
     private void DrawCarried(TimelineRow row)
     {
         if (drag.Carried is not { } carry)
@@ -407,8 +399,10 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var strip = new ActionStrip(under, top + carry.By.Y, bottom + carry.By.Y, colour, true);
         strip.Lifted(block.Start, EndOf(block));
         DrawAction(strip, under, carry.Schedule, block, mark);
-        if (row.Span(carry.Beside.Start, carry.Beside.End) is var (from, to))
-            ActionStrip.Slot(carry.To.After ? to : from, top, bottom);
+        if (carry.To is not { } slot)
+            ImGui.SetTooltip(ShiftHint);
+        else if (row.Span(carry.Beside.Start, carry.Beside.End) is var (from, to))
+            ActionStrip.Slot(slot.After ? to : from, top, bottom);
     }
 
     /// <summary>Where a block is drawn to: an endless one to the timeline's end.</summary>

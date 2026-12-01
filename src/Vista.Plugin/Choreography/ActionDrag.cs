@@ -7,7 +7,7 @@ using Vista.Core.Display;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>A block or its right edge held by the mouse, from the press until it's let go or can't go on. A block is moved in time, or carried to another place in the order once the mouse is there.</summary>
+/// <summary>A block or its right edge held by the mouse, from the press until it's let go or can't go on. A block is carried to another place in the order, or with Alt or Ctrl held as it begins shifted in time.</summary>
 internal sealed class ActionDrag(ChoreographySession choreography)
 {
     /// <summary>How far, in pixels, the mouse moves before a press is a drag.</summary>
@@ -30,8 +30,14 @@ internal sealed class ActionDrag(ChoreographySession choreography)
 
     /// <summary>The block being carried to another place in the order, or null.</summary>
     public Carry? Carried =>
-        press is { Dragged: true, To: { } to } p
-            ? new Carry(p.Schedule, p.ActionIndex, to, p.Blocks[to.Block], ImGui.GetMousePos() - p.At)
+        press is { Dragged: true, Carries: true } p
+            ? new Carry(
+                p.Schedule,
+                p.ActionIndex,
+                p.To is { } to ? p.Blocks[to.Block] : default,
+                p.To,
+                ImGui.GetMousePos() - p.At
+            )
             : null;
 
     /// <summary>Remembers a press on a block of <paramref name="row"/>; nothing changes until the mouse moves.</summary>
@@ -41,8 +47,8 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         press = new Press(laid, row, hit, ImGui.GetMousePos());
     }
 
-    /// <summary>Carries on the drag, or ends it when it's no longer <paramref name="held"/> or can't go on; <paramref name="apart"/> when the mouse has left the row, and <paramref name="drawnTo"/> gives where a block is drawn to. Call each frame, after drawing its row.</summary>
-    public void Continue(bool held, bool apart, Func<ActionSpan, double> drawnTo)
+    /// <summary>Carries on the drag, or ends it when it's no longer <paramref name="held"/> or can't go on; <paramref name="drawnTo"/> gives where a block is drawn to. Call each frame, after drawing its row.</summary>
+    public void Continue(bool held, Func<ActionSpan, double> drawnTo)
     {
         if (press is not { } p)
             return;
@@ -64,8 +70,13 @@ internal sealed class ActionDrag(ChoreographySession choreography)
             BeginMoving(p, drawnTo);
         }
 
-        p.To = p.OnEdge || p.Rest ? null : CarriedTo(p, apart);
-        p.Actor = p.To is null ? Moved(p, by.X) : p.Schedule.Actor;
+        if (p.Carries)
+        {
+            p.To = CarriedTo(p);
+            return;
+        }
+
+        p.Actor = Moved(p, by.X);
         choreography.Edit(p.Row, p.Actor);
     }
 
@@ -89,6 +100,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         p.Blocks = [.. schedule.Blocks.Select(block => (block.Start, drawnTo(block), false))];
         p.Dragged = true;
         p.Rest = ImGui.GetIO().KeyCtrl;
+        p.Carries = !p.OnEdge && !p.Rest && !ImGui.GetIO().KeyAlt;
         choreography.Dragging = true;
         Plugin.Framework.Update += EndUndrawn;
     }
@@ -108,10 +120,9 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         && choreography.Rows.Find(p.Row) is { } row
         && (p.Dragged ? ReferenceEquals(row.Schedule.Actor, p.Actor) : p.ActionIndex < row.Schedule.Blocks.Count);
 
-    /// <summary>The place in the order under the mouse, or null while the block is only moved in time.</summary>
-    private static TimelineSlot? CarriedTo(Press p, bool apart) =>
-        p.Laid.Slot(p.Blocks, p.ActionIndex, ImGui.GetMousePos().X) is { } slot
-        && ActionEditing.Reorders(p.Schedule, p.ActionIndex, slot, apart)
+    /// <summary>The place in the order under the mouse, or null where letting go changes nothing.</summary>
+    private static TimelineSlot? CarriedTo(Press p) =>
+        p.Laid.Slot(p.Blocks, p.ActionIndex, ImGui.GetMousePos().X) is { } slot && slot.Moves(p.ActionIndex)
             ? slot
             : null;
 
@@ -136,12 +147,12 @@ internal sealed class ActionDrag(ChoreographySession choreography)
             : ActionEditing.Drag(p.Schedule, p.ActionIndex, by, p.Rest, free ? 0.0 : p.Laid.Seconds(SnapReach));
     }
 
-    /// <summary>A block carried from where <paramref name="Schedule"/> has it to a place beside another, drawn at <paramref name="Beside"/>, and how far the mouse has gone.</summary>
+    /// <summary>A block carried from where <paramref name="Schedule"/> has it, where it would go if that's another place, beside a block drawn at <paramref name="Beside"/>, and how far the mouse has gone.</summary>
     public readonly record struct Carry(
         ActorSchedule Schedule,
         int ActionIndex,
-        TimelineSlot To,
         (double Start, double End, bool Resizable) Beside,
+        TimelineSlot? To,
         Vector2 By
     );
 
@@ -170,7 +181,10 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         /// <summary>Whether Ctrl was held as the drag began.</summary>
         public bool Rest { get; set; }
 
-        /// <summary>Where the block would go in the order if let go of, or null while it's moved in time.</summary>
+        /// <summary>Whether the block is carried, rather than shifted in time.</summary>
+        public bool Carries { get; set; }
+
+        /// <summary>Where the block would go in the order if let go of, or null for its own place.</summary>
         public TimelineSlot? To { get; set; }
 
         /// <summary>The actor as the drag last left it.</summary>

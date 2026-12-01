@@ -129,32 +129,4 @@ public class ActionReorderTests
         Assert.Same(s.Actor, actor);
         Assert.Equal(1, index);
     }
-
-    [Theory]
-    // The second of five, with the third joined to it. Left past the first; its own place; past the third, which goes along with it.
-    [InlineData(0, Before, true, true)]
-    [InlineData(0, After, false, false)]
-    [InlineData(2, Before, false, false)]
-    [InlineData(2, After, false, true)]
-    // The gap after the chain, and past the fourth.
-    [InlineData(3, Before, false, true)]
-    [InlineData(3, After, true, true)]
-    public void ItReordersPastBlocksThatDoNotMoveWithItOrApartFromThemPastAny(
-        int other,
-        bool after,
-        bool along,
-        bool apart
-    )
-    {
-        var s = Schedule([
-            Waves(1, start: 0.0),
-            Waves(2, start: 5.0),
-            Waves(3),
-            Waves(4, start: 20.0),
-            Waves(5, start: 40.0),
-        ]);
-
-        Assert.Equal(along, ActionEditing.Reorders(s, 1, new TimelineSlot(other, after), apart: false));
-        Assert.Equal(apart, ActionEditing.Reorders(s, 1, new TimelineSlot(other, after), apart: true));
-    }
 }

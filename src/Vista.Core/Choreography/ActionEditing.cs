@@ -36,14 +36,10 @@ public static class ActionEditing
         return (s.Actor with { Actions = [.. s.Actor.Actions, added with { Start = start }] }, s.Blocks.Count);
     }
 
-    /// <summary>True when carrying a block to <paramref name="to"/> changes the order: past the blocks before it, or those after the chain that moves with it, or <paramref name="apart"/> from its chain, past any.</summary>
-    public static bool Reorders(ActorSchedule s, int action, TimelineSlot to, bool apart) =>
-        to.Place < action || to.Place > (apart ? action : ChainEnd(s, action)) + 1;
-
     /// <summary>Puts an action beside another in the order, those it leaves closing up. Before one it takes that one's start and has it joined; after one it's joined to it, or after an open emote starts where that ended. With the index it has.</summary>
     public static (Actor Actor, int ActionIndex) Reorder(ActorSchedule s, int action, TimelineSlot to)
     {
-        if (to.Place == action || to.Place == action + 1)
+        if (!to.Moves(action))
             return (s.Actor, action);
         var moved = s.Actor.Actions[action];
         var actions = s.Actor.Actions.ToList();

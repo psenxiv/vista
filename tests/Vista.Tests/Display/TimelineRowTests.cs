@@ -274,4 +274,15 @@ public class TimelineRowTests
     [InlineData(true, 4)]
     public void ASlotsPlaceCountsTheBlocksBeforeIt(bool after, int place) =>
         Assert.Equal(place, new TimelineSlot(3, after).Place);
+
+    [Theory]
+    // Beside itself, after the one before it and before the one after it are its own place.
+    [InlineData(1, true, false)]
+    [InlineData(2, false, false)]
+    [InlineData(2, true, false)]
+    [InlineData(3, false, false)]
+    [InlineData(1, false, true)]
+    [InlineData(3, true, true)]
+    public void ASlotMovesABlockAnywhereButItsOwnPlace(int block, bool after, bool moves) =>
+        Assert.Equal(moves, new TimelineSlot(block, after).Moves(2));
 }
