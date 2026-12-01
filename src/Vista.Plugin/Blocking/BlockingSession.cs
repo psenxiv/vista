@@ -24,11 +24,11 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
     /// <summary>The fastest an animation can play, as a share of its own speed.</summary>
     public const float MaxAnimation = 5f;
 
-    /// <summary>The quickest a turn can be, in seconds.</summary>
-    public const float MinTurn = 0.05f;
+    /// <summary>The slowest an actor can turn on the spot, in degrees a second.</summary>
+    public const float MinTurn = 10f;
 
-    /// <summary>The slowest a turn can be, in seconds.</summary>
-    public const float MaxTurn = 3f;
+    /// <summary>The fastest an actor can turn on the spot, in degrees a second.</summary>
+    public const float MaxTurn = 1440f;
 
     private readonly BlockingClock clock = new();
     private readonly ActorPuppet puppet = new();
@@ -41,7 +41,7 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
     private ActorSchedule? schedule;
     private GaitSpeeds moves = new(2f, 6.3f);
     private GaitSpeeds animation = new(1f, 1f);
-    private float turn = (float)ActorSchedule.TurnSeconds;
+    private float turn = Angles.Degrees(ActorSchedule.TurnSpeed);
     private bool loopWave;
     private bool cutWave;
 
@@ -126,7 +126,7 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
         }
     }
 
-    /// <summary>How long a turn takes, in seconds.</summary>
+    /// <summary>How fast the actor turns on the spot, in degrees a second.</summary>
     public float Turn
     {
         get => turn;
@@ -379,7 +379,7 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
     {
         if (Chosen is null || emotes is null)
             return;
-        schedule = FixedOrders.Schedule(position, rotation, emotes, moves, turn, loopWave, cutWave);
+        schedule = FixedOrders.Schedule(position, rotation, emotes, moves, Angles.Radians(turn), loopWave, cutWave);
     }
 
     /// <summary>Reads the timeline's end. With no actor, the playlist is read only in Live, so editing a scene isn't slowed.</summary>

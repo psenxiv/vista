@@ -19,7 +19,7 @@ internal static class FixedOrders
         float rotation,
         FixedEmotes emotes,
         GaitSpeeds speeds,
-        double turn,
+        float turn,
         bool loopWave,
         bool cutWave
     )

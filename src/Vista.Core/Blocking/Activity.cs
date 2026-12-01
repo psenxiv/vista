@@ -4,6 +4,12 @@ namespace Vista.Core.Blocking;
 public enum Activity
 {
     Standing,
+
+    /// <summary>Turning on the spot, to the left.</summary>
+    TurningLeft,
+
+    /// <summary>Turning on the spot, to the right.</summary>
+    TurningRight,
     Walking,
     Running,
     Emoting,

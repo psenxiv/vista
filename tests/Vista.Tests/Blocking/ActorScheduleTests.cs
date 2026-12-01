@@ -18,8 +18,8 @@ public class ActorScheduleTests
     /// <summary>A walk covers 2 yalms a second and a run 4.</summary>
     private static readonly GaitSpeeds Speeds = new(2f, 4f);
 
-    /// <summary>How long a turn takes here. It eases in and out, as 3x² − 2x³, so halfway through it is half done.</summary>
-    private const double Turn = 0.25;
+    /// <summary>A whole turn a second, so a quarter turn takes 0.25 s. It eases in and out, as 3x² − 2x³, so halfway through it is half done.</summary>
+    private const float Turn = MathF.Tau;
 
     /// <summary>The schedule of an actor at the origin facing +Z, or with another rotation.</summary>
     private static ActorSchedule Schedule(Order[] orders, float rotation = 0f) =>
@@ -153,12 +153,12 @@ public class ActorScheduleTests
         // 2 s of walking and a 0.25 s turn; halfway through the turn is an eighth of a turn.
         BlockIs(schedule, 0, 0.0, 2.25);
         Faces(schedule, 1.0, 0f);
-        Shows(schedule, 2.125, Activity.Standing, 2.0);
+        Shows(schedule, 2.125, Activity.TurningLeft, 2.0);
         Assert.Equal(0, schedule.At(2.125).Order);
         IsAt(schedule, 2.125, 0f, 0f, 4f);
         Faces(schedule, 2.125, MathF.PI / 4f);
         Faces(schedule, 2.25, MathF.PI / 2f);
-        Shows(schedule, 3.0, Activity.Standing, 2.0);
+        Shows(schedule, 3.0, Activity.Standing, 2.25);
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public class ActorScheduleTests
 
         // A 0.25 s turn and 3 s of emote.
         BlockIs(schedule, 0, 0.0, 3.25);
-        Shows(schedule, 0.125, Activity.Standing, 0.0);
+        Shows(schedule, 0.125, Activity.TurningLeft, 0.0);
         Assert.Equal(0, schedule.At(0.125).Order);
         Assert.Null(schedule.At(0.125).Emote);
         Faces(schedule, 0.125, MathF.PI / 4f);
@@ -211,17 +211,20 @@ public class ActorScheduleTests
     {
         var schedule = Schedule([Emote(degrees * Deg)]);
 
-        // 0.125 s is half of the 0.25 s turn.
-        Faces(schedule, 0.125, halfway * Deg);
+        // At 360° a second the whole turn, twice the halfway one, takes this long.
+        var takes = MathF.Abs(2f * halfway) / 360.0;
+        Assert.Equal(takes + 3.0, schedule.Blocks[0].End, Seconds);
+        Faces(schedule, takes / 2.0, halfway * Deg);
+        Assert.Equal(halfway > 0f ? Activity.TurningLeft : Activity.TurningRight, schedule.At(takes / 2.0).Activity);
 
         // A quarter of the way tells a turn from one a whole circle different, which is the same halfway. It's 0.15625 done: 3/16 − 1/32.
-        Faces(schedule, 0.0625, halfway * 2f * 0.15625f * Deg);
+        Faces(schedule, takes / 4.0, halfway * 2f * 0.15625f * Deg);
     }
 
     [Fact]
-    public void ATurnTakesHalfASecondUnlessGiven()
+    public void AnActorTurnsHalfRoundInASecondUnlessGiven()
     {
-        // A quarter turn before 3 s of emote.
+        // A quarter turn, 0.5 s, before 3 s of emote.
         var schedule = new ActorSchedule(new Actor(Vector3.Zero, 0f, [Emote(MathF.PI / 2f)]), Speeds);
 
         BlockIs(schedule, 0, 0.0, 3.5);
@@ -237,7 +240,8 @@ public class ActorScheduleTests
 
         // From 170° a turn to −160° is 30° on through 180°: 200° is −160°. At 4/5 of the time it's 0.896 done (1.92 − 1.024), 26.88° on: 196.88°, −163.12°.
         var schedule = Schedule([Emote(-160f * Deg)], 170f * Deg);
-        Faces(schedule, 0.2, -163.12f * Deg);
+        // 30° at 360° a second is 1/12 s, and 4/5 of it is 1/15 s.
+        Faces(schedule, 1.0 / 15.0, -163.12f * Deg);
         Faces(schedule, 1.0, -160f * Deg);
     }
 
@@ -341,8 +345,8 @@ public class ActorScheduleTests
     {
         var schedule = Schedule([Walk(0f, 0f, 4f, QuarterTurn), Walk(0f, 0f, 8f)]);
 
-        // Standing from 2 through the 0.25 s turn, then walking again.
-        Shows(schedule, 2.1, Activity.Standing, 2.0);
+        // Turning from 2 for 0.25 s, then walking again.
+        Shows(schedule, 2.1, Activity.TurningLeft, 2.0);
         Shows(schedule, 3.0, Activity.Walking, 2.25);
     }
 
@@ -359,14 +363,14 @@ public class ActorScheduleTests
     }
 
     [Fact]
-    public void StandingRunsOnFromOneTurnThroughAGapAndIntoTheNext()
+    public void AnActorStandsBetweenOneTurnAndTheNext()
     {
         var schedule = Schedule([Walk(0f, 0f, 4f, QuarterTurn), Emote(0f, 3.0)]);
 
-        // The walk's turn is 2 to 2.25, then a gap to 3, then the emote's turn to 3.25: one spell of standing from 2.
-        Shows(schedule, 2.1, Activity.Standing, 2.0);
-        Shows(schedule, 2.5, Activity.Standing, 2.0);
-        Shows(schedule, 3.1, Activity.Standing, 2.0);
+        // The walk's turn left is 2 to 2.25, then a gap to 3, then the emote's turn back right to 3.25.
+        Shows(schedule, 2.1, Activity.TurningLeft, 2.0);
+        Shows(schedule, 2.5, Activity.Standing, 2.25);
+        Shows(schedule, 3.1, Activity.TurningRight, 3.0);
         Shows(schedule, 3.25, Activity.Emoting, 3.25);
     }
 
@@ -447,7 +451,7 @@ public class ActorScheduleTests
         // The turn is 2 to 2.25, past the 2.1 wanted.
         BlockIs(schedule, 1, 2.0, 2.25);
         BlockIs(schedule, 2, 2.25, 4.25);
-        Shows(schedule, 2.2, Activity.Standing, 2.0);
+        Shows(schedule, 2.2, Activity.TurningLeft, 2.0);
         Shows(schedule, 2.25, Activity.Walking, 2.25);
     }
 

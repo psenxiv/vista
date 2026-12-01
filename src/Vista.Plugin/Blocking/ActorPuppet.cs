@@ -13,6 +13,8 @@ namespace Vista.Plugin.Blocking;
 internal sealed unsafe class ActorPuppet
 {
     private const ushort Idle = 3;
+    private const ushort TurnLeft = 7;
+    private const ushort TurnRight = 8;
     private const ushort Walk = 13;
     private const ushort Run = 22;
 
@@ -275,6 +277,12 @@ internal sealed unsafe class ActorPuppet
     {
         switch (moment.Activity)
         {
+            case Activity.TurningLeft:
+                StartBase(character, TurnLeft);
+                break;
+            case Activity.TurningRight:
+                StartBase(character, TurnRight);
+                break;
             case Activity.Walking:
                 StartBase(character, Walk);
                 break;
@@ -312,6 +320,10 @@ internal sealed unsafe class ActorPuppet
         var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
         switch (moment.Activity)
         {
+            case Activity.TurningLeft when playing == TurnLeft:
+            case Activity.TurningRight when playing == TurnRight:
+                AnimationSeek.Set(character, into, loops: true, still);
+                break;
             case Activity.Walking when playing == Walk:
                 AnimationSeek.Set(character, into * animation.Walk, loops: true, still);
                 break;
@@ -410,10 +422,8 @@ internal sealed unsafe class ActorPuppet
         }
 
         StandNormally(character, memory.BaseOverride);
-        // An idle pose chosen with /cpose is an emote too, in the normal mode.
-        var looped =
-            memory.Mode is CharacterModes.EmoteLoop or CharacterModes.InPositionLoop
-            || memory is { Mode: CharacterModes.Normal, PoseType: EmoteController.PoseType.Idle };
+        // An idle pose chosen with /cpose is an emote too, in the normal mode, whose pose isn't always set.
+        var looped = memory.Mode is CharacterModes.EmoteLoop or CharacterModes.InPositionLoop or CharacterModes.Normal;
         var replayed = looped && memory.Emote != 0 && PlayEmote(character, memory.Emote);
         if (!replayed)
         {

@@ -128,12 +128,12 @@ internal sealed class BlockingWindow : Window
             "%.2fx"
         );
         Field(
-            "Turn",
+            "Turn speed",
             "turn",
             blocking.Turn,
-            new PendingField.Range(0.01f, BlockingSession.MinTurn, BlockingSession.MaxTurn),
+            new PendingField.Range(1f, BlockingSession.MinTurn, BlockingSession.MaxTurn),
             v => blocking.Turn = v,
-            Units.SecondsField
+            "%.0f°/s"
         );
     }
 
