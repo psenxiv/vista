@@ -1,5 +1,9 @@
 # Changelog
 
+## X.Y.Z.N
+
+- Tracks and playlists no longer run slightly slow.
+
 ## 0.16.0.1
 
 - The new Monitor menu has framing guides for filming.

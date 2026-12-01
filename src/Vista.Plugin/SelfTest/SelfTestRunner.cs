@@ -209,7 +209,7 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
             {
                 if (ended)
                     return null;
-                var frame = director.Tick((float)Plugin.Framework.UpdateDelta.TotalSeconds * SelfTestDryRun.Speed);
+                var frame = director.Tick(FrameTime.Seconds * SelfTestDryRun.Speed);
                 ended = director.IsFinished;
                 written = frame is { } f ? (director.Playlist!.EntryId, director.ShotTime, f) : null;
                 return frame;

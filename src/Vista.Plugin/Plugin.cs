@@ -167,7 +167,7 @@ public sealed class Plugin : IDalamudPlugin
         if (sceneFiles.Lost)
             setupWindow.IsOpen = true;
 
-        Camera = new CameraController(() => game.Frame((float)Framework.UpdateDelta.TotalSeconds), faults);
+        Camera = new CameraController(() => game.Frame(FrameTime.Seconds), faults);
         CheckTouchPointsAtLoad();
         CheckCameraHook();
 #if DEBUG

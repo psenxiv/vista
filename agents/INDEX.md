@@ -29,7 +29,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 ### Plugin
 
 - `Editor`: what's drawn over the game: in Edit and View the overlay and the point and anchor gizmos, in View, Edit and Live the framing guides, and in Live the slate; editor keys and colours.
-- `Game`: reading and writing the game: the camera and its hook, the free-cam, input blocking, movement lock, the UI toggle, the slate's chimes, ground and nearby characters, and faults.
+- `Game`: reading and writing the game: the camera and its hook, the frame time, the free-cam, input blocking, movement lock, the UI toggle, the slate's chimes, ground and nearby characters, and faults.
 - `SelfTest`: running `/vista selftest` in the game.
 - `Session`: carrying the session's mode changes out in the game, and the save folder and scene files.
 - `Ui/Main`: the main Vista window, with its menu bar (the Monitor menu in a class of its own), its Hierarchy and Playlist panels, its point list, and the scrub bar over the edited track or, in Live, the playlist it plays.
@@ -155,6 +155,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Game access
 
 - `Game/CameraAccess`: reading and writing the world camera.
+- `Game/FrameTime`: how long the frame is, as the game animates by; what everything Vista plays moves on by.
 - `Game/CharacterTable` and `Ground`: the characters loaded nearby, and the ground under a point.
 - `Game/PhysicalKeys`: keys read from their physical state.
 - `Game/HotkeyKeys`: mapping a bound hotkey's Core key to Dalamud's `VirtualKey`, the only place that does, and reading the modifiers held.
