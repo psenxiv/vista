@@ -42,12 +42,21 @@ public class ActionReorderTests
     }
 
     [Fact]
-    public void TheNextTakesTheStartItWasDrawnAt()
+    public void TheNextTakesTheStartItWasDrawnAtAndIsJoinedWhereThatTouches()
     {
-        // The second wants 1 and is drawn at 3, so that's where the third begins.
+        // The second wants 1 and is drawn at 3, so that's where the third begins, as the first ends.
         var s = Carry(Schedule([Waves(2, start: 0.0), Waves(1, start: 1.0), Waves(3)]), 1, 2, After, 2, 3, 1);
 
-        StartsAre(s.Actor, 0.0, 3.0, null);
+        StartsAre(s.Actor, 0.0, null, null);
+    }
+
+    [Fact]
+    public void ThoseItPushesFurtherAlongAreJoinedToo()
+    {
+        // 0 to 1.5, 6 s to 7.5 and 3 s to 10.5, past the 8 the last wants.
+        var s = Schedule([Waves(1, start: 0.0), Waves(2, start: 3.0), Waves(1, start: 8.0), Waves(4, start: 20.0)]);
+
+        StartsAre(Carry(s, 3, 0, After, 1, 4, 2, 1).Actor, 0.0, null, null, null);
     }
 
     [Fact]

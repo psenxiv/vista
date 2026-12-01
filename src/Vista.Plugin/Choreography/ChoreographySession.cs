@@ -128,6 +128,9 @@ internal sealed partial class ChoreographySession
     /// <summary>Why a row's actor isn't written to, or null when nothing's wrong.</summary>
     public string? ProblemOf(int row) => cast.Of(row)?.Problem;
 
+    /// <summary>True when a row's actor isn't in this GPose.</summary>
+    public bool IsMissing(int row) => cast.Of(row) is { IsMissing: true };
+
     /// <summary>Lets go of every actor at the next framework update.</summary>
     public void Release() => releaseRequested = true;
 
@@ -272,7 +275,8 @@ internal sealed partial class ChoreographySession
         var wentBack = plays && clock.Time < lastTime;
         var scrubs = scrubbing && (!wasScrubbing || clock.Time != lastTime);
         var restart = began || wentBack || (moved && !scrubbing) || (wasScrubbing && !scrubbing);
-        if ((began || wentBack || moved || scrubs) && game.State.Mode != CameraMode.Off)
+        var asks = began || wentBack || moved || scrubs;
+        if (asks && game.State.Mode != CameraMode.Off && Plugin.ClientState.IsGPosing)
             cast.AskAll();
         settled = true;
         moved = false;

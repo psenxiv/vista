@@ -154,6 +154,23 @@ public class TimelineClockTests
         At(21.0, clock);
     }
 
+    [Theory]
+    // Paused at 25 of 30 as the end comes to 10, or of an endless one that ends at 10.
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEndThatComesBeforeTheTimeBringsItBackForGood(bool endless)
+    {
+        var clock = new TimelineClock();
+        clock.Seek(25.0);
+        clock.Advance(1.0, endless ? Endless : Ends);
+        At(25.0, clock, playing: false);
+
+        clock.Advance(1.0, new TimelineEnd(10.0, Endless: false));
+        clock.Advance(1.0, Ends);
+
+        At(10.0, clock, playing: false);
+    }
+
     [Fact]
     public void SeekingWhilePausedStaysPaused()
     {

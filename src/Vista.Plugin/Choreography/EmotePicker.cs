@@ -33,7 +33,7 @@ internal sealed class EmotePicker(ChoreographySession choreography)
         }
 
         ImGui.SameLine(0f, ImGui.GetStyle().ItemSpacing.X * 2.5f);
-        using var disabled = ImRaii.Disabled(!choreography.CanEdit || choreography.Rows.Selected is null);
+        using var disabled = ImRaii.Disabled(!choreography.CanAdd);
         DrawSearch();
     }
 

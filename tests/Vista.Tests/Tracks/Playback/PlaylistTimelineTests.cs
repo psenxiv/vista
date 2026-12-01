@@ -187,4 +187,19 @@ public class PlaylistTimelineTests
                 )
             );
     }
+
+    [Theory]
+    // Starts at 0, 5 and 11, and ends at 15: the last is on from 11, at the end and however long after.
+    [InlineData(0.0, 0)]
+    [InlineData(4.999, 0)]
+    [InlineData(5.0, 1)]
+    [InlineData(11.0, 2)]
+    [InlineData(15.0, 2)]
+    [InlineData(100.0, 2)]
+    public void TheCameraIsOnOneSegmentAndOnTheLastFromItsStartOn(double time, int on)
+    {
+        var timeline = Example();
+
+        Assert.Equal([on], timeline.Segments.Where(s => timeline.IsOn(s, time)).Select(s => s.Index));
+    }
 }

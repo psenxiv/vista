@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
 
 namespace Storybook.Stories;
@@ -21,9 +22,11 @@ internal abstract class Story
     {
         window.PreDraw();
         ImGui.SetNextWindowPos(at, ImGuiCond.Appearing);
-        ImGui.SetNextWindowSize(size, ImGuiCond.Appearing);
+        // Scaled as Dalamud does.
+        var scale = ImGuiHelpers.GlobalScale;
+        ImGui.SetNextWindowSize(size * scale, ImGuiCond.Appearing);
         if (window.SizeConstraints is { } limits)
-            ImGui.SetNextWindowSizeConstraints(limits.MinimumSize, limits.MaximumSize);
+            ImGui.SetNextWindowSizeConstraints(limits.MinimumSize * scale, limits.MaximumSize * scale);
         if (ImGui.Begin(window.WindowName, window.Flags))
             window.Draw();
         ImGui.End();

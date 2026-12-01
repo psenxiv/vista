@@ -110,8 +110,8 @@ public sealed class ActorSchedule
     {
         var run = RunOf((EmoteAction)Actor.Actions[action]);
         var acts = Blocks[action].Acts;
-        var into = time - acts - run.Opening - TimelineLength.SameSeconds;
-        return acts + run.EndOf(Math.Max(Math.Ceiling(into / run.Seconds), 1.0));
+        var count = Math.Ceiling(run.CountAt(time - acts - TimelineLength.SameSeconds));
+        return acts + run.EndOf(Math.Max(count, ActionEditing.MinTimes));
     }
 
     /// <summary>When an action starts, with the one before it ending at <paramref name="earliest"/>.</summary>

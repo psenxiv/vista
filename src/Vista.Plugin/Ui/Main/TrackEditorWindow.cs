@@ -870,7 +870,12 @@ internal sealed class TrackEditorWindow : Window
             + IconButton.Width(FontAwesomeIcon.Question);
         var live = Layout.Spacing.X + ImGui.CalcTextSize("LIVE").X;
         var flySpeed = (Layout.Spacing.X * 3f) + SpeedWidth;
-        return items + live + flySpeed + (Layout.Spacing.X * 13f) + (style.WindowPadding.X * 2f);
+        var gaps = 13f;
+#if DEBUG
+        items += IconButton.Width(FontAwesomeIcon.Stream);
+        gaps++;
+#endif
+        return items + live + flySpeed + (Layout.Spacing.X * gaps) + (style.WindowPadding.X * 2f);
     }
 
     private void SetMinimumWidth(float width) => SizeConstraints = Layout.AtLeast(new Vector2(width, MinHeight));

@@ -5,11 +5,16 @@ using Vista.Core.Editing;
 
 namespace Vista.Core.Choreography;
 
-/// <summary>Edits of an actor's actions: each works from where the schedule draws them and gives a new actor, or the same one when nothing changes, as it doesn't for a number that isn't finite.</summary>
+/// <summary>Edits of an actor's actions: each works from where the schedule draws them and gives a new actor, or the same one when nothing changes or a number isn't finite.</summary>
 public static class ActionEditing
 {
-    /// <summary>The most runs an emote can be given.</summary>
+    /// <summary>The fewest and most runs an emote can be given.</summary>
+    public const int MinTimes = 1;
     public const int MaxTimes = 99;
+
+    /// <summary>The latest an action's own start can be, a day in seconds, and the furthest a mark or a start can be along each axis, in yalms.</summary>
+    internal const double MaxStart = 86400.0;
+    internal const float MaxCoordinate = 100000f;
 
     /// <summary>The least and most seconds an emote can be given.</summary>
     public const double MinSeconds = 0.1;
@@ -30,7 +35,7 @@ public static class ActionEditing
     /// <summary>Adds <paramref name="action"/>, whatever its own start, after the last: at <paramref name="playhead"/> when that's later than everything, at the end of the run it's in when the last is an open emote, and otherwise joined. With the index it has, or −1 when nothing is added.</summary>
     public static (Actor Actor, int ActionIndex) Add(ActorSchedule s, ActorAction action, double playhead)
     {
-        if (!double.IsFinite(playhead) || Held(action) is not { } added)
+        if (!double.IsFinite(playhead) || playhead > MaxStart || Held(action) is not { } added)
             return (s.Actor, -1);
         var start = StartAfterAll(s, Math.Max(playhead, 0.0));
         return (s.Actor with { Actions = [.. s.Actor.Actions, added with { Start = start }] }, s.Blocks.Count);
@@ -57,7 +62,7 @@ public static class ActionEditing
         were.RemoveAt(action);
         were.Insert(index, action);
         actor = WithOpenEmotesKept(s, actor, were);
-        return (JoinedWhereTouching(s.With(actor), actor, index), index);
+        return (JoinedWhereTouching(s, actor, index, were), index);
     }
 
     /// <summary>Moves a block by <paramref name="by"/> seconds from where it's drawn, with its chain, or with everything after it for <paramref name="rest"/>; within <paramref name="snap"/> seconds of where a run of an open emote before it ends, it goes there, and with no snap an open emote's first run may be cut short.</summary>
@@ -68,7 +73,7 @@ public static class ActionEditing
         var drawn = s.Blocks[action].Start;
         var cut = snap <= 0.0;
         var earliest = action == 0 ? 0.0 : LeastEnd(s, action - 1, cut);
-        var latest = rest ? double.PositiveInfinity : drawn + RoomAfter(s, action, cut);
+        var latest = Math.Min(rest ? MaxStart : drawn + RoomAfter(s, action, cut), Math.Max(MaxStart, drawn));
         var start = Math.Clamp(Snapped(s, action, drawn + by, snap), earliest, latest);
         if (Same(start, drawn))
             return s.Actor;
@@ -76,9 +81,10 @@ public static class ActionEditing
         var actions = s.Actor.Actions.ToArray();
         var joins = action > 0 && !IsOpen(actions[action - 1]) && Same(start, earliest);
         actions[action] = actions[action] with { Start = joins ? null : start };
+        // One pushed against the one before it goes along joined to it, since its own start no longer says anything.
         for (var i = action + 1; rest && i < actions.Length; i++)
             if (actions[i].Start is not null)
-                actions[i] = actions[i] with { Start = s.Blocks[i].Start + (start - drawn) };
+                actions[i] = actions[i] with { Start = Touches(s, i - 1) ? null : s.Blocks[i].Start + (start - drawn) };
         return JoinedWhereTouching(s, s.Actor with { Actions = actions }, action);
     }
 
@@ -133,20 +139,26 @@ public static class ActionEditing
     public static Actor SetRotation(ActorSchedule s, int action, float? rotation) =>
         Changed(s, action, s.Actor.Actions[action] with { Rotation = rotation });
 
-    /// <summary>Gives an emote a length, held to the limits; after one made open the next action has its own start, where it's drawn.</summary>
+    /// <summary>Gives an emote a length, held to the limits; after one made open the next action has its own start, where it's drawn, and one no longer open has it joined if they touch.</summary>
     public static Actor SetLength(ActorSchedule s, int action, EmoteLength length)
     {
         if (s.Actor.Actions[action] is not EmoteAction emote)
             return s.Actor;
         var actor = Changed(s, action, emote with { Length = length });
         var opened = !ReferenceEquals(actor, s.Actor) && length is EmoteLength.Open;
-        return opened && action + 1 < s.Blocks.Count ? WithStart(actor, action + 1, s.Blocks[action + 1].Start) : actor;
+        if (opened && action + 1 < s.Blocks.Count)
+            return WithStart(actor, action + 1, s.Blocks[action + 1].Start);
+        if (!IsOpen(emote) || IsOpen(actor.Actions[action]) || action + 1 == s.Blocks.Count)
+            return actor;
+        // One it pushes keeps its own start, to go back to.
+        var ends = s.With(actor).Blocks[action].End;
+        return Same(actor.Actions[action + 1].Start!.Value, ends) ? WithStart(actor, action + 1, null) : actor;
     }
 
     /// <summary>Moves where the actor starts, with the rotation wrapped.</summary>
     public static Actor MoveStart(ActorSchedule s, Vector3 position, float rotation)
     {
-        if (!Vectors.IsFinite(position) || !float.IsFinite(rotation))
+        if (!InReach(position) || !float.IsFinite(rotation))
             return s.Actor;
         var moved = s.Actor with { Position = position, Rotation = Turning.Wrap(rotation) };
         return moved == s.Actor ? s.Actor : moved;
@@ -158,9 +170,14 @@ public static class ActionEditing
 
     /// <summary>True when every number of <paramref name="action"/> is finite and within the limits, its rotation wrapped or not.</summary>
     internal static bool InLimits(ActorAction action) =>
-        action.Start is not (< 0.0 or double.NaN or double.PositiveInfinity)
+        action.Start is not (< 0.0 or double.NaN or > MaxStart)
         && Held(action) is { } held
         && held with { Rotation = action.Rotation } == action;
+
+    /// <summary>True when every coordinate of <paramref name="place"/> is finite and within the limit.</summary>
+    internal static bool InReach(Vector3 place) =>
+        Vectors.IsFinite(place)
+        && MathF.Max(MathF.Max(MathF.Abs(place.X), MathF.Abs(place.Y)), MathF.Abs(place.Z)) <= MaxCoordinate;
 
     /// <summary>True when the first action has a start of its own, and so has each after an open emote.</summary>
     internal static bool StartsAllowed(IReadOnlyList<ActorAction> actions)
@@ -269,32 +286,45 @@ public static class ActionEditing
         if (
             snap <= 0.0
             || action == 0
-            || s.Actor.Actions[action - 1] is not EmoteAction { Length: EmoteLength.Open } emote
+            || !IsOpen(s.Actor.Actions[action - 1])
+            || s.Actor.Actions[action - 1] is not EmoteAction emote
         )
             return start;
         var run = s.RunOf(emote);
         var acts = s.Blocks[action - 1].Acts;
-        var end = acts + run.EndOf(Math.Max(Math.Round((start - acts - run.Opening) / run.Seconds), 1.0));
+        var count = Math.Round(run.CountAt(start - acts), MidpointRounding.AwayFromZero);
+        var end = acts + run.EndOf(Math.Max(count, MinTimes));
         return Math.Abs(end - start) <= snap ? end : start;
     }
 
-    /// <summary><paramref name="actor"/>, whose chain from <paramref name="action"/> was moved or made longer or shorter, with the action after that joined if it touches and may be.</summary>
-    private static Actor JoinedWhereTouching(ActorSchedule s, Actor actor, int action)
+    /// <summary><paramref name="actor"/> with the action after <paramref name="action"/>'s chain joined if it touches, and any other that touches the one before it and didn't in <paramref name="s"/>, where they <paramref name="were"/> at those indexes if elsewhere.</summary>
+    private static Actor JoinedWhereTouching(ActorSchedule s, Actor actor, int action, List<int>? were = null)
     {
-        var last = ChainEnd(s, action);
-        if (last + 1 >= actor.Actions.Count || IsOpen(actor.Actions[last]))
-            return actor;
-        var blocks = s.With(actor).Blocks;
-        return Same(blocks[last + 1].Start, blocks[last].End) ? WithStart(actor, last + 1, null) : actor;
+        var laid = s.With(actor);
+        var edited = ChainEnd(laid, action);
+        for (var i = 0; i + 1 < laid.Blocks.Count; i++)
+        {
+            if (actor.Actions[i + 1].Start is null || !Touches(laid, i))
+                continue;
+            var (first, second) = were is null ? (i, i + 1) : (were[i], were[i + 1]);
+            if (i == edited || second != first + 1 || !Touches(s, first))
+                actor = WithStart(actor, i + 1, null);
+        }
+
+        return actor;
     }
+
+    /// <summary>True when the action after one begins as it ends; never after an open emote, whose end it decides.</summary>
+    private static bool Touches(ActorSchedule s, int action) =>
+        !IsOpen(s.Actor.Actions[action]) && Same(s.Blocks[action + 1].Start, s.Blocks[action].End);
 
     /// <summary>The runs that end nearest <paramref name="wanted"/> seconds and within <paramref name="room"/>, or null when not even one does.</summary>
     private static EmoteLength.Times? NearestRuns(EmoteRun run, double wanted, double room)
     {
-        var nearest = Math.Round((wanted - run.Opening) / run.Seconds, MidpointRounding.AwayFromZero);
-        var fits = Math.Floor((room - run.Opening + TimelineLength.SameSeconds) / run.Seconds);
-        var count = Math.Min(Math.Clamp(nearest, 1.0, MaxTimes), fits);
-        return count >= 1.0 ? new EmoteLength.Times((int)count) : null;
+        var nearest = Math.Round(run.CountAt(wanted), MidpointRounding.AwayFromZero);
+        var fits = Math.Floor(run.CountAt(room + TimelineLength.SameSeconds));
+        var count = Math.Min(Math.Clamp(nearest, MinTimes, MaxTimes), fits);
+        return count >= MinTimes ? new EmoteLength.Times((int)count) : null;
     }
 
     /// <summary>The seconds nearest <paramref name="wanted"/> within the limits and <paramref name="room"/>, or null when there's less room than the least.</summary>
@@ -329,7 +359,7 @@ public static class ActionEditing
         };
         return held switch
         {
-            MoveAction move when Vectors.IsFinite(move.Mark) && IsFinite(move.Speed) => move with
+            MoveAction move when InReach(move.Mark) && IsFinite(move.Speed) => move with
             {
                 Speed = Held(move.Speed, MinSpeed, MaxSpeed),
             },
@@ -341,7 +371,7 @@ public static class ActionEditing
     private static EmoteLength? Held(EmoteLength length) =>
         length switch
         {
-            EmoteLength.Times times => new EmoteLength.Times(Math.Clamp(times.Count, 1, MaxTimes)),
+            EmoteLength.Times times => new EmoteLength.Times(Math.Clamp(times.Count, MinTimes, MaxTimes)),
             EmoteLength.Seconds seconds => double.IsFinite(seconds.Value)
                 ? new EmoteLength.Seconds(Math.Clamp(seconds.Value, MinSeconds, MaxSeconds))
                 : null,

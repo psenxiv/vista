@@ -9,8 +9,6 @@ namespace Vista.Plugin.Choreography;
 /// <summary>A choice of one of a few, as buttons that touch.</summary>
 internal static class Segments
 {
-    private const uint OnText = 0xFF1D1206;
-
     /// <summary>Draws the choices with <paramref name="chosen"/> lit; the one pressed, or null.</summary>
     public static int? Draw(string id, int? chosen, ReadOnlySpan<string> labels)
     {
@@ -27,7 +25,7 @@ internal static class Segments
                 .PushColor(ImGuiCol.Button, on ? UiColours.Accent : ImGui.GetColorU32(ImGuiCol.FrameBg))
                 .Push(ImGuiCol.ButtonHovered, UiColours.Accent, on)
                 .Push(ImGuiCol.ButtonActive, UiColours.Accent, on)
-                .Push(ImGuiCol.Text, OnText, on);
+                .Push(ImGuiCol.Text, ActionColours.Text, on);
             if (ImGui.Button(labels[i], new Vector2(WidthOf(labels[i]), 0f)))
                 pressed = i;
         }

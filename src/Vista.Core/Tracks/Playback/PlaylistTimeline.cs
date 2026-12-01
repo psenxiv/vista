@@ -37,6 +37,10 @@ public sealed class PlaylistTimeline
     /// <summary>The whole timeline's length in seconds.</summary>
     public double Total { get; }
 
+    /// <summary>True when the camera is on <paramref name="segment"/> at <paramref name="time"/>: the last from its start on, since its last frame is held or it loops.</summary>
+    public bool IsOn(PlaylistSegment segment, double time) =>
+        time >= segment.Start && (time < segment.End || segment == Segments[^1]);
+
     /// <summary>The entry, pass and time at <paramref name="time"/>, clamped to the timeline; a segment's end is the next one's start, except at the very end.</summary>
     public PlaylistPosition At(double time)
     {

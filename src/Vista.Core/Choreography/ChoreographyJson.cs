@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using Vista.Core.Camera;
 using Vista.Core.Scenes;
 using static Vista.Core.Scenes.FileJson;
 
@@ -10,6 +9,9 @@ public static class ChoreographyJson
 {
     /// <summary>The file format this version writes and the only one it reads.</summary>
     public const int Format = 1;
+
+    /// <summary>The largest id an actor can have, which leaves plenty to give out above it.</summary>
+    private const int MaxId = 1_000_000;
 
     /// <summary>The kinds of action, as a file names them.</summary>
     private enum ActionKind
@@ -44,8 +46,8 @@ public static class ChoreographyJson
     /// <summary>The entries in <paramref name="json"/>; throws InvalidDataException when it's malformed or another format.</summary>
     public static IReadOnlyList<ActorEntry> Read(string json)
     {
-        var entries = Each(Parse<ChoreographyFile>(json, Format).Actors, p => Checked(ToEntry(p)));
-        return entries.DistinctBy(p => p.Id).Count() == entries.Count
+        var entries = Each(Parse<ChoreographyFile>(json, Format).Actors, actor => Checked(ToEntry(actor)));
+        return entries.DistinctBy(entry => entry.Id).Count() == entries.Count
             ? entries
             : throw new InvalidDataException("Two actors share an id.");
     }
@@ -64,11 +66,11 @@ public static class ChoreographyJson
             entry.Actor.Actions.Select(FromAction).ToList()
         );
 
-    private static ActorEntry ToEntry(ActorDto p) =>
+    private static ActorEntry ToEntry(ActorDto actor) =>
         new(
-            p.Id,
-            new ActorCharacter(p.Name, p.World, p.Kind, p.Race, p.Index, p.Territory),
-            new Actor(ToVector(p.Position), p.Rotation, Each(p.Actions, ToAction))
+            actor.Id,
+            new ActorCharacter(actor.Name, actor.World, actor.Kind, actor.Race, actor.Index, actor.Territory),
+            new Actor(ToVector(actor.Position), actor.Rotation, Each(actor.Actions, ToAction))
         );
 
     private static ActionDto FromAction(ActorAction action) =>
@@ -93,27 +95,27 @@ public static class ChoreographyJson
             _ => throw new ArgumentException("There's no such action.", nameof(action)),
         };
 
-    private static ActorAction ToAction(ActionDto o) =>
-        o switch
+    private static ActorAction ToAction(ActionDto action) =>
+        action switch
         {
             { Kind: ActionKind.Walk or ActionKind.Run, Mark: { } mark } => new MoveAction(
-                o.Start,
+                action.Start,
                 ToVector(mark),
-                o.Kind == ActionKind.Walk ? Gait.Walk : Gait.Run,
-                o.Rotation
+                action.Kind == ActionKind.Walk ? Gait.Walk : Gait.Run,
+                action.Rotation
             )
             {
-                Speed = o.Speed,
-                TurnSpeed = o.TurnSpeed,
+                Speed = action.Speed,
+                TurnSpeed = action.TurnSpeed,
             },
             { Kind: ActionKind.Emote, Emote: { } emote, Length: { } length } => new EmoteAction(
-                o.Start,
+                action.Start,
                 emote,
                 ToLength(length),
-                o.Rotation
+                action.Rotation
             )
             {
-                TurnSpeed = o.TurnSpeed,
+                TurnSpeed = action.TurnSpeed,
             },
             _ => throw new InvalidDataException("An action is missing what its kind needs."),
         };
@@ -139,9 +141,9 @@ public static class ChoreographyJson
     private static ActorEntry Checked(ActorEntry entry)
     {
         var (position, rotation, actions) = entry.Actor;
-        if (entry.Id < 1 || entry.Who.Race < 0 || !Enum.IsDefined(entry.Who.Kind))
+        if (entry.Id is < 1 or > MaxId || entry.Who.Race < 0 || !Enum.IsDefined(entry.Who.Kind))
             throw new InvalidDataException("An actor has a value out of range.");
-        if (!Vectors.IsFinite(position) || !float.IsFinite(rotation) || !actions.All(ActionEditing.InLimits))
+        if (!ActionEditing.InReach(position) || !float.IsFinite(rotation) || !actions.All(ActionEditing.InLimits))
             throw new InvalidDataException("An actor's start or one of their actions is out of range.");
         if (actions.Count == 0 || !ActionEditing.StartsAllowed(actions))
             throw new InvalidDataException("An actor has no actions, or one is missing a start of its own.");

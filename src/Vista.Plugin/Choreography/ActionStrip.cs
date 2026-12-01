@@ -27,7 +27,9 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     // A block stops this far, in pixels, short of where it ends, so that it's clear of the next.
     private const float EndGap = 2f;
 
-    // A move's figure and the line from it to its mark: dashes for a walk and solid for a run, when there's room for two.
+    // A move's figures, and the line from it to its mark: dashes for a walk and solid for a run, when there's room for two.
+    private static readonly string WalkIcon = FontAwesomeIcon.Walking.ToIconString();
+    private static readonly string RunIcon = FontAwesomeIcon.Running.ToIconString();
     private const float FigureSize = 14f;
     private const float FigureInset = 1.5f;
     private const float FigureGap = 4f;
@@ -137,7 +139,8 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
             Endless(list, to);
         }
 
-        var text = RowFit.Ellipsis(name, fades - from - (2f * TextPadding), Width);
+        var nameRoom = fades - from - (2f * TextPadding);
+        var text = nameRoom > 0f ? RowFit.Ellipsis(name, nameRoom, Width) : string.Empty;
         list.AddText(new Vector2(from + TextPadding, TextTop), OnFill, text);
         var mark = endless ? Width(ShotStrip.EndlessMark) + (2f * TextPadding) : 0f;
         RunEnds(list, runEnds, from + TextPadding + Width(text) + RunEndGap, to - mark);
@@ -202,8 +205,8 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     }
 
     /// <summary>The style for a row whose actor isn't written to, and where a carried block was.</summary>
-    public static IDisposable Dim(bool dimmed) =>
-        ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * UiColours.DimAlpha, dimmed);
+    public static IDisposable? Dim(bool dimmed) =>
+        dimmed ? ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * UiColours.DimAlpha) : null;
 
     private float TextTop => MathF.Round(Middle - (ImGui.GetTextLineHeight() / 2f));
 
@@ -224,7 +227,7 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     /// <summary>A move's figure, if there's room for it before <paramref name="to"/>; where its line begins.</summary>
     private float Figure(ImDrawListPtr list, float from, float to, Gait gait)
     {
-        var icon = (gait == Gait.Run ? FontAwesomeIcon.Running : FontAwesomeIcon.Walking).ToIconString();
+        var icon = gait == Gait.Run ? RunIcon : WalkIcon;
         var height = Scaled(FigureSize);
         Vector2 size;
         using (ImRaii.PushFont(UiBuilder.IconFont))

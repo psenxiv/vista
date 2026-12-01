@@ -47,16 +47,20 @@ public class ActionDragTests
     public void TheFirstBlockStopsAtZero() => StartsAre(Drag(Schedule([Emote(start: 2.0)]), 0, -5.0), 0.0);
 
     [Fact]
-    public void ADragThroughZeroAgainIsTheSameEachTime()
+    public void ADragHeldByTheBlockBeforeChangesNothing()
     {
         var schedule = Schedule([Emote(start: 1.0), Emote(), Emote(start: 12.0)]);
 
-        Assert.Same(schedule.Actor, Drag(schedule, 1, 0.0));
-        StartsAre(Drag(schedule, 1, 2.0), 1.0, 6.0, 12.0);
-        Assert.Same(schedule.Actor, Drag(schedule, 1, 0.0));
-        StartsAre(Drag(schedule, 1, 2.0), 1.0, 6.0, 12.0);
-        // Held by the block before, it hasn't gone anywhere.
         Assert.Same(schedule.Actor, Drag(schedule, 1, -1.0));
+    }
+
+    [Fact]
+    public void ADragThatTouchesNothingNewLeavesAPushedBlockElsewhereItsOwnStart()
+    {
+        // The last wants 6, and is drawn at 8 after the one from 5 to 8. The first, 0 to 3, moves in the gap before them.
+        var schedule = Schedule([Emote(start: 0.0), Emote(start: 5.0), Emote(start: 6.0)]);
+
+        StartsAre(Drag(schedule, 0, 1.0), 1.0, 5.0, 6.0);
     }
 
     [Theory]
@@ -161,14 +165,9 @@ public class ActionDragTests
 
     [Theory]
     // 1 to 4, one that wants 2 and is drawn 4 to 7, one that's joined to it, one at 15 and one that wants 16 and is drawn at 18.
-    [InlineData(2.0, 3.0, 17.0, 20.0)]
-    [InlineData(-5.0, 0.0, 14.0, 17.0)]
-    public void TheRestGoesAlongFromWhereItIsDrawnAndAPushedNextIsJoined(
-        double by,
-        double start,
-        double gap,
-        double pushed
-    )
+    [InlineData(2.0, 3.0, 17.0)]
+    [InlineData(-5.0, 0.0, 14.0)]
+    public void TheRestGoesAlongFromWhereItIsDrawnAndThePushedAreJoined(double by, double start, double gap)
     {
         var schedule = Schedule([
             Emote(start: 1.0),
@@ -178,7 +177,7 @@ public class ActionDragTests
             Emote(start: 16.0),
         ]);
 
-        StartsAre(Drag(schedule, 0, by, rest: true), start, null, null, gap, pushed);
+        StartsAre(Drag(schedule, 0, by, rest: true), start, null, null, gap, null);
     }
 
     [Fact]
@@ -264,5 +263,13 @@ public class ActionDragTests
 
         StartsAre(ActionEditing.Drag(schedule, 1, 0.6, rest: false, snap: 0.2), 1.0, 5.75);
         StartsAre(ActionEditing.Drag(schedule, 1, 0.4, rest: false, snap: 0.2), 1.0, 5.4);
+    }
+
+    [Fact]
+    public void NothingIsDraggedPastADay()
+    {
+        // 86,400 s.
+        StartsAre(Drag(Schedule([Emote(start: 1.0)]), 0, 1e300), 86400.0);
+        StartsAre(Drag(Schedule([Emote(start: 1.0), Emote(start: 5.0)]), 0, 1e300, rest: true), 86400.0, 86404.0);
     }
 }

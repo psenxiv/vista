@@ -70,8 +70,12 @@ internal sealed class RowActor
     public unsafe string? Problem =>
         !Here ? ActorProblem.AnotherArea
         : Target is not { } target ? ActorProblem.Missing
-        : GposeCharacters.TryFind(target, out _, out var refused) ? Puppet.Problem ?? Refusal?.Problem
+        : GposeCharacters.TryFind(target, out _, out var refused)
+            ? Puppet.Problem ?? (Refusal is { Waits: true } waits ? waits.Problem : null)
         : refused.Problem;
+
+    /// <summary>True when they aren't in this GPose.</summary>
+    public bool IsMissing => Here && !Present;
 
     /// <summary>True when <paramref name="actor"/> has their name, world and kind.</summary>
     public bool Resembles(GposeCharacter actor) =>
@@ -86,6 +90,7 @@ internal sealed class RowActor
     {
         Target = actor;
         LastIndex = actor.Index;
+        Refusal = null;
     }
 
     /// <summary>Forgets who they are and how they were, once GPose and its copies are gone.</summary>
@@ -95,6 +100,13 @@ internal sealed class RowActor
         Asked = false;
         Refusal = null;
         Puppet.Forget(reason);
+    }
+
+    /// <summary>Forgets that they waited for someone to be put back, once that's done. Anything else that refuses them is read again each time.</summary>
+    public void PutBackDone()
+    {
+        if (Refusal is { Waits: true })
+            Refusal = null;
     }
 
     /// <summary>Keeps why they weren't taken hold of, logging it as it changes.</summary>

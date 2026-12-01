@@ -139,6 +139,10 @@ public class ChoreographyJsonTests
     [InlineData("actions/0/start", "0")]
     [InlineData("race", "0")]
     [InlineData("id", "1")]
+    [InlineData("id", "1000000")]
+    [InlineData("position/z", "-100000")]
+    [InlineData("actions/0/mark/x", "100000")]
+    [InlineData("actions/0/start", "86400")]
     public void AValueAtTheEdgeOfItsRangeIsRead(string path, string value) =>
         Assert.Equal(2, ChoreographyJson.Read(With(path, value)).Count);
 
@@ -158,6 +162,11 @@ public class ChoreographyJsonTests
     [InlineData("actions/3/start", "-1")]
     [InlineData("race", "-1")]
     [InlineData("id", "0")]
+    [InlineData("id", "1000001")]
+    [InlineData("position/z", "-100001")]
+    [InlineData("actions/0/mark/x", "100001")]
+    [InlineData("actions/0/mark/y", "1e20")]
+    [InlineData("actions/0/start", "86401")]
     [InlineData("world", "65536")]
     // Too large for its type, so not finite once read.
     [InlineData("position/x", "1e39")]

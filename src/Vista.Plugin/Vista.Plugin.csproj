@@ -17,7 +17,7 @@
     <ProjectReference Include="../Vista.Core/Vista.Core.csproj" SetPlatform="Platform=AnyCPU" />
   </ItemGroup>
   <ItemGroup Condition="'$(Configuration)' == 'Release'">
-    <!-- The self-test and choreography are for developer builds only; leaving their files out keeps even their names out of the Release symbols. -->
+    <!-- The self-test and choreography are for developer builds only; leaving their files out keeps even their names out of this assembly's Release symbols. -->
     <Compile Remove="SelfTest/**;Choreography/**;Ui/Windows/TimelineWindow.cs" />
   </ItemGroup>
 </Project>

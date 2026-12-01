@@ -35,7 +35,7 @@ public sealed class TimelineClock
         Playing = true;
     }
 
-    /// <summary>Holds the time; while following, only once the playlist has finished.</summary>
+    /// <summary>Holds the time; while following, that lasts only once the playlist has finished.</summary>
     public void Pause()
     {
         Playing = false;
@@ -61,11 +61,14 @@ public sealed class TimelineClock
         Playing &= !following;
     }
 
-    /// <summary>Moves on by <paramref name="dt"/> when playing, outside Live and in Live with the switchboard.</summary>
+    /// <summary>Moves on by <paramref name="dt"/> when playing, outside Live and in Live with the switchboard, and back to the end when that has come before the time.</summary>
     public void Advance(double dt, TimelineEnd end)
     {
         following = false;
         pressed = null;
+        // What ended the timeline later may be gone.
+        if (!end.Endless)
+            Time = Math.Min(Time, end.Seconds);
         MoveOn(dt, end);
     }
 

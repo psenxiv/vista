@@ -14,7 +14,7 @@ internal static class ActionColours
     public const uint ShotText = 0xFFBCB4AC;
     public const uint Cut = 0x30FFFFFF;
 
-    /// <summary>The selected row, and the bar between two rows.</summary>
+    /// <summary>The selected row and the one under the mouse, and the line between two rows.</summary>
     public const uint SelectedRow = 0x14FFFFFF;
     public const uint RowLine = 0x12FFFFFF;
 

@@ -38,7 +38,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private const float MinorTickLength = 3f;
     private const int MinorTicks = 5;
     private const float MinorGap = 5f;
-    private const float SwatchRadius = 5.5f;
+    internal const float SwatchRadius = 5.5f;
     private const float SwatchLeft = 14f;
     private const float NameLeft = 28f;
     private const float SelectedBar = 3f;
@@ -183,7 +183,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         foreach (var segment in timeline.Segments)
         {
             var end = segment.LoopsForever ? choreography.End.Seconds : segment.End;
-            var isNow = now >= segment.Start && now < end;
+            var isNow = timeline.IsOn(segment, now);
             strip.Shot(segment.Start, end, TrackName(scene, playlist, segment), isNow, segment.LoopsForever);
             cuts.Add(segment.Start);
         }
@@ -254,7 +254,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             Press(row, actor, hit);
         if (drag.IsOn(actor.Id))
             drag.Continue(ImGui.IsItemActive(), EndOf);
-        if (drag.Laid is null ? hit is { RightEdge: true } && choreography.CanEdit : drag.OnEdge)
+        if (drag.Laid is null ? hit is { RightEdge: true } && choreography.CanEditRow(actor.Id) : drag.OnEdge)
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
     }
 
@@ -265,6 +265,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         ImGui.InvisibleButton("name", new Vector2(width, height));
         if (ImGui.IsItemClicked())
             Select(actor.Id, null);
+        if (!ImGui.IsItemVisible())
+            return;
         var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         var list = ImGui.GetWindowDrawList();
         var right = row.Left + row.Width;
@@ -290,8 +292,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     {
         var list = ImGui.GetWindowDrawList();
         if (filled)
-            list.AddCircleFilled(centre, SwatchRadius, ImGui.GetColorU32(colour));
-        list.AddCircle(centre, SwatchRadius, ImGui.GetColorU32(colour), 0, 1.75f);
+            list.AddCircleFilled(centre, Scaled(SwatchRadius), ImGui.GetColorU32(colour));
+        list.AddCircle(centre, Scaled(SwatchRadius), ImGui.GetColorU32(colour), 0, 1.75f);
     }
 
     private void DrawNameText(ActorRow actor, Vector2 min, Vector2 max)
@@ -312,9 +314,10 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             {
                 var isMove = actor.Schedule.Actor.Actions[block.ActionIndex] is MoveAction;
                 mark += isMove ? 1 : 0;
-                if (isMove == moves)
-                    using (ActionStrip.Dim(IsCarried(actor, block.ActionIndex)))
-                        DrawAction(strip, row, actor.Schedule, block, mark);
+                if (isMove != moves)
+                    continue;
+                using (ActionStrip.Dim(IsCarried(actor, block.ActionIndex)))
+                    DrawAction(strip, row, actor.Schedule, block, mark);
             }
         }
 
@@ -381,7 +384,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private void Press(TimelineRow row, ActorRow actor, TimelineHit? hit)
     {
         Select(actor.Id, hit?.Block);
-        if (hit is { } on && choreography.CanEdit)
+        if (hit is { } on && choreography.CanEditRow(actor.Id))
             drag.Begin(row, actor, on);
     }
 
@@ -424,24 +427,24 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private void DrawHead(TimelineRow row, float top, float bottom)
     {
         var x = MathF.Round(row.X(choreography.Playhead));
-        if (x < row.Left - HeadWidth || x > row.Left + row.Width + HeadWidth)
+        if (x < row.Left - Scaled(HeadWidth) || x > row.Left + row.Width + Scaled(HeadWidth))
             return;
         var list = ImGui.GetWindowDrawList();
         var colour = ImGui.GetColorU32(EditorColours.Playhead);
         var foot = top + Scaled(RulerHeight - RulerFoot);
         list.AddRectFilled(
-            new Vector2(x - HeadWidth, foot - HeadHeight),
-            new Vector2(x + HeadWidth, foot - HeadWidth),
+            new Vector2(x - Scaled(HeadWidth), foot - Scaled(HeadHeight)),
+            new Vector2(x + Scaled(HeadWidth), foot - Scaled(HeadWidth)),
             colour,
             2f
         );
         list.AddTriangleFilled(
-            new Vector2(x - HeadWidth, foot - HeadWidth - 1f),
+            new Vector2(x - Scaled(HeadWidth), foot - Scaled(HeadWidth) - 1f),
             new Vector2(x, foot),
-            new Vector2(x + HeadWidth, foot - HeadWidth - 1f),
+            new Vector2(x + Scaled(HeadWidth), foot - Scaled(HeadWidth) - 1f),
             colour
         );
-        list.AddLine(new Vector2(x, foot - HeadWidth), new Vector2(x, bottom), colour, PlayheadThickness);
+        list.AddLine(new Vector2(x, foot - Scaled(HeadWidth)), new Vector2(x, bottom), colour, PlayheadThickness);
     }
 
     /// <summary>The wheel anywhere but over the names zooms around the mouse, and a drag of the right button slides the view, while nothing is held.</summary>

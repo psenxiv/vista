@@ -279,4 +279,31 @@ public class ActionSettingTests
 
         Assert.Same(schedule.Actor, ActionEditing.SetLength(schedule, 0, new EmoteLength.Open()));
     }
+
+    [Fact]
+    public void AnOpenEmoteGivenALengthHasTheNextJoinedWhereTheyTouch()
+    {
+        // Two runs of 1.5 s, made open and back: 0 to 3, and the next from 3.
+        var schedule = Schedule([Waves(2, start: 0.0), Waves(1)]);
+        var open = schedule.With(ActionEditing.SetLength(schedule, 0, new EmoteLength.Open()));
+        StartsAre(open.Actor, 0.0, 3.0);
+
+        StartsAre(ActionEditing.SetLength(open, 0, new EmoteLength.Times(2)), 0.0, null);
+        // One run leaves a gap.
+        StartsAre(ActionEditing.SetLength(open, 0, new EmoteLength.Times(1)), 0.0, 3.0);
+    }
+
+    [Theory]
+    [InlineData(100000f, true)]
+    [InlineData(-100000f, true)]
+    [InlineData(100001f, false)]
+    [InlineData(1e20f, false)]
+    public void AMarkOrAStartTooFarAwayIsRefused(float z, bool taken)
+    {
+        var schedule = Schedule([Walk(0f, 0f, 4f, start: 0.0)]);
+        var place = new Vector3(0f, 0f, z);
+
+        Assert.Equal(!taken, ReferenceEquals(schedule.Actor, ActionEditing.SetMark(schedule, 0, place)));
+        Assert.Equal(!taken, ReferenceEquals(schedule.Actor, ActionEditing.MoveStart(schedule, place, 0f)));
+    }
 }

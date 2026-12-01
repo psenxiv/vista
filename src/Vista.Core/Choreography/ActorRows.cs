@@ -1,5 +1,3 @@
-using Vista.Core.Editing;
-
 namespace Vista.Core.Choreography;
 
 /// <summary>The actors' rows on the timeline, and which row and action is selected.</summary>
@@ -62,11 +60,13 @@ public sealed class ActorRows
     public void Restore(ChoreographySnapshot snapshot, Func<ActorEntry, Func<uint, EmoteRun>> runs)
     {
         var restored = snapshot.Actors.Select(entry => Restored(entry, runs)).ToList();
-        foreach (var row in rows.Where(r => restored.All(kept => kept.Id != r.Id)))
-        {
-            if (row.Id == snapshot.Row)
-                restored.Add(row with { Schedule = row.Schedule.With(row.Schedule.Actor with { Actions = [] }) });
-        }
+        if (snapshot.Row is { } kept && restored.All(r => r.Id != kept) && Find(kept) is { } unlisted)
+            restored.Add(
+                unlisted with
+                {
+                    Schedule = unlisted.Schedule.With(unlisted.Schedule.Actor with { Actions = [] }),
+                }
+            );
 
         rows.Clear();
         rows.AddRange(restored);
@@ -130,7 +130,14 @@ public sealed class ActorRows
         SelectedAction = null;
     }
 
-    private int IndexOf(int id) => ListEdit.IndexOf(rows, r => r.Id == id);
+    // A plain loop, since this is asked several times a row each frame.
+    private int IndexOf(int id)
+    {
+        for (var i = 0; i < rows.Count; i++)
+            if (rows[i].Id == id)
+                return i;
+        return -1;
+    }
 
     private int? KeptAction(int id) => id == selected ? SelectedAction : null;
 

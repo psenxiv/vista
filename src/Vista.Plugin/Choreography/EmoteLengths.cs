@@ -21,8 +21,10 @@ internal sealed class EmoteLengths
     private readonly int race;
     private readonly EmoteCatalogue emotes;
 
-    // What the files say, which never changes, and what was seen instead of it.
-    private readonly Dictionary<uint, EmoteRun> files = [];
+    // What the files say for each race and emote, which never changes.
+    private static readonly Dictionary<(int Race, uint Emote), EmoteRun> Files = [];
+
+    // What was seen instead of it.
     private readonly Dictionary<uint, SeenRun> seen = [];
 
     /// <summary>The lengths for a race, or a Midlander man's when it isn't known.</summary>
@@ -41,7 +43,7 @@ internal sealed class EmoteLengths
     /// <summary>The lengths for the race of <paramref name="actor"/>, or a Midlander man's when it has none.</summary>
     public static unsafe EmoteLengths For(GposeCharacter actor, EmoteCatalogue emotes)
     {
-        if (!GposeCharacters.TryFind(actor, out var character, out _))
+        if (!GposeCharacters.TryFind(actor, out var character, out _, anyMode: true))
             return new EmoteLengths(Man, emotes);
         var drawn = character->DrawObject;
         var human =
@@ -98,7 +100,7 @@ internal sealed class EmoteLengths
     /// <summary>How long an emote's files say it takes.</summary>
     private EmoteRun File(GameEmote emote)
     {
-        if (files.TryGetValue(emote.Id, out var run))
+        if (Files.TryGetValue((race, emote.Id), out var run))
             return run;
         var main = Read(emote.Main);
         var found = new EmoteRun(Read(emote.Intro) ?? 0.0, main ?? Unknown);
@@ -110,7 +112,7 @@ internal sealed class EmoteLengths
             found.Seconds,
             main is null ? ", its file not being found" : string.Empty
         );
-        return files[emote.Id] = found;
+        return Files[(race, emote.Id)] = found;
     }
 
     private double? Read(ushort timeline)

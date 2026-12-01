@@ -21,11 +21,11 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     private const string SpeedFormat = Units.YalmsPerSecondField + " y/s";
     private const string RotationField = "rotation";
     private const string TimesFormat = "%.0f x";
-    private const float TitleRadius = 5.5f;
+    private const float MostTitle = 120f;
     private const float TitleLeft = 9f;
     private const float CharacterWidth = 190f;
 
-    private static readonly string[] LengthKinds = ["Times", "Seconds", "∞"];
+    private static readonly string[] LengthKinds = ["Times", "Seconds", ShotStrip.EndlessMark];
 
     private static readonly PendingField.Range SpeedRange = new(0.02f, ActionEditing.MinSpeed, ActionEditing.MaxSpeed);
 
@@ -66,7 +66,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         EndDial();
     }
 
-    /// <summary>Draws the selected block's fields, the selected actor's, or who can be with nobody selected.</summary>
+    /// <summary>Draws the selected block's fields, the selected actor's, or who there is to select.</summary>
     public void Draw()
     {
         dial.Drawn();
@@ -87,7 +87,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         if (row is null)
             DrawChoice();
         else if (action is { } index)
-            using (ImRaii.Disabled(!choreography.CanEdit))
+            using (ImRaii.Disabled(!choreography.CanEditRow(row.Id)))
                 DrawAction(new Shown(row.Id, index, row.Schedule));
         else
             DrawActor(row);
@@ -96,6 +96,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     /// <summary>With nobody selected, the characters there are to choose from.</summary>
     private void DrawChoice()
     {
+        using var disabled = ImRaii.Disabled(choreography.Actors.Count == 0);
         ImGui.SetNextItemWidth(CharacterWidth * ImGuiHelpers.GlobalScale);
         using var combo = ImRaii.Combo("##actor", "Select a character");
         if (!combo)
@@ -109,17 +110,15 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     private void DrawActor(ActorRow row)
     {
         var problem = choreography.ProblemOf(row.Id);
-        DrawCharacter(row, problem == ActorProblem.Missing);
-        var enabled = choreography.CanEdit && game.State.Mode == CameraMode.Editing && row.Listed;
+        var missing = choreography.IsMissing(row.Id);
+        DrawCharacter(row, missing);
+        var enabled = choreography.CanEditRow(row.Id) && game.State.Mode == CameraMode.Editing && row.Listed;
         using (ImRaii.Disabled(!enabled))
             if (ImGui.Button("Move start here"))
                 choreography.BringStartToCamera();
         Tooltip.OnHover("Move start position to the camera");
-        if (problem is null or ActorProblem.Missing)
-            return;
-        ImGui.SameLine();
-        using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Amber))
-            ImGui.TextUnformatted(problem);
+        if (!missing)
+            DrawProblem(problem);
     }
 
     /// <summary>The character an actor is given to and whether they're missing, as a list of those the actions can be given to instead, which opens only when there are some.</summary>
@@ -162,7 +161,8 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         }
         else if (shown.Action is EmoteAction emote)
         {
-            Title(shown.Row, choreography.Emotes.Find(emote.Emote)?.Name ?? "Emote");
+            var name = choreography.Emotes.Find(emote.Emote)?.Name ?? "Emote";
+            Title(shown.Row, RowFit.Ellipsis(name, MostTitle * ImGuiHelpers.GlobalScale, t => ImGui.CalcTextSize(t).X));
             DrawLength(shown, emote);
         }
 
@@ -170,6 +170,16 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         DrawRotation(shown);
         Next();
         DrawTurnSpeed(shown);
+        DrawProblem(choreography.ProblemOf(shown.Row));
+    }
+
+    private static void DrawProblem(string? problem)
+    {
+        if (problem is null)
+            return;
+        ImGui.SameLine();
+        using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Amber))
+            ImGui.TextUnformatted(problem);
     }
 
     private void DrawSpeed(Shown shown, MoveAction move)
@@ -245,6 +255,13 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             return;
         }
 
+        // A field let go of by this press is applied first.
+        if (pending.HeldBy is not null)
+        {
+            pending.Commit();
+            return;
+        }
+
         dial.Begin();
         Change(shown, s => ActionEditing.SetRotation(s, shown.Index, to));
     }
@@ -312,9 +329,11 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     private static void Ring(int row)
     {
         var at = ImGui.GetCursorScreenPos();
-        var centre = at + new Vector2(TitleLeft, ImGui.GetFrameHeight() / 2f);
-        ImGui.GetWindowDrawList().AddCircleFilled(centre, TitleRadius, ImGui.GetColorU32(ActorColours.Of(row)));
-        ImGui.SetCursorScreenPos(at with { X = at.X + (TitleLeft * 2f) });
+        var left = TitleLeft * ImGuiHelpers.GlobalScale;
+        var centre = at + new Vector2(left, ImGui.GetFrameHeight() / 2f);
+        var radius = TimelineRows.SwatchRadius * ImGuiHelpers.GlobalScale;
+        ImGui.GetWindowDrawList().AddCircleFilled(centre, radius, ImGui.GetColorU32(ActorColours.Of(row)));
+        ImGui.SetCursorScreenPos(at with { X = at.X + (left * 2f) });
     }
 
     /// <summary>The gap between one thing that can be set and the next.</summary>

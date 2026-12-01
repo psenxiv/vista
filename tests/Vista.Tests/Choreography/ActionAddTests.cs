@@ -156,4 +156,8 @@ public class ActionAddTests
     [Fact]
     public void AnActorWithNoActionsGetsTheirFirstAtThePlayheadEvenAtTheEnd() =>
         Assert.Equal(10.0, ActionEditing.AddAt(Schedule([]), 10.0, atEnd: true), 1e-6);
+
+    [Fact]
+    public void NothingIsAddedPastADay() =>
+        Assert.Equal(-1, ActionEditing.Add(Schedule([]), Emote(), 86401.0).ActionIndex);
 }

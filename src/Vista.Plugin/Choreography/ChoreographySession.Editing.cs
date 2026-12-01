@@ -13,6 +13,12 @@ internal sealed partial class ChoreographySession
     /// <summary>True when a row's actions were made in the territory the player is in.</summary>
     public bool IsHere(int row) => cast.Of(row) is { Here: true };
 
+    /// <summary>True when a row's actions can be changed: those made in the territory the player is in.</summary>
+    public bool CanEditRow(int row) => CanEdit && IsHere(row);
+
+    /// <summary>True when the selected row's actor can be given actions.</summary>
+    public bool CanAdd => CanEdit && SelectedActor is not null;
+
     /// <summary>The selected row's actor, or null with none selected or while they aren't found.</summary>
     public GposeCharacter? SelectedActor =>
         Rows.Selected is { } row && cast.Of(row.Id) is { Present: true } actor ? actor.Target : null;
@@ -37,6 +43,7 @@ internal sealed partial class ChoreographySession
         // A row kept from an earlier GPose may be theirs.
         cast.Match();
         Rows.Select(cast.RowOf(actor) ?? AddRow(actor));
+        ClearPoints();
     }
 
     /// <summary>Selects a row and no action of it, and clears Edit's own selection.</summary>
@@ -72,13 +79,13 @@ internal sealed partial class ChoreographySession
     /// <summary>Gives a row the actor an edit made, selecting <paramref name="action"/> when given and taking hold of nobody.</summary>
     public void Edit(int row, Actor actor, int? action = null)
     {
-        if (CanEdit && IsHere(row))
+        if (CanEditRow(row))
             Change(() => Rows.Set(row, actor, action));
     }
 
     /// <summary>True when a row's actions can be given to <paramref name="target"/>: someone there who has none.</summary>
     public bool CanReassign(int row, GposeCharacter target) =>
-        CanEdit && IsHere(row) && Rows.Find(row) is { Listed: true } && cast.RowOf(target) is null;
+        CanEditRow(row) && Rows.Find(row) is { Listed: true } && cast.RowOf(target) is null;
 
     /// <summary>Gives a row's actions to another character, letting go of the one who had them.</summary>
     public void Reassign(int row, GposeCharacter target)
@@ -114,14 +121,14 @@ internal sealed partial class ChoreographySession
     public void SetGait(Gait gait)
     {
         NextGait = gait;
-        if (CanEdit && Rows.Selected is { } row && Rows.SelectedAction is { } action)
+        if (Rows is { Selected: { } row, SelectedAction: { } action } && CanEditRow(row.Id))
             Change(() => Rows.Set(row.Id, ActionEditing.SetGait(row.Schedule, action, gait)));
     }
 
     /// <summary>Moves where a row's actions start from, taking hold of nobody; call each frame while it's dragged.</summary>
     public void MoveStart(int row, Vector3 position, float rotation)
     {
-        if (CanEdit && IsHere(row) && Rows.Find(row) is { Listed: true } found)
+        if (CanEditRow(row) && Rows.Find(row) is { Listed: true } found)
             Change(() => Rows.Set(row, ActionEditing.MoveStart(found.Schedule, position, rotation)));
     }
 
@@ -145,6 +152,7 @@ internal sealed partial class ChoreographySession
         if (index < 0)
             return;
         Change(() => Rows.Set(row.Id, added, index));
+        ClearPoints();
         actor.Asked = true;
     }
 
@@ -171,7 +179,7 @@ internal sealed partial class ChoreographySession
     /// <summary>Lays a row with no actions out from where its actor stands, with how long their emotes take; why it can't, or null.</summary>
     private ActorRefusal? WhyNotRead(RowActor actor, GposeCharacter target)
     {
-        if (cast.HeldByAnother(actor, target))
+        if (actor.Puppet.Busy || cast.HeldByAnother(actor, target))
             return ActorCast.StillHeld;
         if (ActorPuppet.Where(target, out var refusal) is not var (position, rotation))
             return refusal;

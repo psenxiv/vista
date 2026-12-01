@@ -99,7 +99,7 @@ internal sealed unsafe class ActorPuppet
     public ActorRefusal? Take(GposeCharacter target)
     {
         if (Busy)
-            return new ActorRefusal(ActorProblem.PuttingBack, "an actor is still being let go");
+            return new ActorRefusal(ActorProblem.PuttingBack, "an actor is still being let go", Waits: true);
         if (!GposeCharacters.TryFind(target, out var character, out var refused))
             return refused;
 
@@ -338,8 +338,11 @@ internal sealed unsafe class ActorPuppet
                 break;
             case Activity.Emoting when emote is not null:
                 StandNormally(character, 0);
-                _ = PlayEmote(character, emote.Id);
-                if (character->EmoteController.EmoteId == 0)
+                var earlier = character->EmoteController.EmoteId;
+                var played = PlayEmote(character, emote.Id);
+                var now = character->EmoteController.EmoteId;
+                // The game may play another in its place, but one refused leaves what was there.
+                if (now == 0 || (!played && now == earlier))
                     StartIdle(character);
                 else
                     observer.Started(emote.Main, emote.Intro);
@@ -419,7 +422,11 @@ internal sealed unsafe class ActorPuppet
         // Targeting 0 sets a soft target, and other flags turn the character or log a message.
         var table = EmoteController.PlayEmoteOption.StaticVirtualTablePointer;
         if (table == null)
-            throw new InvalidOperationException("The emote options' virtual table wasn't found.");
+        {
+            Plugin.Log.Warning("[actors] emote {Emote} not played: its options' virtual table wasn't found", emote);
+            return false;
+        }
+
         var options = new EmoteController.PlayEmoteOption
         {
             VirtualTable = table,

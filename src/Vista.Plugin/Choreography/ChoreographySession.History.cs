@@ -55,12 +55,13 @@ internal sealed partial class ChoreographySession
     /// <summary>Reads the file the actions are kept in, the first time only.</summary>
     private void LoadOnce()
     {
-        if (loaded)
+        if (loaded || Rows.Rows.Any(row => row.Listed))
             return;
         var entries = store.Load();
         if (entries.Count > 0)
             Rows.Restore(new ChoreographySnapshot(entries, null, null), RunsOf);
-        loaded = true;
+        // One that couldn't be opened is tried again the next time, unless there's something new by then.
+        loaded = store.Readable;
     }
 
     /// <summary>How long a row's emotes take, as its actor was seen to take them, or their race's from the game's files.</summary>

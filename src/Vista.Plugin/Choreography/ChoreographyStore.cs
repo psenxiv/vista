@@ -1,6 +1,7 @@
 #if DEBUG
 using Vista.Core.Choreography;
 using Vista.Core.Scenes;
+using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
@@ -15,8 +16,10 @@ internal sealed class ChoreographyStore(ActorRows rows)
     private long? changed;
     private bool failed;
 
-    // False until what's there has been read or set aside, so that it's never written over unseen.
-    private bool readable;
+    private bool warned;
+
+    /// <summary>False until what's there has been read or set aside, so that it's never written over unseen.</summary>
+    public bool Readable { get; private set; }
 
     private static string Folder => Plugin.PluginInterface.ConfigDirectory.FullName;
 
@@ -35,8 +38,16 @@ internal sealed class ChoreographyStore(ActorRows rows)
     /// <summary>Writes the file now if the rows have changed since it last was; a file that can't be written is only logged.</summary>
     public void Save()
     {
-        if (changed is null || !readable)
+        if (changed is null)
             return;
+        if (!Readable)
+        {
+            if (!warned)
+                Notice.Warn("The choreography isn't being saved: its file couldn't be opened.");
+            warned = true;
+            return;
+        }
+
         changed = null;
         try
         {
@@ -61,13 +72,13 @@ internal sealed class ChoreographyStore(ActorRows rows)
             IReadOnlyList<ActorEntry> found = File.Exists(FilePath)
                 ? ChoreographyJson.Read(File.ReadAllText(FilePath))
                 : [];
-            readable = true;
+            Readable = true;
             return found;
         }
         catch (InvalidDataException ex)
         {
             Plugin.Log.Warning(ex, "[actors] the choreography file couldn't be read, so it was set aside");
-            readable = SetAside();
+            Readable = SetAside();
         }
         catch (Exception ex) when (SceneFolder.IsFileError(ex))
         {

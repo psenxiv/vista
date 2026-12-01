@@ -9,8 +9,10 @@ public static class LengthChoice
     public static EmoteLength.Times AsTimes(ActorSchedule schedule, int action)
     {
         var run = schedule.RunOf((EmoteAction)schedule.Actor.Actions[action]);
-        var runs = (Lasts(schedule, action) - run.Opening) / run.Seconds;
-        return new EmoteLength.Times((int)Math.Max(Math.Round(runs, MidpointRounding.AwayFromZero), 1.0));
+        var runs = run.CountAt(Lasts(schedule, action));
+        return new EmoteLength.Times(
+            (int)Math.Max(Math.Round(runs, MidpointRounding.AwayFromZero), ActionEditing.MinTimes)
+        );
     }
 
     /// <summary>The seconds the emote lasts.</summary>

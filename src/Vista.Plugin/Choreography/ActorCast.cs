@@ -8,7 +8,11 @@ namespace Vista.Plugin.Choreography;
 internal sealed class ActorCast(ActorRows rows, Faults faults)
 {
     /// <summary>Why someone an earlier row still holds isn't taken.</summary>
-    public static readonly ActorRefusal StillHeld = new(ActorProblem.PuttingBack, "they're still being let go of");
+    public static readonly ActorRefusal StillHeld = new(
+        ActorProblem.PuttingBack,
+        "they're still being let go of",
+        Waits: true
+    );
 
     private readonly List<RowActor> actors = [];
     private readonly List<SeenCharacter> seen = [];
@@ -78,6 +82,8 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
                 Fault("letting go of an actor", actor, ex);
             }
 
+            if (!actor.Puppet.Busy && (actor.Target is not { } target || !HeldByAnother(actor, target)))
+                actor.PutBackDone();
             if (actor is { Leaving: true, MayReturn: false, Puppet.Busy: false })
                 actors.RemoveAt(i);
         }

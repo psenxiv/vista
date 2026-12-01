@@ -70,6 +70,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Choreography/TimelineLength`: the shortest timeline, its end from its rows, and when two times on it are the same.
 - `Display/LengthChoice`: the length an emote starts with when another kind of length is chosen for it.
 - `Choreography/ActionEditing`: the limits of an action's speed, turn speed and length, holding an action to them, and whether it's within them.
+- `Choreography/EmoteSearch`: emotes by name as it's typed, the best matches first.
 - `Display/ActiveFrame` and `FrameGuides`: the custom frame's and the guides' defaults and ranges, and clamping to them.
 - `Display/SettingRange`: a saved setting kept in its range, or its default when it isn't finite.
 - `Session/SlateLimits`: the count-in's and the flash's default and range, clamping to it, and the whole number nearest a field's value.
@@ -121,7 +122,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Playback clock
 
 - `Tracks/Playback/PlaybackClock`: a cycle's length, wrapping a clock into its cycle, and mapping a playback clock to a shot time and back.
-- `Tracks/Playback/PlaylistTimeline`: each playlist entry's start, length and passes, the total, and playlist time to and from an entry, pass and time.
+- `Tracks/Playback/PlaylistTimeline`: each playlist entry's start, length and passes, the total, which entry the camera is on, and playlist time to and from an entry, pass and time.
 
 ### UI widgets
 
@@ -161,7 +162,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 ### Files
 
-- `Scenes/SceneFolder`: scene and preset files, backing up and upgrading older scene files, and which exceptions are the file errors callers expect.
+- `Scenes/SceneFolder`: scene and preset files, writing any file safely, backing up and upgrading older scene files, and which exceptions are the file errors callers expect.
 - `Scenes/FileJson`: reading and writing a JSON file with a format number, and the lists and vectors in one.
 - `Scenes/FormatVersions`: the settings' record of the format each kind of file was last upgraded to, and whether the scene upgrade pass is due.
 

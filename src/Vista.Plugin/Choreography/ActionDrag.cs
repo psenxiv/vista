@@ -104,7 +104,11 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         && !hold.Lost
         && choreography.IsHere(p.Row)
         && choreography.Rows.Find(p.Row) is { } row
-        && (p.Dragged ? ReferenceEquals(row.Schedule.Actor, p.Actor) : p.ActionIndex < row.Schedule.Blocks.Count);
+        && (p.Dragged ? ReferenceEquals(row.Schedule.Actor, p.Actor) : IsSelected(p));
+
+    /// <summary>True while what was pressed is still selected, as pressing it made it; a key that deletes or undoes changes that.</summary>
+    private bool IsSelected(Press p) =>
+        choreography.Rows.Selected?.Id == p.Row && choreography.Rows.SelectedAction == p.ActionIndex;
 
     /// <summary>The place in the order under the mouse, or null where letting go changes nothing.</summary>
     private static TimelineSlot? CarriedTo(Press p) =>

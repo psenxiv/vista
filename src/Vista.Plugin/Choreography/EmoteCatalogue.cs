@@ -2,6 +2,7 @@
 using Dalamud.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using Lumina.Excel.Sheets;
+using Vista.Core.Choreography;
 
 namespace Vista.Plugin.Choreography;
 
@@ -43,11 +44,11 @@ internal sealed class EmoteCatalogue
     /// <summary>The bow, or null when the game has none of that name.</summary>
     public GameEmote? Bow { get; }
 
-    /// <summary>The emotes whose names contain <paramref name="text"/>, ignoring case, by name.</summary>
+    /// <summary>The emotes whose names contain <paramref name="text"/>, ignoring case, the best matches first and then by name.</summary>
     public IReadOnlyList<GameEmote> Search(string text)
     {
         if (text != searched)
-            found = [.. byName.Where(emote => emote.Name.Contains(text, StringComparison.OrdinalIgnoreCase))];
+            found = EmoteSearch.Of(byName, emote => emote.Name, text);
         searched = text;
         return found;
     }

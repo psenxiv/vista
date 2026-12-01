@@ -15,12 +15,9 @@ public class ActionEditingTests
 
     /// <summary>An edit of one of the actions there are, or nothing when there are none.</summary>
     private static Edit On(int pick, string text, Func<ActorSchedule, int, Actor> make) =>
-        new(
-            $"{text} on {pick}",
-            s => s.Actor.Actions.Count == 0 ? s.Actor : make(s, Math.Min(pick, s.Actor.Actions.Count - 1))
-        );
+        new($"{text} on {pick}", s => s.Actor.Actions.Count == 0 ? s.Actor : make(s, pick % s.Actor.Actions.Count));
 
-    private static readonly Gen<int> AnyPick = Gen.Int[0, 5];
+    private static readonly Gen<int> AnyPick = Gen.Int[0, 11];
 
     /// <summary>Any distance, or a multiple of half a second, so that some edits land exactly on an edge.</summary>
     private static readonly Gen<double> AnyDistance = Gen.OneOf(
@@ -40,21 +37,26 @@ public class ActionEditingTests
         Gen.OneOfConst(0.0, 0.25, 2.0)
     );
 
-    /// <summary>A drag that asserts it's the same again after going back to where it began, and that nothing before it moved.</summary>
-    private static Actor DragAndBack(ActorSchedule s, int action, (double By, bool Ctrl, double Snap) drag)
+    /// <summary>A drag that asserts nothing before the block moved, and nor did what's after its chain unless everything was taken along.</summary>
+    private static Actor Drag(ActorSchedule s, int action, (double By, bool Ctrl, double Snap) drag)
     {
         var dragged = ActionEditing.Drag(s, action, drag.By, drag.Ctrl, drag.Snap);
-        Assert.Same(s.Actor, ActionEditing.Drag(s, action, 0.0, drag.Ctrl, drag.Snap));
         var after = s.With(dragged);
         for (var i = 0; i < action; i++)
             Assert.Equal(s.Blocks[i].Start, after.Blocks[i].Start, 1e-6);
+        var chain = action;
+        while (chain + 1 < s.Blocks.Count && s.Actor.Actions[chain + 1].Start is null)
+            chain++;
+        // A pushed one goes back once there's room, and one joined to it follows.
+        for (var i = chain + 1; !drag.Ctrl && i < s.Blocks.Count && s.Blocks[i].Start <= s.Actor.Actions[i].Start; i++)
+            Assert.Equal(s.Blocks[i].Start, after.Blocks[i].Start, 0.002);
         return dragged;
     }
 
     /// <summary>A reorder that asserts the action carried is where it's said to be, and the rest in the order they were.</summary>
     private static Actor Reorder(ActorSchedule s, int action, int other, bool after)
     {
-        var target = Math.Min(other, s.Actor.Actions.Count - 1);
+        var target = other % s.Actor.Actions.Count;
         var (actor, index) = ActionEditing.Reorder(s, action, new TimelineSlot(target, after));
         var was = s.Actor.Actions.Select(a => a with { Start = null }).ToList();
         var now = actor.Actions.Select(a => a with { Start = null }).ToList();
@@ -82,7 +84,7 @@ public class ActionEditingTests
 
     private static readonly Gen<Edit> AnyEdit = Gen.Frequency(
         (4, AnyAdd),
-        (4, Gen.Select(AnyPick, AnyDrag, (pick, drag) => On(pick, $"Drag {drag}", (s, i) => DragAndBack(s, i, drag)))),
+        (4, Gen.Select(AnyPick, AnyDrag, (pick, drag) => On(pick, $"Drag {drag}", (s, i) => Drag(s, i, drag)))),
         (
             3,
             Gen.Select(

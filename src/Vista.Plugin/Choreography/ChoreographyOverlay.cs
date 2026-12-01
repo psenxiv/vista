@@ -85,7 +85,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     private uint RingOf(GposeCharacter actor, bool picked)
     {
         if (choreography.RowOf(actor) is not { } row || choreography.Rows.Find(row) is not { Listed: true })
-            return picked ? ActorColours.Faded(uint.MaxValue, 1f) : NobodysRing;
+            return picked ? uint.MaxValue : NobodysRing;
         return ActorColours.Faded(ActorColours.Of(row), picked ? 1f : OtherRing);
     }
 

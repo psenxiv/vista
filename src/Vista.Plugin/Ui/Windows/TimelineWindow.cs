@@ -39,7 +39,7 @@ internal sealed class TimelineWindow : Window
         Flags = ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
         Size = new Vector2(980f, 460f);
         SizeCondition = ImGuiCond.FirstUseEver;
-        SizeConstraints = Layout.AtLeast(new Vector2(720f, 320f));
+        SizeConstraints = Layout.AtLeast(new Vector2(820f, 320f));
     }
 
     public override void OnOpen() => choreography.PanelOpen = true;
@@ -125,7 +125,9 @@ internal sealed class TimelineWindow : Window
         ImGui.TextUnformatted(Units.Clock(choreography.Playhead));
         ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim()))
-            ImGui.TextUnformatted($"/ {Units.Clock(end.Seconds)}{(end.Endless ? " ∞" : string.Empty)}");
+            ImGui.TextUnformatted(
+                $"/ {Units.Clock(end.Seconds)}{(end.Endless ? $" {ShotStrip.EndlessMark}" : string.Empty)}"
+            );
     }
 
     private void DrawHistory()
