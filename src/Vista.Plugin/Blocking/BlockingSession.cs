@@ -32,7 +32,7 @@ internal sealed class BlockingSession(GameSession game, Faults faults)
     private Vector3 position;
     private float rotation;
     private ActorSchedule? schedule;
-    private GaitSpeeds moves = new(2.5f, 6.3f);
+    private GaitSpeeds moves = new(2f, 6.3f);
     private GaitSpeeds animation = new(1f, 1f);
     private bool loopWave;
     private bool cutWave;
