@@ -82,6 +82,25 @@ public readonly record struct TimelineRow(TimingView View, float Left, float Wid
         return new TimelineHit(index, block.Resizable && !IsPastView(block.End) && x >= to - reach);
     }
 
+    /// <summary>Where block <paramref name="held"/> would go if let go of at <paramref name="x"/>: before or after whichever other block drawn is nearest, by the side of its middle; null with no other in view.</summary>
+    public TimelineSlot? Slot(IReadOnlyList<(double Start, double End, bool Resizable)> blocks, int held, float x)
+    {
+        TimelineSlot? slot = null;
+        var nearest = float.PositiveInfinity;
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            if (i == held || Span(blocks[i].Start, blocks[i].End) is not var (from, to))
+                continue;
+            var away = MathF.Max(MathF.Max(from - x, x - to), 0f);
+            if (away >= nearest)
+                continue;
+            nearest = away;
+            slot = new TimelineSlot(i, x >= (from + to) / 2f);
+        }
+
+        return slot;
+    }
+
     /// <summary>Where each run after the <paramref name="first"/> ends, before <paramref name="end"/> and in view, or none when they would be closer than a few pixels.</summary>
     public IReadOnlyList<float> Ticks(double first, double step, double end)
     {

@@ -11,6 +11,9 @@ public class ActionDragTests
     private static Actor Drag(ActorSchedule schedule, int action, double by, bool rest = false, double snap = 0.0) =>
         ActionEditing.Drag(schedule, action, by, rest, snap);
 
+    /// <summary>0 to 3, an open emote from 3 to 4, and 4 on.</summary>
+    private static readonly ActorSchedule CutShort = Schedule([Emote(start: 0.0), Open(), Emote(start: 4.0)]);
+
     [Theory]
     // From 5 left: anywhere, then joined at the 3 the first ends at, from under a millisecond away.
     [InlineData(-1.5, 3.5)]
@@ -85,22 +88,33 @@ public class ActionDragTests
     }
 
     [Fact]
-    public void AChainEndingInAnOpenEmoteStopsWhereItsTurnMeetsTheNextWhichIsNeverJoined()
+    public void AChainEndingInAnOpenEmoteStopsWhereItsFirstRunMeetsTheNextWhichIsNeverJoined()
     {
-        // 0 to 3, then a turn to 3.25: 1.75 s of room before 5.
+        // 0 to 3, a turn to 3.25 and a run to 4.75: 0.25 s of room before 5.
         var schedule = Schedule([Emote(start: 0.0), Open(QuarterTurn), Emote(start: 5.0)]);
 
-        StartsAre(Drag(schedule, 0, 10.0), 1.75, null, 5.0);
+        StartsAre(Drag(schedule, 0, 10.0), 0.25, null, 5.0);
     }
+
+    [Fact]
+    public void AChainEndingInAnOpenEmoteCutShortDoesNotCutItShorter() =>
+        // The open emote, 3 to 4, is already shorter than its run of 1.5 s.
+        Assert.Same(CutShort.Actor, Drag(CutShort, 0, 10.0));
 
     [Fact]
     public void AnEndlessChainGoesAnywhere() =>
         StartsAre(Drag(Schedule([Emote(start: 0.0), Open()]), 0, 100.0), 100.0, null);
 
+    [Theory]
+    // A quarter turn is 0.25 s and a run 1.5 s. With no snapping it's cut to the 0.1 s an emote lasts at least.
+    [InlineData(0.5, 1.75)]
+    [InlineData(0.0, 0.35)]
+    public void ABlockAfterAnOpenEmoteStopsAtItsFirstRunUnlessItIsCutAndIsNeverJoined(double snap, double start) =>
+        StartsAre(Drag(Schedule([Open(QuarterTurn, 0.0), Emote(start: 5.0)]), 1, -10.0, snap: snap), 0.0, start);
+
     [Fact]
-    public void ABlockAfterAnOpenEmoteStopsAtItsTurnAndIsNeverJoined() =>
-        // A quarter turn is 0.25 s.
-        StartsAre(Drag(Schedule([Open(QuarterTurn, 0.0), Emote(start: 5.0)]), 1, -10.0), 0.0, 0.25);
+    public void ABlockAfterAnOpenEmoteCutShortStaysWhereItIs() =>
+        Assert.Same(CutShort.Actor, Drag(CutShort, 2, -0.5, snap: 0.1));
 
     [Theory]
     // Wants 1, drawn at 3.
@@ -181,9 +195,9 @@ public class ActionDragTests
     [InlineData(0.9, 0.25, 6.0)]
     // No reach.
     [InlineData(-0.4, 0.0, 4.6)]
-    // Before the first run's end there's none to snap to but that one.
+    // It stops at the end of the first run.
     [InlineData(-4.5, 1.0, 1.5)]
-    [InlineData(-5.0, 1.0, 0.0)]
+    [InlineData(-5.0, 1.0, 1.5)]
     public void ABlockSnapsToTheRunEndsOfAnOpenEmoteBeforeIt(double by, double snap, double start)
     {
         var schedule = Schedule([Open(start: 0.0), Emote(start: 5.0)]);

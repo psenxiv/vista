@@ -251,4 +251,27 @@ public class TimelineRowTests
         Assert.Equal(350f, ticks[1], 1e-2f);
         Assert.Equal(550f, ticks[2], 1e-2f);
     }
+
+    [Theory]
+    // Blocks at 150 to 250, 350 to 550 and 850 to 950, the second held. Nearest the first, either side of its middle at 200.
+    [InlineData(60f, 0, false)]
+    [InlineData(199f, 0, false)]
+    [InlineData(200f, 0, true)]
+    [InlineData(400f, 0, true)]
+    // From 550, as far from the first's end as from the third's start, it's the third's.
+    [InlineData(549f, 0, true)]
+    [InlineData(551f, 2, false)]
+    [InlineData(899f, 2, false)]
+    [InlineData(1040f, 2, true)]
+    public void ASlotIsBesideTheNearestOtherBlock(float x, int block, bool after) =>
+        Assert.Equal(new TimelineSlot(block, after), Row.Slot([B(1, 2), B(3, 5), B(8, 9)], 1, x));
+
+    [Fact]
+    public void ThereIsNoSlotWithNoOtherBlockInView() => Assert.Null(Row.Slot([B(1, 2), B(12, 13)], 0, 300f));
+
+    [Theory]
+    [InlineData(false, 3)]
+    [InlineData(true, 4)]
+    public void ASlotsPlaceCountsTheBlocksBeforeIt(bool after, int place) =>
+        Assert.Equal(place, new TimelineSlot(3, after).Place);
 }

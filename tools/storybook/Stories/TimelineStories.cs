@@ -187,3 +187,21 @@ internal sealed class TimelineWithNobody() : TimelineStory(6, (_, _) => [])
 {
     public override string Name => "Timeline/Nobody yet";
 }
+
+internal sealed class TimelineAtTheEnd : TimelineWithActors
+{
+    private bool there;
+
+    public TimelineAtTheEnd()
+        : base(20) => Session.SelectRow(5);
+
+    public override string Name => "Timeline/At the end";
+
+    public override void Draw(Vector2 origin, Vector2 size, float dt)
+    {
+        base.Draw(origin, size, dt);
+        if (!there)
+            Session.Drag(Session.End.Seconds);
+        there = true;
+    }
+}

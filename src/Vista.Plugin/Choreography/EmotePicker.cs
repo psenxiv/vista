@@ -8,7 +8,7 @@ using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>Adding to the selected actor: how the next move on the ground goes, and emotes, by a search over all of them or from the ones used last.</summary>
+/// <summary>Adding to the selected actor: how the next move on the ground goes, and emotes, by a search over all of them.</summary>
 internal sealed class EmotePicker(ChoreographySession choreography)
 {
     private const float SearchWidth = 150f;
@@ -20,7 +20,7 @@ internal sealed class EmotePicker(ChoreographySession choreography)
     /// <summary>The height it's always drawn at.</summary>
     public static float Height => ImGui.GetFrameHeight();
 
-    /// <summary>Draws the choice of walk or run, the search, and as many of the emotes used last as there's room for.</summary>
+    /// <summary>Draws the choice of walk or run, and the search.</summary>
     public void Draw()
     {
         using var child = ImRaii.Child("add", new Vector2(0f, Height));
@@ -39,15 +39,6 @@ internal sealed class EmotePicker(ChoreographySession choreography)
         ImGui.SameLine(0f, ImGui.GetStyle().ItemSpacing.X * 2.5f);
         using var disabled = ImRaii.Disabled(!choreography.CanEdit || choreography.Rows.Selected is null);
         DrawSearch();
-        foreach (var emote in choreography.Emotes.Recent)
-        {
-            ImGui.SameLine();
-            var width = ImGui.CalcTextSize(emote.Name).X + (ImGui.GetStyle().FramePadding.X * 2f);
-            if (ImGui.GetContentRegionAvail().X < width)
-                return;
-            if (ImGui.Button($"{emote.Name}###recent{emote.Id}"))
-                choreography.AddEmote(emote);
-        }
     }
 
     /// <summary>The search box and the emotes found, under it; Enter adds the first.</summary>

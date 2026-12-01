@@ -1,0 +1,160 @@
+using Vista.Core.Choreography;
+using Vista.Core.Display;
+using Xunit;
+using static Vista.Tests.Choreography.ChoreographyFixtures;
+
+namespace Vista.Tests.Choreography;
+
+/// <summary>Carrying a block to another place in the order. A run of Wave is 1.5 s, and n of them tell the blocks apart.</summary>
+public class ActionReorderTests
+{
+    private const bool Before = false;
+    private const bool After = true;
+
+    /// <summary>Carries <paramref name="action"/> beside <paramref name="other"/>, and asserts how many waves each block then is, 0 for an open emote.</summary>
+    private static ActorSchedule Carry(ActorSchedule s, int action, int other, bool after, params int[] waves)
+    {
+        var (actor, index) = ActionEditing.Reorder(s, action, new TimelineSlot(other, after));
+        Assert.Equal(waves, actor.Actions.Select(Waves));
+        Assert.Equal(Waves(s.Actor.Actions[action]), Waves(actor.Actions[index]));
+        return s.With(actor);
+
+        static int Waves(ActorAction a) => a is EmoteAction { Length: EmoteLength.Times { Count: var n } } ? n : 0;
+    }
+
+    [Fact]
+    public void BeforeAnotherItTakesItsStartAndHasItJoined()
+    {
+        // The second of two that touch, 2 to 3.5 and 3.5 to 6.5, goes first.
+        var s = Carry(Schedule([Waves(1, start: 2.0), Waves(2)]), 1, 0, Before, 2, 1);
+
+        StartsAre(s.Actor, 2.0, null);
+        BlockIs(s, 1, 5.0, 6.5);
+    }
+
+    [Fact]
+    public void AfterAnotherItIsJoinedAndTheNextTakesItsStart()
+    {
+        var s = Carry(Schedule([Waves(1, start: 2.0), Waves(2)]), 0, 1, After, 2, 1);
+
+        StartsAre(s.Actor, 2.0, null);
+        BlockIs(s, 1, 5.0, 6.5);
+    }
+
+    [Fact]
+    public void TheNextTakesTheStartItWasDrawnAt()
+    {
+        // The second wants 1 and is drawn at 3, so that's where the third begins.
+        var s = Carry(Schedule([Waves(2, start: 0.0), Waves(1, start: 1.0), Waves(3)]), 1, 0, Before, 1, 2, 3);
+
+        StartsAre(s.Actor, 0.0, null, 3.0);
+    }
+
+    [Fact]
+    public void FromTheMiddleOfAChainTheRestCloseUp()
+    {
+        var s = Carry(Schedule([Waves(1, start: 0.0), Waves(2), Waves(3)]), 1, 2, After, 1, 3, 2);
+
+        // 0 to 1.5, to 6 and to 9.
+        StartsAre(s.Actor, 0.0, null, null);
+        BlockIs(s, 2, 6.0, 9.0);
+    }
+
+    [Theory]
+    // In the gap between 1.5 and 10, after the one it begins with it's joined to it, and before the one it ends with it takes its start.
+    [InlineData(0, After, null, 10.0)]
+    [InlineData(1, Before, 10.0, null)]
+    public void InAGapItGoesToTheBlockItIsPutBeside(int other, bool after, double? start, double? next)
+    {
+        var s = Schedule([Waves(1, start: 0.0), Waves(2, start: 10.0), Waves(3, start: 20.0)]);
+
+        StartsAre(Carry(s, 2, other, after, 1, 3, 2).Actor, 0.0, start, next);
+    }
+
+    [Fact]
+    public void OneThatWasOnItsOwnLeavesTheNextWhereItIs() =>
+        StartsAre(Carry(Schedule([Waves(1, start: 0.0), Waves(2, start: 10.0)]), 0, 1, After, 2, 1).Actor, 10.0, null);
+
+    [Fact]
+    public void BeforeAnOpenEmoteItHasThatJoined()
+    {
+        // The case that squashed the emote: 0 to 6 open, and the one after carried in front of it.
+        var s = Carry(Schedule([Open(start: 0.0), Waves(2, start: 6.0)]), 1, 0, Before, 2, 0);
+
+        StartsAre(s.Actor, 0.0, null);
+        Assert.True(s.Endless);
+    }
+
+    [Fact]
+    public void AfterAnEndlessEmoteItStartsAsTheFirstRunEnds()
+    {
+        // Without the first, 3 s, the emote is 0 on and its first run ends at 1.5.
+        var s = Carry(Schedule([Waves(2, start: 0.0), Open()]), 0, 1, After, 0, 2);
+
+        StartsAre(s.Actor, 0.0, 1.5);
+    }
+
+    [Fact]
+    public void AfterAnOpenEmoteThatEndsItStartsThere()
+    {
+        // The emote is 0 to 6; the one it made way for wants 6 still.
+        var s = Schedule([Open(start: 0.0), Waves(1, start: 6.0), Waves(2)]);
+
+        StartsAre(Carry(s, 2, 0, After, 0, 2, 1).Actor, 0.0, 6.0, 6.0);
+    }
+
+    [Theory]
+    // Before one drawn at 10 it takes that start, and its first run of 1.5 s is given room.
+    [InlineData(Before, 10.0, 11.5)]
+    // After one that ends at 1.5 it lasts until the next.
+    [InlineData(After, null, 10.0)]
+    public void AnOpenEmoteGivesTheNextItsOwnStart(bool after, double? start, double next)
+    {
+        var s = Schedule([Waves(1, start: 0.0), Waves(2, start: 10.0), Open()]);
+
+        StartsAre(Carry(s, 2, after ? 0 : 1, after, 1, 0, 2).Actor, 0.0, start, next);
+    }
+
+    [Theory]
+    [InlineData(0, After)]
+    [InlineData(2, Before)]
+    [InlineData(1, Before)]
+    [InlineData(1, After)]
+    public void AtItsOwnPlaceNothingChanges(int other, bool after)
+    {
+        var s = Schedule([Waves(1, start: 0.0), Waves(2, start: 10.0), Waves(3, start: 20.0)]);
+
+        var (actor, index) = ActionEditing.Reorder(s, 1, new TimelineSlot(other, after));
+
+        Assert.Same(s.Actor, actor);
+        Assert.Equal(1, index);
+    }
+
+    [Theory]
+    // The second of five, with the third joined to it. Left past the first; its own place; past the third, which goes along with it.
+    [InlineData(0, Before, true, true)]
+    [InlineData(0, After, false, false)]
+    [InlineData(2, Before, false, false)]
+    [InlineData(2, After, false, true)]
+    // The gap after the chain, and past the fourth.
+    [InlineData(3, Before, false, true)]
+    [InlineData(3, After, true, true)]
+    public void ItReordersPastBlocksThatDoNotMoveWithItOrApartFromThemPastAny(
+        int other,
+        bool after,
+        bool along,
+        bool apart
+    )
+    {
+        var s = Schedule([
+            Waves(1, start: 0.0),
+            Waves(2, start: 5.0),
+            Waves(3),
+            Waves(4, start: 20.0),
+            Waves(5, start: 40.0),
+        ]);
+
+        Assert.Equal(along, ActionEditing.Reorders(s, 1, new TimelineSlot(other, after), apart: false));
+        Assert.Equal(apart, ActionEditing.Reorders(s, 1, new TimelineSlot(other, after), apart: true));
+    }
+}

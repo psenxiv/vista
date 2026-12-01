@@ -53,15 +53,12 @@ internal sealed partial class ChoreographySession
         ClearPoints();
     }
 
-    /// <summary>Gives the selected actor a move to <paramref name="mark"/>, at the playhead.</summary>
+    /// <summary>Gives the selected actor a move to <paramref name="mark"/>, after their last action.</summary>
     public void AddMove(Vector3 mark) => Add(new MoveAction(null, mark, NextGait));
 
-    /// <summary>Gives the selected actor an emote, at the playhead.</summary>
-    public void AddEmote(GameEmote emote)
-    {
-        if (Add(new EmoteAction(null, emote.Id, ActionEditing.StartingLength(emote.Loops))))
-            Emotes.Used(emote);
-    }
+    /// <summary>Gives the selected actor an emote, after their last action.</summary>
+    public void AddEmote(GameEmote emote) =>
+        Add(new EmoteAction(null, emote.Id, ActionEditing.StartingLength(emote.Loops)));
 
     /// <summary>Gives the selected actor the routine of turns in the place of their actions.</summary>
     public void AddTurnsRoutine()
@@ -72,11 +69,11 @@ internal sealed partial class ChoreographySession
         actor.Asked = true;
     }
 
-    /// <summary>Gives a row the actor an edit made, taking hold of nobody.</summary>
-    public void Edit(int row, Actor actor)
+    /// <summary>Gives a row the actor an edit made, selecting <paramref name="action"/> when given and taking hold of nobody.</summary>
+    public void Edit(int row, Actor actor, int? action = null)
     {
         if (CanEdit && IsHere(row))
-            Change(() => Rows.Set(row, actor));
+            Change(() => Rows.Set(row, actor, action));
     }
 
     /// <summary>Deletes the selected action, leaving none selected.</summary>
@@ -124,18 +121,17 @@ internal sealed partial class ChoreographySession
 
     private static Gait Other(Gait gait) => gait == Gait.Walk ? Gait.Run : Gait.Walk;
 
-    /// <summary>Adds an action for the selected actor at the playhead and selects it. False when nothing was added.</summary>
-    private bool Add(ActorAction action)
+    /// <summary>Adds an action for the selected actor, after their last or at the playhead when that's later, and selects it.</summary>
+    private void Add(ActorAction action)
     {
         if (ReadyForActions() is not var (row, actor))
-            return false;
+            return;
         var at = ActionEditing.AddAt(row.Schedule, Playhead, clock.AtEnd(End));
         var (added, index) = ActionEditing.Add(row.Schedule, action, at);
         if (index < 0)
-            return false;
+            return;
         Change(() => Rows.Set(row.Id, added, index));
         actor.Asked = true;
-        return true;
     }
 
     /// <summary>The selected row and its actor when they can be given actions, read first from where they stand when they have none; otherwise null.</summary>

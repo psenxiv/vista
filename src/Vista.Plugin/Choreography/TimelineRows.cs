@@ -47,12 +47,15 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private const float HeadHeight = 13f;
     private const float PlayheadThickness = 1.5f;
 
+    /// <summary>How much of a row's height above or below it the mouse is once it has left it.</summary>
+    private const float ClearOfRow = 0.25f;
+
     private const float InvitationGap = 4f;
 
     private static readonly string[] Invitation =
     [
         "Nobody has anything to do yet.",
-        "Select a character, then click the ground to have them walk there, or choose an emote.",
+        "Select a character, then double-click the ground to have them walk there, or choose an emote.",
     ];
 
     private readonly ViewZoom<int> zoom = new();
@@ -60,6 +63,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private readonly List<(double Start, double End, bool Resizable)> extents = [];
     private readonly List<double> cuts = [];
     private bool scrubbing;
+
+    // Where the row a block of is held was last drawn, and its colour.
+    private (float Top, float Bottom, uint Colour) carried;
 
     // The listed row selected at the last draw, to scroll to another as it's selected.
     private int? revealed;
@@ -100,7 +106,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     private static float Scaled(float pixels) => pixels * ImGuiHelpers.GlobalScale;
 
-    /// <summary>Where every row's time is on screen: right of the names and left of the scroll bar, following the playhead while it plays.</summary>
+    /// <summary>Where every row's time is on screen: right of the names and left of the scroll bar, with as much room between as the bar has at its right, following the playhead while it plays.</summary>
     private TimelineRow Lay(Vector2 corner, float width)
     {
         var view = zoom.View(0, Length);
@@ -111,7 +117,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         }
 
         var names = Scaled(NameWidth);
-        var room = width - names - ImGui.GetStyle().ScrollbarSize;
+        var room = width - names - ImGui.GetStyle().ScrollbarSize - ImGui.GetStyle().WindowPadding.X;
         return new TimelineRow(view, corner.X + names, MathF.Max(room, 1f));
     }
 
@@ -203,6 +209,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     {
         var overTime = ImGui.GetMousePos().X >= row.Left;
         var flags = overTime ? ImGuiWindowFlags.NoScrollWithMouse : ImGuiWindowFlags.None;
+        using var bare = ImRaii.PushColor(ImGuiCol.ScrollbarBg, 0u);
         using var child = ImRaii.Child("rows", Vector2.Zero, false, flags);
         if (!child)
             return;
@@ -223,6 +230,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                 ImGuiP.ScrollToItem(ImGuiScrollFlags.KeepVisibleEdgeY);
         }
 
+        DrawCarried(row);
         if (selected is null && choreography.Rows.Rows.All(r => !r.Listed))
             DrawInvitation(row, top, height);
         DrawPlayhead(row, top, top + height);
@@ -239,6 +247,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         ImGui.SameLine(0f, 0f);
         ImGui.InvisibleButton("blocks", new Vector2(row.Width, height));
         var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        if (drag.IsOn(actor.Id))
+            carried = (min.Y, max.Y, colour);
         if (ImGui.IsItemVisible())
             using (ActionStrip.Dim(problem is not null))
                 DrawActions(new ActionStrip(row, min.Y, max.Y, colour, selected), row, actor, selected);
@@ -247,7 +257,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         if (ImGui.IsItemClicked())
             Press(row, actor, hit);
         if (drag.IsOn(actor.Id))
-            drag.Continue(ImGui.IsItemActive(), EndOf);
+            drag.Continue(ImGui.IsItemActive(), LeftRow(min.Y, max.Y), EndOf);
         if (drag.Laid is null ? hit is { RightEdge: true } && choreography.CanEdit : drag.OnEdge)
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
     }
@@ -341,11 +351,17 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                 var isMove = actor.Schedule.Actor.Actions[block.ActionIndex] is MoveAction;
                 mark += isMove ? 1 : 0;
                 if (isMove == moves)
-                    DrawAction(strip, row, actor.Schedule, block, mark);
+                    using (ActionStrip.Dim(IsCarried(actor, block.ActionIndex)))
+                        DrawAction(strip, row, actor.Schedule, block, mark);
             }
         }
 
-        if (selected && choreography.Rows.SelectedAction is { } action && action < actor.Schedule.Blocks.Count)
+        if (
+            selected
+            && choreography.Rows.SelectedAction is { } action
+            && action < actor.Schedule.Blocks.Count
+            && !IsCarried(actor, action)
+        )
             strip.Outline(actor.Schedule.Blocks[action].Start, EndOf(actor.Schedule.Blocks[action]));
     }
 
@@ -363,6 +379,32 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var run = schedule.RunOf(emote);
         var runEnds = row.Ticks(block.Acts + run.Opening, run.Seconds, end);
         strip.Emote(block.Start, end, name, double.IsPositiveInfinity(block.End), runEnds);
+    }
+
+    private bool IsCarried(ActorRow actor, int action) =>
+        drag.IsOn(actor.Id) && drag.Carried is { } carry && carry.ActionIndex == action;
+
+    /// <summary>True when the mouse is clear of a row from <paramref name="top"/> to <paramref name="bottom"/>.</summary>
+    private static bool LeftRow(float top, float bottom)
+    {
+        var (y, clear) = (ImGui.GetMousePos().Y, (bottom - top) * ClearOfRow);
+        return y < top - clear || y > bottom + clear;
+    }
+
+    /// <summary>The block being carried, under the mouse, and a bar where it would go.</summary>
+    private void DrawCarried(TimelineRow row)
+    {
+        if (drag.Carried is not { } carry)
+            return;
+        var (top, bottom, colour) = carried;
+        var block = carry.Schedule.Blocks[carry.ActionIndex];
+        var mark = carry.Schedule.Actor.Actions.Take(carry.ActionIndex + 1).Count(a => a is MoveAction);
+        var under = row with { Left = row.Left + carry.By.X };
+        var strip = new ActionStrip(under, top + carry.By.Y, bottom + carry.By.Y, colour, true);
+        strip.Lifted(block.Start, EndOf(block));
+        DrawAction(strip, under, carry.Schedule, block, mark);
+        if (row.Span(carry.Beside.Start, carry.Beside.End) is var (from, to))
+            ActionStrip.Slot(carry.To.After ? to : from, top, bottom);
     }
 
     /// <summary>Where a block is drawn to: an endless one to the timeline's end.</summary>

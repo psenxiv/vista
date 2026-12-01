@@ -1,4 +1,5 @@
 #if DEBUG
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 using Vista.Core.Choreography;
@@ -6,7 +7,7 @@ using Vista.Core.Display;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>A block or its right edge held by the mouse, from the press until it's let go or can't go on.</summary>
+/// <summary>A block or its right edge held by the mouse, from the press until it's let go or can't go on. A block is moved in time, or carried to another place in the order once the mouse is there.</summary>
 internal sealed class ActionDrag(ChoreographySession choreography)
 {
     /// <summary>How far, in pixels, the mouse moves before a press is a drag.</summary>
@@ -27,34 +28,44 @@ internal sealed class ActionDrag(ChoreographySession choreography)
     /// <summary>True when the block held is on row <paramref name="row"/>.</summary>
     public bool IsOn(int row) => press?.Row == row;
 
+    /// <summary>The block being carried to another place in the order, or null.</summary>
+    public Carry? Carried =>
+        press is { Dragged: true, To: { } to } p
+            ? new Carry(p.Schedule, p.ActionIndex, to, p.Blocks[to.Block], ImGui.GetMousePos() - p.At)
+            : null;
+
     /// <summary>Remembers a press on a block of <paramref name="row"/>; nothing changes until the mouse moves.</summary>
     public void Begin(TimelineRow laid, ActorRow row, TimelineHit hit)
     {
         End();
-        press = new Press(laid, row, hit, ImGui.GetMousePos().X);
+        press = new Press(laid, row, hit, ImGui.GetMousePos());
     }
 
-    /// <summary>Carries on the drag, or ends it when it's no longer <paramref name="held"/> or can't go on; <paramref name="drawnTo"/> gives where a block is drawn to. Call each frame, after drawing its row.</summary>
-    public void Continue(bool held, Func<ActionSpan, double> drawnTo)
+    /// <summary>Carries on the drag, or ends it when it's no longer <paramref name="held"/> or can't go on; <paramref name="apart"/> when the mouse has left the row, and <paramref name="drawnTo"/> gives where a block is drawn to. Call each frame, after drawing its row.</summary>
+    public void Continue(bool held, bool apart, Func<ActionSpan, double> drawnTo)
     {
         if (press is not { } p)
             return;
         undrawn = 0;
-        if (!held || !CanGoOn(p))
+        var goesOn = CanGoOn(p);
+        if (!held || !goesOn)
         {
+            if (goesOn)
+                Drop(p);
             End();
             return;
         }
 
-        var pixels = ImGui.GetMousePos().X - p.X;
+        var by = ImGui.GetMousePos() - p.At;
         if (!p.Dragged)
         {
-            if (MathF.Abs(pixels) <= BeginsAfter)
+            if (MathF.Abs(by.X) <= BeginsAfter && (p.OnEdge || MathF.Abs(by.Y) <= BeginsAfter))
                 return;
             BeginMoving(p, drawnTo);
         }
 
-        p.Actor = Moved(p, pixels);
+        p.To = p.OnEdge || p.Rest ? null : CarriedTo(p, apart);
+        p.Actor = p.To is null ? Moved(p, by.X) : p.Schedule.Actor;
         choreography.Edit(p.Row, p.Actor);
     }
 
@@ -74,7 +85,8 @@ internal sealed class ActionDrag(ChoreographySession choreography)
     private void BeginMoving(Press p, Func<ActionSpan, double> drawnTo)
     {
         var schedule = choreography.Rows.Find(p.Row)!.Schedule;
-        (p.Schedule, p.Actor, p.End) = (schedule, schedule.Actor, drawnTo(schedule.Blocks[p.ActionIndex]));
+        (p.Schedule, p.Actor) = (schedule, schedule.Actor);
+        p.Blocks = [.. schedule.Blocks.Select(block => (block.Start, drawnTo(block), false))];
         p.Dragged = true;
         p.Rest = ImGui.GetIO().KeyCtrl;
         choreography.Dragging = true;
@@ -96,6 +108,22 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         && choreography.Rows.Find(p.Row) is { } row
         && (p.Dragged ? ReferenceEquals(row.Schedule.Actor, p.Actor) : p.ActionIndex < row.Schedule.Blocks.Count);
 
+    /// <summary>The place in the order under the mouse, or null while the block is only moved in time.</summary>
+    private static TimelineSlot? CarriedTo(Press p, bool apart) =>
+        p.Laid.Slot(p.Blocks, p.ActionIndex, ImGui.GetMousePos().X) is { } slot
+        && ActionEditing.Reorders(p.Schedule, p.ActionIndex, slot, apart)
+            ? slot
+            : null;
+
+    /// <summary>Puts the block carried where it was carried to.</summary>
+    private void Drop(Press p)
+    {
+        if (p is not { Dragged: true, To: { } to })
+            return;
+        var (actor, action) = ActionEditing.Reorder(p.Schedule, p.ActionIndex, to);
+        choreography.Edit(p.Row, actor, action);
+    }
+
     /// <summary>The actor with the block or edge moved <paramref name="pixels"/> from the press, and as it was then at none.</summary>
     private static Actor Moved(Press p, float pixels)
     {
@@ -104,12 +132,21 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         var by = p.Laid.Seconds(pixels);
         var free = ImGui.GetIO().KeyShift;
         return p.OnEdge
-            ? ActionEditing.Resize(p.Schedule, p.ActionIndex, p.End + by, whole: !free)
+            ? ActionEditing.Resize(p.Schedule, p.ActionIndex, p.Blocks[p.ActionIndex].End + by, whole: !free)
             : ActionEditing.Drag(p.Schedule, p.ActionIndex, by, p.Rest, free ? 0.0 : p.Laid.Seconds(SnapReach));
     }
 
+    /// <summary>A block carried from where <paramref name="Schedule"/> has it to a place beside another, drawn at <paramref name="Beside"/>, and how far the mouse has gone.</summary>
+    public readonly record struct Carry(
+        ActorSchedule Schedule,
+        int ActionIndex,
+        TimelineSlot To,
+        (double Start, double End, bool Resizable) Beside,
+        Vector2 By
+    );
+
     /// <summary>A block as it was when it was pressed, and what its drag has made of the actor.</summary>
-    private sealed class Press(TimelineRow laid, ActorRow row, TimelineHit hit, float x)
+    private sealed class Press(TimelineRow laid, ActorRow row, TimelineHit hit, Vector2 at)
     {
         public TimelineRow Laid { get; } = laid;
 
@@ -122,16 +159,19 @@ internal sealed class ActionDrag(ChoreographySession choreography)
 
         public bool OnEdge { get; } = hit.RightEdge;
 
-        /// <summary>Where the block was drawn to as the drag began.</summary>
-        public double End { get; set; }
+        /// <summary>Where the row's blocks were drawn as the drag began.</summary>
+        public IReadOnlyList<(double Start, double End, bool Resizable)> Blocks { get; set; } = [];
 
-        public float X { get; } = x;
+        public Vector2 At { get; } = at;
 
         /// <summary>Whether the mouse has moved far enough since.</summary>
         public bool Dragged { get; set; }
 
         /// <summary>Whether Ctrl was held as the drag began.</summary>
         public bool Rest { get; set; }
+
+        /// <summary>Where the block would go in the order if let go of, or null while it's moved in time.</summary>
+        public TimelineSlot? To { get; set; }
 
         /// <summary>The actor as the drag last left it.</summary>
         public Actor Actor { get; set; } = row.Schedule.Actor;

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Vista.Core.Camera;
+using Vista.Core.Display;
 using Vista.Core.Editing;
 
 namespace Vista.Core.Choreography;
@@ -22,30 +23,52 @@ public static class ActionEditing
     public const float MinTurnSpeed = 10f * Angles.Degree;
     public const float MaxTurnSpeed = 1440f * Angles.Degree;
 
-    /// <summary>Where an action is added with the playhead there: after the actor's last when it's at the timeline's end, where playing leaves it.</summary>
+    /// <summary>Where an action is added with the playhead there: right after the actor's last when it's at the timeline's end, where playing leaves it.</summary>
     public static double AddAt(ActorSchedule s, double playhead, bool atEnd) =>
         atEnd && s.Blocks.Count > 0 ? s.End : playhead;
 
-    /// <summary>Adds <paramref name="action"/>, whatever its own start: after the chain <paramref name="playhead"/> is in, or at the playhead in a gap; with the index it has, or −1 when nothing is added.</summary>
+    /// <summary>Adds <paramref name="action"/>, whatever its own start, after the last: at <paramref name="playhead"/> when that's later than everything, at the end of the run it's in when the last is an open emote, and otherwise joined. With the index it has, or −1 when nothing is added.</summary>
     public static (Actor Actor, int ActionIndex) Add(ActorSchedule s, ActorAction action, double playhead)
     {
         if (!double.IsFinite(playhead) || Held(action) is not { } added)
             return (s.Actor, -1);
-        var (index, start) = PlaceAt(s, Math.Max(playhead, 0.0));
-        var actions = ListEdit.Insert(s.Actor.Actions, index, added with { Start = start });
+        var start = StartAfterAll(s, Math.Max(playhead, 0.0));
+        return (s.Actor with { Actions = [.. s.Actor.Actions, added with { Start = start }] }, s.Blocks.Count);
+    }
+
+    /// <summary>True when carrying a block to <paramref name="to"/> changes the order: past the blocks before it, or those after the chain that moves with it, or <paramref name="apart"/> from its chain, past any.</summary>
+    public static bool Reorders(ActorSchedule s, int action, TimelineSlot to, bool apart) =>
+        to.Place < action || to.Place > (apart ? action : ChainEnd(s, action)) + 1;
+
+    /// <summary>Puts an action beside another in the order, those it leaves closing up. Before one it takes that one's start and has it joined; after one it's joined to it, or after an open emote starts where that ended. With the index it has.</summary>
+    public static (Actor Actor, int ActionIndex) Reorder(ActorSchedule s, int action, TimelineSlot to)
+    {
+        if (to.Place == action || to.Place == action + 1)
+            return (s.Actor, action);
+        var moved = s.Actor.Actions[action];
+        var actions = s.Actor.Actions.ToList();
+        if (moved.Start is not null && action + 1 < actions.Count && actions[action + 1].Start is null)
+            actions[action + 1] = actions[action + 1] with { Start = s.Blocks[action].Start };
+        actions.RemoveAt(action);
+        var rest = s.With(s.Actor with { Actions = actions });
+        var index = to.Place > action ? to.Place - 1 : to.Place;
+        var start = to.After ? StartAfter(rest, index - 1) : actions[index].Start;
+        actions.Insert(index, moved with { Start = start });
+        if (!to.After && !IsOpen(moved))
+            actions[index + 1] = actions[index + 1] with { Start = null };
         var actor = s.Actor with { Actions = actions };
-        if (IsOpen(added) && index < s.Blocks.Count)
-            actor = WithRoomForARun(s, actor, index, s.Blocks[index].Start);
+        if (IsOpen(moved) && index + 1 < actions.Count)
+            actor = WithRoomForARun(s, actor, index, rest.Blocks[index].Start);
         return (actor, index);
     }
 
-    /// <summary>Moves a block by <paramref name="by"/> seconds from where it's drawn, with its chain, or with everything after it for <paramref name="rest"/>; within <paramref name="snap"/> seconds of where a run of an open emote before it ends, it goes there.</summary>
+    /// <summary>Moves a block by <paramref name="by"/> seconds from where it's drawn, with its chain, or with everything after it for <paramref name="rest"/>; within <paramref name="snap"/> seconds of where a run of an open emote before it ends, it goes there, and with no snap it may cut that emote's first run short.</summary>
     public static Actor Drag(ActorSchedule s, int action, double by, bool rest, double snap)
     {
         if (!double.IsFinite(by) || !double.IsFinite(snap) || by == 0.0)
             return s.Actor;
         var drawn = s.Blocks[action].Start;
-        var earliest = action == 0 ? 0.0 : LeastEnd(s, action - 1);
+        var earliest = action == 0 ? 0.0 : LeastEnd(s, action - 1, cut: snap <= 0.0);
         var latest = rest ? double.PositiveInfinity : drawn + RoomAfter(s, action);
         var start = Math.Clamp(Snapped(s, action, drawn + by, snap), earliest, latest);
         if (Same(start, drawn))
@@ -171,9 +194,14 @@ public static class ActionEditing
         return action;
     }
 
-    /// <summary>The soonest an action can end: an open emote as its turn is done.</summary>
-    private static double LeastEnd(ActorSchedule s, int action) =>
-        IsOpen(s.Actor.Actions[action]) ? s.Blocks[action].Acts : s.Blocks[action].End;
+    /// <summary>The soonest an action can end: an open emote with its first run done, or when it may be <paramref name="cut"/> the least an emote can last, unless it ends before that already.</summary>
+    private static double LeastEnd(ActorSchedule s, int action, bool cut = false)
+    {
+        var block = s.Blocks[action];
+        if (!IsOpen(s.Actor.Actions[action]))
+            return block.End;
+        return Math.Min(block.End, cut ? block.Acts + MinSeconds : s.RunEnd(action, 0.0));
+    }
 
     /// <summary>How far right the chain from <paramref name="action"/> can move before it meets the next block.</summary>
     private static double RoomAfter(ActorSchedule s, int action)
@@ -193,22 +221,23 @@ public static class ActionEditing
         return s.Blocks[last + 1].Start - along;
     }
 
-    /// <summary>Where an action added at <paramref name="playhead"/> goes, and its start, or null when it's joined.</summary>
-    private static (int Index, double? Start) PlaceAt(ActorSchedule s, double playhead)
+    /// <summary>The start of an action added last at <paramref name="playhead"/>, or null when it's joined.</summary>
+    private static double? StartAfterAll(ActorSchedule s, double playhead)
     {
-        for (var i = s.Blocks.Count - 1; i >= 0; i--)
-        {
-            var block = s.Blocks[i];
-            if (playhead <= block.Start - TimelineLength.SameSeconds)
-                continue;
-            if (playhead >= block.End + TimelineLength.SameSeconds)
-                break;
-            var last = ChainEnd(s, i);
-            return (last + 1, IsOpen(s.Actor.Actions[last]) ? s.RunEnd(last, playhead) : null);
-        }
+        if (s.Blocks.Count == 0)
+            return playhead;
+        if (s.Endless)
+            return s.RunEnd(s.Blocks.Count - 1, playhead);
+        return playhead >= s.End + TimelineLength.SameSeconds ? playhead : null;
+    }
 
-        var next = ListEdit.IndexOf(s.Blocks, b => b.Start > playhead);
-        return (next < 0 ? s.Blocks.Count : next, playhead);
+    /// <summary>The start of an action put after <paramref name="action"/>, or null when it's joined.</summary>
+    private static double? StartAfter(ActorSchedule s, int action)
+    {
+        if (!IsOpen(s.Actor.Actions[action]))
+            return null;
+        var end = s.Blocks[action].End;
+        return double.IsPositiveInfinity(end) ? s.RunEnd(action, 0.0) : end;
     }
 
     /// <summary><paramref name="actor"/> with the action after the open emote <paramref name="action"/> starting at <paramref name="drawn"/>, or when the emote's first run ends if that's later.</summary>

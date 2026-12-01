@@ -88,10 +88,10 @@ public class ActionResizeTests
     }
 
     [Theory]
-    // 1.5 s, and an open emote after it whose turn takes 0.25 s: before 5 the first can end at 4.75, and before 4.75 at 4.5.
-    [InlineData(5.0)]
-    [InlineData(4.75)]
-    public void AnOpenEmoteAfterStopsWhereItsTurnMeetsTheNextWhichIsNeverJoined(double next)
+    // 1.5 s, and an open emote after it whose turn takes 0.25 s: after which a run takes 1.5 s: before 6.5 the first can end at 4.75, and before 6.25 at 4.5.
+    [InlineData(6.5)]
+    [InlineData(6.25)]
+    public void AnOpenEmoteAfterStopsWhereItsFirstRunMeetsTheNextWhichIsNeverJoined(double next)
     {
         var resized = Whole(Schedule([Waves(1, start: 0.0), Open(QuarterTurn), Emote(start: next)]), 20.0);
 

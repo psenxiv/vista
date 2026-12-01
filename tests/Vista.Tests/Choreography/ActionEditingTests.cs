@@ -1,6 +1,7 @@
 using System.Numerics;
 using CsCheck;
 using Vista.Core.Choreography;
+using Vista.Core.Display;
 using Xunit;
 using static Vista.Tests.Choreography.ChoreographyFixtures;
 using static Vista.Tests.Fixtures;
@@ -50,6 +51,20 @@ public class ActionEditingTests
         return dragged;
     }
 
+    /// <summary>A reorder that asserts the action carried is where it's said to be, and the rest in the order they were.</summary>
+    private static Actor Reorder(ActorSchedule s, int action, int other, bool after)
+    {
+        var target = Math.Min(other, s.Actor.Actions.Count - 1);
+        var (actor, index) = ActionEditing.Reorder(s, action, new TimelineSlot(target, after));
+        var was = s.Actor.Actions.Select(a => a with { Start = null }).ToList();
+        var now = actor.Actions.Select(a => a with { Start = null }).ToList();
+        Assert.Equal(was[action], now[index]);
+        was.RemoveAt(action);
+        now.RemoveAt(index);
+        Assert.Equal(was, now);
+        return actor;
+    }
+
     private static readonly Gen<Edit> AnyEdit = Gen.Frequency(
         (4, AnyAdd),
         (4, Gen.Select(AnyPick, AnyDrag, (pick, drag) => On(pick, $"Drag {drag}", (s, i) => DragAndBack(s, i, drag)))),
@@ -64,6 +79,15 @@ public class ActionEditingTests
             )
         ),
         (1, AnyPick.Select(pick => On(pick, "Delete", ActionEditing.Delete))),
+        (
+            3,
+            Gen.Select(
+                AnyPick,
+                AnyPick,
+                Gen.Bool,
+                (pick, other, after) => On(pick, $"Reorder to {other} {after}", (s, i) => Reorder(s, i, other, after))
+            )
+        ),
         (
             2,
             Gen.Select(

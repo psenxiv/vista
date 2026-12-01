@@ -88,6 +88,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 - `Editing/ListEdit`: finding an item by a test, and a copy of a list with one item replaced or items inserted.
 - `Editing/RowPicking`: a click on a list row, with Ctrl and Shift, and what a drag carries.
+- `Editing/DoubleClick`: a second click soon after and near another, for clicks that ImGui doesn't see.
 - `Editing/BlockMove`: the new order when rows are dragged as a block, and applying an order to a list.
 - `Choreography/ActionEditing`: adding, dragging, resizing, deleting and setting an actor's actions, which actions are joined, and how far one can go before it meets the next.
 - `Scenes/SceneEditing` and `PlaylistEditing`: finding a track, playlist or playlist entry by id, and refusing unknown ones with their "no such" message; the selected playlist; whether a playlist has an entry that can play; playlist names and the create, rename, duplicate, delete and select rules.
@@ -102,7 +103,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Hit tests
 
 - `Display/MarkerHitTest`: the item nearest a click within a radius, with ties to the earlier or the later; `TrackMarkerHitTest` ranks the kinds of track marker on it.
-- `Display/TimelineRow`: where a row of blocks is on screen, where a dragged playhead goes on it, which block and which edge a click is on, and where each run of an emote ends.
+- `Display/TimelineRow`: where a row of blocks is on screen, where a dragged playhead goes on it, which block and which edge a click is on, where a block carried along it would go (`TimelineSlot`), and where each run of an emote ends.
 
 ### Views
 

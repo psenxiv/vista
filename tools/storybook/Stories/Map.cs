@@ -7,13 +7,14 @@ using Vista.Plugin.Editor;
 
 namespace Storybook.Stories;
 
-/// <summary>The world from above: click a character to select them or the ground to add a move, and drag the selected mark, or its rotation while the gizmo rotates.</summary>
+/// <summary>The world from above: click a character to select them, or double-click the ground to add a move, and drag the selected mark, or its rotation while the gizmo rotates.</summary>
 internal sealed class Map(ChoreographySession session, PointGizmo gizmo)
 {
     private const float Scale = 22f;
     private const float Reach = 13f;
     private const float Still = 4f;
 
+    private readonly DoubleClick ground = new();
     private ActorRow? held;
     private int? action;
     private Vector2 press;
@@ -136,6 +137,8 @@ internal sealed class Map(ChoreographySession session, PointGizmo gizmo)
                 return;
             }
 
+        if (!ground.Click(press, ImGui.GetTime()))
+            return;
         if (session.SelectedActor is not null && !ImGui.GetIO().KeyCtrl && !ImGui.GetIO().KeyShift)
             session.AddMove(PlaceOf(press));
     }

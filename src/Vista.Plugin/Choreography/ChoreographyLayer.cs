@@ -1,5 +1,6 @@
 #if DEBUG
 using System.Numerics;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Keys;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Vista.Core.Editing;
@@ -19,6 +20,7 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
 
     private readonly ChoreographyOverlay overlay = new(choreography);
     private readonly ActionGizmo gizmo = new(choreography, points);
+    private readonly DoubleClick ground = new();
     private GposeCharacter? aimed;
 
     // The game's own window that was under the mouse as the button went down.
@@ -128,16 +130,21 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
         return hovered is null ? null : ActorMarker;
     }
 
-    /// <summary>Acts on a click on an actor, or on the ground with an actor selected. False when it's the editor's.</summary>
+    /// <summary>Acts on a click on an actor, or a double click on the ground with an actor selected. False when it's the editor's, as the first of the two is.</summary>
     public bool Take(ClickOutcome outcome, Vector2 cursor)
     {
         if (outcome is { Kind: ClickKind.Select, Index: ActorMarker })
         {
+            ground.Reset();
             SelectAimed();
             return true;
         }
 
+        if (outcome.Kind == ClickKind.Select)
+            ground.Reset();
         if (!Takes || outcome.Kind != ClickKind.Deselect || choreography.SelectedActor is null)
+            return false;
+        if (!ground.Click(cursor, ImGui.GetTime()))
             return false;
         AddMove(cursor);
         return true;

@@ -5,22 +5,16 @@ using Lumina.Excel.Sheets;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>Every emote the game has that moves the whole body, by name, and those added most recently.</summary>
+/// <summary>Every emote the game has that moves the whole body, by name.</summary>
 internal sealed class EmoteCatalogue
 {
-    private const int MostRecent = 10;
-
     /// <summary>The start of the timeline keys of facial expressions, which play over whatever the body is doing.</summary>
     private const string Facial = "facial/";
 
     private const string BowName = "Bow";
 
-    // In English, as the first ones offered.
-    private static readonly string[] FirstNames = ["Wave", BowName, "Cheer", "Clap", "Dance"];
-
     private readonly Dictionary<uint, GameEmote> byId;
     private readonly GameEmote[] byName;
-    private GameEmote[] recent = [];
     private string searched = string.Empty;
     private IReadOnlyList<GameEmote> found;
 
@@ -38,20 +32,13 @@ internal sealed class EmoteCatalogue
         byName = [.. byId.Values.OrderBy(emote => emote.Name, StringComparer.CurrentCultureIgnoreCase)];
         found = byName;
 
+        // Its name in English.
         var english = Plugin.Data.GetExcelSheet<Emote>(ClientLanguage.English);
-        foreach (var name in FirstNames)
-        {
-            var named = english.Where(row => row.Name.ExtractText() == name).Select(row => Find(row.RowId));
-            if (named.FirstOrDefault(emote => emote is not null) is not { } emote)
-                continue;
-            recent = [.. recent, emote];
-            if (name == BowName)
-                Bow = emote;
-        }
+        Bow = english
+            .Where(row => row.Name.ExtractText() == BowName)
+            .Select(row => Find(row.RowId))
+            .FirstOrDefault(emote => emote is not null);
     }
-
-    /// <summary>The emotes added last, newest first, and then the ones offered first; adding one makes another list.</summary>
-    public IReadOnlyList<GameEmote> Recent => recent;
 
     /// <summary>The bow, or null when the game has none of that name.</summary>
     public GameEmote? Bow { get; }
@@ -67,10 +54,6 @@ internal sealed class EmoteCatalogue
 
     /// <summary>The emote with <paramref name="id"/>, if there is one.</summary>
     public GameEmote? Find(uint id) => byId.GetValueOrDefault(id);
-
-    /// <summary>Puts <paramref name="emote"/> first among the recent ones.</summary>
-    public void Used(GameEmote emote) =>
-        recent = [emote, .. recent.Where(other => other.Id != emote.Id).Take(MostRecent - 1)];
 
     /// <summary>A row as an emote, or null for one with no name, no main timeline or only a face's, one that puts the character in a mode that can't be left, or one played once after an opening, which can't be run again as a whole.</summary>
     private static GameEmote? Read(Emote row)
