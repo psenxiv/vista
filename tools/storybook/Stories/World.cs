@@ -61,18 +61,16 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
         }
     }
 
-    /// <summary>Someone standing where each character is, and which way they face.</summary>
+    /// <summary>A figure where each character is, doing what the timeline has them do.</summary>
     private void DrawCharacters()
     {
-        const uint Body = 0x90D8D0C8;
         var list = ImGui.GetBackgroundDrawList();
         foreach (var (who, feet) in session.Actors)
         {
-            var at = OnGround(feet.X, feet.Z);
+            var row = session.RowOf(who) is { } id ? session.Rows.Find(id) : null;
+            var moment = row is { Listed: true } ? row.Schedule.At(session.Playhead) : (ActorMoment?)null;
             var facing = GposeCharacters.Places[who.Index].Facing;
-            var towards = new Vector3(MathF.Sin(facing), 0f, MathF.Cos(facing));
-            Overlay.DrawEdge(list, view, at, at + (Vector3.UnitY * 1.6f), Body, 7f);
-            Overlay.DrawEdge(list, view, at, at + (towards * 0.8f), Body, 2f);
+            StickFigure.Draw(list, view, OnGround(feet.X, feet.Z), facing, moment);
         }
     }
 
