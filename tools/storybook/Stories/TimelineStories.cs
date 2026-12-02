@@ -62,6 +62,8 @@ internal abstract class TimelineStory : Story
         var entries = Enumerable.Range(0, characters).Select(i => Entry(i, actions(this, i)));
         Game.State.SetChoreographyActors([.. entries.Where(entry => entry.Actor.Actions.Count > 0)]);
         window.OnOpen();
+        // The rows are read from the scene on the first update, so the stories can select in them.
+        Session.Watch();
         Session.Drag(8.2);
     }
 
