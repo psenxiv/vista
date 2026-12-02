@@ -10,9 +10,6 @@ namespace Vista.Plugin.Choreography;
 /// <summary>The actors' rows, the timeline's clock, and when the actors are held. The panel only asks; every write to an actor is made from the framework update.</summary>
 internal sealed partial class ChoreographySession
 {
-    /// <summary>How many framework updates in a row may pass undrawn before whatever the mouse holds counts as let go.</summary>
-    public const int MostUndrawn = 10;
-
     private readonly GameSession game;
     private readonly Faults faults;
     private readonly TimelineClock clock = new();
