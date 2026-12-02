@@ -13,9 +13,6 @@ internal sealed partial class ChoreographySession
     /// <summary>How many framework updates in a row may pass undrawn before whatever the mouse holds counts as let go.</summary>
     public const int MostUndrawn = 10;
 
-    /// <summary>How often, in milliseconds, rows whose actor isn't found are looked for while the panel is open.</summary>
-    private const long MatchEvery = 250;
-
     private readonly GameSession game;
     private readonly Faults faults;
     private readonly TimelineClock clock = new();
@@ -31,7 +28,6 @@ internal sealed partial class ChoreographySession
 
     // False until the panel first opens: before then no actor is taken and nothing is written into the scene.
     private bool opened;
-    private long lastMatch;
 
     private bool wasGposing;
     private CameraMode lastMode;
@@ -302,7 +298,7 @@ internal sealed partial class ChoreographySession
         scrubbed = false;
 
         if (!Dragging && opened)
-            cast.TakeAsked();
+            cast.TakeAsked(panelOpen ? seen : null);
         for (var i = 0; i < Rows.Rows.Count && !Stopped; i++)
             Place(Rows.Rows[i], scrubbing || Dragging, restart);
     }
@@ -336,13 +332,6 @@ internal sealed partial class ChoreographySession
     /// <summary>Reads who's in GPose while the panel is open, and looks there for rows' actors that aren't found.</summary>
     private void ReadActors()
     {
-        var now = Environment.TickCount64;
-        if (panelOpen && Plugin.ClientState.IsGPosing && now - lastMatch >= MatchEvery)
-        {
-            lastMatch = now;
-            cast.Match();
-        }
-
         shown.Clear();
         seen.Clear();
         if (panelOpen)
@@ -350,6 +339,8 @@ internal sealed partial class ChoreographySession
         foreach (var actor in seen)
             if (actor.Drawn)
                 shown.Add((actor.Actor, actor.Feet));
+        if (panelOpen && Plugin.ClientState.IsGPosing)
+            cast.Look(seen);
     }
 
     /// <summary>Why every held actor must be let go of now, or null.</summary>

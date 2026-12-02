@@ -7,7 +7,7 @@ namespace Vista.Plugin.Choreography;
 /// <summary>The rows' actors, and those whose row is gone but may return or is still being let go of: who each is in this GPose, taking hold of them and letting go. A fault with one never keeps another held.</summary>
 internal sealed class ActorCast(ActorRows rows, Faults faults)
 {
-    /// <summary>How often, in milliseconds, taking hold of an actor who can't be yet is tried.</summary>
+    /// <summary>How often, in milliseconds, rows whose actor isn't found are looked for, and taking hold of an actor who can't be yet is tried.</summary>
     private const long TryEvery = 250;
 
     /// <summary>Why someone an earlier row still holds isn't taken.</summary>
@@ -18,10 +18,11 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
     );
 
     private readonly List<RowActor> actors = [];
-    private readonly List<SeenCharacter> seen = [];
+    private readonly List<SeenCharacter> listed = [];
     private readonly List<RowActor> unmatched = [];
     private readonly List<(ActorCharacter Who, int LastIndex)> sought = [];
     private readonly List<ActorCandidate> candidates = [];
+    private long lastLook;
 
     /// <summary>The actor of a row, if there's such a row.</summary>
     public RowActor? Of(int row)
@@ -145,13 +146,13 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
             actor.Asked = false;
     }
 
-    /// <summary>Takes hold of each actor that's asked for, finding who they are first, and tries again a little later with one that can't be yet.</summary>
-    public void TakeAsked()
+    /// <summary>Takes hold of each actor that's asked for, finding who they are first in <paramref name="seen"/>, or in GPose when that's null, and tries again a little later with one that can't be yet.</summary>
+    public void TakeAsked(IReadOnlyList<SeenCharacter>? seen)
     {
         var now = Environment.TickCount64;
         if (!AnyDue(now))
             return;
-        Match();
+        Match(seen);
         foreach (var actor in actors)
         {
             if (!actor.Asked || now < actor.TriesAt)
@@ -172,12 +173,27 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
         return false;
     }
 
-    /// <summary>Finds the rows' actors that haven't been in this GPose, or have gone from it and aren't held: in table order, each character for one row, by name, world and kind.</summary>
-    public void Match()
+    /// <summary>Looks in <paramref name="seen"/>, every character in GPose now, for the rows' actors that aren't found, every so often.</summary>
+    public void Look(IReadOnlyList<SeenCharacter> seen)
+    {
+        var now = Environment.TickCount64;
+        if (now - lastLook < TryEvery)
+            return;
+        lastLook = now;
+        Match(seen);
+    }
+
+    /// <summary>Finds the rows' actors that haven't been in this GPose, or have gone from it and aren't held, in <paramref name="seen"/>, or in GPose when that's null: in table order, each character for one row, by name, world and kind.</summary>
+    public void Match(IReadOnlyList<SeenCharacter>? seen = null)
     {
         if (!actors.Exists(IsUnmatched))
             return;
-        GposeCharacters.List(seen);
+        if (seen is null)
+        {
+            GposeCharacters.List(listed);
+            seen = listed;
+        }
+
         unmatched.Clear();
         sought.Clear();
         candidates.Clear();
