@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Vista.Core.Camera;
+using Vista.Core.Choreography;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
 using Vista.Core.Tracks.Playback;
@@ -16,7 +17,7 @@ public static class SceneJson
     public const int FirstSceneFormat = 1;
 
     /// <summary>The scene file format this version writes; it reads this one and every earlier one.</summary>
-    public const int SceneFormat = 2;
+    public const int SceneFormat = 3;
 
     /// <summary>The preset file format this version writes and the only one it reads.</summary>
     public const int PresetFormat = 1;
@@ -39,7 +40,16 @@ public static class SceneJson
                     ))
                     .ToList(),
                 scene.Tracks.Select(t => FromTrack(t, identity: true)).ToList(),
-                FromSwitchboard(scene.Switchboard)
+                FromSwitchboard(scene.Switchboard),
+                scene.SelectedChoreographyId,
+                scene
+                    .Choreographies.Select(c => new ChoreographyDto(
+                        c.Id,
+                        c.Name,
+                        c.PlaylistId,
+                        ChoreographyJson.ToDtos(c.Actors)
+                    ))
+                    .ToList()
             )
         );
 
@@ -48,6 +58,7 @@ public static class SceneJson
         FormatOf(json) switch
         {
             FirstSceneFormat => FromV1(Parse<SceneFileV1>(json, FirstSceneFormat)),
+            2 => FromV2(Parse<SceneFileV2>(json, 2)),
             SceneFormat => FromFile(Parse<SceneFile>(json, SceneFormat)),
             > SceneFormat => throw new NewerFormatException(),
             var other => throw new InvalidDataException($"There is no scene format {other}."),
@@ -81,6 +92,22 @@ public static class SceneJson
     }
 
     private static Scene FromFile(SceneFile file)
+    {
+        var choreographies = Each(
+            file.Choreographies,
+            c => new SceneChoreography(c.Id, c.Name, c.Playlist, ChoreographyJson.ReadDtos(c.Actors))
+        );
+        if (choreographies.Count == 0)
+            throw new InvalidDataException("A scene needs a choreography.");
+        if (choreographies.Select(c => c.Id).Distinct().Count() != choreographies.Count)
+            throw new InvalidDataException("Two choreographies share an id.");
+        var selected = choreographies.Any(c => c.Id == file.SelectedChoreography)
+            ? file.SelectedChoreography
+            : choreographies[0].Id;
+        return FromV2(file.AsV2()) with { Choreographies = choreographies, SelectedChoreographyId = selected };
+    }
+
+    private static Scene FromV2(SceneFileV2 file)
     {
         var tracks = ReadTracks(file.Tracks);
         var playlists = Each(file.Playlists, p => new Playlist(p.Id, p.Name, ReadEntries(p.Entries, tracks), p.Loops));
@@ -329,6 +356,31 @@ public static class SceneJson
     private static Anchor ToAnchor(AnchorDto a) => new(ToVector(a.Position), a.Yaw);
 
     private sealed record SceneFile(
+        int Format,
+        AnchorDto Anchor,
+        bool AnchorPlaced,
+        Guid SelectedPlaylist,
+        IReadOnlyList<Guid> Hidden,
+        IReadOnlyList<PlaylistDto?> Playlists,
+        IReadOnlyList<TrackDto?> Tracks,
+        SwitchboardDto? Switchboard,
+        Guid SelectedChoreography,
+        IReadOnlyList<ChoreographyDto?> Choreographies
+    )
+    {
+        public SceneFileV2 AsV2() =>
+            new(Format, Anchor, AnchorPlaced, SelectedPlaylist, Hidden, Playlists, Tracks, Switchboard);
+    }
+
+    private sealed record ChoreographyDto(
+        Guid Id,
+        string Name,
+        Guid? Playlist,
+        IReadOnlyList<ChoreographyJson.ActorDto?> Actors
+    );
+
+    /// <summary>A scene file in format 2, which held no choreographies; frozen, as files in it are still read.</summary>
+    private sealed record SceneFileV2(
         int Format,
         AnchorDto Anchor,
         bool AnchorPlaced,

@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using CsCheck;
 using Vista.Core.Choreography;
+using Vista.Core.Scenes;
 using Xunit;
 using static Vista.Tests.Choreography.ChoreographyFixtures;
 using static Vista.Tests.Fixtures;
@@ -11,10 +12,9 @@ namespace Vista.Tests.Choreography;
 
 public class ChoreographyJsonTests
 {
-    /// <summary>One actor with every kind of action and length, floating, one with none of the optional values, and one placed with no actions.</summary>
-    private const string File = """
+    /// <summary>The actors of a choreography: one with every kind of action and length, floating, one with none of the optional values, and one placed with no actions.</summary>
+    private const string ActorsJson = """
         {
-          "format": 1,
           "actors": [
             {
               "id": 4,
@@ -128,14 +128,39 @@ public class ChoreographyJsonTests
     }
 
     [Fact]
-    public void AFileIsReadBack() => SameActors(Actors, ChoreographyJson.Read(File));
+    public void ActorsAreReadBack() => SameActors(Actors, Read(File));
 
     [Fact]
-    public void AFileIsWrittenAsItIsRead() =>
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(File), JsonNode.Parse(ChoreographyJson.Write(Actors))));
+    public void ActorsAreWrittenAsTheyAreRead() =>
+        Assert.True(
+            JsonNode.DeepEquals(
+                JsonNode.Parse(File)!["choreographies"]![0]!["actors"],
+                JsonNode.Parse(SceneJson.Write(SceneWith(Actors)))!["choreographies"]![0]!["actors"]
+            )
+        );
 
     [Fact]
-    public void AFileOfNobodyIsReadBack() => Assert.Empty(ChoreographyJson.Read(ChoreographyJson.Write([])));
+    public void AChoreographyOfNobodyIsReadBack() => Assert.Empty(Read(SceneJson.Write(SceneWith([]))));
+
+    /// <summary>A scene whose one choreography has <paramref name="actors"/>.</summary>
+    private static Scene SceneWith(IReadOnlyList<ActorEntry> actors)
+    {
+        var scene = SceneEditing.New();
+        var only = scene.Choreographies[0];
+        return scene with { Choreographies = [only with { Actors = actors }] };
+    }
+
+    private static IReadOnlyList<ActorEntry> Read(string json) => SceneJson.Read(json).Choreographies[0].Actors;
+
+    /// <summary>A format 3 scene file whose one choreography has the actors of <see cref="ActorsJson"/>.</summary>
+    private static readonly string File = FileWithActors(JsonNode.Parse(ActorsJson)!["actors"]!);
+
+    private static string FileWithActors(JsonNode actors)
+    {
+        var root = JsonNode.Parse(SceneJson.Write(SceneWith([])))!;
+        root["choreographies"]![0]!["actors"] = actors.DeepClone();
+        return root.ToJsonString();
+    }
 
     private static readonly Gen<(ActorCharacter Who, Actor Actor, bool Placed)[]> AnyCast = Gen.Select(
         AnyWho,
@@ -151,7 +176,7 @@ public class ChoreographyJsonTests
             {
                 var entries = cast.Select((c, i) => new ActorEntry(i + 1, c.Who, c.Actor) { Placed = c.Placed })
                     .ToList();
-                SameActors(entries, ChoreographyJson.Read(ChoreographyJson.Write(entries)));
+                SameActors(entries, Read(SceneJson.Write(SceneWith(entries))));
             },
             iter: 1000,
             print: Kept<(ActorCharacter Who, Actor Actor, bool Placed)[]>(cast =>
@@ -186,7 +211,7 @@ public class ChoreographyJsonTests
     [InlineData("actions/0/mark/x", "100000")]
     [InlineData("actions/0/start", "86400")]
     public void AValueAtTheEdgeOfItsRangeIsRead(string path, string value) =>
-        Assert.Equal(Actors.Count, ChoreographyJson.Read(With(path, value)).Count);
+        Assert.Equal(Actors.Count, Read(With(path, value)).Count);
 
     [Theory]
     // Out of range.
@@ -282,30 +307,35 @@ public class ChoreographyJsonTests
     [InlineData("actions/2/length/seconds")]
     public void AMissingValueIsRefused(string path) => Refused(With(path, null));
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("not json")]
-    [InlineData("null")]
-    [InlineData("[]")]
-    [InlineData("""{ "actors": [] }""")]
-    [InlineData("""{ "format": 0, "actors": [] }""")]
-    [InlineData("""{ "format": 2, "actors": [] }""")]
-    [InlineData("""{ "format": "1", "actors": [] }""")]
-    [InlineData("""{ "format": 1 }""")]
-    [InlineData("""{ "format": 1, "actors": null }""")]
-    [InlineData("""{ "format": 1, "actors": [null] }""")]
-    public void AnythingElseIsRefused(string json) => Refused(json);
+    [Fact]
+    public void ActorsThatAreNullAreRefused()
+    {
+        var root = JsonNode.Parse(File)!;
+        root["choreographies"]![0]!["actors"] = null;
 
-    private static void Refused(string json) => Assert.Throws<InvalidDataException>(() => ChoreographyJson.Read(json));
+        Refused(root.ToJsonString());
+    }
 
-    /// <summary><see cref="File"/> with a value of its first entry replaced by <paramref name="json"/>, or taken away when that's null.</summary>
+    [Fact]
+    public void AnActorThatIsNullIsRefused()
+    {
+        var root = JsonNode.Parse(File)!;
+        root["choreographies"]![0]!["actors"] = new JsonArray((JsonNode?)null);
+
+        Refused(root.ToJsonString());
+    }
+
+    private static void Refused(string json) => Assert.Throws<InvalidDataException>(() => SceneJson.Read(json));
+
+    /// <summary><see cref="File"/> with a value of its first actor replaced by <paramref name="json"/>, or taken away when that's null.</summary>
     private static string With(string path, string? json)
     {
         // Numbers are put in as text, since one too large can't be held as a number.
         const string Placeholder = "put in below";
         var root = JsonNode.Parse(File)!;
         var steps = path.Split('/');
-        var parent = steps[..^1].Aggregate(root["actors"]![0]!, (node, step) => Child(node, step)!);
+        var parent = steps[..^1]
+            .Aggregate(root["choreographies"]![0]!["actors"]![0]!, (node, step) => Child(node, step)!);
         Assert.True(parent is JsonArray || parent.AsObject().ContainsKey(steps[^1]), path);
         if (json is null)
             parent.AsObject().Remove(steps[^1]);

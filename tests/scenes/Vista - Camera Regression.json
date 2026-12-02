@@ -1,5 +1,5 @@
 {
-  "format": 2,
+  "format": 3,
   "anchor": {
     "position": {
       "x": -94.725105,
@@ -3100,5 +3100,14 @@
       ]
     },
     "enabled": false
-  }
+  },
+  "selectedChoreography": "c40f7a52-6b1e-4d3a-9e58-2f0b8d71a6c3",
+  "choreographies": [
+    {
+      "id": "c40f7a52-6b1e-4d3a-9e58-2f0b8d71a6c3",
+      "name": "Choreography 1",
+      "playlist": null,
+      "actors": []
+    }
+  ]
 }

@@ -14,7 +14,7 @@ public static class ChoreographyJson
     private const int MaxId = 1_000_000;
 
     /// <summary>The kinds of action, as a file names them.</summary>
-    private enum ActionKind
+    internal enum ActionKind
     {
         [JsonStringEnumMemberName("walk")]
         Walk,
@@ -27,7 +27,7 @@ public static class ChoreographyJson
     }
 
     /// <summary>The kinds of length, as a file names them.</summary>
-    private enum LengthKind
+    internal enum LengthKind
     {
         [JsonStringEnumMemberName("times")]
         Times,
@@ -41,12 +41,18 @@ public static class ChoreographyJson
 
     /// <summary>The entries as indented JSON.</summary>
     public static string Write(IReadOnlyList<ActorEntry> entries) =>
-        FileJson.Write(new ChoreographyFile(Format, entries.Select(FromEntry).ToList()));
+        FileJson.Write(new ChoreographyFile(Format, ToDtos(entries)));
 
     /// <summary>The entries in <paramref name="json"/>; throws InvalidDataException when it's malformed or another format.</summary>
-    public static IReadOnlyList<ActorEntry> Read(string json)
+    public static IReadOnlyList<ActorEntry> Read(string json) => ReadDtos(Parse<ChoreographyFile>(json, Format).Actors);
+
+    /// <summary>The actors as they are written in a file.</summary>
+    internal static List<ActorDto> ToDtos(IReadOnlyList<ActorEntry> entries) => entries.Select(FromEntry).ToList();
+
+    /// <summary>The actors in <paramref name="dtos"/>; throws InvalidDataException when one is out of range or two share an id.</summary>
+    internal static List<ActorEntry> ReadDtos(IReadOnlyList<ActorDto?> dtos)
     {
-        var entries = Each(Parse<ChoreographyFile>(json, Format).Actors, actor => Checked(ToEntry(actor)));
+        var entries = Each(dtos, actor => Checked(ToEntry(actor)));
         return entries.DistinctBy(entry => entry.Id).Count() == entries.Count
             ? entries
             : throw new InvalidDataException("Two actors share an id.");
@@ -165,7 +171,8 @@ public static class ChoreographyJson
 
     private sealed record ChoreographyFile(int Format, IReadOnlyList<ActorDto?> Actors);
 
-    private sealed record ActorDto(
+    /// <summary>An actor as a file holds it.</summary>
+    internal sealed record ActorDto(
         int Id,
         string Name,
         ushort World,
@@ -180,7 +187,7 @@ public static class ChoreographyJson
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Floats = false
     );
 
-    private sealed record ActionDto(
+    internal sealed record ActionDto(
         ActionKind Kind,
         double? Start,
         float? Rotation,
@@ -194,7 +201,7 @@ public static class ChoreographyJson
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Floats = false
     );
 
-    private sealed record LengthDto(
+    internal sealed record LengthDto(
         LengthKind Kind,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Count = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Seconds = null

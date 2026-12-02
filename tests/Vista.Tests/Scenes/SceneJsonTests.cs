@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
 using CsCheck;
+using Vista.Core.Choreography;
 using Vista.Core.Scenes;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
@@ -96,7 +97,7 @@ public class SceneJsonTests
         }
     }
 
-    // A format 2 scene file, edited as JSON.
+    // A format 3 scene file, edited as JSON.
     private static string Edited(Scene scene, Action<JsonNode> edit)
     {
         var node = JsonNode.Parse(SceneJson.Write(scene))!;
@@ -124,6 +125,7 @@ public class SceneJsonTests
                 Hidden = scene.Hidden,
                 Playlists = scene.Playlists,
                 Switchboard = scene.Switchboard,
+                Choreographies = scene.Choreographies,
             }
         );
     }
@@ -155,7 +157,7 @@ public class SceneJsonTests
     [Fact]
     public void AFormatTwoFileWithoutASwitchboardReadsWithAnEmptyOne()
     {
-        var json = Edited(FullScene(), n => n.AsObject().Remove("switchboard"));
+        var json = FormatTwoOf(Edited(FullScene(), n => n.AsObject().Remove("switchboard")));
 
         SameBoard(NoSwitchboard, SceneJson.Read(json).Switchboard);
     }
@@ -314,11 +316,118 @@ public class SceneJsonTests
         );
     }
 
+    /// <summary>Two choreographies, the second selected and following the scene's second playlist; the first follows none and has one actor.</summary>
+    private static Scene WithTwoChoreographies(Scene scene)
+    {
+        var actor = new ActorEntry(
+            3,
+            new ActorCharacter("Wol", 74, CharacterKind.Player, 101, 201, 132),
+            new Actor(new Vector3(1.5f, 0f, -2f), 0.5f, [new MoveAction(0.0, new Vector3(4f, 0f, 6f), Gait.Walk)])
+        );
+        var first = new SceneChoreography(Guid.NewGuid(), "Arrival", null, [actor]);
+        var second = new SceneChoreography(Guid.NewGuid(), "Departure", scene.Playlists[1].Id, []);
+        return scene with { Choreographies = [first, second], SelectedChoreographyId = second.Id };
+    }
+
+    /// <summary>The scene in <paramref name="json"/> written as a format 2 file, which has no choreographies.</summary>
+    private static string FormatTwoOf(string json)
+    {
+        var node = JsonNode.Parse(json)!;
+        node["format"] = 2;
+        node.AsObject().Remove("choreographies");
+        node.AsObject().Remove("selectedChoreography");
+        return node.ToJsonString();
+    }
+
+    [Fact]
+    public void AFormat3SceneRoundTrips()
+    {
+        var scene = WithTwoChoreographies(FullScene());
+        var read = SceneJson.Read(SceneJson.Write(scene));
+
+        Assert.Equal(scene.SelectedChoreographyId, read.SelectedChoreographyId);
+        Assert.Equal(new[] { "Arrival", "Departure" }, read.Choreographies.Select(c => c.Name));
+        Assert.Equal(scene.Choreographies.Select(c => c.Id), read.Choreographies.Select(c => c.Id));
+        Assert.Equal(new Guid?[] { null, scene.Playlists[1].Id }, read.Choreographies.Select(c => c.PlaylistId));
+        Assert.Empty(read.Choreographies[1].Actors);
+        var actor = Assert.Single(read.Choreographies[0].Actors);
+        Assert.Equal(scene.Choreographies[0].Actors[0].Actor.Actions, actor.Actor.Actions);
+        Assert.Equal(new Vector3(1.5f, 0f, -2f), actor.Actor.Position);
+    }
+
+    [Fact]
+    public void AFormat3FileIsWrittenAsItIsRead()
+    {
+        var json = SceneJson.Write(WithTwoChoreographies(FullScene()));
+
+        Assert.Equal(json, SceneJson.Write(SceneJson.Read(json)));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void FormatsOneAndTwoReadWithOneEmptyChoreography(int format)
+    {
+        var scene = FullScene();
+        var json = format == 1 ? FormatOneSceneJson() : FormatTwoOf(SceneJson.Write(scene));
+        var read = SceneJson.Read(json);
+
+        var only = Assert.Single(read.Choreographies);
+        Assert.Equal(only.Id, read.SelectedChoreographyId);
+        Assert.Empty(only.Actors);
+        Assert.Null(only.PlaylistId);
+        Assert.Equal(ChoreographyEditing.FirstName, only.Name);
+        if (format == 2)
+        {
+            Assert.Equal(scene.Tracks.Count, read.Tracks.Count);
+            Assert.Equal(scene.Playlists.Select(p => p.Name), read.Playlists.Select(p => p.Name));
+            Assert.Equal(scene.SelectedPlaylistId, read.SelectedPlaylistId);
+            Assert.Equal(scene.Anchor, read.Anchor);
+            SameBoard(scene.Switchboard, read.Switchboard);
+        }
+    }
+
+    [Fact]
+    public void ASceneWithNoChoreographiesIsRefused()
+    {
+        var json = Edited(FullScene(), n => n["choreographies"] = new JsonArray());
+
+        Assert.Throws<InvalidDataException>(() => SceneJson.Read(json));
+    }
+
+    [Fact]
+    public void TwoChoreographiesSharingAnIdAreRefused()
+    {
+        var scene = WithTwoChoreographies(FullScene());
+        var json = Edited(scene, n => n["choreographies"]![1]!["id"] = scene.Choreographies[0].Id.ToString());
+
+        Assert.Throws<InvalidDataException>(() => SceneJson.Read(json));
+    }
+
+    [Fact]
+    public void ASelectedChoreographyThatIsntThereSelectsTheFirst()
+    {
+        var scene = WithTwoChoreographies(FullScene());
+        var json = Edited(scene, n => n["selectedChoreography"] = Guid.NewGuid().ToString());
+
+        Assert.Equal(scene.Choreographies[0].Id, SceneJson.Read(json).SelectedChoreographyId);
+    }
+
+    [Fact]
+    public void AReferenceToAPlaylistThatIsntThereIsKept()
+    {
+        var scene = WithTwoChoreographies(FullScene());
+        var missing = Guid.NewGuid();
+        var json = Edited(scene, n => n["choreographies"]![1]!["playlist"] = missing.ToString());
+
+        Assert.Equal(missing, SceneJson.Read(json).Choreographies[1].PlaylistId);
+    }
+
     [Fact]
     public void FormatOfReadsTheFormatNumber()
     {
         Assert.Equal(1, SceneJson.FormatOf(FormatOneSceneJson()));
-        Assert.Equal(2, SceneJson.FormatOf(SceneJson.Write(FullScene())));
+        Assert.Equal(3, SceneJson.FormatOf(SceneJson.Write(FullScene())));
         Assert.Throws<InvalidDataException>(() => SceneJson.FormatOf("{ \"tracks\": [] }"));
         Assert.Throws<InvalidDataException>(() => SceneJson.FormatOf("not json"));
     }
@@ -368,7 +477,7 @@ public class SceneJsonTests
     [Fact]
     public void ANewerSceneFormatAsksForANewerVista()
     {
-        var json = SceneJson.Write(FullScene()).Replace("\"format\": 2", "\"format\": 3");
+        var json = SceneJson.Write(FullScene()).Replace("\"format\": 3", "\"format\": 4");
 
         var refused = Assert.Throws<NewerFormatException>(() => SceneJson.Read(json));
         Assert.Equal("This scene needs a newer version of Vista. Update Vista to open it.", refused.Message);
@@ -392,7 +501,7 @@ public class SceneJsonTests
         var json = SceneJson.Write(FullScene());
         var nl = Environment.NewLine;
 
-        Assert.StartsWith($"{{{nl}  \"format\": 2,{nl}", json);
+        Assert.StartsWith($"{{{nl}  \"format\": 3,{nl}", json);
         Assert.Contains("\"aim\": \"FollowTarget\"", json);
         Assert.Contains("\"direction\": \"PingPong\"", json);
     }
@@ -424,7 +533,7 @@ public class SceneJsonTests
     [Fact]
     public void AnotherFormatIsRefused()
     {
-        var json = SceneJson.Write(FullScene()).Replace("\"format\": 2", "\"format\": 0");
+        var json = SceneJson.Write(FullScene()).Replace("\"format\": 3", "\"format\": 0");
         var preset = SceneJson.WritePreset(new Preset(FullTrack(), 0f)).Replace("\"format\": 1", "\"format\": 2");
 
         Assert.Throws<InvalidDataException>(() => SceneJson.Read(json));
@@ -736,6 +845,7 @@ public class SceneJsonTests
                         Hidden = scene.Hidden,
                         Playlists = scene.Playlists,
                         Switchboard = scene.Switchboard,
+                        Choreographies = scene.Choreographies,
                     }
                 );
             },

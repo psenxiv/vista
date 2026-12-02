@@ -176,7 +176,7 @@ public sealed class SceneFolderTests : IDisposable
 
         // The fixture holds five tracks.
         Assert.Equal(5, scene.Tracks.Count);
-        Assert.Equal(2, SceneJson.FormatOf(File.ReadAllText(temp.ScenePath("Harbour"))));
+        Assert.Equal(3, SceneJson.FormatOf(File.ReadAllText(temp.ScenePath("Harbour"))));
         Assert.Equal(original, File.ReadAllBytes(Path.Combine(Backups, "Harbour.json")));
         Assert.Empty(temp.NotUpgraded);
     }
@@ -281,8 +281,8 @@ public sealed class SceneFolderTests : IDisposable
 
         Assert.Empty(Folder.UpgradeAll());
 
-        Assert.Equal(2, SceneJson.FormatOf(File.ReadAllText(temp.ScenePath("Harbour"))));
-        Assert.Equal(2, SceneJson.FormatOf(File.ReadAllText(temp.ScenePath("Quay"))));
+        Assert.Equal(3, SceneJson.FormatOf(File.ReadAllText(temp.ScenePath("Harbour"))));
+        Assert.Equal(3, SceneJson.FormatOf(File.ReadAllText(temp.ScenePath("Quay"))));
         Assert.Equal(current, File.ReadAllBytes(temp.ScenePath("Dusk")));
         Assert.Equal([Backups], Directory.GetDirectories(Folder.BackupsDir));
         Assert.Equal(
@@ -349,14 +349,14 @@ public sealed class SceneFolderTests : IDisposable
     public void ANewerSceneIsListedWithNoTrackCountButNotOpenedOrUpgraded()
     {
         Folder.SaveScene("Dusk", Named("Crane"));
-        File.WriteAllText(temp.ScenePath("Future"), "{ \"format\": 3 }");
+        File.WriteAllText(temp.ScenePath("Future"), "{ \"format\": 4 }");
 
         var future = Assert.Single(Folder.SceneEntries(), e => e.Name == "Future");
         Assert.Null(future.Tracks);
         Assert.Equal(["Dusk"], FileEntry.OpenableNames(Folder.SceneEntries()));
         Assert.Throws<NewerFormatException>(() => Folder.LoadScene("Future"));
         Assert.Empty(Folder.UpgradeAll());
-        Assert.Equal("{ \"format\": 3 }", File.ReadAllText(temp.ScenePath("Future")));
+        Assert.Equal("{ \"format\": 4 }", File.ReadAllText(temp.ScenePath("Future")));
         Assert.Empty(temp.Unreadable);
     }
 

@@ -84,7 +84,7 @@ public sealed class SceneLibraryTests : IDisposable
     public void OpeningByItselfSkipsScenesFromANewerVista()
     {
         // Aurora is the last scene and first by name, but a newer Vista saved it.
-        File.WriteAllText(Path.Combine(temp.Scenes, "Aurora.json"), "{ \"format\": 3 }");
+        File.WriteAllText(Path.Combine(temp.Scenes, "Aurora.json"), "{ \"format\": 4 }");
         Save("Dawn", "Crane");
 
         Assert.Null(library.Open("Aurora"));
@@ -162,7 +162,7 @@ public sealed class SceneLibraryTests : IDisposable
     [Fact]
     public void OpeningWhenTheLastSceneIsFromANewerVistaGivesNoNotice()
     {
-        File.WriteAllText(temp.ScenePath("Future"), "{ \"format\": 3 }");
+        File.WriteAllText(temp.ScenePath("Future"), "{ \"format\": 4 }");
         Save("Dawn", "Crane");
 
         library.Open("Future");
@@ -201,7 +201,7 @@ public sealed class SceneLibraryTests : IDisposable
     {
         Save("Dawn", "Crane");
         library.Open("Dawn");
-        File.WriteAllText(Path.Combine(temp.Scenes, "Future.json"), "{ \"format\": 3 }");
+        File.WriteAllText(Path.Combine(temp.Scenes, "Future.json"), "{ \"format\": 4 }");
 
         Assert.Equal(
             "Could not open Future: This scene needs a newer version of Vista. Update Vista to open it.",
