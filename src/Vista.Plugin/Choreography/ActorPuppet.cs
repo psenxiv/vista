@@ -53,8 +53,11 @@ internal sealed unsafe class ActorPuppet
 
     private readonly LengthReading reading = new();
 
-    // The body's animations when one was last started, which the game shows for a frame or more until the new one loads.
+    // The body's animations when one was last started, by Vista or by the game going on to an emote's loop, which it shows for a frame or more until the new one loads.
     private (HashSet<nint> Controls, long At)? outgoing;
+
+    // The timeline slot 0 played at the last placing.
+    private ushort lastPlaying;
     private ActorObserver observer = new(0);
     private bool overridden;
     private bool throughBrio;
@@ -398,6 +401,9 @@ internal sealed unsafe class ActorPuppet
         var into = moment.Into;
         var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
         reading.See(playing);
+        if (playing != lastPlaying)
+            outgoing ??= (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
+        lastPlaying = playing;
         if (!Loaded(character))
             return;
         switch (moment.Activity)
