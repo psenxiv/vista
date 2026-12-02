@@ -54,6 +54,16 @@ public class LengthReadingTests
     }
 
     [Fact]
+    public void ALengthIsStillReadAtTwoSeconds()
+    {
+        var reading = Started(10.0);
+        // 1.8, 1.9 and exactly 2 s after the start: 2 s is still within the time a length can change in.
+        Assert.Null(reading.Read(1.5f, After, 11.8));
+        Assert.Null(reading.Read(1.5f, After, 11.9));
+        Assert.Equal(1.5f, reading.Read(1.5f, After, 12.0));
+    }
+
+    [Fact]
     public void NothingIsReadPastTwoSeconds()
     {
         var reading = Started(10.0);

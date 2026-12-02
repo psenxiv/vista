@@ -422,7 +422,10 @@ public class SceneJsonTests
     {
         var json = Edited(FullScene(), n => n["choreographies"] = new JsonArray());
 
-        Assert.Throws<InvalidDataException>(() => SceneJson.Read(json));
+        Assert.Equal(
+            "A scene needs a timeline.",
+            Assert.Throws<InvalidDataException>(() => SceneJson.Read(json)).Message
+        );
     }
 
     [Fact]
@@ -431,7 +434,10 @@ public class SceneJsonTests
         var scene = WithTwoChoreographies(FullScene());
         var json = Edited(scene, n => n["choreographies"]![1]!["id"] = scene.Choreographies[0].Id.ToString());
 
-        Assert.Throws<InvalidDataException>(() => SceneJson.Read(json));
+        Assert.Equal(
+            "Two timelines share an id.",
+            Assert.Throws<InvalidDataException>(() => SceneJson.Read(json)).Message
+        );
     }
 
     [Fact]

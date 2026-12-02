@@ -44,4 +44,9 @@ public class EmoteBadgesTests
     public void TheGapsGrowWithTheScale() =>
         // At 2: room max(10 + 24, 68) = 68; along max(76, 44 + 5) = 76; taken max(76 + 34, 44 + 68) = 112.
         Is(76f, 112f, EmoteBadges.Next(0f, 10f, 2f));
+
+    [Fact]
+    public void ALongNamesRoomAndClearanceGrowWithTheScale() =>
+        // At 2: room max(100 + 24, 68) = 124; along max(76, 44 + 50) = 94; taken max(94 + 62, 44 + 124) = 168.
+        Is(94f, 168f, EmoteBadges.Next(0f, 100f, 2f));
 }

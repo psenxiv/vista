@@ -320,6 +320,17 @@ public class ActorRowsTests
         Assert.Equal([(6.0, false), (5.5, true)], rows.Ends);
     }
 
+    [Fact]
+    public void EndsAreFilledAfreshEachTimeTheyreRead()
+    {
+        var rows = new ActorRows();
+        rows.Add(Someone, Two());
+        _ = rows.Ends;
+
+        // Two emotes of 3 s, once, though read twice.
+        Assert.Equal([(6.0, false)], rows.Ends);
+    }
+
     /// <summary>The runs a row is laid out with when it's brought back, which no test of a kept row may ask for.</summary>
     private static Func<uint, EmoteRun> Unasked(ActorEntry entry) =>
         throw new InvalidOperationException($"asked for the runs of {entry.Id}");
