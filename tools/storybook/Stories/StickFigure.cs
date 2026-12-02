@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Vista.Core.Camera;
 using Vista.Core.Choreography;
 using Vista.Plugin.Editor;
 
@@ -159,8 +160,11 @@ internal static class StickFigure
         var fall = Math.Clamp(into / Falls, 0f, 1f);
         var left = length is EmoteLength.Seconds { Value: var seconds } ? ((float)seconds - into) / Rises : 1f;
         var rise = Math.Clamp(left, 0f, 1f);
-        return fall * fall * rise * rise * (3f - (2f * rise));
+        return fall * fall * Smooth(rise);
     }
+
+    /// <summary>The smoothstep: 0 at 0, 1 at 1, level at both ends.</summary>
+    public static float Smooth(float share) => share * share * (3f - (2f * share));
 
     private static Pose Fallen(float down) =>
         new(
@@ -273,8 +277,7 @@ internal static class StickFigure
     }
 
     /// <summary>The angle <paramref name="share"/> of the short way round from one to another.</summary>
-    private static float Turned(float from, float to, float share) =>
-        from + (MathF.IEEERemainder(to - from, MathF.Tau) * share);
+    private static float Turned(float from, float to, float share) => from + (Angles.Delta(from, to) * share);
 
     /// <summary>A limb's two bones: how far each swings ahead from hanging straight down, and goes out to the side.</summary>
     internal readonly record struct Bones(float Upper, float Lower, float Out, float OutLower)

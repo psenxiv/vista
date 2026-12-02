@@ -34,6 +34,7 @@ internal static class LastStand
     private const float Pi = MathF.PI;
 
     private static readonly Vector2 DuelAt = new(0f, -26f);
+    private static readonly Vector2 Aftermath = new(0f, -24f);
     private const float DuelRadius = 2.2f;
     private const double DuelFrom = 58.6;
     private const int DuelSteps = 24;
@@ -218,7 +219,7 @@ internal static class LastStand
     /// <summary>The dance, the letters and the last bow, which everyone shares.</summary>
     private static void EndOf(Part part, int i)
     {
-        var apart = Vector2.Distance(part.Place, new Vector2(0f, -24f));
+        var apart = Vector2.Distance(part.Place, Aftermath);
         if (i != 0 && i != Captain)
             part.Do("Cheer", Rise(part) + 0.1, Rise(part) + 1.1, 0f);
         part.Do("Step Dance", Dances + (apart * 0.05), Parts - 0.1, 0f);
@@ -231,8 +232,7 @@ internal static class LastStand
     }
 
     /// <summary>When someone who's fallen is up again: those near the two first.</summary>
-    private static double Rise(Part part) =>
-        78.9 + (Math.Min(Vector2.Distance(part.Place, new Vector2(0f, -24f)), 12f) * 0.1);
+    private static double Rise(Part part) => 78.9 + (Math.Min(Vector2.Distance(part.Place, Aftermath), 12f) * 0.1);
 
     private static float Across(int i, int count) => i - ((count - 1) / 2f);
 
@@ -305,7 +305,7 @@ internal static class LastStand
                 (Reveal - 1.0, Rgb(0x2C4A74), Rgb(0xB0A088), Rgb(0x263034)),
                 (Reveal + 1.0, Rgb(0x1A222C), Rgb(0x38424C), Rgb(0x1E242A)),
             ],
-            Bars = time => 0.09f * (1f - Smooth(Since(time, Reveal, 0.7))),
+            Bars = time => 0.09f * (1f - StickFigure.Smooth(Since(time, Reveal, 0.7))),
             Fade = time =>
                 time < 2.0 ? (Vector3.Zero, 1f - Since(time, 0.2, 1.8))
                 : time >= Strike && time < Strike + 0.5 ? (Vector3.One, 0.95f * (1f - Since(time, Strike, 0.5)))
@@ -313,12 +313,10 @@ internal static class LastStand
         };
 
     /// <summary>How far the timeline has come up.</summary>
-    public static float Shown(double time) => Smooth(Since(time, Reveal + 0.5, 0.9));
+    public static float Shown(double time) => StickFigure.Smooth(Since(time, Reveal + 0.5, 0.9));
 
     private static float Since(double time, double start, double seconds) =>
         Fraction.Clamp((float)((time - start) / seconds));
-
-    private static float Smooth(float share) => share * share * (3f - (2f * share));
 
     private static Vector3 Rgb(uint colour) =>
         new Vector3((colour >> 16) & 0xFF, (colour >> 8) & 0xFF, colour & 0xFF) / 255f;
@@ -578,12 +576,12 @@ internal class TheLastStand()
 
     public override void Draw(Vector2 origin, Vector2 size, float dt)
     {
-        World.ColourOf = row => LastStand.ColourOf(row - 1);
-        World.Armed = row => LastStand.Armed(row - 1, Session.Playhead);
+        Set.ColourOf = row => LastStand.ColourOf(row - 1);
+        Set.Armed = row => LastStand.Armed(row - 1, Session.Playhead);
         // The marks come on at the end, and go off again at the start.
         var now = Session.Playhead;
         if (before < LastStand.Reveal != now < LastStand.Reveal)
-            World.Overlaid = now >= LastStand.Reveal;
+            Set.Overlaid = now >= LastStand.Reveal;
         before = now;
         base.Draw(origin, size, dt);
     }

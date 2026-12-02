@@ -6,10 +6,13 @@ namespace Storybook.Stories;
 /// <summary>One performer's part, written in order by when each thing is to be done; refuses one that begins before the last is over.</summary>
 internal sealed class Part(string name, Vector2 home, Func<string, EmoteLength, EmoteAction> emote)
 {
-    private const float Sharply = 20f;
+    /// <summary>The turn speed of a performer who turns to face a way.</summary>
+    public const float TurnSharply = 20f;
 
     // The most a turn on the spot takes, kept free before an emote or after a move.
     private const double Turns = 0.17;
+
+    // Faster than this a part runs; the show breaks into a run sooner, at Show.RunsAbove.
     private const float Jogs = 3.4f;
     private const double Slack = 0.02;
 
@@ -36,7 +39,7 @@ internal sealed class Part(string name, Vector2 home, Func<string, EmoteLength, 
             new MoveAction(start, mark, gait ?? (speed > Jogs ? Gait.Run : Gait.Walk), facing)
             {
                 Speed = speed,
-                TurnSpeed = facing is null ? null : Sharply,
+                TurnSpeed = facing is null ? null : TurnSharply,
             }
         );
         place = to;
@@ -49,7 +52,7 @@ internal sealed class Part(string name, Vector2 home, Func<string, EmoteLength, 
         var seconds = until - start - (facing is null ? 0.0 : turns);
         Follow(start, until, seconds);
         var done = emote(what, new EmoteLength.Seconds(seconds));
-        actions.Add(done with { Start = start, Rotation = facing, TurnSpeed = facing is null ? null : Sharply });
+        actions.Add(done with { Start = start, Rotation = facing, TurnSpeed = facing is null ? null : TurnSharply });
         return this;
     }
 

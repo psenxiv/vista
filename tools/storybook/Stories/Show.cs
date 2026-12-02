@@ -30,7 +30,9 @@ internal static class Show
 
     private const double Step = 0.875;
     private const int Steps = 8;
-    private const float Sharply = 20f;
+
+    // Faster than this the show runs; a part waits until Part.Jogs.
+    private const float RunsAbove = 2.6f;
 
     private static readonly Vector3[] Wings = [.. Enumerable.Range(0, Everyone - 1).Select(Wing)];
 
@@ -148,10 +150,10 @@ internal static class Show
             ActionEditing.MinSpeed,
             ActionEditing.MaxSpeed
         );
-        return new MoveAction(start, to, speed > 2.6f ? Gait.Run : Gait.Walk, facing)
+        return new MoveAction(start, to, speed > RunsAbove ? Gait.Run : Gait.Walk, facing)
         {
             Speed = speed,
-            TurnSpeed = facing is null ? null : Sharply,
+            TurnSpeed = facing is null ? null : Part.TurnSharply,
         };
     }
 

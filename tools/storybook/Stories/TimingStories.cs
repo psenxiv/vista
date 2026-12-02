@@ -11,7 +11,7 @@ internal abstract class TimingStory(CameraMode mode) : Story
     private readonly TimingWindow window = new(FakeGame.In(mode));
 
     public override void Draw(Vector2 origin, Vector2 size, float dt) =>
-        Show(window, origin + new Vector2(40f), new Vector2(760f, 420f));
+        ShowWindow(window, origin + new Vector2(40f), new Vector2(760f, 420f));
 }
 
 internal sealed class TimingInEdit() : TimingStory(CameraMode.Editing)

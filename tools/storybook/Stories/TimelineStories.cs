@@ -57,7 +57,7 @@ internal abstract class TimelineStory : Story
         picker = new FilePickerWindow(Game, new SceneFiles(new Configuration(), Game));
         picker.AddChoreographies(new ChoreographyPickerSource(Game.State, Session));
         window = new TimelineWindow(Game, Session, gizmo, picker);
-        World = new World(Session, gizmo) { Edge = this.staging.Edge, Stage = this.staging.Stage };
+        Set = new World(Session, gizmo) { Edge = this.staging.Edge, Stage = this.staging.Stage };
 
         var entries = Enumerable.Range(0, characters).Select(i => Entry(i, actions(this, i)));
         Game.State.SetChoreographyActors([.. entries.Where(entry => entry.Actor.Actions.Count > 0)]);
@@ -67,7 +67,7 @@ internal abstract class TimelineStory : Story
 
     protected GameSession Game { get; }
 
-    protected World World { get; }
+    protected World Set { get; }
 
     /// <summary>Whether the Timeline itself is drawn, over the world.</summary>
     protected virtual bool ShowsWindow => true;
@@ -85,16 +85,20 @@ internal abstract class TimelineStory : Story
         Session.Watch();
         Session.MoveOn(null, dt);
         Session.Place();
-        World.Draw(origin, size);
+        Set.Draw(origin, size);
         if (!ShowsWindow)
             return;
         var height = MathF.Min(460f, size.Y * PanelShare);
         var at = origin + new Vector2(20f, size.Y - height - 30f);
         if (PanelDrop is { } drop)
             ImGui.SetNextWindowPos(at + new Vector2(0f, drop * (height + 40f)));
-        Show(window, Vector2.Max(at, origin + new Vector2(20f)), new Vector2(MathF.Min(size.X - 40f, 980f), height));
+        ShowWindow(
+            window,
+            Vector2.Max(at, origin + new Vector2(20f)),
+            new Vector2(MathF.Min(size.X - 40f, 980f), height)
+        );
         if (picker.IsOpen)
-            Show(picker, origin + new Vector2(MathF.Max(20f, size.X - 520f), 20f), picker.Size ?? Vector2.Zero);
+            ShowWindow(picker, origin + new Vector2(MathF.Max(20f, size.X - 520f), 20f), picker.Size ?? Vector2.Zero);
     }
 
     /// <summary>Opens the picker of the scene's choreographies.</summary>
@@ -174,7 +178,7 @@ internal class TimelineWithActors : TimelineStory
     public override string Name => "Timeline/Six actors";
 
     private static MoveAction Walk(float x, float z, double? start = null, float? facing = null) =>
-        new(start, Stories.World.OnGround(x, z), Gait.Walk, facing);
+        new(start, World.OnGround(x, z), Gait.Walk, facing);
 
     private static ActorAction[] Cast(TimelineWithActors s, int i) =>
         (i % 6) switch
@@ -198,7 +202,7 @@ internal class TimelineWithActors : TimelineStory
             2 => [s.Does("Bow", Once, start: 3.0), s.Does("Clap", new EmoteLength.Seconds(9.0), start: 12.0)],
             3 => [Walk(0f, -1f, 1.0), s.Does("Step Dance", Open)],
             4 => [s.Does("Sit on Ground", Open, start: 0.0), Walk(6f, 3f, 18.0)],
-            _ => [new MoveAction(4.0, Stories.World.OnGround(9f, 1f), Gait.Run), s.Does("Psych", Once)],
+            _ => [new MoveAction(4.0, World.OnGround(9f, 1f), Gait.Run), s.Does("Psych", Once)],
         };
 }
 

@@ -18,7 +18,7 @@ internal abstract class Story
     public virtual void Press(char key, bool ctrl) { }
 
     /// <summary>Draws one of the plugin's windows, at <paramref name="size"/> the first time.</summary>
-    protected static void Show(Window window, Vector2 at, Vector2 size)
+    protected static void ShowWindow(Window window, Vector2 at, Vector2 size)
     {
         window.PreDraw();
         ImGui.SetNextWindowPos(at, ImGuiCond.Appearing);

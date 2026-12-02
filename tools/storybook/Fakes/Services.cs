@@ -19,13 +19,8 @@ internal static class Services
         );
         Set<IDataManager>(new FakeData());
         Set(Fake.Of<IPluginLog>(("Error", Report), ("Warning", Report)));
-        Set(Fake.Of<IObjectTable>());
-        Set(Fake.Of<IFramework>());
-        Set(Fake.Of<IKeyState>());
-        Set(Fake.Of<ICondition>());
         Set(Fake.Of<INotificationManager>());
-        var config = Directory.CreateTempSubdirectory("storybook");
-        Set(Fake.Of<IDalamudPluginInterface>(("get_ConfigDirectory", _ => config)));
+        Set(Fake.Of<IDalamudPluginInterface>());
     }
 
     /// <summary>The territory the game says it's in.</summary>

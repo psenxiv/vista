@@ -34,10 +34,13 @@ internal sealed class OrbitCamera
         );
 
     /// <summary>What it sees, into the space from <paramref name="origin"/>.</summary>
-    public EditorView View(Vector2 origin, Vector2 size)
+    public EditorView View(Vector2 origin, Vector2 size) => View(Eye, around, Vector3.UnitY, Lens, origin, size);
+
+    /// <summary>What is seen from <paramref name="eye"/> looking at <paramref name="at"/> with field of view <paramref name="fov"/>, into the space from <paramref name="origin"/>.</summary>
+    public static EditorView View(Vector3 eye, Vector3 at, Vector3 up, float fov, Vector2 origin, Vector2 size)
     {
-        var look = Matrix4x4.CreateLookAt(Eye, around, Vector3.UnitY);
-        var lens = Matrix4x4.CreatePerspectiveFieldOfView(Lens, size.X / size.Y, Near, Far);
+        var look = Matrix4x4.CreateLookAt(eye, at, up);
+        var lens = Matrix4x4.CreatePerspectiveFieldOfView(fov, size.X / size.Y, Near, Far);
         return new EditorView(look * lens, look, lens, Near, origin, size);
     }
 

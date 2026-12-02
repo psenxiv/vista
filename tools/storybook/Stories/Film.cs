@@ -28,8 +28,8 @@ internal abstract class Film : TimelineStory
     {
         aim = new AimTracker(nearby);
         evaluators = Game.State.Scene.Tracks.ToDictionary(track => track.Id, track => new TrackEvaluator(track));
-        World.Shot = () => filmed ? Frame() : null;
-        World.Overlaid = false;
+        Set.Shot = () => filmed ? Frame() : null;
+        Set.Overlaid = false;
         Session.Drag(0.0);
     }
 
@@ -57,7 +57,7 @@ internal abstract class Film : TimelineStory
         if (key == 'c')
             filmed = !filmed;
         else if (key == 'o')
-            World.Overlaid = !World.Overlaid;
+            Set.Overlaid = !Set.Overlaid;
         else
             base.Press(key, ctrl);
     }
@@ -77,7 +77,7 @@ internal abstract class Film : TimelineStory
             .. GposeCharacters.Everyone.Select(who =>
             {
                 var (place, facing) = GposeCharacters.Places[who.Index];
-                return new LoadedCharacter(who.Name, null, Stories.World.OnGround(place.X, place.Z), facing);
+                return new LoadedCharacter(who.Name, null, World.OnGround(place.X, place.Z), facing);
             }),
         ]);
         var entry = PlaylistEditing.Selected(Game.State.Scene).Entries[at.Index];
@@ -88,18 +88,18 @@ internal abstract class Film : TimelineStory
 
 internal class TheShow()
     : Film(
-        Stories.Show.Everyone,
+        Show.Everyone,
         (story, i) =>
-            Stories.Show.ActionsOf(
+            Show.ActionsOf(
                 i,
                 (name, seconds, start, facing) =>
                     ((TheShow)story).Does(name, new EmoteLength.Seconds(seconds), facing, start) with
                     {
-                        TurnSpeed = 20f,
+                        TurnSpeed = Part.TurnSharply,
                     }
             ),
-        new Staging(Stories.Show.HomeOf, NameOf, _ => 0f, 34f),
-        Stories.Show.Filmed()
+        new Staging(Show.HomeOf, NameOf, _ => 0f, 34f),
+        Show.Filmed()
     )
 {
     public override string Name => "Show/Half a minute";

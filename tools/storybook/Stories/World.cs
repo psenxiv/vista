@@ -14,7 +14,7 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
 {
     private const float Still = 4f;
     private const float Grid = 2f;
-    private const uint Ground = 0x22FFFFFF;
+    private const uint GridColour = 0x22FFFFFF;
     private const uint Figure = 0xE0E8E0D8;
 
     // How soon a figure's pose becomes the next one.
@@ -87,13 +87,8 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
         ImGui.End();
     }
 
-    private static EditorView ViewOf(CameraState frame, Vector2 origin, Vector2 size)
-    {
-        const float Near = 0.1f;
-        var look = Matrix4x4.CreateLookAt(frame.Position, frame.LookAt, frame.Up);
-        var lens = Matrix4x4.CreatePerspectiveFieldOfView(frame.Fov, size.X / size.Y, Near, 1000f);
-        return new EditorView(look * lens, look, lens, Near, origin, size);
-    }
+    private static EditorView ViewOf(CameraState frame, Vector2 origin, Vector2 size) =>
+        OrbitCamera.View(frame.Position, frame.LookAt, frame.Up, frame.Fov, origin, size);
 
     /// <summary>A grid on the ground, so that its shape can be seen.</summary>
     private void DrawGround()
@@ -102,8 +97,8 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
         for (var x = -Edge; x <= Edge; x += Grid)
         for (var z = -Edge; z <= Edge; z += 1f)
         {
-            Overlay.DrawEdge(list, view, OnGround(x, z), OnGround(x, z + 1f), Ground, 1f);
-            Overlay.DrawEdge(list, view, OnGround(z, x), OnGround(z + 1f, x), Ground, 1f);
+            Overlay.DrawEdge(list, view, OnGround(x, z), OnGround(x, z + 1f), GridColour, 1f);
+            Overlay.DrawEdge(list, view, OnGround(z, x), OnGround(z + 1f, x), GridColour, 1f);
         }
     }
 
@@ -133,8 +128,7 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
     }
 
     /// <summary>A place on the made-up ground.</summary>
-    public static Vector3 OnGround(float x, float z) =>
-        new(x, Vista.Plugin.Game.Ground.HeightAt(new Vector3(x, 0f, z)), z);
+    public static Vector3 OnGround(float x, float z) => new(x, Ground.HeightAt(new Vector3(x, 0f, z)), z);
 
     /// <summary>Where the ground is under <paramref name="at"/> on screen, as if it were flat, or null above the horizon.</summary>
     private Vector3? PlaceOf(Vector2 at)
