@@ -61,7 +61,7 @@ internal sealed class TimelineWindow : Window
         emotes.Draw();
     }
 
-    /// <summary>Playing at the left, the time, and at the right undo, the gizmo, deleting and what's used rarely.</summary>
+    /// <summary>Playing at the left, the time, and at the right undo, the gizmo and deleting.</summary>
     private void DrawToolbar()
     {
         DrawTransport();
@@ -74,8 +74,7 @@ internal sealed class TimelineWindow : Window
                 FontAwesomeIcon.Redo,
                 FontAwesomeIcon.ArrowsAlt,
                 FontAwesomeIcon.SyncAlt,
-                FontAwesomeIcon.Trash,
-                FontAwesomeIcon.EllipsisH
+                FontAwesomeIcon.Trash
             )
         );
         DrawHistory();
