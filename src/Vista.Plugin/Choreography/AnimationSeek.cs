@@ -15,17 +15,18 @@ internal static unsafe class AnimationSeek
     private const float SameLength = 0.05f;
 
     /// <summary>How long the body's animation is, or null while none plays.</summary>
-    public static float? Length(Character* character)
+    public static float? Length(Character* character) =>
+        Body(character) is { } control ? Duration((hkaDefaultAnimationControl*)control) : null;
+
+    /// <summary>The body's animation that <see cref="Length"/> reads, or null while none plays.</summary>
+    public static nint? Body(Character* character)
     {
         if (Skeletons(character) is not { } skeleton)
             return null;
         for (var index = 0; index < Count(skeleton, 0); index++)
         {
-            if (
-                Control(skeleton, 0, index) is { } control
-                && Duration((hkaDefaultAnimationControl*)control) is > 0f and var length
-            )
-                return length;
+            if (Control(skeleton, 0, index) is { } control && Duration((hkaDefaultAnimationControl*)control) > 0f)
+                return control;
         }
 
         return null;

@@ -1,4 +1,5 @@
 #if DEBUG
+using Stopwatch = System.Diagnostics.Stopwatch;
 using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
@@ -51,6 +52,9 @@ internal sealed unsafe class ActorPuppet
     private readonly Dictionary<uint, float> intros = [];
 
     private readonly LengthReading reading = new();
+
+    // The body's animation when one was last started, which the game shows for a frame or more until the new one loads.
+    private (nint? Control, long At)? outgoing;
     private ActorObserver observer = new(0);
     private bool overridden;
     private bool throughBrio;
@@ -343,6 +347,7 @@ internal sealed unsafe class ActorPuppet
     private void Start(Character* character, ActorMoment moment, GameEmote? emote)
     {
         reading.Restart();
+        outgoing = (AnimationSeek.Body(character), Stopwatch.GetTimestamp());
         switch (moment.Activity)
         {
             case Activity.TurningLeft:
@@ -393,6 +398,8 @@ internal sealed unsafe class ActorPuppet
         var into = moment.Into;
         var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
         reading.See(playing);
+        if (!Loaded(character))
+            return;
         switch (moment.Activity)
         {
             case Activity.TurningLeft when playing == TurnLeft:
@@ -416,6 +423,20 @@ internal sealed unsafe class ActorPuppet
         }
     }
 
+    /// <summary>True once the animation started last has replaced the one before it, or it's had long enough to: until then the body shows the old one, which mustn't be moved.</summary>
+    private bool Loaded(Character* character)
+    {
+        if (outgoing is not { } before)
+            return true;
+        if (
+            AnimationSeek.Body(character) == before.Control
+            && Stopwatch.GetElapsedTime(before.At).TotalSeconds <= LoadedAfter
+        )
+            return false;
+        outgoing = null;
+        return true;
+    }
+
     /// <summary>True when an emote played once is within a few frames of the end of the animation the game plays for it.</summary>
     private bool AtEnd(Character* character, ActorMoment moment, GameEmote? emote)
     {
@@ -423,6 +444,7 @@ internal sealed unsafe class ActorPuppet
             moment is not { Activity: Activity.Emoting, Emote.Repeats: false }
             || emote is not { Loops: false } played
             || character->Timeline.TimelineSequencer.TimelineIds[0] != played.Main
+            || !Loaded(character)
             || AnimationSeek.Length(character) is not { } length
         )
             return false;
