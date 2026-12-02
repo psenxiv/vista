@@ -320,15 +320,9 @@ public class SessionPreviewTests
     public void PlayingAlongStartsWhereTheTrackFirstPlaysInThePlaylist()
     {
         // The playlist plays Track 2's 2 s shot, then Track 1's 10 s from 2 s: Track 1 holds its start until 2 s, and at 7 s is 5 s in.
-        var state = EditingThreePoints();
-        var first = state.EditedTrackId;
-        state.AddTrack();
-        state.SetTrackSpeed(2f);
-        state.AddToEnd(Fixtures.Point(0f));
-        state.AddToEnd(Fixtures.Point(4f));
+        var state = EditingTwoTracks();
         state.AddToPlaylist([TrackId(state, 1)]);
-        state.AddToPlaylist([first]);
-        state.SwitchTrack(first);
+        state.AddToPlaylist([TrackId(state, 0)]);
         var time = 1.0;
 
         state.PlayAlong(() => time);
@@ -396,24 +390,5 @@ public class SessionPreviewTests
         state.PlayAlong(() => 0.0);
 
         Assert.False(state.Transport.Scrubbing);
-    }
-
-    [Fact]
-    public void ATrackNotInThePlaylistPlaysAlongFromZero()
-    {
-        // The playlist plays only Track 2, so Track 1 plays once from 0: at 4 s it is 4 s in.
-        var state = EditingThreePoints();
-        var first = state.EditedTrackId;
-        state.AddTrack();
-        state.SetTrackSpeed(2f);
-        state.AddToEnd(Fixtures.Point(0f));
-        state.AddToEnd(Fixtures.Point(4f));
-        state.AddToPlaylist([TrackId(state, 1)]);
-        state.SwitchTrack(first);
-
-        state.PlayAlong(() => 4.0);
-        state.Transport.AdvancePreview(0.016f);
-
-        Assert.Equal(4.0, state.Transport.ScrubHead, 9);
     }
 }

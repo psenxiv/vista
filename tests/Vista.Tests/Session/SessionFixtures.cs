@@ -52,14 +52,23 @@ internal static class SessionFixtures
         return state;
     }
 
-    /// <summary>Editing with no undo history and Use switchboard on. Track 1: x = 0, 10, 20 at 2 yalms per second, a 10 s shot with x = 2t. Track 2: x = 0 and 4, a 2 s shot with x = 2t. Track 3: no points. Playlist 1: Track 2 then Track 1, 12 s. Slots: 0 Track 1, 1 Track 2, 2 Track 3 (can't play), 3 Playlist 1.</summary>
-    internal static SessionState EditingSwitchboard()
+    /// <summary>Editing Track 1 of two. Track 1: x = 0, 10, 20 at 2 yalms per second, a 10 s shot with x = 2t. Track 2: x = 0 and 4 at 2 yalms per second, a 2 s shot with x = 2t.</summary>
+    internal static SessionState EditingTwoTracks()
     {
         var state = EditingThreePoints();
+        var first = state.EditedTrackId;
         state.AddTrack();
         state.SetTrackSpeed(2f);
         state.AddToEnd(Fixtures.Point(0f));
         state.AddToEnd(Fixtures.Point(4f));
+        state.SwitchTrack(first);
+        return state;
+    }
+
+    /// <summary>Editing with no undo history and Use switchboard on. Track 1: x = 0, 10, 20 at 2 yalms per second, a 10 s shot with x = 2t. Track 2: x = 0 and 4, a 2 s shot with x = 2t. Track 3: no points. Playlist 1: Track 2 then Track 1, 12 s. Slots: 0 Track 1, 1 Track 2, 2 Track 3 (can't play), 3 Playlist 1.</summary>
+    internal static SessionState EditingSwitchboard()
+    {
+        var state = EditingTwoTracks();
         state.AddTrack();
         state.AddToPlaylist([TrackId(state, 1)]);
         state.AddToPlaylist([TrackId(state, 0)]);
