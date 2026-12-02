@@ -546,6 +546,7 @@ internal sealed unsafe class ActorPuppet
         var replayed = looped && memory.Emote != 0 && PlayEmote(character, memory.Emote);
         if (!replayed)
         {
+            // Again, since an emote that was refused can have changed the mode.
             StandNormally(character, memory.BaseOverride);
             if (memory.Mode == CharacterModes.AnimLock)
                 character->SetMode(CharacterModes.AnimLock, memory.ModeParam);
