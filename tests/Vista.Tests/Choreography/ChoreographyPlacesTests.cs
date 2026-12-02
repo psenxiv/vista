@@ -1,6 +1,5 @@
 using System.Numerics;
 using CsCheck;
-using Vista.Core.Camera;
 using Vista.Core.Choreography;
 using Vista.Core.Scenes;
 using Vista.Core.Tracks;
@@ -16,21 +15,6 @@ public class ChoreographyPlacesTests
 
     private static ActorEntry Entry(Vector3 start, float rotation, params ActorAction[] actions) =>
         new(1, Someone, new Actor(start, rotation, actions));
-
-    private static void SameEntry(ActorEntry expected, ActorEntry actual, float tolerance)
-    {
-        Near(expected.Actor.Position, actual.Actor.Position, tolerance);
-        Assert.Equal(0f, Angles.Delta(expected.Actor.Rotation, actual.Actor.Rotation), tolerance);
-        Assert.Equal(expected.Actor.Actions.Count, actual.Actor.Actions.Count);
-        foreach (var (e, a) in expected.Actor.Actions.Zip(actual.Actor.Actions))
-        {
-            Assert.Equal(e.Rotation is null, a.Rotation is null);
-            if (e.Rotation is { } er)
-                Assert.Equal(0f, Angles.Delta(er, a.Rotation!.Value), tolerance);
-            if (e is MoveAction em)
-                Near(em.Mark, ((MoveAction)a).Mark, tolerance);
-        }
-    }
 
     [Fact]
     public void ToWorldTurnsAndMovesByTheAnchor()
@@ -79,11 +63,7 @@ public class ChoreographyPlacesTests
     [Fact]
     [Trait("Category", "Property")]
     public void ToLocalUndoesToWorld() =>
-        Gen.Select(
-                Gen.Select(AnyPosition, Gen.Float[-MathF.PI, MathF.PI], (p, y) => new Anchor(p, y)),
-                AnyActor,
-                (anchor, actor) => (anchor, entry: new ActorEntry(1, Someone, actor))
-            )
+        Gen.Select(AnyAnchor, AnyActor, (anchor, actor) => (anchor, entry: new ActorEntry(1, Someone, actor)))
             .Sample(
                 t =>
                     SameEntry(

@@ -182,7 +182,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `PathShapes`: the path shapes the movement sweep and the camera regression scene play, as positions, and the field of view their points are recorded at.
 - `TrackRuns`: playing a track, or hand-made motion, and measuring it: a run's frame at a time, length and point arrive and depart times; clocks (fixed steps, and the evaluator, a playback or the Director stepped within a frame budget); and measures: steps and snaps, picture twist, the largest change or value over samples and when, world turn rate, speed, and well-formed on every frame.
 - `Session/SessionFixtures`: the sessions the session tests start from, ones with the slate on included, track and entry ids by index, and a control point at head height.
-- `Choreography/ChoreographyFixtures`: actions, the schedules they make and their emotes' runs, block and start assertions, who a row's actor is, and generators of actions, actors and who they are.
+- `Choreography/ChoreographyFixtures`: actions, the schedules they make and their emotes' runs, block and start assertions, whether two actors are in the same places, who a row's actor is, and generators of actions, actors, who they are and anchors.
 - `Tracks/Timing/TimingFixtures`: key times, key drags, and asserting a track's key times within tolerance.
 - `Tracks/Playback/PlaybackFixtures`: the tracks and playlist items the playback tests play, and generated played tracks and playlist scenes.
 - `Scenes/SceneFixtures` and `TempFolder`: scenes told apart by name, format 1 scene and preset files, and a scene folder in a temporary directory, which can block its backups.

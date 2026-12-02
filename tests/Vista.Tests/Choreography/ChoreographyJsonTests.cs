@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using CsCheck;
 using Vista.Core.Choreography;
 using Vista.Core.Scenes;
+using Vista.Core.Tracks;
 using Xunit;
 using static Vista.Tests.Choreography.ChoreographyFixtures;
 using static Vista.Tests.Fixtures;
@@ -188,6 +189,46 @@ public class ChoreographyJsonTests
                 )
             )
         );
+
+    [Fact]
+    [Trait("Category", "Property")]
+    public void ActorsWrittenAgainstAPlacedTurnedAnchorAreReadBackWhereTheyWere() =>
+        Gen.Select(AnyAnchor, AnyCast)
+            .Sample(
+                t =>
+                {
+                    var state = EmptyPlaylistSession();
+                    state.Edit();
+                    Assert.Null(state.AddToEnd(Point(0f)));
+                    state.Selection.SelectSceneAnchor();
+                    state.BeginLiveEdit();
+                    Assert.Null(state.PreviewAnchor(t.Item1, carry: false));
+                    state.EndLiveEdit();
+                    var world = t
+                        .Item2.Select((c, i) => new ActorEntry(i + 1, c.Who, c.Actor) { Placed = c.Placed })
+                        .ToList();
+                    Assert.Null(state.SetChoreographyActors(world));
+
+                    var read = ChoreographyPlaces.Entries(SceneJson.Read(SceneJson.Write(state.Scene)));
+
+                    Assert.Equal(world.Count, read.Count);
+                    foreach (var (want, got) in world.Zip(read))
+                    {
+                        Assert.Equal(want, got with { Actor = want.Actor });
+                        SameEntry(want, got, 1e-3f);
+                    }
+                },
+                iter: 1000,
+                print: Kept<(Anchor, (ActorCharacter Who, Actor Actor, bool Placed)[])>(t =>
+                    $"{t.Item1}\n"
+                    + string.Join(
+                        "\n",
+                        t.Item2.Select(c =>
+                            $"{c.Who} placed {c.Placed}\n{c.Actor.Position} {c.Actor.Rotation}\n{string.Join("\n", c.Actor.Actions)}"
+                        )
+                    )
+                )
+            );
 
     [Theory]
     [InlineData("actions/1/length/count", "1")]

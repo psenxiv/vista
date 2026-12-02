@@ -1,6 +1,8 @@
 using System.Numerics;
 using CsCheck;
+using Vista.Core.Camera;
 using Vista.Core.Choreography;
+using Vista.Core.Tracks;
 using Xunit;
 using static Vista.Tests.Fixtures;
 
@@ -168,4 +170,34 @@ internal static class ChoreographyFixtures
         Gen.UInt,
         (name, world, kind, race, index, territory) => new ActorCharacter(name, world, kind, race, index, territory)
     );
+
+    /// <summary>An anchor anywhere in <see cref="AnyPosition"/>, turned any way.</summary>
+    internal static readonly Gen<Anchor> AnyAnchor = Gen.Select(
+        AnyPosition,
+        Gen.Float[-MathF.PI, MathF.PI],
+        (position, yaw) => new Anchor(position, yaw)
+    );
+
+    /// <summary>Asserts two entries put their actor and actions in the same places, facing the same ways within <paramref name="tolerance"/>, and are otherwise the same.</summary>
+    internal static void SameEntry(ActorEntry expected, ActorEntry actual, float tolerance)
+    {
+        Near(expected.Actor.Position, actual.Actor.Position, tolerance);
+        Assert.Equal(0f, Angles.Delta(expected.Actor.Rotation, actual.Actor.Rotation), tolerance);
+        Assert.Equal(expected.Actor.Floats, actual.Actor.Floats);
+        Assert.Equal(expected.Actor.Actions.Count, actual.Actor.Actions.Count);
+        foreach (var (e, a) in expected.Actor.Actions.Zip(actual.Actor.Actions))
+        {
+            Assert.Equal(e.Rotation is null, a.Rotation is null);
+            if (e.Rotation is { } er)
+                Assert.Equal(0f, Angles.Delta(er, a.Rotation!.Value), tolerance);
+            var placed = a with { Rotation = e.Rotation };
+            if (e is MoveAction em)
+            {
+                Near(em.Mark, ((MoveAction)a).Mark, tolerance);
+                placed = ((MoveAction)placed) with { Mark = em.Mark };
+            }
+
+            Assert.Equal(e, placed);
+        }
+    }
 }
