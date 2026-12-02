@@ -15,7 +15,7 @@ public static class SceneJson
     /// <summary>The first scene file format, which a settings record with no scenes entry counts as.</summary>
     public const int FirstSceneFormat = 1;
 
-    /// <summary>The scene file format that added the switchboard, after which a scene file had no choreographies.</summary>
+    /// <summary>The scene file format that added the switchboard; it holds no choreographies.</summary>
     public const int SwitchboardSceneFormat = 2;
 
     /// <summary>The scene file format this version writes; it reads this one and every earlier one.</summary>

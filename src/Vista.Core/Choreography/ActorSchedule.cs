@@ -259,11 +259,12 @@ public sealed class ActorSchedule
             bool? arrivesGrounded = null
         )
         {
-            // A walk keeps to the ground only between places that are both on it.
             var carriesOn =
                 activity != Activity.Emoting && stretches.Count > 0 && stretches[^1].First.Activity == activity;
             var began = carriesOn ? stretches[^1].First.Began : Time;
             var into = carriesOn ? stretches[^1].Into(Time) : from;
+
+            // A walk keeps to the ground only between places that are both on it.
             var onGround = grounded && (arrivesGrounded ?? true);
             var first = new ActorMoment(position, rotation, activity, emote, began, action, into, pace, onGround);
             stretches.Add(new Stretch(Time, first, to, travelSeconds, sweep, turnSeconds));
