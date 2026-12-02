@@ -306,16 +306,17 @@ public class SceneGeometryTests
     [Fact]
     public void MovingTheSceneAnchorWithCarryTakesTheActorsAlong()
     {
-        // Same yaw, anchor 5 yalms along +X: the world position of the actor at local (1, 0, 2) goes from (101, ...) by exactly that much.
+        // The anchor goes from (100, 2, 50) to (105, 2, 50), yaw 1 both times. Turning (1, 0, 2) by yaw 1 gives
+        // (1 cos 1 + 2 sin 1, 0, 2 cos 1 - 1 sin 1) = (2.223244, 0, 0.239134), so the actor is at (107.223244, 2, 50.239134).
+        // Its rotation 0.5 plus the yaw 1 is 1.5.
         var scene = WithActorAt(Anchored(), new Vector3(1f, 0f, 2f), 0.5f);
-        var to = new Anchor(scene.Anchor.Position + new Vector3(5f, 0f, 0f), scene.Anchor.Yaw);
+        var to = new Anchor(new Vector3(105f, 2f, 50f), 1f);
 
         var moved = SceneGeometry.MoveSceneAnchor(scene, to, carry: true);
 
-        var before = ChoreographyPlaces.Entries(scene)[0].Actor;
         var after = ChoreographyPlaces.Entries(moved)[0].Actor;
-        Near(before.Position + new Vector3(5f, 0f, 0f), after.Position, 1e-4f);
-        Assert.Equal(before.Rotation, after.Rotation, 1e-5f);
+        Near(new Vector3(107.223244f, 2f, 50.239134f), after.Position, 1e-4f);
+        Assert.Equal(1.5f, after.Rotation, 1e-5f);
     }
 
     [Fact]
