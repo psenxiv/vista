@@ -26,7 +26,6 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
     private string? pressedOn;
     private bool wasDown;
     private bool wasEditing;
-    private int undrawn;
 
     /// <summary>True while the actors and their paths are drawn: whenever the tracks are, with the timeline open.</summary>
     private bool Shown => choreography.PanelOpen && game.State.OverlayShown;
@@ -99,28 +98,10 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
     }
 
     /// <summary>Draws the gizmo into the current window. Call inside the editor window.</summary>
-    public void DrawGizmo(EditorView view)
-    {
-        undrawn = 0;
-        gizmo.Draw(view);
-    }
+    public void DrawGizmo(EditorView view) => gizmo.Draw(view);
 
     /// <summary>Ends a drag of the gizmo, for when it isn't drawn. Call while drawing.</summary>
-    public void CancelGizmo()
-    {
-        undrawn = 0;
-        gizmo.Cancel();
-    }
-
-    /// <summary>Ends a drag of the gizmo once nothing has been drawn for a while. Call each framework update.</summary>
-    public void NoticeUndrawn()
-    {
-        if (undrawn++ < ChoreographySession.MostUndrawn)
-            return;
-        undrawn = ChoreographySession.MostUndrawn;
-        Takes = false;
-        gizmo.Abandon();
-    }
+    public void CancelGizmo() => gizmo.Cancel();
 
     /// <summary>The marker of what's an actor's under <paramref name="cursor"/>, if anything; while a marker is <paramref name="held"/>, a click stays with what it was pressed on.</summary>
     public int? Hover(Vector2 cursor, bool held)

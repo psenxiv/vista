@@ -15,9 +15,9 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
     private const int MoveId = 20;
     private const int TurnId = 21;
 
+    private readonly DragHold hold = new(choreography);
     private Matrix4x4 matrix;
     private Drag? drag;
-    private bool abandoned;
     private bool waitForRelease;
 
     /// <summary>True when the cursor was over the gizmo, or dragging it, at the last draw.</summary>
@@ -26,17 +26,9 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
     /// <summary>Ends a drag in progress, keeping what it changed, for when the gizmo isn't drawn. Call while drawing.</summary>
     public void Cancel()
     {
-        if (drag is not null || abandoned)
+        hold.Drawn();
+        if (drag is not null)
             Gizmo.Drop(ref waitForRelease);
-        abandoned = false;
-        End();
-        Hot = false;
-    }
-
-    /// <summary>Ends a drag in progress outside drawing, leaving ImGuizmo's own until the next draw.</summary>
-    public void Abandon()
-    {
-        abandoned |= drag is not null;
         End();
         Hot = false;
     }
@@ -44,14 +36,9 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
     /// <summary>Draws the gizmo into the current window while there's something to put it on. Call inside the editor window.</summary>
     public void Draw(EditorView view)
     {
+        hold.Drawn();
         var shows = choreography is { PanelOpen: true, CanEdit: true };
-        if (
-            !shows
-            || choreography.Rows.Selected is not { } row
-            || !choreography.CanPlace(row)
-            || abandoned
-            || Interrupted(row)
-        )
+        if (!shows || choreography.Rows.Selected is not { } row || !choreography.CanPlace(row) || Interrupted(row))
         {
             Cancel();
             return;
@@ -74,7 +61,7 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
         }
 
         drag ??= new Drag(row, action, handle, rotate, local) { Given = row.Schedule.Actor };
-        choreography.Dragging = true;
+        hold.Begin();
         if (rotate)
             Turn(drag, row.Schedule.Actor);
         else
@@ -86,7 +73,7 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
     private bool Interrupted(ActorRow row) =>
         drag is not null
         && (
-            !choreography.Dragging
+            hold.Lost
             || drag.Row.Id != row.Id
             || drag.ActionIndex != choreography.Rows.SelectedAction
             || !ReferenceEquals(drag.Given, row.Schedule.Actor)
@@ -148,8 +135,7 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
 
     private void End()
     {
-        if (drag is not null)
-            choreography.Dragging = false;
+        hold.End();
         drag = null;
     }
 

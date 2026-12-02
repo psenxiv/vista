@@ -350,7 +350,6 @@ public sealed class Plugin : IDalamudPlugin
         sceneFiles.Tick();
         editorKeys.Update(game, pointGizmo, editorLayer);
 #if DEBUG
-        choreographyLayer.NoticeUndrawn();
         faults.Guard("placing the actors", choreography.Place);
 #endif
         game.RefreshCharacters();
