@@ -113,6 +113,9 @@ internal sealed class GameSession
         TakeCamera();
         selfTestHolds = true;
     }
+
+    /// <summary>In Edit, previews the edited track in step with the timeline's <paramref name="time"/>.</summary>
+    public void PlayAlong(Func<double> time) => Apply(state.PlayAlong(time), previewRefusal: true);
 #endif
 
     /// <summary>The free-cam's speed setting.</summary>
@@ -207,9 +210,6 @@ internal sealed class GameSession
         var previewing = state.Mode == CameraMode.Editing;
         Apply(state.Play(LiveStart()), previewing);
     }
-
-    /// <summary>In Edit, previews the edited track in step with the timeline's <paramref name="time"/>.</summary>
-    public void PlayAlong(Func<double> time) => Apply(state.PlayAlong(time), previewRefusal: true);
 
     /// <summary>In Edit, previews from the beginning; in Live, plays its shot from the start. Refused when nothing can play.</summary>
     public void RestartPlay()
