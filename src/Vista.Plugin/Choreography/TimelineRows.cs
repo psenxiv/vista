@@ -103,7 +103,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         Zoom(row, corner.Y, corner.Y + size.Y);
     }
 
-    /// <summary>Where every row's time is on screen: right of the names and left of the scroll bar, with as much room between as the bar has at its right, following the playhead while it plays.</summary>
+    /// <summary>Where every row's time is on screen, right of the names and left of the scroll bar, following the playhead while it plays.</summary>
     private TimelineRow Lay(Vector2 corner, float width)
     {
         ShowSelected();

@@ -9,7 +9,7 @@ using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>Draws one actor's row from <paramref name="top"/> to <paramref name="bottom"/> on screen in their <paramref name="colour"/>: solid for the selected actor and a tint for the rest.</summary>
+/// <summary>Draws one actor's row in their colour, solid for the selected actor and a tint for the rest.</summary>
 internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, uint colour, bool solid)
 {
     private const float TallestBlock = 24f;

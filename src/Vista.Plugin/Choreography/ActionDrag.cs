@@ -6,7 +6,7 @@ using Vista.Core.Display;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>A block or its right edge held by the mouse, from the press until it's let go or can't go on. A block is shifted in time, or with Alt held as it begins carried to another place in the order; its right edge sets an emote's length, and its left edge how much of its start is cut off.</summary>
+/// <summary>A block, or one of its edges, held by the mouse from the press until it's let go.</summary>
 internal sealed class ActionDrag(ChoreographySession choreography)
 {
     /// <summary>How far, in pixels, the mouse moves before a press is a drag.</summary>
@@ -63,7 +63,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         press = new Press(laid, row, hit, ImGui.GetMousePos());
     }
 
-    /// <summary>Carries on the drag, or ends it when it's no longer <paramref name="held"/> or can't go on; <paramref name="drawnTo"/> gives where a block is drawn to. Call each frame, after drawing its row.</summary>
+    /// <summary>Carries on the drag, or ends it once it's let go or can't go on. Call each frame, after drawing its row.</summary>
     public void Continue(bool held, Func<ActionSpan, double> drawnTo)
     {
         if (press is not { } p)
@@ -159,7 +159,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
             : ActionEditing.Drag(p.Schedule, p.ActionIndex, by, p.Rest, free ? 0.0 : p.Laid.Seconds(SnapReach));
     }
 
-    /// <summary>A block carried from where <paramref name="Schedule"/> has it, where it would go if that's another place, beside a block drawn at <paramref name="Beside"/>, and how far the mouse has gone.</summary>
+    /// <summary>A block being carried, the block it would go beside, and how far the mouse has gone.</summary>
     public readonly record struct Carry(
         ActorSchedule Schedule,
         int ActionIndex,
