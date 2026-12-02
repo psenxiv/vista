@@ -22,4 +22,13 @@ public static class PlaylistSeek
         var into = PlaybackClock.Wrap(time - start, round);
         return into < TimelineLength.SameSeconds ? playlist.Total : start + into;
     }
+
+    /// <summary>The playlist time <paramref name="time"/> into the first of <paramref name="entries"/> it plays, kept within that entry's first pass, or null when it plays none of them.</summary>
+    public static double? OfShot(PlaylistTimeline playlist, IReadOnlySet<Guid> entries, double time)
+    {
+        foreach (var segment in playlist.Segments)
+            if (entries.Contains(segment.EntryId))
+                return segment.Start + Math.Clamp(double.IsFinite(time) ? time : 0.0, 0.0, segment.PassLength);
+        return null;
+    }
 }

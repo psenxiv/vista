@@ -161,6 +161,8 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         {
             Title(shown.Row, $"{move.Gait} to mark {shown.Mark}");
             DrawSpeed(shown, move);
+            Next();
+            DrawSetOff(shown, move);
         }
         else if (shown.Action is EmoteAction emote)
         {
@@ -202,9 +204,27 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             Change(shown, s => ActionEditing.SetSpeed(s, shown.Index, null));
     }
 
+    private void DrawSetOff(Shown shown, MoveAction move)
+    {
+        Label("Set-off turn");
+        var speed = Angles.Degrees(move.SetOffSpeed ?? ActorSchedule.SetOffSpeed);
+        Field(
+            shown,
+            "set-off",
+            speed,
+            TurnSpeedFormat,
+            TurnSpeedRange,
+            (s, value) => ActionEditing.SetSetOffSpeed(s, shown.Index, Angles.Radians(value))
+        );
+        ImGui.SameLine();
+        if (Reset("reset-set-off", "Reset set-off turn", move.SetOffSpeed is not null))
+            Change(shown, s => ActionEditing.SetSetOffSpeed(s, shown.Index, null));
+    }
+
     private void DrawTurnSpeed(Shown shown)
     {
-        Label("Turn speed");
+        var move = shown.Action is MoveAction;
+        Label(move ? "End turn" : "Turn speed");
         var speed = Angles.Degrees(shown.Action.TurnSpeed ?? ActorSchedule.TurnSpeed);
         Field(
             shown,
@@ -215,7 +235,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             (s, value) => ActionEditing.SetTurnSpeed(s, shown.Index, Angles.Radians(value))
         );
         ImGui.SameLine();
-        if (Reset("reset-turn", "Reset turn speed", shown.Action.TurnSpeed is not null))
+        if (Reset("reset-turn", move ? "Reset end turn" : "Reset turn speed", shown.Action.TurnSpeed is not null))
             Change(shown, s => ActionEditing.SetTurnSpeed(s, shown.Index, null));
     }
 

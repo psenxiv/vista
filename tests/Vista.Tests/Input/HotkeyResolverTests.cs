@@ -73,7 +73,7 @@ public class HotkeyResolverTests
     [Fact]
     public void AnExtraCtrlOrAltMatchesNothing()
     {
-        // Alt + Space, Ctrl + R, Ctrl + Alt + Backtick and Ctrl + Alt + Z are in no table row.
+        // Alt + Space without the Timeline, Ctrl + R, Ctrl + Alt + Backtick and Ctrl + Alt + Z resolve to nothing.
         Assert.Null(HotkeyResolver.Resolve(Key.Space, Modifiers.Alt, Edit));
         Assert.Null(HotkeyResolver.Resolve(Key.R, Modifiers.Ctrl, Edit));
         Assert.Null(HotkeyResolver.Resolve(Key.Backtick, Modifiers.Ctrl | Modifiers.Alt, Edit));
@@ -362,19 +362,19 @@ public class HotkeyResolverTests
     }
 
     // One cell per entry in HotkeyResolver.Presses order: Acts then Hidden as T or F, or "-" when the press isn't Vista's.
-    // Read from the resolver's rules before the timeline: Play and Restart need Edit or Live; the three add keys, Alt+R,
+    // Read from the resolver's rules before the timeline: Play and Restart need Edit or Live; Alt+Space needs the timeline; the three add keys, Alt+R,
     // Undo and Redo need Edit; R needs Edit; G needs the overlay; Alt+C needs a mode; Delete needs Edit and points; Escape needs Live.
     public static TheoryData<CameraMode, bool, string> TimelineDefaultTable =>
         new()
         {
-            { CameraMode.Off, false, "- - - - - - - TF - - - - -" },
-            { CameraMode.View, false, "- - - - - - - TF TT - - - -" },
-            { CameraMode.Editing, false, "TT TT TT TT TT TT FT TT TT - TT TT -" },
-            { CameraMode.Live, false, "TT TT - - - - - TF TT - - - TF" },
-            { CameraMode.Off, true, "- - - - - - - TF - - - - -" },
-            { CameraMode.View, true, "- - - - - - - TF TT - - - -" },
-            { CameraMode.Editing, true, "TT TT TT TT TT TT TT TT TT TT TT TT -" },
-            { CameraMode.Live, true, "TT TT - - - - - TF TT - - - TF" },
+            { CameraMode.Off, false, "- - - - - - - - TF - - - - -" },
+            { CameraMode.View, false, "- - - - - - - - TF TT - - - -" },
+            { CameraMode.Editing, false, "TT TT - TT TT TT TT FT TT TT - TT TT -" },
+            { CameraMode.Live, false, "TT TT - - - - - - TF TT - - - TF" },
+            { CameraMode.Off, true, "- - - - - - - - TF - - - - -" },
+            { CameraMode.View, true, "- - - - - - - - TF TT - - - -" },
+            { CameraMode.Editing, true, "TT TT - TT TT TT TT TT TT TT TT TT TT -" },
+            { CameraMode.Live, true, "TT TT - - - - - - TF TT - - - TF" },
         };
 
     [Theory]
@@ -394,7 +394,7 @@ public class HotkeyResolverTests
         }
     }
 
-    private static readonly TimelineKeys Panel = new(Open: true, ActionSelected: false, GizmoShown: false);
+    private static readonly TimelineKeys Panel = new(Open: true, CanDelete: false, GizmoShown: false);
 
     [Theory]
     [InlineData(Key.Space, Modifiers.None)]
@@ -414,15 +414,47 @@ public class HotkeyResolverTests
     [InlineData(Key.Space, Modifiers.Ctrl)]
     [InlineData(Key.Z, Modifiers.Ctrl)]
     [InlineData(Key.Y, Modifiers.Ctrl)]
-    public void WithThePanelOpenEditAndLiveKeepTheirOwnPresses(Key key, Modifiers modifiers)
+    public void WithThePanelOpenLiveKeepsItsOwnPresses(Key key, Modifiers modifiers)
     {
         var open = new TimelineKeys(true, true, true);
-        foreach (var context in new[] { Edit, Live })
-            Assert.Equal(
-                HotkeyResolver.Resolve(key, modifiers, context),
-                HotkeyResolver.Resolve(key, modifiers, context with { Timeline = open })
-            );
-        Assert.False(HotkeyResolver.Resolve(key, modifiers, Edit with { Timeline = open })?.ForTimeline ?? false);
+        Assert.Equal(
+            HotkeyResolver.Resolve(key, modifiers, Live),
+            HotkeyResolver.Resolve(key, modifiers, Live with { Timeline = open })
+        );
+        Assert.False(HotkeyResolver.Resolve(key, modifiers, Live with { Timeline = open })?.ForTimeline ?? false);
+    }
+
+    [Theory]
+    [InlineData(Key.Space, Modifiers.None)]
+    [InlineData(Key.Space, Modifiers.Ctrl)]
+    public void WithThePanelOpenEditPlaysAndRestartsTheTimeline(Key key, Modifiers modifiers)
+    {
+        var press = HotkeyResolver.Resolve(key, modifiers, Edit with { Timeline = Panel });
+        Assert.True(press?.ForTimeline);
+        Assert.Equal((true, true), (press?.Acts, press?.Hidden));
+    }
+
+    [Theory]
+    [InlineData(Key.Z, Modifiers.Ctrl)]
+    [InlineData(Key.Y, Modifiers.Ctrl)]
+    public void WithThePanelOpenEditKeepsItsOwnUndoAndRedo(Key key, Modifiers modifiers)
+    {
+        var open = new TimelineKeys(true, true, true);
+        Assert.Equal(
+            HotkeyResolver.Resolve(key, modifiers, Edit),
+            HotkeyResolver.Resolve(key, modifiers, Edit with { Timeline = open })
+        );
+    }
+
+    [Fact]
+    public void AltSpacePlaysTogetherOnlyInEditWithThePanelOpen()
+    {
+        Assert.Equal(
+            new HotkeyPress(HotkeyTable.PlayTogether, Acts: true, Hidden: true, ForTimeline: true),
+            HotkeyResolver.Resolve(Key.Space, Modifiers.Alt, Edit with { Timeline = Panel })
+        );
+        foreach (var context in new[] { View with { Timeline = Panel }, Live with { Timeline = Panel }, Edit })
+            Assert.Null(HotkeyResolver.Resolve(Key.Space, Modifiers.Alt, context));
     }
 
     [Fact]
@@ -438,7 +470,7 @@ public class HotkeyResolverTests
     [Fact]
     public void DeleteAndBackspaceDeleteTheSelectedBlockWhenNoPointsAreSelected()
     {
-        var timeline = new TimelineKeys(true, ActionSelected: true, GizmoShown: false);
+        var timeline = new TimelineKeys(true, CanDelete: true, GizmoShown: false);
         var expected = new HotkeyPress(HotkeyTable.DeleteSelectedPoints, Acts: true, Hidden: true, ForTimeline: true);
         foreach (var context in new[] { Edit, View })
         foreach (var key in new[] { Key.Delete, Key.Backspace })
@@ -451,7 +483,7 @@ public class HotkeyResolverTests
     [Fact]
     public void DeleteWithPointsSelectedStaysThePointsInEditOnly()
     {
-        var timeline = new TimelineKeys(true, ActionSelected: true, GizmoShown: true);
+        var timeline = new TimelineKeys(true, CanDelete: true, GizmoShown: true);
         Assert.Equal(
             new HotkeyPress(HotkeyTable.DeleteSelectedPoints, Acts: true, Hidden: true),
             HotkeyResolver.Resolve(Key.Delete, Modifiers.None, Edit with { PointsSelected = true, Timeline = timeline })
@@ -466,7 +498,7 @@ public class HotkeyResolverTests
     [Fact]
     public void RGoesToThePointGizmoFirstThenToTheTimelineWhenShown()
     {
-        var timeline = new TimelineKeys(true, ActionSelected: false, GizmoShown: true);
+        var timeline = new TimelineKeys(true, CanDelete: false, GizmoShown: true);
         Assert.Equal(
             new HotkeyPress(HotkeyTable.GizmoToggle, Acts: true, Hidden: true),
             HotkeyResolver.Resolve(Key.R, Modifiers.None, Edit with { GizmoTarget = true, Timeline = timeline })

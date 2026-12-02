@@ -11,6 +11,7 @@ public static class HotkeyResolver
     [
         HotkeyTable.Play,
         HotkeyTable.Restart,
+        HotkeyTable.PlayTogether,
         HotkeyTable.AddToEnd,
         HotkeyTable.AddAfterSelected,
         HotkeyTable.OverwriteSelected,
@@ -60,9 +61,11 @@ public static class HotkeyResolver
         var owned = editing || context.Mode == CameraMode.Live;
         return entry switch
         {
-            _ when entry == HotkeyTable.Play || entry == HotkeyTable.Restart => owned ? new(entry, true, true)
-            : viewing && timeline ? new(entry, true, true, true)
+            _ when entry == HotkeyTable.Play || entry == HotkeyTable.Restart => (viewing || editing) && timeline
+                ? new(entry, true, true, true)
+            : owned ? new(entry, true, true)
             : null,
+            _ when entry == HotkeyTable.PlayTogether => editing && timeline ? new(entry, true, true, true) : null,
             _ when entry == HotkeyTable.GizmoToggle => editing && context.GizmoTarget
                 ? new(entry, !context.CleanFeed, true)
             : (editing || viewing) && timeline && context.Timeline.GizmoShown ? new(entry, true, true, true)
@@ -74,7 +77,7 @@ public static class HotkeyResolver
             _ when entry == HotkeyTable.CleanFeed => context.Mode != CameraMode.Off ? new(entry, true, true) : null,
             _ when entry == HotkeyTable.DeleteSelectedPoints => editing && context.PointsSelected
                 ? new(entry, !context.CleanFeed, true)
-            : (editing || viewing) && timeline && context.Timeline.ActionSelected ? new(entry, true, true, true)
+            : (editing || viewing) && timeline && context.Timeline.CanDelete ? new(entry, true, true, true)
             : null,
             _ when entry == HotkeyTable.Undo || entry == HotkeyTable.Redo => editing ? new(entry, true, true)
             : viewing && timeline ? new(entry, true, true, true)

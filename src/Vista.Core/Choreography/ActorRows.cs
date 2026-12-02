@@ -50,7 +50,11 @@ public sealed class ActorRows
         new(
             [
                 .. rows.Where(r => r.Listed)
-                    .Select(r => new ActorEntry(r.Id, r.Who, r.Schedule.Actor) { Casting = r.Casting }),
+                    .Select(r => new ActorEntry(r.Id, r.Who, r.Schedule.Actor)
+                    {
+                        Casting = r.Casting,
+                        Placed = r.Placed,
+                    }),
             ],
             selected,
             SelectedAction
@@ -60,7 +64,8 @@ public sealed class ActorRows
     public void Restore(ChoreographySnapshot snapshot, Func<ActorEntry, Func<uint, EmoteRun>> runs)
     {
         var restored = snapshot.Actors.Select(entry => Restored(entry, runs)).ToList();
-        if (snapshot.Row is { } kept && restored.All(r => r.Id != kept) && Find(kept) is { } unlisted)
+        // A row that was selected with no actions stays, unless it was placed since.
+        if (snapshot.Row is { } kept && restored.All(r => r.Id != kept) && Find(kept) is { Placed: false } unlisted)
             restored.Add(
                 unlisted with
                 {
@@ -96,12 +101,12 @@ public sealed class ActorRows
         SelectedAction = HasAction(row, action) ? action : null;
     }
 
-    /// <summary>Gives a row another actor, and selects <paramref name="action"/> when given, or keeps the selected one while there is one; a listed row left with no actions is removed.</summary>
+    /// <summary>Gives a row another actor, and selects <paramref name="action"/> when given, or keeps the selected one while there is one; a listed row left with no actions is removed unless it was placed.</summary>
     public void Set(int id, Actor actor, int? action = null)
     {
         if (Find(id) is not { } row)
             return;
-        if (row.Listed && actor.Actions.Count == 0)
+        if (row.Listed && !row.Placed && actor.Actions.Count == 0)
         {
             Remove(id);
             return;
@@ -111,6 +116,13 @@ public sealed class ActorRows
             Replace(row with { Schedule = row.Schedule.With(actor) });
         if ((action ?? KeptAction(id)) is { } wanted)
             SelectAction(id, wanted);
+    }
+
+    /// <summary>Gives a row another actor and marks it placed, so that it's listed with no actions.</summary>
+    public void Place(int id, Actor actor)
+    {
+        if (Find(id) is { } row)
+            Replace(row with { Placed = true, Schedule = row.Schedule.With(actor) });
     }
 
     /// <summary>Lays a row's actor out again with other lengths for their emotes' runs.</summary>
@@ -148,8 +160,15 @@ public sealed class ActorRows
             return new ActorRow(entry.Id, entry.Who, new ActorSchedule(entry.Actor, runs(entry)))
             {
                 Casting = entry.Casting,
+                Placed = entry.Placed,
             };
-        return row.Schedule.Actor == entry.Actor ? row : row with { Schedule = row.Schedule.With(entry.Actor) };
+        var placed = row.Placed == entry.Placed ? row : row with { Placed = entry.Placed };
+        return placed.Schedule.Actor == entry.Actor
+            ? placed
+            : placed with
+            {
+                Schedule = row.Schedule.With(entry.Actor),
+            };
     }
 
     private void Replace(ActorRow row) => rows[IndexOf(row.Id)] = row;

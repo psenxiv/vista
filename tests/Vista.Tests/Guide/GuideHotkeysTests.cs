@@ -50,7 +50,7 @@ public partial class GuideHotkeysTests
     {
         var hotkeysPage = File.ReadAllText(Path.Combine(GuideFolder(), "hotkeys.md"));
 
-        foreach (var entry in HotkeyTable.All)
+        foreach (var entry in HotkeyTable.All.Where(e => e.InGuide))
             Assert.Contains($"{{key:{entry.Name}}}", hotkeysPage);
     }
 

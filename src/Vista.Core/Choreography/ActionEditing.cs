@@ -131,6 +131,10 @@ public static class ActionEditing
     public static Actor SetSpeed(ActorSchedule s, int action, float? speed) =>
         s.Actor.Actions[action] is MoveAction move ? Changed(s, action, move with { Speed = speed }) : s.Actor;
 
+    /// <summary>Gives a move its own speed of turning as it sets off, held to the limits, or null for the usual one.</summary>
+    public static Actor SetSetOffSpeed(ActorSchedule s, int action, float? speed) =>
+        s.Actor.Actions[action] is MoveAction move ? Changed(s, action, move with { SetOffSpeed = speed }) : s.Actor;
+
     /// <summary>Gives an action its own turn speed, held to the limits, or null for the usual one.</summary>
     public static Actor SetTurnSpeed(ActorSchedule s, int action, float? speed) =>
         Changed(s, action, s.Actor.Actions[action] with { TurnSpeed = speed });
@@ -359,9 +363,10 @@ public static class ActionEditing
         };
         return held switch
         {
-            MoveAction move when InReach(move.Mark) && IsFinite(move.Speed) => move with
+            MoveAction move when InReach(move.Mark) && IsFinite(move.Speed) && IsFinite(move.SetOffSpeed) => move with
             {
                 Speed = Held(move.Speed, MinSpeed, MaxSpeed),
+                SetOffSpeed = Held(move.SetOffSpeed, MinTurnSpeed, MaxTurnSpeed),
             },
             EmoteAction emote when Held(emote.Length) is { } length => emote with { Length = length },
             _ => null,

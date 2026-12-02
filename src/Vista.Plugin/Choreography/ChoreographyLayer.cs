@@ -45,8 +45,12 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
         choreography is { PanelOpen: true, CanEdit: true }
             ? new TimelineKeys(
                 Open: true,
-                ActionSelected: choreography.Rows.SelectedAction is not null,
-                GizmoShown: Shown && choreography.Rows.Selected is { Listed: true } row && choreography.IsHere(row.Id)
+                CanDelete: choreography.Rows.SelectedAction is not null
+                    || choreography.Rows.Selected is { Placed: true, Schedule.Actor.Actions.Count: 0 },
+                GizmoShown: Shown
+                    && choreography.Rows.Selected is { } row
+                    && choreography.CanPlace(row)
+                    && choreography.IsHere(row.Id)
             )
             : default;
 
@@ -66,6 +70,8 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
             choreography.TogglePlay();
         else if (entry == HotkeyTable.Restart)
             choreography.Restart();
+        else if (entry == HotkeyTable.PlayTogether)
+            choreography.PlayTogether();
         else if (entry == HotkeyTable.GizmoToggle)
             points.Toggle();
         else if (entry == HotkeyTable.DeleteSelectedPoints)

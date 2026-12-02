@@ -85,14 +85,25 @@ public class ActorScheduleTests
     {
         var schedule = Schedule([Walk(4f, 0f, 0f)]);
 
-        // +X is a quarter turn left of +Z, turned to over the first 0.25 s of the 2 s walk.
+        // +X is a quarter turn left of +Z: 90° at 270° a second is the first 1/3 s of the 2 s walk, half done at 1/6 s, 1/3 yalm along.
         BlockIs(schedule, 0, 0.0, 2.0);
-        Shows(schedule, 0.125, Activity.Walking, 0.0);
-        Faces(schedule, 0.125, MathF.PI / 4f);
-        IsAt(schedule, 0.125, 0.25f, 0f, 0f);
-        Faces(schedule, 0.25, MathF.PI / 2f);
+        Shows(schedule, 1.0 / 6.0, Activity.Walking, 0.0);
+        Faces(schedule, 1.0 / 6.0, MathF.PI / 4f);
+        IsAt(schedule, 1.0 / 6.0, 1f / 3f, 0f, 0f);
+        Faces(schedule, 1.0 / 3.0, MathF.PI / 2f);
         Faces(schedule, 1.0, MathF.PI / 2f);
         Faces(schedule, 3.0, MathF.PI / 2f);
+    }
+
+    [Fact]
+    public void AMoveTurnsToSetOffAtItsOwnSpeed()
+    {
+        var schedule = Schedule([Walk(4f, 0f, 0f) with { SetOffSpeed = MathF.PI / 4f }]);
+
+        // A quarter turn at 45° a second takes the whole 2 s walk: half done at 1 s, a yalm along at 0.5 s with an eighth of it done... at 1 s, 2 yalms along.
+        Faces(schedule, 1.0, MathF.PI / 4f);
+        IsAt(schedule, 1.0, 2f, 0f, 0f);
+        Faces(schedule, 2.0, MathF.PI / 2f);
     }
 
     [Fact]
@@ -211,13 +222,13 @@ public class ActorScheduleTests
     }
 
     [Fact]
-    public void AnActorTurnsHalfRoundInASecondUnlessGiven()
+    public void AnActorTurns135DegreesASecondUnlessGiven()
     {
-        // A quarter turn, 0.5 s, before 3 s of emote.
+        // A quarter turn, 90° at 135° a second, is 2/3 s before 3 s of emote, half done at 1/3 s.
         var schedule = new ActorSchedule(new Actor(Vector3.Zero, 0f, [Emote(MathF.PI / 2f)]), Runs);
 
-        BlockIs(schedule, 0, 0.0, 3.5);
-        Faces(schedule, 0.25, MathF.PI / 4f);
+        BlockIs(schedule, 0, 0.0, 3.0 + (2.0 / 3.0));
+        Faces(schedule, 1.0 / 3.0, MathF.PI / 4f);
     }
 
     [Fact]
@@ -319,10 +330,10 @@ public class ActorScheduleTests
     {
         var schedule = Schedule([Walk(0f, 0f, 4f), Walk(4f, 0f, 4f)]);
 
-        // From +Z to +X over the 0.25 s after the first mark.
-        Shows(schedule, 2.125, Activity.Walking, 0.0);
-        Faces(schedule, 2.125, MathF.PI / 4f);
-        Faces(schedule, 2.25, MathF.PI / 2f);
+        // From +Z to +X over the 1/3 s after the first mark, 90° at 270° a second.
+        Shows(schedule, 2.0 + (1.0 / 6.0), Activity.Walking, 0.0);
+        Faces(schedule, 2.0 + (1.0 / 6.0), MathF.PI / 4f);
+        Faces(schedule, 2.0 + (1.0 / 3.0), MathF.PI / 2f);
     }
 
     [Fact]

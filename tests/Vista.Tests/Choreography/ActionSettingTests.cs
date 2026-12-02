@@ -114,6 +114,22 @@ public class ActionSettingTests
         }
     }
 
+    [Theory]
+    [InlineData(0f, 10f)]
+    [InlineData(2000f, 1440f)]
+    public void ASetOffSpeedIsHeldToTheTurnSpeedsLimits(float degrees, float expected)
+    {
+        var turned = ActionEditing.SetSetOffSpeed(Schedule([Walk(0f, 0f, 4f, start: 0.0)]), 0, degrees * Deg);
+        Assert.Equal(expected * Deg, ((MoveAction)turned.Actions[0]).SetOffSpeed!.Value, 0.0001f);
+    }
+
+    [Fact]
+    public void AnEmoteHasNoSetOffSpeed()
+    {
+        var schedule = Schedule([Emote(start: 0.0)]);
+        Assert.Same(schedule.Actor, ActionEditing.SetSetOffSpeed(schedule, 0, 1f));
+    }
+
     [Fact]
     public void ATurnSpeedAndARotationCanBeCleared()
     {

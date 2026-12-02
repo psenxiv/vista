@@ -189,6 +189,64 @@ public class ActorRowsTests
     }
 
     [Fact]
+    public void APlacedRowIsListedWithNoActionsAndStaysWhenDeselected()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Empty());
+        rows.Select(id);
+
+        rows.Place(id, new Actor(Vector3.One, 1f, []));
+        rows.Select(null);
+
+        var row = rows.Find(id)!;
+        Assert.True(row.Listed);
+        Assert.Equal(Vector3.One, row.Schedule.Actor.Position);
+    }
+
+    [Fact]
+    public void APlacedRowWhoseLastActionGoesStays()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Empty());
+        rows.Place(id, new Actor(Vector3.One, 0f, []));
+        rows.Set(id, new Actor(Vector3.One, 0f, [Emote(start: 0.0)]));
+
+        rows.Set(id, new Actor(Vector3.One, 0f, []));
+
+        Assert.True(rows.Find(id)!.Listed);
+    }
+
+    [Fact]
+    public void RestoringPutsBackWhetherARowWasPlaced()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Empty());
+        rows.Place(id, new Actor(Vector3.One, 0f, []));
+        var placed = rows.Snapshot();
+        Assert.True(placed.Actors[0].Placed);
+
+        rows.Restore(new ChoreographySnapshot([placed.Actors[0] with { Placed = false }], null, null), Unasked);
+        Assert.False(rows.Find(id)!.Placed);
+        rows.Restore(placed, Unasked);
+        Assert.True(rows.Find(id)!.Placed);
+    }
+
+    [Fact]
+    public void UndoingAPlacingTakesTheRowAwayAndDeselectsIt()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Empty());
+        rows.Select(id);
+        var before = rows.Snapshot();
+        rows.Place(id, new Actor(Vector3.One, 0f, []));
+
+        rows.Restore(before, Unasked);
+
+        Assert.Null(rows.Find(id));
+        SelectedIs(rows, null);
+    }
+
+    [Fact]
     public void ARowThatHasYetToHaveActionsCanBeSetWithNone()
     {
         var rows = new ActorRows();

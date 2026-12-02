@@ -82,4 +82,30 @@ public class PlaylistSeekTests
         // It starts at 5 and has nothing to go round.
         Assert.Equal(5.0, PlaylistSeek.At(playlist, loops: false, 20.0), Tolerance);
     }
+
+    [Theory]
+    // 1.5 s into the 4 s entry, which begins at 5 s.
+    [InlineData(1.5, 6.5)]
+    // Past its end is its end, 5 + 4; before its start is its start.
+    [InlineData(10.0, 9.0)]
+    [InlineData(-1.0, 5.0)]
+    public void AShotsTimeIsWhereItsEntryIsInThePlaylist(double time, double expected)
+    {
+        var playlist = FiveThenFour();
+        var second = new HashSet<Guid> { playlist.Segments[1].EntryId };
+        Assert.Equal(expected, PlaylistSeek.OfShot(playlist, second, time)!.Value, Tolerance);
+    }
+
+    [Fact]
+    public void AShotPlayedTwiceIsFoundAtItsFirstEntry()
+    {
+        var playlist = FiveThenFour();
+        var both = playlist.Segments.Select(segment => segment.EntryId).ToHashSet();
+        // The first entry, from 0: 2 s in is 2 s.
+        Assert.Equal(2.0, PlaylistSeek.OfShot(playlist, both, 2.0)!.Value, Tolerance);
+    }
+
+    [Fact]
+    public void AShotNotInThePlaylistHasNoTimeThere() =>
+        Assert.Null(PlaylistSeek.OfShot(FiveThenFour(), new HashSet<Guid> { Guid.NewGuid() }, 1.0));
 }

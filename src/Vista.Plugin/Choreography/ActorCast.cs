@@ -197,6 +197,13 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
 
     private void Take(RowActor actor) => actor.Refuse(WhyNotTaken(actor));
 
+    /// <summary>Takes hold of a listed row's actor now, even during a drag, unless they're held or leaving.</summary>
+    public void TakeNow(int row)
+    {
+        if (Of(row) is { Leaving: false, Puppet.Holds: false } actor && RowOf(actor) is { Listed: true })
+            Take(actor);
+    }
+
     /// <summary>Takes hold of an actor, or says why not.</summary>
     private ActorRefusal? WhyNotTaken(RowActor actor)
     {

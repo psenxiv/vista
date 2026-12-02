@@ -8,4 +8,7 @@ public sealed record MoveAction(double? Start, Vector3 Mark, Gait Gait, float? R
 {
     /// <summary>How fast it covers level ground, in yalms a second, or null for its gait's speed.</summary>
     public float? Speed { get; init; }
+
+    /// <summary>How fast it turns to face the way it goes as it sets off, in radians a second, or null for the usual speed.</summary>
+    public float? SetOffSpeed { get; init; }
 }

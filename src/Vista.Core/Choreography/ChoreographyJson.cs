@@ -63,7 +63,8 @@ public static class ChoreographyJson
             entry.Who.Territory,
             FromVector(entry.Actor.Position),
             entry.Actor.Rotation,
-            entry.Actor.Actions.Select(FromAction).ToList()
+            entry.Actor.Actions.Select(FromAction).ToList(),
+            entry.Placed
         );
 
     private static ActorEntry ToEntry(ActorDto actor) =>
@@ -71,7 +72,10 @@ public static class ChoreographyJson
             actor.Id,
             new ActorCharacter(actor.Name, actor.World, actor.Kind, actor.Race, actor.Index, actor.Territory),
             new Actor(ToVector(actor.Position), actor.Rotation, Each(actor.Actions, ToAction))
-        );
+        )
+        {
+            Placed = actor.Placed,
+        };
 
     private static ActionDto FromAction(ActorAction action) =>
         action switch
@@ -82,7 +86,8 @@ public static class ChoreographyJson
                 move.Rotation,
                 move.TurnSpeed,
                 Mark: FromVector(move.Mark),
-                Speed: move.Speed
+                Speed: move.Speed,
+                SetOffSpeed: move.SetOffSpeed
             ),
             EmoteAction emote => new ActionDto(
                 ActionKind.Emote,
@@ -107,6 +112,7 @@ public static class ChoreographyJson
             {
                 Speed = action.Speed,
                 TurnSpeed = action.TurnSpeed,
+                SetOffSpeed = action.SetOffSpeed,
             },
             { Kind: ActionKind.Emote, Emote: { } emote, Length: { } length } => new EmoteAction(
                 action.Start,
@@ -145,8 +151,10 @@ public static class ChoreographyJson
             throw new InvalidDataException("An actor has a value out of range.");
         if (!ActionEditing.InReach(position) || !float.IsFinite(rotation) || !actions.All(ActionEditing.InLimits))
             throw new InvalidDataException("An actor's start or one of their actions is out of range.");
-        if (actions.Count == 0 || !ActionEditing.StartsAllowed(actions))
-            throw new InvalidDataException("An actor has no actions, or one is missing a start of its own.");
+        if ((actions.Count == 0 && !entry.Placed) || !ActionEditing.StartsAllowed(actions))
+            throw new InvalidDataException(
+                "An actor has no actions and wasn't placed, or one is missing a start of its own."
+            );
         return entry;
     }
 
@@ -162,7 +170,8 @@ public static class ChoreographyJson
         uint Territory,
         VectorDto Position,
         float Rotation,
-        IReadOnlyList<ActionDto?> Actions
+        IReadOnlyList<ActionDto?> Actions,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Placed = false
     );
 
     private sealed record ActionDto(
@@ -172,6 +181,7 @@ public static class ChoreographyJson
         float? TurnSpeed,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VectorDto? Mark = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? Speed = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? SetOffSpeed = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] uint? Emote = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LengthDto? Length = null
     );

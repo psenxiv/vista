@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using Vista.Core.Choreography;
+using Vista.Core.Scenes;
 using Vista.Core.Session;
 using Vista.Plugin.Game;
 using Vista.Plugin.Session;
@@ -45,6 +46,9 @@ internal sealed partial class ChoreographySession
 
     // As of the last frame placed, to see playing begin, time go back and a scrub end.
     private bool wasPlaying;
+
+    // The row whose start is being dragged, if any.
+    private int? startShown;
     private bool wasScrubbing;
     private double lastTime;
 
@@ -91,7 +95,10 @@ internal sealed partial class ChoreographySession
             if (value)
                 history.Hold();
             else
+            {
                 history.Release();
+                startShown = null;
+            }
         }
     }
 
@@ -141,6 +148,36 @@ internal sealed partial class ChoreographySession
         else if (clock.Playing)
             clock.Pause();
         else
+            clock.Play(End);
+    }
+
+    /// <summary>In Edit, plays or pauses the camera's preview and the timeline together, the timeline at the preview's time in the playlist when the track is in it.</summary>
+    public void PlayTogether()
+    {
+        if (!CanPlay || game.State.Mode != CameraMode.Editing)
+            return;
+        if (game.State.IsPlaying || clock.Playing)
+        {
+            if (game.State.IsPlaying)
+                game.StopPlay();
+            clock.Pause();
+            return;
+        }
+
+        var scene = game.State.Scene;
+        var track = game.State.StoredTrack.Id;
+        var entries = PlaylistEditing.Selected(scene).Entries.Where(e => e.TrackId == track).Select(e => e.Id);
+        if (
+            game.State.SelectedPlaylistRow is var (timeline, _)
+            && PlaylistSeek.OfShot(timeline, entries.ToHashSet(), game.State.Transport.ScrubHead) is { } time
+        )
+        {
+            clock.Seek(time);
+            moved = true;
+        }
+
+        game.StartPlay();
+        if (game.State.IsPlaying)
             clock.Play(End);
     }
 
@@ -286,7 +323,8 @@ internal sealed partial class ChoreographySession
             return;
         try
         {
-            var moment = row.Schedule.At(clock.Time);
+            // One whose start is dragged stands at it, to show where they begin.
+            var moment = row.Schedule.At(row.Id == startShown ? 0.0 : clock.Time);
             var emote = moment.Emote is { } action ? Emotes.Find(action.Emote) : null;
             actor.Puppet.Place(moment, emote, still: dragging || !clock.Playing, dragging, restart);
             // One who's gone joins in again when they're back.

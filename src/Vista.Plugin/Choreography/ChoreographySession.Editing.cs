@@ -16,6 +16,9 @@ internal sealed partial class ChoreographySession
     /// <summary>True when a row's actions can be changed: those made in the territory the player is in.</summary>
     public bool CanEditRow(int row) => CanEdit && IsHere(row);
 
+    /// <summary>True when a row's start can be moved: it's listed, or where its actor stands has been read.</summary>
+    public bool CanPlace(ActorRow row) => row.Listed || cast.Of(row.Id) is { Lengths: not null };
+
     /// <summary>True when the selected row's actor can be given actions.</summary>
     public bool CanAdd => CanEdit && SelectedActor is not null;
 
@@ -43,6 +46,9 @@ internal sealed partial class ChoreographySession
         // A row kept from an earlier GPose may be theirs.
         cast.Match();
         Rows.Select(cast.RowOf(actor) ?? AddRow(actor));
+        // Where they stand is read now, so that they can be placed before they have actions.
+        if (Rows.Selected is { Listed: false })
+            ReadyForActions();
         ClearPoints();
     }
 
@@ -103,8 +109,12 @@ internal sealed partial class ChoreographySession
     public void DeleteSelected()
     {
         Dragging = false;
-        if (CanEdit && Rows.Selected is { } row && Rows.SelectedAction is { } action)
+        if (!CanEdit || Rows.Selected is not { } row)
+            return;
+        if (Rows.SelectedAction is { } action)
             Change(() => Rows.Set(row.Id, ActionEditing.Delete(row.Schedule, action), action: -1));
+        else if (row is { Placed: true, Schedule.Actor.Actions.Count: 0 } && CanEditRow(row.Id))
+            Change(() => Rows.Remove(row.Id));
     }
 
     /// <summary>Takes the selected move's gait for the next one.</summary>
@@ -125,11 +135,20 @@ internal sealed partial class ChoreographySession
             Change(() => Rows.Set(row.Id, ActionEditing.SetGait(row.Schedule, action, gait)));
     }
 
-    /// <summary>Moves where a row's actions start from, taking hold of nobody; call each frame while it's dragged.</summary>
+    /// <summary>Moves where a row's actions start from, placing a row that has none; call each frame while it's dragged.</summary>
     public void MoveStart(int row, Vector3 position, float rotation)
     {
-        if (CanEditRow(row) && Rows.Find(row) is { Listed: true } found)
-            Change(() => Rows.Set(row, ActionEditing.MoveStart(found.Schedule, position, rotation)));
+        if (!CanEditRow(row) || Rows.Find(row) is not { } found || !CanPlace(found))
+            return;
+        var started = ActionEditing.MoveStart(found.Schedule, position, rotation);
+        startShown = Dragging ? row : null;
+        if (found.Listed)
+            Change(() => Rows.Set(row, started));
+        else if (!ReferenceEquals(started, found.Schedule.Actor))
+        {
+            Change(() => Rows.Place(row, started));
+            cast.TakeNow(row);
+        }
     }
 
     /// <summary>Moves where the selected row's actions start from to the ground under the free camera, facing the way it looks.</summary>

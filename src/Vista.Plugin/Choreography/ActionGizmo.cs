@@ -47,7 +47,8 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
         var shows = choreography is { PanelOpen: true, CanEdit: true };
         if (
             !shows
-            || choreography.Rows.Selected is not { Listed: true } row
+            || choreography.Rows.Selected is not { } row
+            || !choreography.CanPlace(row)
             || !choreography.IsHere(row.Id)
             || abandoned
             || Interrupted(row)

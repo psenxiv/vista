@@ -6,11 +6,15 @@ public sealed record ActorEntry(int Id, ActorCharacter Who, Actor Actor)
     /// <summary>The row's <see cref="ActorRow.Casting"/>, which isn't kept in a file.</summary>
     public int Casting { get; init; }
 
-    /// <summary>True when both are the same row with the same start and actions, given to the same character.</summary>
+    /// <summary>The row's <see cref="ActorRow.Placed"/>.</summary>
+    public bool Placed { get; init; }
+
+    /// <summary>True when both are the same row with the same start and actions, placed or not alike, given to the same character.</summary>
     public bool SameActions(ActorEntry other) =>
         Id == other.Id
         && Casting == other.Casting
         && Actor.Position == other.Actor.Position
         && Actor.Rotation.Equals(other.Actor.Rotation)
+        && Placed == other.Placed
         && Actor.Actions.SequenceEqual(other.Actor.Actions);
 }

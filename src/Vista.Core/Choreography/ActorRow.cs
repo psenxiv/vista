@@ -6,6 +6,9 @@ public sealed record ActorRow(int Id, ActorCharacter Who, ActorSchedule Schedule
     /// <summary>A number that's another each time the actor is reassigned, starting at 0.</summary>
     public int Casting { get; init; }
 
-    /// <summary>True when the actor has actions, so the row is shown.</summary>
-    public bool Listed => Schedule.Actor.Actions.Count > 0;
+    /// <summary>True when the actor was put somewhere before, or without, being given actions.</summary>
+    public bool Placed { get; init; }
+
+    /// <summary>True when the actor has actions or was placed, so the row is shown.</summary>
+    public bool Listed => Placed || Schedule.Actor.Actions.Count > 0;
 }

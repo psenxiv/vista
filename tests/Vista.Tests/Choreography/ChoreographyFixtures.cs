@@ -95,16 +95,16 @@ internal static class ChoreographyFixtures
     );
 
     private static readonly Gen<ActorAction> AnyMove = Gen.Select(
-        AnyStart,
-        AnyMark,
-        Gen.Bool,
-        AnyRotation,
-        AnySpeed,
-        AnyTurnSpeed,
-        (start, mark, runs, rotation, speed, turn) =>
-            (ActorAction)
+            AnyStart,
+            AnyMark,
+            Gen.Bool,
+            AnyRotation,
+            AnySpeed,
+            AnyTurnSpeed,
+            (start, mark, runs, rotation, speed, turn) =>
                 new MoveAction(start, mark, runs ? Gait.Run : Gait.Walk, rotation) { Speed = speed, TurnSpeed = turn }
-    );
+        )
+        .Select(AnyTurnSpeed, (move, setOff) => (ActorAction)(move with { SetOffSpeed = setOff }));
 
     internal static readonly Gen<EmoteLength> AnyLength = Gen.OneOf(
         Gen.Int[1, 10].Select(count => (EmoteLength)new EmoteLength.Times(count)),

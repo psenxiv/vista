@@ -8,14 +8,14 @@ namespace Vista.Core.Choreography;
 /// <summary>An actor's actions laid out in time, and where the actor is at any of it.</summary>
 public sealed class ActorSchedule
 {
-    /// <summary>How fast an actor turns on the spot, in radians a second, unless given.</summary>
-    public const float TurnSpeed = MathF.PI;
+    /// <summary>How fast an actor turns on the spot, in radians a second, unless given: 135° a second.</summary>
+    public const float TurnSpeed = 0.75f * MathF.PI;
+
+    /// <summary>How fast an actor turns to face the way they go as they set off, in radians a second, unless given: 270° a second.</summary>
+    public const float SetOffSpeed = 1.5f * MathF.PI;
 
     /// <summary>The shortest a run of an emote counts as, in seconds.</summary>
     private const double MinRun = 0.1;
-
-    /// <summary>How long turning to set off takes, in seconds, done while moving.</summary>
-    private const double SetOffSeconds = 0.25;
 
     private readonly Func<uint, EmoteRun> runs;
     private readonly GaitSpeeds speeds;
@@ -190,7 +190,7 @@ public sealed class ActorSchedule
         /// <summary>Emotes on the spot until <paramref name="until"/>.</summary>
         public void Emote(int action, EmoteAction emote, double until) => Add(Activity.Emoting, action, emote, until);
 
-        /// <summary>Goes to a move's mark at its own speed or <paramref name="usual"/>, its gait's, turning to face it while setting off; with no distance, goes there at once.</summary>
+        /// <summary>Goes to a move's mark at its own speed or <paramref name="usual"/>, its gait's, turning to face it while setting off at its own set-off speed or the usual one; with no distance, goes there at once.</summary>
         public void Move(int action, MoveAction move, float usual)
         {
             var speed = move.Speed ?? usual;
@@ -203,6 +203,7 @@ public sealed class ActorSchedule
             }
 
             var facing = Vectors.SignedAngle(Vector3.UnitZ, offset with { Y = 0f }, Vector3.UnitY);
+            var sweep = Turning.Sweep(rotation, facing);
             Add(
                 move.Gait == Gait.Run ? Activity.Running : Activity.Walking,
                 action,
@@ -210,8 +211,8 @@ public sealed class ActorSchedule
                 Time + seconds,
                 move.Mark,
                 seconds,
-                Turning.Sweep(rotation, facing),
-                Math.Min(SetOffSeconds, seconds),
+                sweep,
+                Math.Min(MathF.Abs(sweep) / (move.SetOffSpeed ?? SetOffSpeed), seconds),
                 speed / usual
             );
         }

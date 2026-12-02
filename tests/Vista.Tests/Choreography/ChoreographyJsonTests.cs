@@ -11,7 +11,7 @@ namespace Vista.Tests.Choreography;
 
 public class ChoreographyJsonTests
 {
-    /// <summary>One actor with every kind of action and length, and one with none of the optional values.</summary>
+    /// <summary>One actor with every kind of action and length, one with none of the optional values, and one placed with no actions.</summary>
     private const string File = """
         {
           "format": 1,
@@ -33,7 +33,8 @@ public class ChoreographyJsonTests
                   "rotation": -1.5,
                   "turnSpeed": 4,
                   "mark": { "x": 4, "y": 5, "z": 6 },
-                  "speed": 1.25
+                  "speed": 1.25,
+                  "setOffSpeed": 3
                 },
                 { "kind": "emote", "start": null, "rotation": 1, "turnSpeed": 2, "emote": 16, "length": { "kind": "times", "count": 3 } },
                 { "kind": "emote", "start": null, "rotation": null, "turnSpeed": null, "emote": 50, "length": { "kind": "seconds", "seconds": 7.5 } },
@@ -54,6 +55,19 @@ public class ChoreographyJsonTests
               "actions": [
                 { "kind": "emote", "start": 0, "rotation": null, "turnSpeed": null, "emote": 16, "length": { "kind": "open" } }
               ]
+            },
+            {
+              "id": 7,
+              "name": "Placed",
+              "world": 74,
+              "kind": "Player",
+              "race": 101,
+              "index": 205,
+              "territory": 132,
+              "position": { "x": 2, "y": 0, "z": -1 },
+              "rotation": 1,
+              "actions": [],
+              "placed": true
             }
           ]
         }
@@ -68,7 +82,12 @@ public class ChoreographyJsonTests
                 new Vector3(1.5f, -2f, 3.25f),
                 0.5f,
                 [
-                    new MoveAction(2.5, new Vector3(4f, 5f, 6f), Gait.Walk, -1.5f) { Speed = 1.25f, TurnSpeed = 4f },
+                    new MoveAction(2.5, new Vector3(4f, 5f, 6f), Gait.Walk, -1.5f)
+                    {
+                        Speed = 1.25f,
+                        TurnSpeed = 4f,
+                        SetOffSpeed = 3f,
+                    },
                     new EmoteAction(null, 16, new EmoteLength.Times(3), 1f) { TurnSpeed = 2f },
                     new EmoteAction(null, 50, new EmoteLength.Seconds(7.5)),
                     new EmoteAction(40.0, 50, new EmoteLength.Open()),
@@ -81,6 +100,14 @@ public class ChoreographyJsonTests
             new ActorCharacter("", 0, CharacterKind.EventNpc, 0, 203, 0),
             new Actor(Vector3.Zero, 0f, [new EmoteAction(0.0, 16, new EmoteLength.Open())])
         ),
+        new(
+            7,
+            new ActorCharacter("Placed", 74, CharacterKind.Player, 101, 205, 132),
+            new Actor(new Vector3(2f, 0f, -1f), 1f, [])
+        )
+        {
+            Placed = true,
+        },
     ];
 
     // Record equality compares lists by reference, so the actions are compared by element and then swapped in.
@@ -104,7 +131,11 @@ public class ChoreographyJsonTests
     [Fact]
     public void AFileOfNobodyIsReadBack() => Assert.Empty(ChoreographyJson.Read(ChoreographyJson.Write([])));
 
-    private static readonly Gen<(ActorCharacter Who, Actor Actor)[]> AnyCast = Gen.Select(AnyWho, AnyActor).Array[0, 4];
+    private static readonly Gen<(ActorCharacter Who, Actor Actor, bool Placed)[]> AnyCast = Gen.Select(
+        AnyWho,
+        AnyActor,
+        Gen.Bool
+    ).Array[0, 4];
 
     [Fact]
     [Trait("Category", "Property")]
@@ -112,15 +143,16 @@ public class ChoreographyJsonTests
         AnyCast.Sample(
             cast =>
             {
-                var entries = cast.Select((c, i) => new ActorEntry(i + 1, c.Who, c.Actor)).ToList();
+                var entries = cast.Select((c, i) => new ActorEntry(i + 1, c.Who, c.Actor) { Placed = c.Placed })
+                    .ToList();
                 SameActors(entries, ChoreographyJson.Read(ChoreographyJson.Write(entries)));
             },
             iter: 1000,
-            print: Kept<(ActorCharacter Who, Actor Actor)[]>(cast =>
+            print: Kept<(ActorCharacter Who, Actor Actor, bool Placed)[]>(cast =>
                 string.Join(
                     "\n",
                     cast.Select(c =>
-                        $"{c.Who}\n{c.Actor.Position} {c.Actor.Rotation}\n{string.Join("\n", c.Actor.Actions)}"
+                        $"{c.Who} placed {c.Placed}\n{c.Actor.Position} {c.Actor.Rotation}\n{string.Join("\n", c.Actor.Actions)}"
                     )
                 )
             )
@@ -136,6 +168,8 @@ public class ChoreographyJsonTests
     // 10 and 1440 degrees in radians.
     [InlineData("actions/0/turnSpeed", "0.17453293")]
     [InlineData("actions/0/turnSpeed", "25.132742")]
+    [InlineData("actions/0/setOffSpeed", "0.17453293")]
+    [InlineData("actions/0/setOffSpeed", "25.132742")]
     [InlineData("actions/0/start", "0")]
     [InlineData("race", "0")]
     [InlineData("id", "1")]
@@ -144,7 +178,7 @@ public class ChoreographyJsonTests
     [InlineData("actions/0/mark/x", "100000")]
     [InlineData("actions/0/start", "86400")]
     public void AValueAtTheEdgeOfItsRangeIsRead(string path, string value) =>
-        Assert.Equal(2, ChoreographyJson.Read(With(path, value)).Count);
+        Assert.Equal(Actors.Count, ChoreographyJson.Read(With(path, value)).Count);
 
     [Theory]
     // Out of range.
@@ -157,6 +191,7 @@ public class ChoreographyJsonTests
     [InlineData("actions/0/speed", "20.1")]
     [InlineData("actions/0/turnSpeed", "0.1744")]
     [InlineData("actions/0/turnSpeed", "25.14")]
+    [InlineData("actions/0/setOffSpeed", "25.14")]
     [InlineData("actions/1/turnSpeed", "0")]
     [InlineData("actions/0/start", "-0.1")]
     [InlineData("actions/3/start", "-1")]
@@ -181,6 +216,7 @@ public class ChoreographyJsonTests
     [InlineData("actions/3/start", "1e309")]
     [InlineData("actions/0/speed", "1e39")]
     [InlineData("actions/0/turnSpeed", "1e39")]
+    [InlineData("actions/0/setOffSpeed", "1e39")]
     [InlineData("actions/2/length/seconds", "1e309")]
     [InlineData("rotation", "\"NaN\"")]
     // Not one of the kinds there are.
@@ -207,7 +243,7 @@ public class ChoreographyJsonTests
     // A first action with no start of its own, and one joined after an open emote.
     [InlineData("actions/0/start", "null")]
     [InlineData("actions/4/start", "null")]
-    // A entry with no actions, and two entries of one id.
+    // An entry with no actions that wasn't placed, and two entries of one id.
     [InlineData("actions", "[]")]
     [InlineData("id", "2")]
     public void AMalformedValueIsRefused(string path, string value) => Refused(With(path, value));
