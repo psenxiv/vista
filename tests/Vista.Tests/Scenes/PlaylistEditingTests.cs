@@ -168,6 +168,19 @@ public class PlaylistEditingTests
     }
 
     [Fact]
+    public void AnEntryWhoseTrackIsGoneHasNoTrack()
+    {
+        var tracks = TwoTracks();
+        var track = tracks.Tracks[1];
+        var (scene, added) = AddOne(tracks, track.Id);
+        var gone = scene with { Tracks = [scene.Tracks[0]] };
+
+        // The one entry, first in the playlist, plays the second track until that's taken out.
+        Assert.Equal((0, track), PlaylistEditing.TrackOf(scene, PlaylistEditing.Selected(scene), added));
+        Assert.Null(PlaylistEditing.TrackOf(gone, PlaylistEditing.Selected(gone), added));
+    }
+
+    [Fact]
     public void TryGetFindsAPlaylistByIdAndNotAnUnknownOne()
     {
         var scene = TwoTracks();

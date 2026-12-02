@@ -1,4 +1,3 @@
-using Vista.Core.Editing;
 using Vista.Core.Scenes;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Playback;
@@ -46,9 +45,7 @@ public sealed class PlaylistScrub(PlaylistTimeline timeline, Scene scene, Guid p
             return played.Name;
         if (!PlaylistEditing.TryGet(scene, playing, out var playlist))
             return null;
-        var entries = playlist.Entries;
-        var index = ListEdit.IndexOf(entries, e => e.Id == segment.EntryId);
-        return index >= 0 && SceneEditing.TryGet(scene, entries[index].TrackId, out var track)
+        return PlaylistEditing.TrackOf(scene, playlist, segment.EntryId) is var (index, track)
             ? Invariant($"{index + 1} · {track.Name}")
             : null;
     }

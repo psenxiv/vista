@@ -48,6 +48,15 @@ public static class PlaylistEditing
         return playlist is not null;
     }
 
+    /// <summary>Where entry <paramref name="entryId"/> is in <paramref name="playlist"/>, and its track; null when the scene no longer has either.</summary>
+    public static (int Index, Track Track)? TrackOf(Scene scene, Playlist playlist, Guid entryId)
+    {
+        var index = ListEdit.IndexOf(playlist.Entries, e => e.Id == entryId);
+        return index >= 0 && SceneEditing.TryGet(scene, playlist.Entries[index].TrackId, out var track)
+            ? (index, track)
+            : null;
+    }
+
     /// <summary>True when an entry of <paramref name="playlist"/> has a track with points.</summary>
     public static bool CanPlay(Scene scene, Playlist playlist) =>
         playlist.Entries.Any(e => TrackEditing.CanPlay(SceneEditing.Get(scene, e.TrackId)));

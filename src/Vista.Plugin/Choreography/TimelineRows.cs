@@ -6,9 +6,7 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Vista.Core.Choreography;
 using Vista.Core.Display;
-using Vista.Core.Editing;
 using Vista.Core.Scenes;
-using Vista.Core.Tracks.Playback;
 using Vista.Plugin.Editor;
 using Vista.Plugin.Session;
 using Vista.Plugin.Ui.Widgets;
@@ -200,20 +198,13 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         {
             var end = segment.LoopsForever ? choreography.End.Seconds : segment.End;
             var isNow = timeline.IsOn(segment, now);
-            strip.Shot(segment.Start, end, TrackName(scene, playlist, segment), isNow, segment.LoopsForever);
+            var name = PlaylistEditing.TrackOf(scene, playlist, segment.EntryId)?.Track.Name ?? string.Empty;
+            strip.Shot(segment.Start, end, name, isNow, segment.LoopsForever);
             cuts.Add(segment.Start);
         }
 
         if (loops && !timeline.Segments[^1].LoopsForever)
             strip.Endless(choreography.End.Seconds);
-    }
-
-    private static string TrackName(Scene scene, Playlist playlist, PlaylistSegment segment)
-    {
-        var entry = ListEdit.IndexOf(playlist.Entries, e => e.Id == segment.EntryId);
-        return entry >= 0 && SceneEditing.TryGet(scene, playlist.Entries[entry].TrackId, out var track)
-            ? track.Name
-            : string.Empty;
     }
 
     /// <summary>The actors' rows, scrolled with the wheel over their names.</summary>
