@@ -73,15 +73,6 @@ internal sealed partial class ChoreographySession
     public void AddEmote(GameEmote emote) =>
         Add(new EmoteAction(null, emote.Id, ActionEditing.StartingLength(emote.Loops)));
 
-    /// <summary>Gives the selected actor the routine of turns in the place of their actions.</summary>
-    public void AddTurnsRoutine()
-    {
-        if (ReadyForActions() is not var (row, actor))
-            return;
-        Change(() => Rows.Set(row.Id, TurnRoutine.For(row.Schedule, Emotes.Bow)));
-        actor.Asked = true;
-    }
-
     /// <summary>Gives a row the actor an edit made, selecting <paramref name="action"/> when given and taking hold of nobody.</summary>
     public void Edit(int row, Actor actor, int? action = null)
     {

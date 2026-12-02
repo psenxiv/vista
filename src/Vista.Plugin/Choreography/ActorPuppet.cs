@@ -13,6 +13,10 @@ namespace Vista.Plugin.Choreography;
 internal sealed unsafe class ActorPuppet
 {
     private const ushort Idle = 3;
+
+    // The game's own drawing and sheathing of the weapon.
+    private const ushort DrawTimeline = 1;
+    private const ushort SheatheTimeline = 2;
     private const ushort TurnLeft = 7;
     private const ushort TurnRight = 8;
     private const ushort Walk = 13;
@@ -125,7 +129,7 @@ internal sealed unsafe class ActorPuppet
     }
 
     /// <summary>Puts the held actor where <paramref name="moment"/> has it, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action changes.</summary>
-    public void Place(ActorMoment moment, GameEmote? emote, bool still, bool dragging, bool restart)
+    public void Place(ActorMoment moment, GameEmote? emote, bool? weapon, bool still, bool dragging, bool restart)
     {
         Measured = null;
         if (!Holds || actor is not { } target)
@@ -168,6 +172,21 @@ internal sealed unsafe class ActorPuppet
         shownAction = moment.ActionIndex;
         SetSpeeds(character, moment, still);
         Seek(character, moment, emote, still);
+        HoldWeapon(character, moment, weapon ?? before?.WeaponDrawn);
+    }
+
+    /// <summary>Draws or sheathes the weapon when it isn't as it should be, standing as the game does it and otherwise at once.</summary>
+    private void HoldWeapon(Character* character, ActorMoment moment, bool? drawn)
+    {
+        if (drawn is not { } wanted || character->IsWeaponDrawn == wanted)
+            return;
+        character->Timeline.IsWeaponDrawn = wanted;
+        Plugin.Log.Information("[actors] weapon {State:l}", wanted ? "drawn" : "sheathed");
+        if (moment.Activity != Activity.Standing)
+            return;
+        var timeline = wanted ? DrawTimeline : SheatheTimeline;
+        character->Timeline.TimelineSequencer.PlayTimeline(timeline);
+        observer.Started(timeline);
     }
 
     /// <summary>Puts the held actor back as it was and lets go of it. One that can't be written to now is tried again at the next call; one that's gone is forgotten.</summary>
@@ -461,6 +480,7 @@ internal sealed unsafe class ActorPuppet
     private static void PutBack(Character* character, ActorMemory memory)
     {
         Move(character, memory.Position, memory.Rotation, memory.DefaultPosition, memory.DefaultRotation);
+        character->Timeline.IsWeaponDrawn = memory.WeaponDrawn;
         if (!GposeCharacters.Allowed(character->Mode))
         {
             // Left in place it would play again once the mode ends.

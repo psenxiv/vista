@@ -160,7 +160,7 @@ internal sealed class TimelineWindow : Window
     /// <summary>A button's tooltip, with its key while that works.</summary>
     private string Tip(string action, HotkeyEntry key) => choreography.CanEdit ? key.Hotkey.Tooltip(action) : action;
 
-    /// <summary>What's used rarely: putting everyone back, the test turns, and what placing the actors costs.</summary>
+    /// <summary>What's used rarely: putting everyone back.</summary>
     private void DrawMore()
     {
         if (IconButton.Draw("timeline-more", FontAwesomeIcon.EllipsisH, "More"))
@@ -170,10 +170,6 @@ internal sealed class TimelineWindow : Window
             return;
         if (Menu.Item("Put everyone back"))
             choreography.Release();
-        if (Menu.Item("Replace with test turns", choreography.CanEdit && choreography.Rows.Selected is not null))
-            choreography.AddTurnsRoutine();
-        ImGui.Separator();
-        ImGui.TextDisabled(FormattableString.Invariant($"Cost per frame: {choreography.CostMilliseconds:0.00} ms"));
     }
 }
 #endif

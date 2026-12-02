@@ -1,5 +1,4 @@
 #if DEBUG
-using System.Diagnostics;
 using System.Numerics;
 using Vista.Core.Choreography;
 using Vista.Core.Scenes;
@@ -24,7 +23,6 @@ internal sealed partial class ChoreographySession
     private readonly ActorCast cast;
     private readonly ChoreographyHistory history;
     private readonly ChoreographyStore store;
-    private readonly FrameCost cost = new();
     private readonly List<SeenCharacter> seen = [];
     private List<(GposeCharacter Actor, Vector3 Feet)> shown = [];
     private List<(GposeCharacter Actor, Vector3 Feet)> spare = [];
@@ -70,7 +68,7 @@ internal sealed partial class ChoreographySession
     /// <summary>The game's emotes, read the first time they're asked for.</summary>
     public EmoteCatalogue Emotes => emotes ??= new EmoteCatalogue();
 
-    /// <summary>Whether the panel is open; closing it ends a drag and lets go of nobody.</summary>
+    /// <summary>Whether the panel is open; opening it puts everyone where the timeline has them, and closing it ends a drag and lets go of nobody.</summary>
     public bool PanelOpen
     {
         get => panelOpen;
@@ -78,6 +76,8 @@ internal sealed partial class ChoreographySession
         {
             if (value)
                 LoadOnce();
+            // Opening it puts everyone where the timeline has them.
+            moved |= value && !panelOpen;
             panelOpen = value;
             Dragging &= value;
         }
@@ -120,9 +120,6 @@ internal sealed partial class ChoreographySession
 
     /// <summary>True when the panel's Play, Restart and playhead do something.</summary>
     public bool CanPlay => game.State.Mode != CameraMode.Off && !Stopped && !game.SelfTestRunning;
-
-    /// <summary>What placing every actor takes a frame, in milliseconds, averaged over the last 60.</summary>
-    public double CostMilliseconds => cost.Milliseconds;
 
     private bool Stopped => game.State.Stopped || faults.Any;
 
@@ -236,6 +233,7 @@ internal sealed partial class ChoreographySession
         if (mode == lastMode && gposing == wasGposing)
             return;
         clock.Pause();
+        moved = true;
         if (mode != lastMode && mode == CameraMode.Live)
             clock.Seek(0.0);
         lastMode = mode;
@@ -272,9 +270,7 @@ internal sealed partial class ChoreographySession
         if (Stopped)
             return;
         ReadEnd();
-        var start = Stopwatch.GetTimestamp();
         PlaceActors();
-        cost.Add(start);
     }
 
     /// <summary>Moves the timeline on by a frame of <paramref name="dt"/>, which Live began at <paramref name="before"/>. Runs from the camera hook, after Live's own frame.</summary>
@@ -324,9 +320,11 @@ internal sealed partial class ChoreographySession
         try
         {
             // One whose start is dragged stands at it, to show where they begin.
-            var moment = row.Schedule.At(row.Id == startShown ? 0.0 : clock.Time);
+            var time = row.Id == startShown ? 0.0 : clock.Time;
+            var moment = row.Schedule.At(time);
             var emote = moment.Emote is { } action ? Emotes.Find(action.Emote) : null;
-            actor.Puppet.Place(moment, emote, still: dragging || !clock.Playing, dragging, restart);
+            var weapon = Weapon.At(row.Schedule, time, id => Emotes.Find(id)?.Weapon ?? WeaponChange.None);
+            actor.Puppet.Place(moment, emote, weapon, still: dragging || !clock.Playing, dragging, restart);
             // One who's gone joins in again when they're back.
             actor.Asked |= !actor.Puppet.Busy;
             if (actor.Puppet.Measured is { } measure)
