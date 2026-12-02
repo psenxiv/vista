@@ -159,6 +159,9 @@ public sealed class SessionState
     /// <summary>How many scenes have been loaded, one more on every <see cref="LoadScene"/>.</summary>
     public int SceneLoads { get; private set; }
 
+    /// <summary>Raised with the anchor before and after whenever a scene step, or its undo or redo, re-expresses the choreographies so their actors stay where they are.</summary>
+    public event EventHandler<ReanchoredEventArgs>? ChoreographiesReanchored;
+
     /// <summary>The edited track as stored, local to its anchor.</summary>
     private Track Local
     {
@@ -819,9 +822,11 @@ public sealed class SessionState
     /// <summary>Deletes choreography <paramref name="id"/>, refusing the last. Not a scene undo step. Returns why it was refused, or null.</summary>
     public string? DeleteChoreography(Guid id) => ChangeChoreographies(scene => ChoreographyEditing.Delete(scene, id));
 
-    /// <summary>Puts back <paramref name="choreographies"/> with <paramref name="selected"/> selected, each keeping its current playlist reference; a change of selection selects that one's playlist.</summary>
-    public void RestoreChoreographies(IReadOnlyList<SceneChoreography> choreographies, Guid selected)
+    /// <summary>Puts back <paramref name="choreographies"/> with <paramref name="selected"/> selected, each keeping its current playlist reference; a change of selection selects that one's playlist. Throws on an unknown <paramref name="selected"/>. Returns why it was refused, or null.</summary>
+    public string? RestoreChoreographies(IReadOnlyList<SceneChoreography> choreographies, Guid selected)
     {
+        if (ChoreographyRefusal is { } refusal)
+            return refusal;
         EndLiveEdit();
         var kept = choreographies
             .Select(c =>
@@ -835,6 +840,7 @@ public sealed class SessionState
             .ToArray();
         var restored = Scene with { Choreographies = kept };
         Scene = selected == Scene.SelectedChoreographyId ? restored : ChoreographyEditing.Select(restored, selected);
+        return null;
     }
 
     /// <summary>Why the choreographies can't change in this mode, or null.</summary>
@@ -1334,8 +1340,10 @@ public sealed class SessionState
             return;
         }
 
-        history.Record(Step(start, Scene));
+        var step = Step(start, Scene);
+        history.Record(step);
         Transport.StopPreviews();
+        TellReanchored(step.Reanchored, start.Scene.Anchor, Scene.Anchor);
     }
 
     /// <summary>Replaces the track with <paramref name="change"/> of the live edit's starting track. Returns why it was refused, or null.</summary>
@@ -1448,10 +1456,12 @@ public sealed class SessionState
             var edited = SceneEditing.Get(result, EditedTrackId);
             _ = new TrackEvaluator(edited);
             PlaylistEditing.RequireLastLoops(Scene, result);
-            history.Record(Step(Current, result));
+            var step = Step(Current, result);
+            history.Record(step);
             var selected = selectAfter(edited);
             Scene = result;
             Selection.AfterCommit(selected, edited);
+            TellReanchored(step.Reanchored, step.Scene.Anchor, result.Anchor);
         });
     }
 
@@ -1474,11 +1484,13 @@ public sealed class SessionState
                 return;
 
             PlaylistEditing.RequireLastLoops(Scene, result);
-            history.Record(Step(Current, result));
+            var step = Step(Current, result);
+            history.Record(step);
             if (edited != EditedTrackId)
                 ClearForSwitch();
             Scene = result;
             EditedTrackId = edited;
+            TellReanchored(step.Reanchored, step.Scene.Anchor, result.Anchor);
         });
     }
 
@@ -1499,6 +1511,7 @@ public sealed class SessionState
     private void Restore(EditSnapshot s)
     {
         var pointsBefore = Local.Points;
+        var from = Scene.Anchor;
         if (s.Edited != EditedTrackId)
             ClearForSwitch();
         var board = s.Scene.Switchboard;
@@ -1506,6 +1519,14 @@ public sealed class SessionState
         Scene = WithCurrentChoreographies(s.Scene, s.Reanchored) with { Switchboard = board with { Live = air } };
         EditedTrackId = s.Edited;
         Selection.Restore(s.Selection, pointsBefore);
+        TellReanchored(s.Reanchored, from, s.Scene.Anchor);
+    }
+
+    /// <summary>Raises <see cref="ChoreographiesReanchored"/> from <paramref name="from"/> to <paramref name="to"/> when <paramref name="reanchored"/>.</summary>
+    private void TellReanchored(bool reanchored, Anchor from, Anchor to)
+    {
+        if (reanchored)
+            ChoreographiesReanchored?.Invoke(this, new ReanchoredEventArgs(from, to));
     }
 
     /// <summary><paramref name="scene"/> with the open scene's choreographies and their selection, which the scene's history never puts back; <paramref name="reanchored"/> re-expresses them against its anchor so the actors stay where they are.</summary>

@@ -158,8 +158,12 @@ public class SessionChoreographyTests
         Assert.Equal(Refused, live.DeleteChoreography(only));
         Assert.Same(before, live.Scene);
 
+        Assert.Equal(Refused, live.RestoreChoreographies(before.Choreographies, only));
+        Assert.Same(before, live.Scene);
+
         var off = EmptyPlaylistSession();
         Assert.Equal(Refused, off.NewChoreography("Choreography 2"));
+        Assert.Equal(Refused, off.RestoreChoreographies(off.Scene.Choreographies, Selected(off).Id));
     }
 
     [Fact]
@@ -251,7 +255,7 @@ public class SessionChoreographyTests
         state.SelectChoreography(first);
         Assert.Equal(playlist1, state.Scene.SelectedPlaylistId);
 
-        state.RestoreChoreographies(saved, second);
+        Assert.Null(state.RestoreChoreographies(saved, second));
 
         Assert.Equal(second, state.Scene.SelectedChoreographyId);
         Assert.Equal(["Choreography 1", "Choreography 2"], state.Scene.Choreographies.Select(c => c.Name));
@@ -267,7 +271,7 @@ public class SessionChoreographyTests
         state.NewPlaylist("Playlist 2");
         var playlist2 = state.Scene.SelectedPlaylistId;
 
-        state.RestoreChoreographies(saved, Selected(state).Id);
+        Assert.Null(state.RestoreChoreographies(saved, Selected(state).Id));
 
         Assert.Equal(playlist2, state.Scene.SelectedPlaylistId);
         Assert.Equal(playlist2, Reference(state));
@@ -352,5 +356,53 @@ public class SessionChoreographyTests
 
         Assert.True(state.Redo());
         Near(new Vector3(11f, 0f, 0f), ActorInWorld(state), 1e-5f);
+    }
+
+    [Fact]
+    public void UndoingThePlacingKeepsActorsWrittenSinceWhereTheyWereWritten()
+    {
+        // Wol is written at world (1, 0, 0) after the first point placed the anchor at (10, 0, 0): local (-9, 0, 0).
+        // Undoing the placing puts the anchor back at the origin, unplaced; re-expressed there, he is local and world (1, 0, 0).
+        var state = Editing();
+        state.AddToEnd(Point(10f));
+        state.SetChoreographyActors([Standing(1f)]);
+
+        Assert.True(state.Undo());
+
+        Assert.False(state.Scene.AnchorPlaced);
+        Near(new Vector3(1f, 0f, 0f), Assert.Single(Selected(state).Actors).Actor.Position, 1e-5f);
+        Near(new Vector3(1f, 0f, 0f), ActorInWorld(state), 1e-5f);
+    }
+
+    [Fact]
+    public void ReanchoringIsToldWithTheAnchorsItWentBetween()
+    {
+        // The first point places the anchor from the unplaced origin to (10, 0, 0), yaw 0 both; undo goes back, redo forward.
+        var state = Editing();
+        var told = new List<(Anchor From, Anchor To)>();
+        state.ChoreographiesReanchored += (_, e) => told.Add((e.From, e.To));
+        var origin = state.Scene.Anchor;
+        var placed = new Anchor(new Vector3(10f, 0f, 0f), 0f);
+
+        state.AddToEnd(Point(10f));
+        state.Undo();
+        state.Redo();
+
+        Assert.Equal(new Anchor(Vector3.Zero, 0f), origin);
+        Assert.Equal([(origin, placed), (placed, origin), (origin, placed)], told);
+    }
+
+    [Fact]
+    public void ACarryMoveIsNotToldAsReanchoring()
+    {
+        var state = AnchoredWithAnActor();
+        var told = 0;
+        state.ChoreographiesReanchored += (_, _) => told++;
+
+        state.MoveAnchorTo(new Vector3(20f, 0f, 0f), carry: true);
+        state.Undo();
+        state.Redo();
+
+        Assert.Equal(0, told);
     }
 }
