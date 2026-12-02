@@ -5,6 +5,9 @@ namespace Vista.Core.Choreography;
 /// <summary>Where a character starts, in world yalms and radians about Y (0 facing +Z, increasing towards +X, their left), and their actions.</summary>
 public sealed record Actor(Vector3 Position, float Rotation, IReadOnlyList<ActorAction> Actions)
 {
+    /// <summary>True when the start is held at its height rather than stood on the ground under it.</summary>
+    public bool Floats { get; init; }
+
     /// <summary>The mark a move goes to, counting the actor's from 1, or for an emote the last one before it.</summary>
     public int MarkOf(int action)
     {

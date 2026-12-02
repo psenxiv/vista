@@ -122,8 +122,10 @@ public static class ActionEditing
     }
 
     /// <summary>Moves a move's mark.</summary>
-    public static Actor SetMark(ActorSchedule s, int action, Vector3 mark) =>
-        s.Actor.Actions[action] is MoveAction move ? Changed(s, action, move with { Mark = mark }) : s.Actor;
+    public static Actor SetMark(ActorSchedule s, int action, Vector3 mark, bool floats = false) =>
+        s.Actor.Actions[action] is MoveAction move
+            ? Changed(s, action, move with { Mark = mark, Floats = floats })
+            : s.Actor;
 
     /// <summary>Makes a move a walk or a run, at that gait's speed when it was the other.</summary>
     public static Actor SetGait(ActorSchedule s, int action, Gait gait) =>
@@ -175,11 +177,11 @@ public static class ActionEditing
     }
 
     /// <summary>Moves where the actor starts, with the rotation wrapped.</summary>
-    public static Actor MoveStart(ActorSchedule s, Vector3 position, float rotation)
+    public static Actor MoveStart(ActorSchedule s, Vector3 position, float rotation, bool floats = false)
     {
         if (!InReach(position) || !float.IsFinite(rotation))
             return s.Actor;
-        var moved = s.Actor with { Position = position, Rotation = Turning.Wrap(rotation) };
+        var moved = s.Actor with { Position = position, Rotation = Turning.Wrap(rotation), Floats = floats };
         return moved == s.Actor ? s.Actor : moved;
     }
 

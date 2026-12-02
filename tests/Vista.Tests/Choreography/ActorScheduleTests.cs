@@ -757,4 +757,31 @@ public class ActorScheduleTests
                 )
             );
     }
+
+    [Fact]
+    public void AWalkKeepsToTheGroundOnlyBetweenPlacesOnIt()
+    {
+        // From a start on the ground to a floating mark, then on to one on the ground: 2 s each at 2 yalms a second.
+        var schedule = Schedule([Walk(4f, 1f, 0f, start: 0.0) with { Floats = true }, Walk(8f, 0f, 0f)]);
+
+        Assert.False(schedule.At(1.0).Grounded);
+        Assert.False(schedule.At(3.0).Grounded);
+        Assert.True(schedule.At(5.0).Grounded);
+    }
+
+    [Fact]
+    public void AFloatingStartFloatsUntilTheActorReachesTheGround()
+    {
+        var schedule = new ActorSchedule(
+            new Actor(Vector3.UnitY, 0f, [Walk(4f, 0f, 0f, start: 1.0)]) { Floats = true },
+            Runs,
+            Speeds,
+            Turn
+        );
+
+        // Standing at the start, then walking 2 s from it, then standing at the mark.
+        Assert.False(schedule.At(0.5).Grounded);
+        Assert.False(schedule.At(2.0).Grounded);
+        Assert.True(schedule.At(4.0).Grounded);
+    }
 }

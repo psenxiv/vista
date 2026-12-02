@@ -143,12 +143,12 @@ internal sealed partial class ChoreographySession
             Change(() => Rows.Set(row.Id, ActionEditing.SetGait(row.Schedule, action, gait)));
     }
 
-    /// <summary>Moves where a row's actions start from, placing a row that has none; call each frame while it's dragged.</summary>
-    public void MoveStart(int row, Vector3 position, float rotation)
+    /// <summary>Moves where a row's actions start from, held at its height when it <paramref name="floats"/>, placing a row that has none; call each frame while it's dragged.</summary>
+    public void MoveStart(int row, Vector3 position, float rotation, bool floats)
     {
         if (!CanEditRow(row) || Rows.Find(row) is not { } found || !CanPlace(found))
             return;
-        var started = ActionEditing.MoveStart(found.Schedule, position, rotation);
+        var started = ActionEditing.MoveStart(found.Schedule, position, rotation, floats);
         startShown = Dragging ? row : null;
         if (found.Listed)
             Change(() => Rows.Set(row, started));
@@ -159,6 +159,34 @@ internal sealed partial class ChoreographySession
         }
     }
 
+    /// <summary>True when the selected start, or the selected move's mark, is held above the ground and can be put on it.</summary>
+    public bool CanPlaceOnGround =>
+        Rows.Selected is { } row
+        && CanEditRow(row.Id)
+        && (
+            Rows.SelectedAction is { } action
+                ? row.Schedule.Actor.Actions[action] is MoveAction { Floats: true }
+                : row is { Listed: true, Schedule.Actor.Floats: true }
+        );
+
+    /// <summary>Puts the selected start, or the selected move's mark, on the ground under it.</summary>
+    public void PlaceOnGround()
+    {
+        if (!CanPlaceOnGround || Rows.Selected is not { } row)
+            return;
+        if (Rows.SelectedAction is { } action && row.Schedule.Actor.Actions[action] is MoveAction move)
+        {
+            var mark = move.Mark with { Y = Ground.Below(move.Mark) ?? move.Mark.Y };
+            Change(() => Rows.Set(row.Id, ActionEditing.SetMark(row.Schedule, action, mark)));
+        }
+        else
+        {
+            var start = row.Schedule.Actor.Position;
+            var on = start with { Y = Ground.Below(start) ?? start.Y };
+            Change(() => Rows.Set(row.Id, ActionEditing.MoveStart(row.Schedule, on, row.Schedule.Actor.Rotation)));
+        }
+    }
+
     /// <summary>Moves where the selected row's actions start from to the ground under the free camera, facing the way it looks.</summary>
     public void BringStartToCamera()
     {
@@ -166,7 +194,7 @@ internal sealed partial class ChoreographySession
             return;
         var camera = game.CameraPosition;
         if (Rows.Selected is { } row && Ground.Below(camera) is { } ground && game.CameraAngles is { } look)
-            MoveStart(row.Id, camera with { Y = ground }, Turning.RotationOf(look.Yaw));
+            MoveStart(row.Id, camera with { Y = ground }, Turning.RotationOf(look.Yaw), floats: false);
     }
 
     /// <summary>Adds an action for the selected actor after their last, or at 0 for their first, and selects it.</summary>
@@ -216,7 +244,8 @@ internal sealed partial class ChoreographySession
         if (Rows.Find(actor.Row) is not { } row)
             return null;
         Rows.SetWho(row.Id, row.Who with { Race = lengths.Race });
-        Rows.Set(row.Id, ActionEditing.MoveStart(row.Schedule, position, rotation));
+        var floats = Footing.Floats(position.Y, Ground.Near(position, Footing.Reach));
+        Rows.Set(row.Id, ActionEditing.MoveStart(row.Schedule, position, rotation, floats));
         return null;
     }
 

@@ -113,13 +113,17 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
         var (row, from) = (dragged.Row, dragged.From);
         var to = matrix.Translation;
         var moved = Vector3.Distance(to, from.Position) > GizmoEdit.Tolerance;
+        var floated = Floated(row.Schedule.Actor, dragged.ActionIndex);
+        var floats = Footing.FloatsAfter(floated, from.Position.Y, to.Y, Ground.Near(to, Footing.Reach));
         if (dragged.ActionIndex is { } action)
             choreography.Edit(
                 row.Id,
-                moved ? ActionEditing.SetMark(row.Schedule, action, OnGround(to)) : row.Schedule.Actor
+                moved
+                    ? ActionEditing.SetMark(row.Schedule, action, floats ? to : OnGround(to), floats)
+                    : row.Schedule.Actor
             );
         else
-            choreography.MoveStart(row.Id, moved ? to : from.Position, from.Rotation);
+            choreography.MoveStart(row.Id, moved ? to : from.Position, from.Rotation, moved ? floats : floated);
     }
 
     /// <summary>Gives the action, or the start, the rotation the ring is turned to; <paramref name="now"/> has the one it was given last.</summary>
@@ -138,7 +142,8 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
             choreography.MoveStart(
                 row.Id,
                 from.Position,
-                Same(ring, from.Rotation) ? from.Rotation : Steady(now.Rotation, ring)
+                Same(ring, from.Rotation) ? from.Rotation : Steady(now.Rotation, ring),
+                row.Schedule.Actor.Floats
             );
     }
 
@@ -160,6 +165,10 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
             ? new Handle(move.Mark, rotation, Moves: true)
             : new Handle(turned.Position, rotation, Moves: false);
     }
+
+    /// <summary>Whether the start, or the move <paramref name="action"/>'s mark, is held at its height.</summary>
+    private static bool Floated(Actor actor, int? action) =>
+        action is { } index ? actor.Actions[index] is MoveAction { Floats: true } : actor.Floats;
 
     private static Vector3 OnGround(Vector3 mark) =>
         mark with

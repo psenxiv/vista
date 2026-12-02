@@ -11,4 +11,7 @@ public sealed record MoveAction(double? Start, Vector3 Mark, Gait Gait, float? R
 
     /// <summary>How fast it turns to face the way it goes as it sets off, in radians a second, or null for the usual speed.</summary>
     public float? SetOffSpeed { get; init; }
+
+    /// <summary>True when the mark is held at its height rather than stood on the ground under it.</summary>
+    public bool Floats { get; init; }
 }

@@ -11,7 +11,7 @@ namespace Vista.Tests.Choreography;
 
 public class ChoreographyJsonTests
 {
-    /// <summary>One actor with every kind of action and length, one with none of the optional values, and one placed with no actions.</summary>
+    /// <summary>One actor with every kind of action and length, floating, one with none of the optional values, and one placed with no actions.</summary>
     private const string File = """
         {
           "format": 1,
@@ -34,13 +34,15 @@ public class ChoreographyJsonTests
                   "turnSpeed": 4,
                   "mark": { "x": 4, "y": 5, "z": 6 },
                   "speed": 1.25,
-                  "setOffSpeed": 3
+                  "setOffSpeed": 3,
+                  "floats": true
                 },
                 { "kind": "emote", "start": null, "rotation": 1, "turnSpeed": 2, "emote": 16, "length": { "kind": "times", "count": 3 }, "skip": 0.25 },
                 { "kind": "emote", "start": null, "rotation": null, "turnSpeed": null, "emote": 50, "length": { "kind": "seconds", "seconds": 7.5 } },
                 { "kind": "emote", "start": 40, "rotation": null, "turnSpeed": null, "emote": 50, "length": { "kind": "open" } },
                 { "kind": "run", "start": 60, "rotation": null, "turnSpeed": null, "mark": { "x": 0, "y": 0, "z": 9 } }
-              ]
+              ],
+              "floats": true
             },
             {
               "id": 2,
@@ -87,6 +89,7 @@ public class ChoreographyJsonTests
                         Speed = 1.25f,
                         TurnSpeed = 4f,
                         SetOffSpeed = 3f,
+                        Floats = true,
                     },
                     new EmoteAction(null, 16, new EmoteLength.Times(3), 1f) { TurnSpeed = 2f, Skip = 0.25 },
                     new EmoteAction(null, 50, new EmoteLength.Seconds(7.5)),
@@ -94,6 +97,9 @@ public class ChoreographyJsonTests
                     new MoveAction(60.0, new Vector3(0f, 0f, 9f), Gait.Run),
                 ]
             )
+            {
+                Floats = true,
+            }
         ),
         new(
             2,

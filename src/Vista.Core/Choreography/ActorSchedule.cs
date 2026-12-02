@@ -29,7 +29,7 @@ public sealed class ActorSchedule
         this.runs = runs;
         this.speeds = speeds ?? GaitSpeeds.Default;
         this.turnSpeed = turnSpeed;
-        var layout = new Layout(actor.Position, actor.Rotation);
+        var layout = new Layout(actor.Position, actor.Rotation, !actor.Floats);
         var blocks = new List<ActionSpan>();
         for (var i = 0; i < actor.Actions.Count; i++)
         {
@@ -175,11 +175,12 @@ public sealed class ActorSchedule
     }
 
     /// <summary>The stretches laid end to end so far, and how they leave the actor.</summary>
-    private sealed class Layout(Vector3 position, float rotation)
+    private sealed class Layout(Vector3 position, float rotation, bool grounded)
     {
         private readonly List<Stretch> stretches = [];
         private Vector3 position = position;
         private float rotation = rotation;
+        private bool grounded = grounded;
 
         /// <summary>When the last stretch ends.</summary>
         public double Time { get; private set; }
@@ -216,7 +217,7 @@ public sealed class ActorSchedule
             var seconds = (double)CameraRotation.Sideways(offset) / speed;
             if (seconds < TimelineLength.SameSeconds)
             {
-                position = move.Mark;
+                (position, grounded) = (move.Mark, !move.Floats);
                 return;
             }
 
@@ -231,7 +232,8 @@ public sealed class ActorSchedule
                 seconds,
                 sweep,
                 Math.Min(MathF.Abs(sweep) / (move.SetOffSpeed ?? SetOffSpeed), seconds),
-                speed / usual
+                speed / usual,
+                arrivesGrounded: !move.Floats
             );
         }
 
@@ -253,17 +255,21 @@ public sealed class ActorSchedule
             float sweep,
             double turnSeconds,
             float pace,
-            double from = 0.0
+            double from = 0.0,
+            bool? arrivesGrounded = null
         )
         {
+            // A walk keeps to the ground only between places that are both on it.
             var carriesOn =
                 activity != Activity.Emoting && stretches.Count > 0 && stretches[^1].First.Activity == activity;
             var began = carriesOn ? stretches[^1].First.Began : Time;
             var into = carriesOn ? stretches[^1].Into(Time) : from;
-            var first = new ActorMoment(position, rotation, activity, emote, began, action, into, pace);
+            var onGround = grounded && (arrivesGrounded ?? true);
+            var first = new ActorMoment(position, rotation, activity, emote, began, action, into, pace, onGround);
             stretches.Add(new Stretch(Time, first, to, travelSeconds, sweep, turnSeconds));
             Time = until;
             position = to;
+            grounded = arrivesGrounded ?? grounded;
             rotation = Turning.Wrap(rotation + sweep);
         }
     }

@@ -64,14 +64,15 @@ public static class ChoreographyJson
             FromVector(entry.Actor.Position),
             entry.Actor.Rotation,
             entry.Actor.Actions.Select(FromAction).ToList(),
-            entry.Placed
+            entry.Placed,
+            entry.Actor.Floats
         );
 
     private static ActorEntry ToEntry(ActorDto actor) =>
         new(
             actor.Id,
             new ActorCharacter(actor.Name, actor.World, actor.Kind, actor.Race, actor.Index, actor.Territory),
-            new Actor(ToVector(actor.Position), actor.Rotation, Each(actor.Actions, ToAction))
+            new Actor(ToVector(actor.Position), actor.Rotation, Each(actor.Actions, ToAction)) { Floats = actor.Floats }
         )
         {
             Placed = actor.Placed,
@@ -87,7 +88,8 @@ public static class ChoreographyJson
                 move.TurnSpeed,
                 Mark: FromVector(move.Mark),
                 Speed: move.Speed,
-                SetOffSpeed: move.SetOffSpeed
+                SetOffSpeed: move.SetOffSpeed,
+                Floats: move.Floats
             ),
             EmoteAction emote => new ActionDto(
                 ActionKind.Emote,
@@ -114,6 +116,7 @@ public static class ChoreographyJson
                 Speed = action.Speed,
                 TurnSpeed = action.TurnSpeed,
                 SetOffSpeed = action.SetOffSpeed,
+                Floats = action.Floats,
             },
             { Kind: ActionKind.Emote, Emote: { } emote, Length: { } length } => new EmoteAction(
                 action.Start,
@@ -173,7 +176,8 @@ public static class ChoreographyJson
         VectorDto Position,
         float Rotation,
         IReadOnlyList<ActionDto?> Actions,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Placed = false
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Placed = false,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Floats = false
     );
 
     private sealed record ActionDto(
@@ -186,7 +190,8 @@ public static class ChoreographyJson
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? SetOffSpeed = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] uint? Emote = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LengthDto? Length = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Skip = null
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Skip = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Floats = false
     );
 
     private sealed record LengthDto(

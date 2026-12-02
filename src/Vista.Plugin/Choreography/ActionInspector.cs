@@ -122,6 +122,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             if (ImGui.Button("Move to camera"))
                 choreography.BringStartToCamera();
         Tooltip.OnHover("Move start position to the camera");
+        DrawPlaceOnGround();
         if (!missing)
             DrawProblem(problem);
     }
@@ -165,6 +166,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             DrawSpeed(shown, move);
             Next();
             DrawSetOff(shown, move);
+            DrawPlaceOnGround();
         }
         else if (shown.Action is EmoteAction emote)
         {
@@ -180,6 +182,14 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         Next();
         DrawTurnSpeed(shown);
         DrawProblem(choreography.ProblemOf(shown.Row));
+    }
+
+    private void DrawPlaceOnGround()
+    {
+        Next();
+        using (ImRaii.Disabled(!choreography.CanPlaceOnGround))
+            if (ImGui.Button("Place on ground"))
+                choreography.PlaceOnGround();
     }
 
     private static void DrawProblem(string? problem)

@@ -27,5 +27,8 @@ internal static class Ground
         )
             ? hit.Point.Y
             : null;
+
+    /// <summary>The ground's height near <paramref name="point"/>: within <paramref name="reach"/> above or below it, else straight down.</summary>
+    public static float? Near(Vector3 point, float reach) => Within(point, reach) ?? Below(point);
 #endif
 }

@@ -168,7 +168,7 @@ internal sealed unsafe class ActorPuppet
 
         Refuse(null);
         observer.Read(character);
-        var position = OnGround(moment.Position);
+        var position = moment.Grounded ? OnGround(moment.Position) : moment.Position;
         // A plugin holding the actor throws SetPosition away, which shows only when there's somewhere to move from.
         if (throughBrio || shown is null)
             character->Position = position + Vector3.UnitY;

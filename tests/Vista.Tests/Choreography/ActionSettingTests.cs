@@ -355,4 +355,17 @@ public class ActionSettingTests
         Assert.Equal(!taken, ReferenceEquals(schedule.Actor, ActionEditing.SetMark(schedule, 0, place)));
         Assert.Equal(!taken, ReferenceEquals(schedule.Actor, ActionEditing.MoveStart(schedule, place, 0f)));
     }
+
+    [Fact]
+    public void AMarkAndAStartAreSetFloatingOrOnTheGround()
+    {
+        var schedule = Schedule([Walk(4f, 0f, 0f, start: 0.0)]);
+
+        var lifted = ActionEditing.SetMark(schedule, 0, new Vector3(4f, 1f, 0f), floats: true);
+        Assert.True(((MoveAction)lifted.Actions[0]).Floats);
+        Assert.False(
+            ((MoveAction)ActionEditing.SetMark(schedule.With(lifted), 0, new Vector3(4f, 0f, 0f)).Actions[0]).Floats
+        );
+        Assert.True(ActionEditing.MoveStart(schedule, Vector3.UnitY, 0f, floats: true).Floats);
+    }
 }
