@@ -164,6 +164,14 @@ public class ChoreographyJsonTests
         Gen.Bool
     ).Array[0, 4];
 
+    private static string PrintCast((ActorCharacter Who, Actor Actor, bool Placed)[] cast) =>
+        string.Join(
+            "\n",
+            cast.Select(c =>
+                $"{c.Who} placed {c.Placed}\n{c.Actor.Position} {c.Actor.Rotation}\n{string.Join("\n", c.Actor.Actions)}"
+            )
+        );
+
     [Fact]
     [Trait("Category", "Property")]
     public void WhateverActorsDoIsReadBackAsItWasWritten() =>
@@ -175,14 +183,7 @@ public class ChoreographyJsonTests
                 SameActors(entries, Read(SceneJson.Write(SceneWith(entries))));
             },
             iter: 1000,
-            print: Kept<(ActorCharacter Who, Actor Actor, bool Placed)[]>(cast =>
-                string.Join(
-                    "\n",
-                    cast.Select(c =>
-                        $"{c.Who} placed {c.Placed}\n{c.Actor.Position} {c.Actor.Rotation}\n{string.Join("\n", c.Actor.Actions)}"
-                    )
-                )
-            )
+            print: Kept<(ActorCharacter Who, Actor Actor, bool Placed)[]>(PrintCast)
         );
 
     [Fact]
@@ -215,13 +216,7 @@ public class ChoreographyJsonTests
                 },
                 iter: 1000,
                 print: Kept<(Anchor, (ActorCharacter Who, Actor Actor, bool Placed)[])>(t =>
-                    $"{t.Item1}\n"
-                    + string.Join(
-                        "\n",
-                        t.Item2.Select(c =>
-                            $"{c.Who} placed {c.Placed}\n{c.Actor.Position} {c.Actor.Rotation}\n{string.Join("\n", c.Actor.Actions)}"
-                        )
-                    )
+                    $"{t.Item1}\n{PrintCast(t.Item2)}"
                 )
             );
 
