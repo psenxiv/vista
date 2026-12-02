@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility;
 using Vista.Core.Choreography;
 using Vista.Core.Display;
 using Vista.Core.Tracks;
@@ -28,17 +29,13 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     private const float PoleFoot = 3.5f;
     private const float PoleThickness = 4f;
 
-    // A mark's badge is on it, and an emote's beside the mark it happens at and clear of a character there, or beside the emote before it, with its name under it.
+    // A mark's badge is on it, and an emote's beside the mark it happens at, with its name under it.
     private const float BadgeRadius = 9.5f;
     private const float BadgeText = 14f;
     private const float EmoteRadius = 14.25f;
     private const float EmoteIcon = 16.5f;
-    private const float FirstEmote = 38f;
-    private const float EmoteEvery = 34f;
     private const float NameText = 19.5f;
     private const float NameGap = 16.5f;
-    private const float BetweenNames = 12f;
-    private const float ClearOfCharacter = 22f;
 
     // How strongly paths are drawn with no row selected, and the rings of characters that aren't.
     private const float UnselectedPath = 0.4f;
@@ -143,15 +140,16 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
             else if (actions[i] is EmoteAction emote && view.ToScreenBeyondNear(at) is { } there)
             {
                 var name = choreography.Emotes.Find(emote.Emote)?.Name ?? string.Empty;
-                var width = MathF.Max(WidthOf(name) + Layout.Scaled(BetweenNames), Layout.Scaled(EmoteEvery));
-                // The first is as near as its badge and its name, clear of the mark, allow, and the rest clear of each other's names.
-                var first = MathF.Max(
-                    Layout.Scaled(FirstEmote),
-                    Layout.Scaled(ClearOfCharacter) + (WidthOf(name) / 2f)
+                (var along, emotes) = EmoteBadges.Next(emotes, WidthOf(name), ImGuiHelpers.GlobalScale);
+                var place = there + new Vector2(along, 0f);
+                DrawEmote(
+                    list,
+                    place,
+                    name,
+                    there.X + Layout.Scaled(EmoteBadges.ClearOfCharacter),
+                    markColour,
+                    thickness
                 );
-                var place = there + new Vector2(emotes == 0f ? first : emotes + (width / 2f), 0f);
-                emotes = MathF.Max(place.X - there.X + (width / 2f), Layout.Scaled(ClearOfCharacter) + width);
-                DrawEmote(list, place, name, there.X + Layout.Scaled(ClearOfCharacter), markColour, thickness);
                 Add(new ActorMarker(place, row.Id, i, IsCharacter: false), target);
             }
 
