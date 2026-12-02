@@ -39,7 +39,7 @@ public class ActionResizeTests
     [Fact]
     public void RunsAreCountedFromAfterTheTurnAndTheOpening()
     {
-        var sit = new EmoteAction(1.0, Sit, new EmoteLength.Times(1), QuarterTurn);
+        var sit = new EmoteAction(1.0, Sit, new EmoteLength.Times(1), QuarterTurn) { TurnSpeed = Turn };
         var schedule = Schedule([sit]);
 
         // A turn to 1.25, an opening to 1.75 and runs of 2 s: 5.9 is nearest the second's end at 5.75.

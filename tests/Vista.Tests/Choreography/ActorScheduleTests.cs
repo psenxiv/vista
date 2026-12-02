@@ -68,12 +68,7 @@ public class ActorScheduleTests
     [Fact]
     public void AnActorWalksFromWhereTheyStart()
     {
-        var schedule = new ActorSchedule(
-            new Actor(new Vector3(10f, 5f, 20f), 0f, [Walk(10f, 5f, 24f)]),
-            Runs,
-            Speeds,
-            Turn
-        );
+        var schedule = new ActorSchedule(new Actor(new Vector3(10f, 5f, 20f), 0f, [Walk(10f, 5f, 24f)]), Runs);
 
         // From z 20 to 24 is 4 yalms, 2 s; halfway is 22.
         BlockIs(schedule, 0, 0.0, 2.0);
@@ -225,7 +220,10 @@ public class ActorScheduleTests
     public void AnActorTurns135DegreesASecondUnlessGiven()
     {
         // A quarter turn, 90° at 135° a second, is 2/3 s before 3 s of emote, half done at 1/3 s.
-        var schedule = new ActorSchedule(new Actor(Vector3.Zero, 0f, [Emote(MathF.PI / 2f)]), Runs);
+        var schedule = new ActorSchedule(
+            new Actor(Vector3.Zero, 0f, [Emote(MathF.PI / 2f) with { TurnSpeed = null }]),
+            Runs
+        );
 
         BlockIs(schedule, 0, 0.0, 3.0 + (2.0 / 3.0));
         Faces(schedule, 1.0 / 3.0, MathF.PI / 4f);
@@ -491,7 +489,7 @@ public class ActorScheduleTests
     [Fact]
     public void AnEmotesRunsComeAfterItsTurn() =>
         // A 0.25 s turn and two runs of 1.5 s.
-        BlockIs(Schedule([new EmoteAction(null, Wave, new EmoteLength.Times(2), QuarterTurn)]), 0, 0.0, 3.25);
+        BlockIs(Schedule([Waves(2, QuarterTurn)]), 0, 0.0, 3.25);
 
     [Fact]
     public void AnEmoteRepeatsUnlessItIsOneRun()
@@ -554,8 +552,8 @@ public class ActorScheduleTests
         Assert.Equal(1.0, walk.At(0.5).Into, Seconds);
         Assert.Equal(2f, walk.At(0.5).Pace, 0.0001f);
 
-        // 4 yalms at 2 a second is 2 s, at half a run's 4.
-        var run = Schedule([Run(0f, 0f, 4f) with { Speed = 2f }]);
+        // 6.3 yalms at 3.15 a second is 2 s, at half a run's 6.3.
+        var run = Schedule([Run(0f, 0f, 6.3f) with { Speed = 3.15f }]);
         BlockIs(run, 0, 0.0, 2.0);
         Assert.Equal(0.5, run.At(1.0).Into, Seconds);
         Assert.Equal(0.5f, run.At(1.0).Pace, 0.0001f);
@@ -646,7 +644,7 @@ public class ActorScheduleTests
     }
 
     [Fact]
-    public void WithKeepsTheRunsAndTheSpeeds()
+    public void WithKeepsTheRuns()
     {
         var actor = new Actor(Vector3.Zero, 0f, [Walk(0f, 0f, 4f, QuarterTurn), Waves(1), Run(0f, 0f, 8f)]);
         var schedule = Schedule([]).With(actor);
@@ -665,7 +663,10 @@ public class ActorScheduleTests
         Assert.Equal(6.3f, GaitSpeeds.Default.Of(Gait.Run), 0.0001f);
 
         // 4 yalms at 2 is 2 s, and 12.6 at 6.3 is 2 s.
-        var schedule = new ActorSchedule(new Actor(Vector3.Zero, 0f, [Walk(0f, 0f, 4f), Run(0f, 0f, 16.6f)]), Runs);
+        var schedule = new ActorSchedule(
+            new Actor(Vector3.Zero, 0f, [Walk(0f, 0f, 4f), Run(0f, 0f, 16.6f) with { Speed = null }]),
+            Runs
+        );
         BlockIs(schedule, 0, 0.0, 2.0);
         BlockIs(schedule, 1, 2.0, 4.0);
     }
@@ -674,11 +675,11 @@ public class ActorScheduleTests
     [Trait("Category", "Property")]
     public void ASchedulesBlocksFollowOnAndItsActorNeverJumps()
     {
-        Gen.Select(AnyActor, AnySpeeds, Gen.Double[0.0, 1.0].Array[40])
+        Gen.Select(AnyActor, Gen.Double[0.0, 1.0].Array[40])
             .Sample(
-                (actor, speeds, shares) =>
+                (actor, shares) =>
                 {
-                    var schedule = new ActorSchedule(actor, Runs, speeds, Turn);
+                    var schedule = new ActorSchedule(actor, Runs);
 
                     Assert.Equal(Enumerable.Range(0, actor.Actions.Count), schedule.Blocks.Select(b => b.ActionIndex));
                     var end = 0.0;
@@ -691,7 +692,7 @@ public class ActorScheduleTests
                     var fastest = actor
                         .Actions.OfType<MoveAction>()
                         .Select(m => m.Speed ?? 0f)
-                        .Append(MathF.Max(speeds.Walk, speeds.Run))
+                        .Append(MathF.Max(GaitSpeeds.Default.Walk, GaitSpeeds.Default.Run))
                         .Max();
 
                     // Times throughout and a little past the end, and either side of where each block and each turn starts and ends.
@@ -728,8 +729,8 @@ public class ActorScheduleTests
                     }
                 },
                 iter: 1000,
-                print: Kept<(Actor Actor, GaitSpeeds Speeds, double[] Shares)>(x =>
-                    $"{x.Actor}\n{string.Join("\n", x.Actor.Actions)}\n{x.Speeds}\nShares: {string.Join(", ", x.Shares)}"
+                print: Kept<(Actor Actor, double[] Shares)>(x =>
+                    $"{x.Actor}\n{string.Join("\n", x.Actor.Actions)}\nShares: {string.Join(", ", x.Shares)}"
                 )
             );
     }
@@ -750,9 +751,7 @@ public class ActorScheduleTests
     {
         var schedule = new ActorSchedule(
             new Actor(Vector3.UnitY, 0f, [Walk(4f, 0f, 0f, start: 1.0)]) { Floats = true },
-            Runs,
-            Speeds,
-            Turn
+            Runs
         );
 
         // Standing at the start, then walking 2 s from it, then standing at the mark.

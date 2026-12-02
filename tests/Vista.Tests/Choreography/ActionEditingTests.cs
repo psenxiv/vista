@@ -166,11 +166,12 @@ public class ActionEditingTests
     [Trait("Category", "Property")]
     public void HoweverAnActorIsEditedTheirActionsCanBeLaidOutAndNeverOverlap()
     {
-        Gen.Select(AnyEdit.Array[1, 12], AnySpeeds)
+        AnyEdit
+            .Array[1, 12]
             .Sample(
-                (edits, speeds) =>
+                edits =>
                 {
-                    var schedule = new ActorSchedule(new Actor(Vector3.Zero, 0f, []), Runs, speeds);
+                    var schedule = new ActorSchedule(new Actor(Vector3.Zero, 0f, []), Runs);
                     foreach (var edit in edits)
                     {
                         schedule = schedule.With(edit.Make(schedule));
@@ -193,9 +194,7 @@ public class ActionEditingTests
                     }
                 },
                 iter: 1000,
-                print: Kept<(Edit[] Edits, GaitSpeeds Speeds)>(x =>
-                    $"{x.Speeds}\n{string.Join("\n", x.Edits.Select(e => e.Text))}"
-                )
+                print: Kept<Edit[]>(edits => string.Join("\n", edits.Select(e => e.Text)))
             );
     }
 }

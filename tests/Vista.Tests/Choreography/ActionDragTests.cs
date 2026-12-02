@@ -211,7 +211,7 @@ public class ActionDragTests
     public void ABlockSnapsToRunEndsAfterTheOpeningAndTheTurn()
     {
         // A 0.25 s turn, 0.5 s of opening and 2 s a run: 2.75, 4.75, 6.75.
-        var sit = new EmoteAction(0.0, Sit, new EmoteLength.Open(), QuarterTurn);
+        var sit = new EmoteAction(0.0, Sit, new EmoteLength.Open(), QuarterTurn) { TurnSpeed = Turn };
 
         StartsAre(Drag(Schedule([sit, Emote(start: 8.0)]), 1, -1.1, snap: 0.25), 0.0, 6.75);
     }

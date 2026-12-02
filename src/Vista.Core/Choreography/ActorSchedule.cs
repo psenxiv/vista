@@ -8,7 +8,7 @@ namespace Vista.Core.Choreography;
 /// <summary>An actor's actions laid out in time, and where the actor is at any of it.</summary>
 public sealed class ActorSchedule
 {
-    /// <summary>How fast an actor turns on the spot, in radians a second, unless given: 135° a second.</summary>
+    /// <summary>How fast an actor turns on the spot, in radians a second, unless the action gives its own: 135° a second.</summary>
     public const float TurnSpeed = 0.75f * MathF.PI;
 
     /// <summary>How fast an actor turns to face the way they go as they set off, in radians a second, unless given: 270° a second.</summary>
@@ -18,23 +18,19 @@ public sealed class ActorSchedule
     private const double MinRun = 0.1;
 
     private readonly Func<uint, EmoteRun> runs;
-    private readonly GaitSpeeds speeds;
-    private readonly float turnSpeed;
     private readonly IReadOnlyList<Stretch> stretches;
 
     /// <summary>Lays out <paramref name="actor"/>'s actions, with how long their emotes take from <paramref name="runs"/>; refuses an action joined to an open emote.</summary>
-    public ActorSchedule(Actor actor, Func<uint, EmoteRun> runs, GaitSpeeds? speeds = null, float turnSpeed = TurnSpeed)
+    public ActorSchedule(Actor actor, Func<uint, EmoteRun> runs)
     {
         Actor = actor;
         this.runs = runs;
-        this.speeds = speeds ?? GaitSpeeds.Default;
-        this.turnSpeed = turnSpeed;
         var layout = new Layout(actor.Position, actor.Rotation, !actor.Floats);
         var blocks = new List<ActionSpan>();
         for (var i = 0; i < actor.Actions.Count; i++)
         {
             var start = StartOf(actor.Actions[i], layout.Time);
-            var turnsAt = actor.Actions[i].TurnSpeed ?? turnSpeed;
+            var turnsAt = actor.Actions[i].TurnSpeed ?? TurnSpeed;
             var acts = start;
             layout.Stand(start);
             if (actor.Actions[i] is EmoteAction emote)
@@ -50,7 +46,7 @@ public sealed class ActorSchedule
             else
             {
                 var move = (MoveAction)actor.Actions[i];
-                layout.Move(i, move, this.speeds.Of(move.Gait));
+                layout.Move(i, move, GaitSpeeds.Default.Of(move.Gait));
                 layout.Turn(i, move.Rotation, turnsAt);
                 End = layout.Time;
             }
@@ -85,11 +81,11 @@ public sealed class ActorSchedule
         return stretches[index].At(t);
     }
 
-    /// <summary>Another actor laid out with the same runs and speeds.</summary>
-    public ActorSchedule With(Actor actor) => new(actor, runs, speeds, turnSpeed);
+    /// <summary>Another actor laid out with the same runs.</summary>
+    public ActorSchedule With(Actor actor) => new(actor, runs);
 
-    /// <summary>The same actor laid out with other lengths for their emotes' runs, and the same speeds.</summary>
-    internal ActorSchedule With(Func<uint, EmoteRun> runs) => new(Actor, runs, speeds, turnSpeed);
+    /// <summary>The same actor laid out with other lengths for their emotes' runs.</summary>
+    internal ActorSchedule With(Func<uint, EmoteRun> runs) => new(Actor, runs);
 
     /// <summary>How long <paramref name="emote"/> takes the actor, its opening shorter by what it skips; a run under the shortest a run counts as or not finite counts as that; the opening is below 0 when the skip goes past it.</summary>
     public EmoteRun RunOf(EmoteAction emote)

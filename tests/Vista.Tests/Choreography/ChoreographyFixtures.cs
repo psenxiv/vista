@@ -16,10 +16,7 @@ internal static class ChoreographyFixtures
     internal const uint Wave = 16;
     internal const uint Sit = 50;
 
-    /// <summary>A walk covers 2 yalms a second and a run 4.</summary>
-    internal static readonly GaitSpeeds Speeds = new(2f, 4f);
-
-    /// <summary>A whole turn a second, so a quarter turn takes 0.25 s. It eases in and out, as 3x² − 2x³, so halfway through it is half done.</summary>
+    /// <summary>The fixtures' actions' turn speed: a whole turn a second, so a quarter turn takes 0.25 s. It eases in and out, as 3x² − 2x³, so halfway through it is half done.</summary>
     internal const float Turn = MathF.Tau;
 
     /// <summary>One run of Wave takes 1.5 s. Sit opens with 0.5 s and then each run takes 2 s.</summary>
@@ -46,24 +43,26 @@ internal static class ChoreographyFixtures
 
     /// <summary>The schedule of an actor at the origin facing +Z, or with another rotation.</summary>
     internal static ActorSchedule Schedule(ActorAction[] actions, float rotation = 0f) =>
-        new(new Actor(Vector3.Zero, rotation, actions), Runs, Speeds, Turn);
+        new(new Actor(Vector3.Zero, rotation, actions), Runs);
 
+    /// <summary>A walk at its gait's 2 yalms a second, turning at <see cref="Turn"/>.</summary>
     internal static MoveAction Walk(float x, float y, float z, float? rotation = null, double? start = null) =>
-        new(start, new Vector3(x, y, z), Gait.Walk, rotation);
+        new(start, new Vector3(x, y, z), Gait.Walk, rotation) { TurnSpeed = Turn };
 
+    /// <summary>A run at 4 yalms a second, turning at <see cref="Turn"/>.</summary>
     internal static MoveAction Run(float x, float y, float z, float? rotation = null, double? start = null) =>
-        new(start, new Vector3(x, y, z), Gait.Run, rotation);
+        new(start, new Vector3(x, y, z), Gait.Run, rotation) { Speed = 4f, TurnSpeed = Turn };
 
-    /// <summary>An emote for 3 seconds.</summary>
+    /// <summary>An emote for 3 seconds, turning at <see cref="Turn"/>; the other emotes turn at it too.</summary>
     internal static EmoteAction Emote(float? rotation = null, double? start = null) =>
-        new(start, Wave, new EmoteLength.Seconds(3.0), rotation);
+        new(start, Wave, new EmoteLength.Seconds(3.0), rotation) { TurnSpeed = Turn };
 
     /// <summary>A number of runs of Wave, 1.5 s each.</summary>
     internal static EmoteAction Waves(int times, float? rotation = null, double? start = null) =>
-        new(start, Wave, new EmoteLength.Times(times), rotation);
+        new(start, Wave, new EmoteLength.Times(times), rotation) { TurnSpeed = Turn };
 
     internal static EmoteAction Open(float? rotation = null, double? start = null) =>
-        new(start, Wave, new EmoteLength.Open(), rotation);
+        new(start, Wave, new EmoteLength.Open(), rotation) { TurnSpeed = Turn };
 
     /// <summary>A Live take cued on the first frame, or left there.</summary>
     internal static readonly LiveTake Start = new(true, false, true, false, false, 0.0);
@@ -168,12 +167,6 @@ internal static class ChoreographyFixtures
     /// <summary>Any move or emote, joined or not.</summary>
     internal static readonly Gen<ActorAction> AnyAction = Gen.Frequency((3, AnyMove), (2, AnyEmote));
 
-    internal static readonly Gen<GaitSpeeds> AnySpeeds = Gen.Select(
-        Gen.Float[0.5f, 5f],
-        Gen.Float[1f, 10f],
-        (walk, run) => new GaitSpeeds(walk, run)
-    );
-
     /// <summary>One to six actions, added one after another as the panel adds them and some dragged on, so some are joined and some start in gaps, for an actor anywhere.</summary>
     internal static readonly Gen<Actor> AnyActor = Gen.Select(
         AnyMark,
@@ -184,15 +177,9 @@ internal static class ChoreographyFixtures
                 new Actor(position, rotation, []),
                 (actor, next) =>
                 {
-                    var (with, index) = ActionEditing.Add(new ActorSchedule(actor, Runs, Speeds), next.Item1);
+                    var (with, index) = ActionEditing.Add(new ActorSchedule(actor, Runs), next.Item1);
                     return next.Item2 > 0.0 && index >= 0
-                        ? ActionEditing.Drag(
-                            new ActorSchedule(with, Runs, Speeds),
-                            index,
-                            next.Item2,
-                            rest: false,
-                            snap: 0.0
-                        )
+                        ? ActionEditing.Drag(new ActorSchedule(with, Runs), index, next.Item2, rest: false, snap: 0.0)
                         : with;
                 }
             )
