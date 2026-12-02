@@ -78,6 +78,18 @@ public class ChoreographyEditingTests
     }
 
     [Fact]
+    public void DuplicatingOneNotSelectedKeepsTheSelection()
+    {
+        // Three() has "Timeline 3" selected; copying "Timeline 1" adds the copy last and leaves "Timeline 3" selected.
+        var scene = Three();
+        var (first, third) = (scene.Choreographies[0].Id, scene.Choreographies[2].Id);
+        var copied = ChoreographyEditing.Duplicate(scene, first, "Copy");
+        Assert.Equal(["Timeline 1", "Timeline 2", "Timeline 3", "Copy"], Names(copied));
+        Assert.Equal(third, copied.SelectedChoreographyId);
+        Assert.Equal(scene.SelectedPlaylistId, copied.SelectedPlaylistId);
+    }
+
+    [Fact]
     public void DeletingTheSelectedOneSelectsTheNeighboursPlaylist()
     {
         var scene = PlaylistEditing.New(SceneEditing.New(), "Playlist 2");
@@ -91,24 +103,24 @@ public class ChoreographyEditingTests
     }
 
     [Fact]
-    public void DeleteSelectsTheNextOrThePrevious()
+    public void DeletingTheSelectedOneSelectsTheFirstLeftByName()
     {
-        var scene = Three();
-        var (first, second, third) = (
+        // In list order "Timeline 1", "Bravo", "alpha", with Bravo selected: by name, ignoring case, "alpha" comes first.
+        var scene = ChoreographyEditing.New(ChoreographyEditing.New(SceneEditing.New(), "Bravo"), "alpha");
+        var (first, bravo, alpha) = (
             scene.Choreographies[0].Id,
             scene.Choreographies[1].Id,
             scene.Choreographies[2].Id
         );
+        scene = ChoreographyEditing.Select(scene, bravo);
 
-        var middle = ChoreographyEditing.Delete(ChoreographyEditing.Select(scene, second), second);
-        Assert.Equal(["Timeline 1", "Timeline 3"], Names(middle));
-        Assert.Equal(third, middle.SelectedChoreographyId);
+        var deleted = ChoreographyEditing.Delete(scene, bravo);
+        Assert.Equal(["Timeline 1", "alpha"], Names(deleted));
+        Assert.Equal(alpha, deleted.SelectedChoreographyId);
 
-        var last = ChoreographyEditing.Delete(scene, third);
-        Assert.Equal(second, last.SelectedChoreographyId);
-
+        // Deleting one that isn't selected leaves the selection alone.
         var other = ChoreographyEditing.Delete(scene, first);
-        Assert.Equal(third, other.SelectedChoreographyId);
+        Assert.Equal(bravo, other.SelectedChoreographyId);
     }
 
     [Fact]
@@ -191,8 +203,8 @@ public class ChoreographyEditingTests
     [Fact]
     public void RestoreKeepsTheScenesPlaylistForEachAndSelectsTheRestoredOnesPlaylist()
     {
-        // Saved: Timelines 1, 2 and 3, all on Playlist 1, the third selected. Since: the third deleted, which
-        // selects the second; Playlist 2 made and the second following it; the second renamed; the first selected.
+        // Saved: Timelines 1, 2 and 3, all on Playlist 1, the third selected. Since: the third deleted and the
+        // second selected; Playlist 2 made and the second following it; the second renamed; the first selected.
         var scene = ChoreographyEditing.Follow(SceneEditing.New());
         var first = scene.SelectedChoreographyId;
         var playlist1 = scene.SelectedPlaylistId;
@@ -200,7 +212,7 @@ public class ChoreographyEditingTests
         var second = scene.SelectedChoreographyId;
         scene = ChoreographyEditing.New(scene, "Timeline 3");
         var saved = scene.Choreographies;
-        scene = ChoreographyEditing.Delete(scene, scene.SelectedChoreographyId);
+        scene = ChoreographyEditing.Select(ChoreographyEditing.Delete(scene, scene.SelectedChoreographyId), second);
         scene = ChoreographyEditing.Follow(PlaylistEditing.New(scene, "Playlist 2"));
         var playlist2 = scene.SelectedPlaylistId;
         scene = ChoreographyEditing.Select(ChoreographyEditing.Rename(scene, second, "Dance"), first);

@@ -99,32 +99,29 @@ public static class ChoreographyEditing
             : WithChoreography(scene, choreography with { Name = name.Trim() });
     }
 
-    /// <summary>Appends a copy of choreography <paramref name="id"/> named <paramref name="name"/>, trimmed, and selects it.</summary>
+    /// <summary>Appends a copy of choreography <paramref name="id"/> named <paramref name="name"/>, trimmed, selecting it when the original was selected.</summary>
     public static Scene Duplicate(Scene scene, Guid id, string name)
     {
         var source = Get(scene, id);
         RequireName(scene, name);
         var copy = source with { Id = Guid.NewGuid(), Name = name.Trim() };
-        return Select(
-            scene with
-            {
-                Choreographies = ListEdit.Insert(scene.Choreographies, scene.Choreographies.Count, copy),
-            },
-            copy.Id
-        );
+        var added = scene with
+        {
+            Choreographies = ListEdit.Insert(scene.Choreographies, scene.Choreographies.Count, copy),
+        };
+        return scene.SelectedChoreographyId == id ? Select(added, copy.Id) : added;
     }
 
-    /// <summary>Deletes choreography <paramref name="id"/>, refusing the last; deleting the selected one selects the next, or the previous when it was last.</summary>
+    /// <summary>Deletes choreography <paramref name="id"/>, refusing the last; deleting the selected one selects the first left by name.</summary>
     public static Scene Delete(Scene scene, Guid id)
     {
         Get(scene, id);
         if (!CanDelete(scene))
             throw new ArgumentException(LastChoreography);
-        var index = ListEdit.IndexOf(scene.Choreographies, c => c.Id == id);
         var remaining = scene.Choreographies.Where(c => c.Id != id).ToArray();
         var without = scene with { Choreographies = remaining };
         return scene.SelectedChoreographyId == id
-            ? Select(without, remaining[Math.Min(index, remaining.Length - 1)].Id)
+            ? Select(without, remaining.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).First().Id)
             : without;
     }
 
