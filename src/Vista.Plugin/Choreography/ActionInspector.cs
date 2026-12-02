@@ -26,6 +26,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private const float TitleLeft = 9f;
     private const float CharacterWidth = 190f;
 
+    /// <summary>The kinds of length's labels, in <see cref="EmoteLengthKind"/>'s order.</summary>
     private static readonly string[] LengthKinds = ["Times", "Seconds", Units.Endless];
 
     private static readonly PendingField.Range SpeedRange = new(0.02f, ActionEditing.MinSpeed, ActionEditing.MaxSpeed);
@@ -322,14 +323,12 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>An emote's length: which of the three kinds, and the number the first two have.</summary>
     private void DrawLength(Shown shown, EmoteAction emote)
     {
-        int kind = emote.Length switch
-        {
-            EmoteLength.Times => 0,
-            EmoteLength.Seconds => 1,
-            _ => 2,
-        };
+        var kind = (int)LengthChoice.KindOf(emote.Length);
         if (Segments.Draw("length", kind, LengthKinds) is { } chosen && chosen != kind)
-            Change(shown, s => ActionEditing.SetLength(s, shown.Index, AsKind(s, shown.Index, chosen)));
+            Change(
+                shown,
+                s => ActionEditing.SetLength(s, shown.Index, LengthChoice.As(s, shown.Index, (EmoteLengthKind)chosen))
+            );
         ImGui.SameLine();
         if (emote.Length is EmoteLength.Times times)
             LengthField(
@@ -352,15 +351,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         else
             ImGui.Dummy(new Vector2(FieldWidth, ImGui.GetFrameHeight()));
     }
-
-    /// <summary>The length an emote has when its kind is changed to one of <see cref="LengthKinds"/>.</summary>
-    private static EmoteLength AsKind(ActorSchedule schedule, int index, int kind) =>
-        kind switch
-        {
-            0 => LengthChoice.AsTimes(schedule, index),
-            1 => LengthChoice.AsSeconds(schedule, index),
-            _ => new EmoteLength.Open(),
-        };
 
     /// <summary>The actor's ring and what's selected, in their colour.</summary>
     private static void Title(int row, string text)
