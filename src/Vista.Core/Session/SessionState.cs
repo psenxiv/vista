@@ -25,7 +25,7 @@ public sealed class SessionState
     private CameraState? heldFrame;
     private Scene? playlistRowScene;
     private (PlaylistTimeline Timeline, bool Loops)? playlistRow;
-    private Scene openScene = SceneEditing.New();
+    private Scene openScene = ChoreographyEditing.Follow(SceneEditing.New());
 
     /// <summary>A session; <paramref name="groundBelow"/> finds the ground's height under a world point, or null when it can't, <paramref name="aimTargets"/> finds watched or followed characters, and <paramref name="slateSettings"/> reads the slate's settings, all off without it.</summary>
     public SessionState(
@@ -135,7 +135,7 @@ public sealed class SessionState
     /// <summary>The Edit previews (the edited track's and the switchboard's), their tools and the edited track's scrub head.</summary>
     public Transport Transport { get; }
 
-    /// <summary>The tracks being edited, their order and which are hidden.</summary>
+    /// <summary>The tracks being edited, their order and which are hidden; setting it makes the selected choreography refer to the selected playlist.</summary>
     public Scene Scene
     {
         get => openScene;
@@ -143,7 +143,7 @@ public sealed class SessionState
         {
             Transport.FollowSlots(openScene.Switchboard.Slots, value.Switchboard.Slots);
             var used = openScene.Switchboard.Enabled;
-            openScene = value;
+            openScene = ChoreographyEditing.Follow(value);
             if (Mode != CameraMode.Editing || used == value.Switchboard.Enabled)
                 return;
             if (used)
@@ -155,6 +155,9 @@ public sealed class SessionState
 
     /// <summary>The Id of the track the editor works on.</summary>
     public Guid EditedTrackId { get; private set; }
+
+    /// <summary>How many scenes have been loaded, one more on every <see cref="LoadScene"/>.</summary>
+    public int SceneLoads { get; private set; }
 
     /// <summary>The edited track as stored, local to its anchor.</summary>
     private Track Local
@@ -236,6 +239,9 @@ public sealed class SessionState
 
     /// <summary>Why an edit of the selected anchor is refused with none selected.</summary>
     private const string SelectAnchorFirst = "Select an anchor first.";
+
+    /// <summary>Why a choreography change was refused: Vista is Off or Live.</summary>
+    private const string ChoreographiesOnlyInViewOrEdit = "Choreographies can only change in View or Edit.";
 
     /// <summary>What the player is told once Vista has stopped, and why Edit and Live are refused.</summary>
     public const string StopMessage =
@@ -676,6 +682,7 @@ public sealed class SessionState
         history.Clear();
         if (Mode == CameraMode.Editing)
             OpenEditBoard();
+        SceneLoads++;
         return null;
     }
 
@@ -785,6 +792,63 @@ public sealed class SessionState
 
     /// <summary>Deletes playlist <paramref name="id"/>, refusing the last. Returns why it was refused, or null.</summary>
     public string? DeletePlaylist(Guid id) => CommitScene(scene => (PlaylistEditing.Delete(scene, id), EditedTrackId));
+
+    /// <summary>Replaces the selected choreography's actors with <paramref name="world"/>, kept relative to the scene's anchor. Not an undo step. Returns why it was refused, or null.</summary>
+    public string? SetChoreographyActors(IReadOnlyList<ActorEntry> world)
+    {
+        if (ChoreographyRefusal is { } refusal)
+            return refusal;
+        Scene = ChoreographyPlaces.WithActors(Scene, world);
+        return null;
+    }
+
+    /// <summary>Selects choreography <paramref name="id"/> and its playlist, in View too. Not an undo step. Returns why it was refused, or null.</summary>
+    public string? SelectChoreography(Guid id) => ChangeChoreographies(scene => ChoreographyEditing.Select(scene, id));
+
+    /// <summary>Adds an empty choreography named <paramref name="name"/> and selects it. Not a scene undo step. Returns why it was refused, or null.</summary>
+    public string? NewChoreography(string name) => ChangeChoreographies(scene => ChoreographyEditing.New(scene, name));
+
+    /// <summary>Renames choreography <paramref name="id"/>. Not a scene undo step. Returns why it was refused, or null.</summary>
+    public string? RenameChoreography(Guid id, string name) =>
+        ChangeChoreographies(scene => ChoreographyEditing.Rename(scene, id, name));
+
+    /// <summary>Copies choreography <paramref name="id"/> under <paramref name="name"/> and selects the copy. Not a scene undo step. Returns why it was refused, or null.</summary>
+    public string? DuplicateChoreography(Guid id, string name) =>
+        ChangeChoreographies(scene => ChoreographyEditing.Duplicate(scene, id, name));
+
+    /// <summary>Deletes choreography <paramref name="id"/>, refusing the last. Not a scene undo step. Returns why it was refused, or null.</summary>
+    public string? DeleteChoreography(Guid id) => ChangeChoreographies(scene => ChoreographyEditing.Delete(scene, id));
+
+    /// <summary>Puts back <paramref name="choreographies"/> with <paramref name="selected"/> selected, each keeping its current playlist reference; a change of selection selects that one's playlist.</summary>
+    public void RestoreChoreographies(IReadOnlyList<SceneChoreography> choreographies, Guid selected)
+    {
+        EndLiveEdit();
+        var kept = choreographies
+            .Select(c =>
+                ChoreographyEditing.TryGet(Scene, c.Id, out var current)
+                    ? c with
+                    {
+                        PlaylistId = current.PlaylistId,
+                    }
+                    : c
+            )
+            .ToArray();
+        var restored = Scene with { Choreographies = kept };
+        Scene = selected == Scene.SelectedChoreographyId ? restored : ChoreographyEditing.Select(restored, selected);
+    }
+
+    /// <summary>Why the choreographies can't change in this mode, or null.</summary>
+    private string? ChoreographyRefusal =>
+        Mode is CameraMode.Off or CameraMode.Live ? ChoreographiesOnlyInViewOrEdit : null;
+
+    /// <summary>Applies a change to the scene's choreographies in View or Edit, outside the scene's undo history. Returns why it was refused, or null.</summary>
+    private string? ChangeChoreographies(Func<Scene, Scene> change)
+    {
+        if (ChoreographyRefusal is { } refusal)
+            return refusal;
+        EndLiveEdit();
+        return Refusal(() => Scene = change(Scene));
+    }
 
     /// <summary>Adds an entry for each of tracks <paramref name="ids"/>, in Hierarchy order, at <paramref name="index"/>, or at the end. Returns why it was refused, or null.</summary>
     public string? AddToPlaylist(IReadOnlyCollection<Guid> ids, int? index = null) =>
@@ -1266,7 +1330,7 @@ public sealed class SessionState
         // Previews rebuild the lists, so compare values: a drag back to the start is no step.
         if (SameValues(start.Scene, Scene))
         {
-            Scene = start.Scene;
+            Scene = WithCurrentChoreographies(start.Scene);
             return;
         }
 
@@ -1424,10 +1488,21 @@ public sealed class SessionState
             ClearForSwitch();
         var board = s.Scene.Switchboard;
         var air = SwitchboardEditing.Follow(Scene.Switchboard.Live, Scene.Switchboard.Slots, board.Slots);
-        Scene = s.Scene with { Switchboard = board with { Live = air } };
+        Scene = WithCurrentChoreographies(s.Scene) with { Switchboard = board with { Live = air } };
         EditedTrackId = s.Edited;
         Selection.Restore(s.Selection, pointsBefore);
     }
+
+    /// <summary><paramref name="scene"/> with the open scene's choreographies and their selection, which the scene's history never puts back.</summary>
+    private Scene WithCurrentChoreographies(Scene scene) =>
+        ReferenceEquals(scene.Choreographies, Scene.Choreographies)
+        && scene.SelectedChoreographyId == Scene.SelectedChoreographyId
+            ? scene
+            : scene with
+            {
+                Choreographies = Scene.Choreographies,
+                SelectedChoreographyId = Scene.SelectedChoreographyId,
+            };
 
     /// <summary>Clears every selection, key and leg and puts the scrub head at 0, as switching tracks does.</summary>
     private void ClearForSwitch()

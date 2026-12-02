@@ -1,3 +1,4 @@
+using Vista.Core.Choreography;
 using Vista.Core.Scenes;
 using Vista.Core.Session;
 using Vista.Core.Tracks;
@@ -417,8 +418,9 @@ public class SessionStateTests
         Assert.Throws<ArgumentOutOfRangeException>(() => editing.Release(CameraMode.Live));
     }
 
-    // Two tracks; the first has points at x = 0, 10, 20 at 2 yalms per second, a 10 s track.
-    private static Scene Loaded() => SceneEditing.Add(OnePlaylist([Build3PointTrack()])).Scene;
+    // Two tracks; the first has points at x = 0, 10, 20 at 2 yalms per second, a 10 s track. Its choreography refers to its playlist, so loading keeps the scene as it is.
+    private static Scene Loaded() =>
+        ChoreographyEditing.Follow(SceneEditing.Add(OnePlaylist([Build3PointTrack()])).Scene);
 
     [Fact]
     public void LoadingASceneEditsItsFirstTrackAndStartsAfresh()
