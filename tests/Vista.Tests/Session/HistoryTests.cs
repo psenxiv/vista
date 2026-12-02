@@ -36,6 +36,21 @@ public class HistoryTests
     }
 
     [Fact]
+    public void WhatIsKeptCanBeMadeFromTheStateRestored()
+    {
+        // "a" recorded, then undone from "b": redo keeps "b" tagged with "a"; redone, undo keeps "a" tagged with "b+a".
+        var history = new History<string>(new EditOrder());
+        history.Record("a");
+
+        Assert.True(history.TryUndo(before => "b+" + before, out var undone));
+        Assert.Equal("a", undone);
+        Assert.True(history.TryRedo(after => "a+" + after, out var redone));
+        Assert.Equal("b+a", redone);
+        Assert.True(history.TryUndo("c", out var again));
+        Assert.Equal("a+b+a", again);
+    }
+
+    [Fact]
     public void RecordingClearsRedo()
     {
         var history = Empty();

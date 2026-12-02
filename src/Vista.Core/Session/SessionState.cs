@@ -1334,7 +1334,7 @@ public sealed class SessionState
             return;
         }
 
-        history.Record(start);
+        history.Record(Step(start, Scene));
         Transport.StopPreviews();
     }
 
@@ -1358,7 +1358,10 @@ public sealed class SessionState
     {
         Transport.StopPreviews();
         EndLiveEdit();
-        if (Mode != CameraMode.Editing || !history.TryUndo(Current, out var before))
+        if (
+            Mode != CameraMode.Editing
+            || !history.TryUndo(s => Current with { Reanchored = s.Reanchored }, out var before)
+        )
             return false;
         Restore(before);
         return true;
@@ -1369,13 +1372,25 @@ public sealed class SessionState
     {
         Transport.StopPreviews();
         EndLiveEdit();
-        if (Mode != CameraMode.Editing || !history.TryRedo(Current, out var after))
+        if (
+            Mode != CameraMode.Editing
+            || !history.TryRedo(s => Current with { Reanchored = s.Reanchored }, out var after)
+        )
             return false;
         Restore(after);
         return true;
     }
 
     private EditSnapshot Current => new(Scene, EditedTrackId, Selection.Value);
+
+    /// <summary><paramref name="before"/> as the undo step to <paramref name="after"/>, marked when the step moved the anchor and re-expressed the choreographies with it.</summary>
+    private static EditSnapshot Step(EditSnapshot before, Scene after) =>
+        before with
+        {
+            Reanchored =
+                (before.Scene.Anchor != after.Anchor || before.Scene.AnchorPlaced != after.AnchorPlaced)
+                && !ReferenceEquals(before.Scene.Choreographies, after.Choreographies),
+        };
 
     private string? Apply(Func<Track, Track> change, Func<Track, IReadOnlyList<int>> selectAfter) =>
         ApplyScene(ChangeEdited(change), selectAfter);
@@ -1433,7 +1448,7 @@ public sealed class SessionState
             var edited = SceneEditing.Get(result, EditedTrackId);
             _ = new TrackEvaluator(edited);
             PlaylistEditing.RequireLastLoops(Scene, result);
-            history.Record(Current);
+            history.Record(Step(Current, result));
             var selected = selectAfter(edited);
             Scene = result;
             Selection.AfterCommit(selected, edited);
@@ -1459,7 +1474,7 @@ public sealed class SessionState
                 return;
 
             PlaylistEditing.RequireLastLoops(Scene, result);
-            history.Record(Current);
+            history.Record(Step(Current, result));
             if (edited != EditedTrackId)
                 ClearForSwitch();
             Scene = result;
@@ -1488,21 +1503,27 @@ public sealed class SessionState
             ClearForSwitch();
         var board = s.Scene.Switchboard;
         var air = SwitchboardEditing.Follow(Scene.Switchboard.Live, Scene.Switchboard.Slots, board.Slots);
-        Scene = WithCurrentChoreographies(s.Scene) with { Switchboard = board with { Live = air } };
+        Scene = WithCurrentChoreographies(s.Scene, s.Reanchored) with { Switchboard = board with { Live = air } };
         EditedTrackId = s.Edited;
         Selection.Restore(s.Selection, pointsBefore);
     }
 
-    /// <summary><paramref name="scene"/> with the open scene's choreographies and their selection, which the scene's history never puts back.</summary>
-    private Scene WithCurrentChoreographies(Scene scene) =>
-        ReferenceEquals(scene.Choreographies, Scene.Choreographies)
-        && scene.SelectedChoreographyId == Scene.SelectedChoreographyId
+    /// <summary><paramref name="scene"/> with the open scene's choreographies and their selection, which the scene's history never puts back; <paramref name="reanchored"/> re-expresses them against its anchor so the actors stay where they are.</summary>
+    private Scene WithCurrentChoreographies(Scene scene, bool reanchored = false)
+    {
+        var choreographies = reanchored
+            ? ChoreographyPlaces.Reanchor(Scene.Choreographies, Scene.Anchor, scene.Anchor)
+            : Scene.Choreographies;
+        return
+            ReferenceEquals(scene.Choreographies, choreographies)
+            && scene.SelectedChoreographyId == Scene.SelectedChoreographyId
             ? scene
             : scene with
             {
-                Choreographies = Scene.Choreographies,
+                Choreographies = choreographies,
                 SelectedChoreographyId = Scene.SelectedChoreographyId,
             };
+    }
 
     /// <summary>Clears every selection, key and leg and puts the scrub head at 0, as switching tracks does.</summary>
     private void ClearForSwitch()

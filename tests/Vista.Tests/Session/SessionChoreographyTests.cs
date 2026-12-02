@@ -272,4 +272,85 @@ public class SessionChoreographyTests
         Assert.Equal(playlist2, state.Scene.SelectedPlaylistId);
         Assert.Equal(playlist2, Reference(state));
     }
+
+    // The actor's place in the world.
+    private static Vector3 ActorInWorld(SessionState state) =>
+        Assert.Single(ChoreographyPlaces.Entries(state.Scene)).Actor.Position;
+
+    // Editing, Track 1's first point at x = 10 placing the scene anchor at (10, 0, 0), yaw 0, with the ground unknown;
+    // then Wol written at world (1, 0, 0), local (1 - 10, 0, 0) = (-9, 0, 0), and the scene anchor selected.
+    private static SessionState AnchoredWithAnActor()
+    {
+        var state = Editing();
+        state.AddToEnd(Point(10f));
+        state.SetChoreographyActors([Standing(1f)]);
+        state.Selection.SelectSceneAnchor();
+        return state;
+    }
+
+    [Fact]
+    public void UndoingTheFirstPointLeavesTheActorsWhereTheyStand()
+    {
+        // The unplaced anchor is the origin, so Wol at world (1, 0, 0) is local (1, 0, 0). The first point places the
+        // anchor at (10, 0, 0), yaw 0, re-expressing Wol as (-9, 0, 0); undo and redo keep him at world (1, 0, 0).
+        var state = Editing();
+        state.SetChoreographyActors([Standing(1f)]);
+        state.AddToEnd(Point(10f));
+        Near(new Vector3(-9f, 0f, 0f), Assert.Single(Selected(state).Actors).Actor.Position, 1e-5f);
+
+        Assert.True(state.Undo());
+        Assert.False(state.Scene.AnchorPlaced);
+        Near(new Vector3(1f, 0f, 0f), ActorInWorld(state), 1e-5f);
+
+        Assert.True(state.Redo());
+        Assert.Equal(new Vector3(10f, 0f, 0f), state.Scene.Anchor.Position);
+        Near(new Vector3(1f, 0f, 0f), ActorInWorld(state), 1e-5f);
+    }
+
+    [Fact]
+    public void UndoingAMoveWithoutCarryLeavesTheActorsWhereTheyStand()
+    {
+        // The anchor goes from (10, 0, 0) to (20, 0, 0) alone, so Wol stays at world (1, 0, 0), local (-19, 0, 0).
+        var state = AnchoredWithAnActor();
+        Assert.Null(state.MoveAnchorTo(new Vector3(20f, 0f, 0f), carry: false));
+        Near(new Vector3(1f, 0f, 0f), ActorInWorld(state), 1e-5f);
+
+        Assert.True(state.Undo());
+        Assert.Equal(new Vector3(10f, 0f, 0f), state.Scene.Anchor.Position);
+        Near(new Vector3(1f, 0f, 0f), ActorInWorld(state), 1e-5f);
+
+        Assert.True(state.Redo());
+        Assert.Equal(new Vector3(20f, 0f, 0f), state.Scene.Anchor.Position);
+        Near(new Vector3(1f, 0f, 0f), ActorInWorld(state), 1e-5f);
+    }
+
+    [Fact]
+    public void UndoingADragWithoutCarryLeavesTheActorsWhereTheyStand()
+    {
+        var state = AnchoredWithAnActor();
+        state.BeginLiveEdit();
+        Assert.Null(state.PreviewAnchor(new Anchor(new Vector3(20f, 0f, 0f), 0f), carry: false));
+        state.EndLiveEdit();
+
+        Assert.True(state.Undo());
+
+        Assert.Equal(new Vector3(10f, 0f, 0f), state.Scene.Anchor.Position);
+        Near(new Vector3(1f, 0f, 0f), ActorInWorld(state), 1e-5f);
+    }
+
+    [Fact]
+    public void UndoingACarryMoveBringsTheActorsBackWithTheAnchor()
+    {
+        // Carried from (10, 0, 0) to (20, 0, 0), Wol keeps local (-9, 0, 0): world (20 - 9, 0, 0) = (11, 0, 0).
+        // Undone, the anchor is back at (10, 0, 0) and so is he, at world (10 - 9, 0, 0) = (1, 0, 0).
+        var state = AnchoredWithAnActor();
+        Assert.Null(state.MoveAnchorTo(new Vector3(20f, 0f, 0f), carry: true));
+        Near(new Vector3(11f, 0f, 0f), ActorInWorld(state), 1e-5f);
+
+        Assert.True(state.Undo());
+        Near(new Vector3(1f, 0f, 0f), ActorInWorld(state), 1e-5f);
+
+        Assert.True(state.Redo());
+        Near(new Vector3(11f, 0f, 0f), ActorInWorld(state), 1e-5f);
+    }
 }
