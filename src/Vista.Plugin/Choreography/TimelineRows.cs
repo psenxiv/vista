@@ -263,7 +263,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             carried = (min.Y, max.Y, colour);
         if (ImGui.IsItemVisible())
             using (ActionStrip.Dim(problem is not null))
-                DrawActions(new ActionStrip(row, min.Y, max.Y, colour, selected), row, actor, selected);
+                DrawActions(new ActionStrip(row, min.Y, max.Y, colour, selected), row, actor);
 
         var hit = ImGui.IsItemHovered() ? row.Hit(Extents(actor.Schedule), ImGui.GetMousePos().X) : null;
         if (ImGui.IsItemClicked())
@@ -323,8 +323,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         RowText.Draw(actor.Id, choreography.NameOf(actor.Id), min with { X = left }, max, max.X - left);
     }
 
-    /// <summary>An actor's actions, the marks over the emotes since they can be narrow, and the selected one's outline.</summary>
-    private void DrawActions(ActionStrip strip, TimelineRow row, ActorRow actor, bool selected)
+    /// <summary>An actor's actions, the marks over the emotes since they can be narrow, and the selected ones' outlines.</summary>
+    private void DrawActions(ActionStrip strip, TimelineRow row, ActorRow actor)
     {
         strip.Standing();
         foreach (var moves in (ReadOnlySpan<bool>)[false, true])
@@ -341,13 +341,11 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             }
         }
 
-        if (
-            selected
-            && choreography.Rows.SelectedAction is { } action
-            && action < actor.Schedule.Blocks.Count
-            && !IsCarried(actor, action)
-        )
-            strip.Outline(actor.Schedule.Blocks[action].Start, EndOf(actor.Schedule.Blocks[action]));
+        foreach (var (picked, action) in choreography.Rows.Picked)
+        {
+            if (picked == actor.Id && action < actor.Schedule.Blocks.Count && !IsCarried(actor, action))
+                strip.Outline(actor.Schedule.Blocks[action].Start, EndOf(actor.Schedule.Blocks[action]));
+        }
     }
 
     private void DrawAction(ActionStrip strip, TimelineRow row, ActorSchedule schedule, ActionSpan block, int mark)
@@ -401,9 +399,14 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     /// <summary>Selects the block pressed on and takes hold of it, or only its actor for the row's empty part.</summary>
     private void Press(TimelineRow row, ActorRow actor, TimelineHit? hit)
     {
-        Select(actor.Id, hit?.Block);
+        // With Ctrl, letting go picks the block, and dragging takes what's after it along.
+        var picks = hit is not null && ImGui.GetIO().KeyCtrl;
+        if (!picks)
+            Select(actor.Id, hit?.Block);
         if (hit is { } on && choreography.CanEditRow(actor.Id))
             drag.Begin(row, actor, on);
+        else if (picks)
+            choreography.PickAction(actor.Id, actor.Schedule.Blocks[hit!.Value.Block].ActionIndex);
     }
 
     /// <summary>Selects a row here, and an action of it, leaving the list where it's scrolled to.</summary>

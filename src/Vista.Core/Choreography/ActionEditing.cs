@@ -28,16 +28,12 @@ public static class ActionEditing
     public const float MinTurnSpeed = 10f * Angles.Degree;
     public const float MaxTurnSpeed = 1440f * Angles.Degree;
 
-    /// <summary>Where an action is added with the playhead there: right after the actor's last when it's at the timeline's end, where playing leaves it.</summary>
-    public static double AddAt(ActorSchedule s, double playhead, bool atEnd) =>
-        atEnd && s.Blocks.Count > 0 ? s.End : playhead;
-
-    /// <summary>Adds <paramref name="action"/>, whatever its own start, after the last: at <paramref name="playhead"/> when that's later than everything, at the end of the run it's in when the last is an open emote, and otherwise joined. With the index it has, or −1 when nothing is added.</summary>
-    public static (Actor Actor, int ActionIndex) Add(ActorSchedule s, ActorAction action, double playhead)
+    /// <summary>Adds <paramref name="action"/>, whatever its own start, joined after the last, or after an open emote's first run; the first starts at 0. With the index it has, or −1 when nothing is added.</summary>
+    public static (Actor Actor, int ActionIndex) Add(ActorSchedule s, ActorAction action)
     {
-        if (!double.IsFinite(playhead) || playhead > MaxStart || Held(action) is not { } added)
+        if (Held(action) is not { } added)
             return (s.Actor, -1);
-        var start = StartAfterAll(s, Math.Max(playhead, 0.0));
+        var start = s.Blocks.Count == 0 ? 0.0 : StartAfter(s, s.Blocks.Count - 1);
         return (s.Actor with { Actions = [.. s.Actor.Actions, added with { Start = start }] }, s.Blocks.Count);
     }
 
@@ -115,6 +111,14 @@ public static class ActionEditing
             return actor;
         var keeps = action == 0 ? actions[action].Start is not null : !IsOpen(actions[action - 1]);
         return keeps ? actor : WithStart(actor, action, s.Blocks[action + 1].Start);
+    }
+
+    /// <summary>Takes out every one of <paramref name="actions"/> the actor has, as deleting each in turn does.</summary>
+    public static Actor Delete(ActorSchedule s, IEnumerable<int> actions)
+    {
+        foreach (var action in actions.Distinct().Where(a => a >= 0 && a < s.Blocks.Count).OrderDescending())
+            s = s.With(Delete(s, action));
+        return s.Actor;
     }
 
     /// <summary>Moves a move's mark.</summary>
@@ -245,16 +249,6 @@ public static class ActionEditing
         // What's joined after it goes along, at least as far as the last one's own end.
         var along = last == action ? 0.0 : LeastEnd(s, last, cut) - s.Blocks[action].End;
         return s.Blocks[last + 1].Start - along;
-    }
-
-    /// <summary>The start of an action added last at <paramref name="playhead"/>, or null when it's joined.</summary>
-    private static double? StartAfterAll(ActorSchedule s, double playhead)
-    {
-        if (s.Blocks.Count == 0)
-            return playhead;
-        if (s.Endless)
-            return s.RunEnd(s.Blocks.Count - 1, playhead);
-        return playhead >= s.End + TimelineLength.SameSeconds ? playhead : null;
     }
 
     /// <summary>The start of an action put after <paramref name="action"/>, or null when it's joined.</summary>

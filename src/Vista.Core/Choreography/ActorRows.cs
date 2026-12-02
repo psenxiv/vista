@@ -8,6 +8,9 @@ public sealed class ActorRows
     private int lastCasting;
     private int? selected;
 
+    // The actions Ctrl added to the selection, besides the selected one.
+    private readonly List<(int Row, int Action)> picked = [];
+
     /// <summary>Every row in the order they were added, those with no actions too.</summary>
     public IReadOnlyList<ActorRow> Rows => rows;
 
@@ -16,6 +19,10 @@ public sealed class ActorRows
 
     /// <summary>The selected action of the selected row, if any.</summary>
     public int? SelectedAction { get; private set; }
+
+    /// <summary>Every selected action, by row and index: those Ctrl added, then the selected one.</summary>
+    public IReadOnlyList<(int Row, int Action)> Picked =>
+        selected is { } row && SelectedAction is { } action ? [.. picked, (row, action)] : picked;
 
     /// <summary>When each listed row ends, and whether it's endless.</summary>
     public IEnumerable<(double End, bool Endless)> Ends =>
@@ -64,17 +71,19 @@ public sealed class ActorRows
     public void Restore(ChoreographySnapshot snapshot, Func<ActorEntry, Func<uint, EmoteRun>> runs)
     {
         var restored = snapshot.Actors.Select(entry => Restored(entry, runs)).ToList();
-        // A row that was selected with no actions stays, unless it was placed since.
-        if (snapshot.Row is { } kept && restored.All(r => r.Id != kept) && Find(kept) is { Placed: false } unlisted)
+        // A row that was selected with no actions stays, as it was before it was placed or given any.
+        if (snapshot.Row is { } kept && restored.All(r => r.Id != kept) && Find(kept) is { } unlisted)
             restored.Add(
                 unlisted with
                 {
+                    Placed = false,
                     Schedule = unlisted.Schedule.With(unlisted.Schedule.Actor with { Actions = [] }),
                 }
             );
 
         rows.Clear();
         rows.AddRange(restored);
+        picked.Clear();
         lastId = Math.Max(lastId, rows.Select(r => r.Id).DefaultIfEmpty().Max());
         selected = null;
         SelectedAction = null;
@@ -82,9 +91,41 @@ public sealed class ActorRows
             SelectAction(id, snapshot.ActionIndex ?? -1);
     }
 
+    /// <summary>Adds an action to the selection, as Ctrl+click does, or takes it out when it's in; the one added becomes the selected one, and taking out the selected one selects the last added.</summary>
+    public void Pick(int id, int action)
+    {
+        if (Find(id) is not { } row || !HasAction(row, action))
+            return;
+        var key = (id, action);
+        if (selected is not { } now || SelectedAction is not { } current)
+        {
+            SelectAction(id, action);
+            return;
+        }
+
+        if ((now, current) == key)
+        {
+            if (picked.Count == 0)
+            {
+                SelectedAction = null;
+                return;
+            }
+
+            (selected, SelectedAction) = picked[^1];
+            picked.RemoveAt(picked.Count - 1);
+            return;
+        }
+
+        if (picked.Remove(key))
+            return;
+        picked.Add((now, current));
+        (selected, SelectedAction) = key;
+    }
+
     /// <summary>Selects a row and no action of it, or no row when there's none with <paramref name="id"/>; the one selected before goes if it has no actions.</summary>
     public void Select(int? id)
     {
+        picked.Clear();
         var left = Selected;
         selected = id is { } wanted ? Find(wanted)?.Id : null;
         SelectedAction = null;
@@ -101,19 +142,23 @@ public sealed class ActorRows
         SelectedAction = HasAction(row, action) ? action : null;
     }
 
-    /// <summary>Gives a row another actor, and selects <paramref name="action"/> when given, or keeps the selected one while there is one; a listed row left with no actions is removed unless it was placed.</summary>
+    /// <summary>Gives a row another actor, and selects <paramref name="action"/> when given, or keeps the selected one while there is one; a listed row left with no actions is placed, so it stays listed.</summary>
     public void Set(int id, Actor actor, int? action = null)
     {
         if (Find(id) is not { } row)
             return;
-        if (row.Listed && !row.Placed && actor.Actions.Count == 0)
+        if (!ReferenceEquals(actor, row.Schedule.Actor))
         {
-            Remove(id);
-            return;
+            picked.Clear();
+            Replace(
+                row with
+                {
+                    Placed = row.Placed || (row.Listed && actor.Actions.Count == 0),
+                    Schedule = row.Schedule.With(actor),
+                }
+            );
         }
 
-        if (!ReferenceEquals(actor, row.Schedule.Actor))
-            Replace(row with { Schedule = row.Schedule.With(actor) });
         if ((action ?? KeptAction(id)) is { } wanted)
             SelectAction(id, wanted);
     }
@@ -136,6 +181,7 @@ public sealed class ActorRows
     public void Remove(int id)
     {
         rows.RemoveAll(r => r.Id == id);
+        picked.RemoveAll(p => p.Row == id);
         if (selected != id)
             return;
         selected = null;

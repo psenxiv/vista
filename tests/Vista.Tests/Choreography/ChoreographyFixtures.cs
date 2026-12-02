@@ -135,15 +135,27 @@ internal static class ChoreographyFixtures
         (walk, run) => new GaitSpeeds(walk, run)
     );
 
-    /// <summary>One to six actions, added one after another as the panel adds them, so some are joined and some start in gaps, for an actor anywhere.</summary>
+    /// <summary>One to six actions, added one after another as the panel adds them and some dragged on, so some are joined and some start in gaps, for an actor anywhere.</summary>
     internal static readonly Gen<Actor> AnyActor = Gen.Select(
         AnyMark,
         Gen.Float[-MathF.PI, MathF.PI],
-        Gen.Select(AnyAction, Gen.Double[0.0, 60.0]).Array[1, 6],
+        Gen.Select(AnyAction, Gen.OneOf(Gen.Const(0.0), Gen.Double[0.0, 10.0])).Array[1, 6],
         (position, rotation, added) =>
             added.Aggregate(
                 new Actor(position, rotation, []),
-                (actor, next) => ActionEditing.Add(new ActorSchedule(actor, Runs, Speeds), next.Item1, next.Item2).Actor
+                (actor, next) =>
+                {
+                    var (with, index) = ActionEditing.Add(new ActorSchedule(actor, Runs, Speeds), next.Item1);
+                    return next.Item2 > 0.0 && index >= 0
+                        ? ActionEditing.Drag(
+                            new ActorSchedule(with, Runs, Speeds),
+                            index,
+                            next.Item2,
+                            rest: false,
+                            snap: 0.0
+                        )
+                        : with;
+                }
             )
     );
 

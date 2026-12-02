@@ -25,11 +25,10 @@ public class ActionEditingTests
         Gen.Int[-40, 40].Select(halves => halves * 0.5)
     );
 
-    private static readonly Gen<Edit> AnyAdd = Gen.Select(
-        AnyAction,
-        AnyDistance,
-        (action, at) => new Edit($"Add {action} at {at + 20.0}", s => ActionEditing.Add(s, action, at + 20.0).Actor)
-    );
+    private static readonly Gen<Edit> AnyAdd = AnyAction.Select(action => new Edit(
+        $"Add {action}",
+        s => ActionEditing.Add(s, action).Actor
+    ));
 
     private static readonly Gen<(double By, bool Ctrl, double Snap)> AnyDrag = Gen.Select(
         AnyDistance,

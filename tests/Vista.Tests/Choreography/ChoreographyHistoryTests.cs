@@ -289,21 +289,21 @@ public class ChoreographyHistoryTests
     }
 
     [Fact]
-    public void UndoingTheDeletionOfARowsLastActionBringsBackTheRowItsIdAndItsSelection()
+    public void DeletingARowsLastActionKeepsTheRowAndUndoingItBringsTheActionBack()
     {
         var (first, second) = (Row(), Row(2.0));
         rows.SelectAction(first, 0);
         history.Change(() => rows.Set(first, ActionEditing.Delete(rows.Find(first)!.Schedule, 0), action: -1));
-        Assert.Equal([second], rows.Rows.Select(r => r.Id));
-        Assert.Null(rows.Selected);
+        Assert.Equal([true, true], rows.Rows.Select(r => r.Listed));
+        Assert.Equal((first, (int?)null), (rows.Selected?.Id, rows.SelectedAction));
 
         Assert.True(Undo());
-        Assert.Equal([first, second], rows.Rows.Select(r => r.Id));
+        Assert.Single(rows.Find(first)!.Schedule.Actor.Actions);
         Assert.Equal((first, 0), (rows.Selected?.Id, rows.SelectedAction));
 
         Assert.True(Redo());
-        Assert.Equal([second], rows.Rows.Select(r => r.Id));
-        Assert.Null(rows.Selected);
+        Assert.Empty(rows.Find(first)!.Schedule.Actor.Actions);
+        Assert.True(rows.Find(first)!.Listed);
     }
 
     [Fact]

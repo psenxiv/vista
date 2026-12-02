@@ -59,6 +59,18 @@ public class ActionSettingTests
     }
 
     [Fact]
+    public void DeletingSeveralDeletesEachOnceAndSkipsOnesItDoesNotHave()
+    {
+        // Emotes at 0, 3 (joined), 6 (joined) and 12: without the second and the last, the third joins the first, 3 to 6.
+        var schedule = Schedule([Emote(start: 0.0), Emote(), Emote(), Emote(start: 12.0)]);
+
+        var left = schedule.With(ActionEditing.Delete(schedule, [1, 3, 1, 9]));
+
+        StartsAre(left.Actor, 0.0, null);
+        BlockIs(left, 1, 3.0, 6.0);
+    }
+
+    [Fact]
     public void MovingAMarkAwayTakesJoinedBlocksAlongAndPushesTheRestWhichGoBack()
     {
         var schedule = Schedule([Walk(0f, 0f, 4f, start: 0.0), Emote(), Emote(start: 6.0)]);

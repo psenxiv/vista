@@ -72,7 +72,9 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         var goesOn = CanGoOn(p);
         if (!held || !goesOn)
         {
-            if (goesOn)
+            if (goesOn && p is { Picks: true, Dragged: false })
+                choreography.PickAction(p.Row, p.ActionIndex);
+            else if (goesOn)
                 Drop(p);
             End();
             return;
@@ -106,6 +108,8 @@ internal sealed class ActionDrag(ChoreographySession choreography)
     /// <summary>Begins from the row as it is now, since a field or a measured emote may have changed it since the press.</summary>
     private void BeginMoving(Press p, Func<ActionSpan, double> drawnTo)
     {
+        if (p.Picks)
+            choreography.SelectAction(p.Row, p.ActionIndex);
         var schedule = choreography.Rows.Find(p.Row)!.Schedule;
         (p.Schedule, p.Actor) = (schedule, schedule.Actor);
         p.Blocks = [.. schedule.Blocks.Select(block => (block.Start, drawnTo(block), false))];
@@ -121,7 +125,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         && !hold.Lost
         && choreography.IsHere(p.Row)
         && choreography.Rows.Find(p.Row) is { } row
-        && (p.Dragged ? ReferenceEquals(row.Schedule.Actor, p.Actor) : IsSelected(p));
+        && (p.Dragged ? ReferenceEquals(row.Schedule.Actor, p.Actor) : p.Picks || IsSelected(p));
 
     /// <summary>True while what was pressed is still selected, as pressing it made it; a key that deletes or undoes changes that.</summary>
     private bool IsSelected(Press p) =>
@@ -186,6 +190,9 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         public IReadOnlyList<(double Start, double End, bool Resizable)> Blocks { get; set; } = [];
 
         public Vector2 At { get; } = at;
+
+        /// <summary>Whether Ctrl was held at the press, so that letting go without dragging adds the block to the selection or takes it out.</summary>
+        public bool Picks { get; } = ImGui.GetIO().KeyCtrl;
 
         /// <summary>Whether the mouse has moved far enough since.</summary>
         public bool Dragged { get; set; }

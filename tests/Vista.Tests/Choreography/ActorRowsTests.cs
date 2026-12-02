@@ -174,7 +174,7 @@ public class ActorRowsTests
     }
 
     [Fact]
-    public void ARowWhoseLastActionGoesIsRemovedAndDeselected()
+    public void ARowWhoseLastActionGoesStaysListedAndSelected()
     {
         var rows = new ActorRows();
         var (first, second) = (rows.Add(Someone, Two()), rows.Add(Someone, Two()));
@@ -184,8 +184,8 @@ public class ActorRowsTests
         SelectedIs(rows, first, 1);
         rows.Set(first, new Actor(Vector3.Zero, 0f, []));
 
-        Assert.Empty(rows.Rows);
-        SelectedIs(rows, null);
+        Assert.Equal([true, true], rows.Rows.Select(r => r.Listed));
+        SelectedIs(rows, first);
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public class ActorRowsTests
     }
 
     [Fact]
-    public void UndoingAPlacingTakesTheRowAwayAndDeselectsIt()
+    public void UndoingAPlacingLeavesTheRowSelectedAndUnlisted()
     {
         var rows = new ActorRows();
         var id = rows.Add(Someone, Empty());
@@ -242,8 +242,8 @@ public class ActorRowsTests
 
         rows.Restore(before, Unasked);
 
-        Assert.Null(rows.Find(id));
-        SelectedIs(rows, null);
+        Assert.False(rows.Find(id)!.Listed);
+        SelectedIs(rows, id);
     }
 
     [Fact]
@@ -593,5 +593,67 @@ public class ActorRowsTests
         Assert.False(rows.Find(id)!.Listed);
         Assert.Equal(Vector3.One, rows.Find(id)!.Schedule.Actor.Position);
         SelectedIs(rows, id);
+    }
+
+    [Fact]
+    public void CtrlPickingAddsActionsAcrossRowsAndTheLastIsSelected()
+    {
+        var rows = new ActorRows();
+        var (first, second) = (rows.Add(Someone, Two()), rows.Add(Someone, Two()));
+        rows.SelectAction(first, 0);
+
+        rows.Pick(second, 1);
+        rows.Pick(first, 1);
+
+        Assert.Equal([(first, 0), (second, 1), (first, 1)], rows.Picked);
+        SelectedIs(rows, first, 1);
+    }
+
+    [Fact]
+    public void PickingOneAgainTakesItOut()
+    {
+        var rows = new ActorRows();
+        var (first, second) = (rows.Add(Someone, Two()), rows.Add(Someone, Two()));
+        rows.SelectAction(first, 0);
+        rows.Pick(second, 1);
+        rows.Pick(first, 1);
+
+        // An added one goes; the selected one goes and the last added before it is selected.
+        rows.Pick(second, 1);
+        Assert.Equal([(first, 0), (first, 1)], rows.Picked);
+        rows.Pick(first, 1);
+        Assert.Equal([(first, 0)], rows.Picked);
+        SelectedIs(rows, first, 0);
+        rows.Pick(first, 0);
+        Assert.Empty(rows.Picked);
+        SelectedIs(rows, first);
+    }
+
+    [Fact]
+    public void PickingWithNothingSelectedSelectsIt()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Two());
+
+        rows.Pick(id, 1);
+
+        Assert.Equal([(id, 1)], rows.Picked);
+        SelectedIs(rows, id, 1);
+    }
+
+    [Fact]
+    public void ClickingOrChangingActionsLeavesOnlyTheSelectedOnePicked()
+    {
+        var rows = new ActorRows();
+        var (first, second) = (rows.Add(Someone, Two()), rows.Add(Someone, Two()));
+        rows.SelectAction(first, 0);
+        rows.Pick(second, 0);
+
+        rows.SelectAction(first, 1);
+        Assert.Equal([(first, 1)], rows.Picked);
+
+        rows.Pick(second, 0);
+        rows.Set(first, new Actor(Vector3.Zero, 0f, [Emote(start: 0.0)]));
+        Assert.Equal([(second, 0)], rows.Picked);
     }
 }

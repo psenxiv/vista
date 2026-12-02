@@ -71,6 +71,13 @@ internal sealed partial class ChoreographySession
         ClearPoints();
     }
 
+    /// <summary>Adds an action to the selection or takes it out, as Ctrl+click does, and clears Edit's own selection.</summary>
+    public void PickAction(int row, int action)
+    {
+        Rows.Pick(row, action);
+        ClearPoints();
+    }
+
     /// <summary>Gives the selected actor a move to <paramref name="mark"/>, after their last action.</summary>
     public void AddMove(Vector3 mark) => Add(new MoveAction(null, mark, NextGait));
 
@@ -107,10 +114,26 @@ internal sealed partial class ChoreographySession
         Dragging = false;
         if (!CanEdit || Rows.Selected is not { } row)
             return;
-        if (Rows.SelectedAction is { } action)
+        if (Rows.Picked.Count > 1)
+            Change(DeletePicked);
+        else if (Rows.SelectedAction is { } action)
             Change(() => Rows.Set(row.Id, ActionEditing.Delete(row.Schedule, action), action: -1));
         else if (row is { Placed: true, Schedule.Actor.Actions.Count: 0 } && CanEditRow(row.Id))
             Change(() => Rows.Remove(row.Id));
+    }
+
+    /// <summary>Deletes every picked action of the rows that can be changed, the selected row's last so that it stays selected.</summary>
+    private void DeletePicked()
+    {
+        var picked = Rows.Picked.ToList();
+        var order = picked.Select(p => p.Row).Distinct().OrderBy(id => id == Rows.Selected?.Id).ToList();
+        foreach (var id in order)
+        {
+            if (!CanEditRow(id) || Rows.Find(id) is not { } row)
+                continue;
+            var actions = picked.Where(p => p.Row == id).Select(p => p.Action);
+            Rows.Set(id, ActionEditing.Delete(row.Schedule, actions), action: -1);
+        }
     }
 
     /// <summary>Takes the selected move's gait for the next one.</summary>
@@ -157,13 +180,12 @@ internal sealed partial class ChoreographySession
             MoveStart(row.Id, camera with { Y = ground }, Turning.RotationOf(look.Yaw));
     }
 
-    /// <summary>Adds an action for the selected actor, after their last or at the playhead when that's later, and selects it.</summary>
+    /// <summary>Adds an action for the selected actor after their last, or at 0 for their first, and selects it.</summary>
     private void Add(ActorAction action)
     {
         if (ReadyForActions() is not var (row, actor))
             return;
-        var at = ActionEditing.AddAt(row.Schedule, Playhead, clock.AtEnd(End));
-        var (added, index) = ActionEditing.Add(row.Schedule, action, at);
+        var (added, index) = ActionEditing.Add(row.Schedule, action);
         if (index < 0)
             return;
         Change(() => Rows.Set(row.Id, added, index));
