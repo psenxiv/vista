@@ -53,21 +53,28 @@ public class HistoryTests
     [Fact]
     public void MappingChangesEveryKeptStateAndKeepsItsStamp()
     {
-        // "a" and "b" recorded at 1 and 2, "b" undone from "c" at 3: undo keeps "a" and redo "c".
+        // "a", "b" and "c" recorded at 1, 2 and 3; "c" undone from "d" at 4 and "b" from "c" at 5: undo keeps "a" and
+        // redo "c" on top of "d".
         var (history, _) = Two();
         history.Record("a");
         history.Record("b");
+        history.Record("c");
+        history.TryUndo("d", out _);
         history.TryUndo("c", out _);
 
         history.Map(state => state + "!");
 
-        StampsAre(history, undo: 1, redo: 3);
-        Assert.True(history.TryRedo("d", out var redone));
-        Assert.Equal("c!", redone);
+        StampsAre(history, undo: 1, redo: 5);
+        Assert.True(history.TryRedo("x", out var first));
+        Assert.Equal("c!", first);
+        Assert.True(history.TryRedo("y", out var second));
+        Assert.Equal("d!", second);
+        Assert.False(history.TryRedo("z", out _));
         Assert.True(history.TryUndo("e", out var undone));
-        Assert.Equal("d", undone);
-        Assert.True(history.TryUndo("f", out var first));
-        Assert.Equal("a!", first);
+        Assert.Equal("y", undone);
+        Assert.True(history.TryUndo("f", out _));
+        Assert.True(history.TryUndo("g", out var oldest));
+        Assert.Equal("a!", oldest);
     }
 
     [Fact]

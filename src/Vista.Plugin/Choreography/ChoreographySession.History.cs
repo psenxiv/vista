@@ -1,6 +1,7 @@
 #if DEBUG
 using Vista.Core.Choreography;
 using Vista.Core.Session;
+using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
@@ -45,10 +46,15 @@ internal sealed partial class ChoreographySession
                 cast.Ensure(row.Id, row.Casting, row.Who).Asked = true;
     }
 
-    /// <summary>Puts back the scene's choreographies as <paramref name="step"/> has them, and the selected one's actors into the rows.</summary>
+    /// <summary>Puts back the scene's choreographies as <paramref name="step"/> has them, and the selected one's actors into the rows, unless the session refuses.</summary>
     private void RestoreStep(ChoreographyStep step)
     {
-        _ = game.State.RestoreChoreographies(step.Choreographies, step.Selected);
+        if (game.State.RestoreChoreographies(step.Choreographies, step.Selected) is { } refusal)
+        {
+            Refusal.Report(refusal);
+            return;
+        }
+
         Rows.Restore(step.RowsIn(game.State.Scene), RunsOf);
     }
 

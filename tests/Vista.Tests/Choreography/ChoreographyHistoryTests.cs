@@ -427,12 +427,48 @@ public class ChoreographyHistoryTests
         Assert.True(Undo());
         Assert.Equal(["Choreography 1", "Duel"], Names);
         Assert.Equal(first, state.Scene.SelectedChoreographyId);
+        Assert.True(Redo());
+        Assert.Equal(["Choreography 1", "Duel", "Choreography 3"], Names);
+        Assert.Equal("Choreography 3", SelectedName);
+        Assert.Equal(row, Assert.Single(rows.Snapshot().Actors).Id);
 
         Operate(() => state.DeleteChoreography(second));
-        Assert.Equal(["Choreography 1"], Names);
+        Assert.Equal(["Choreography 1", "Choreography 3"], Names);
         Assert.True(Undo());
-        Assert.Equal(["Choreography 1", "Duel"], Names);
+        Assert.Equal(["Choreography 1", "Duel", "Choreography 3"], Names);
+        Assert.Equal("Choreography 3", SelectedName);
+        Assert.True(Redo());
+        Assert.Equal(["Choreography 1", "Choreography 3"], Names);
+        Assert.Equal("Choreography 3", SelectedName);
+    }
+
+    [Fact]
+    public void UndoingTheSelectedChoreographysDeleteBringsBackItAndItsActors()
+    {
+        // Wol's row is the first choreography's; a second, new one is given a row whose emote starts at 2 s.
+        var wol = Row();
+        var first = state.Scene.SelectedChoreographyId;
+        Operate(() => state.NewChoreography("Choreography 2"));
+        var second = state.Scene.SelectedChoreographyId;
+        var dancer = 0;
+        history.Change(() => dancer = Row(2.0));
+
+        // Deleting it selects the one left, the first, and its row comes back.
+        Operate(() => state.DeleteChoreography(second));
+        Assert.Equal(["Choreography 1"], Names);
+        Assert.Equal(wol, Assert.Single(rows.Snapshot().Actors).Id);
+
+        Assert.True(Undo());
+        Assert.Equal(["Choreography 1", "Choreography 2"], Names);
+        Assert.Equal(second, state.Scene.SelectedChoreographyId);
+        Assert.Equal(dancer, Assert.Single(rows.Snapshot().Actors).Id);
+        StartIs(dancer, 2.0);
+
+        Assert.True(Redo());
+        Assert.Equal(["Choreography 1"], Names);
         Assert.Equal(first, state.Scene.SelectedChoreographyId);
+        Assert.Equal(wol, Assert.Single(rows.Snapshot().Actors).Id);
+        StartIs(wol, 0.0);
     }
 
     [Fact]
