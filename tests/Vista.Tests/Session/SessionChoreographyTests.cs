@@ -405,4 +405,87 @@ public class SessionChoreographyTests
 
         Assert.Equal(0, told);
     }
+
+    [Fact]
+    public void ChangingChoreographiesEndsALiveEdit()
+    {
+        var state = EditingTwoPoints();
+        state.BeginLiveEdit();
+        Assert.Null(state.PreviewPoint(1, Point(25f)));
+
+        Assert.Null(state.NewChoreography("Choreography 2"));
+
+        Assert.False(state.LiveEditing);
+        Assert.True(state.CanUndo);
+    }
+
+    [Fact]
+    public void RestoringChoreographiesEndsALiveEdit()
+    {
+        var state = EditingTwoPoints();
+        state.BeginLiveEdit();
+        Assert.Null(state.PreviewPoint(1, Point(25f)));
+
+        Assert.Null(state.RestoreChoreographies(state.Scene.Choreographies, Selected(state).Id));
+
+        Assert.False(state.LiveEditing);
+        Assert.True(state.CanUndo);
+    }
+
+    [Fact]
+    public void UndoingACameraEditKeepsTheChoreographySelectedSince()
+    {
+        var state = Editing();
+        var first = Selected(state).Id;
+        state.NewChoreography("Choreography 2");
+        state.AddToEnd(Point(0f));
+        Assert.Null(state.SelectChoreography(first));
+
+        Assert.True(state.Undo());
+
+        Assert.Equal(first, state.Scene.SelectedChoreographyId);
+    }
+
+    [Fact]
+    public void AnUnchangedLiveEditKeepsTheSceneInstance()
+    {
+        var state = EditingTwoPoints();
+        var before = state.Scene;
+        state.BeginLiveEdit();
+        Assert.Null(state.PreviewPoint(1, Point(25f)));
+        Assert.Null(state.PreviewPoint(1, Point(10f)));
+
+        state.EndLiveEdit();
+
+        Assert.Same(before, state.Scene);
+    }
+
+    [Fact]
+    public void AMoveWithoutCarryIsToldAsReanchoring()
+    {
+        // The scene anchor goes from (10, 0, 0) to (20, 0, 0), yaw 0 both.
+        var state = AnchoredWithAnActor();
+        var told = new List<(Anchor From, Anchor To)>();
+        state.ChoreographiesReanchored += (_, e) => told.Add((e.From, e.To));
+
+        state.MoveAnchorTo(new Vector3(20f, 0f, 0f), carry: false);
+
+        Assert.Equal([(new Anchor(new Vector3(10f, 0f, 0f), 0f), new Anchor(new Vector3(20f, 0f, 0f), 0f))], told);
+    }
+
+    [Fact]
+    public void PlacingTheAnchorWhereItStoodIsToldAsReanchoring()
+    {
+        // The first point at the origin leaves the anchor at the origin, but it was unplaced and now is placed.
+        var state = Editing();
+        var told = 0;
+        state.ChoreographiesReanchored += (_, _) => told++;
+        Assert.False(state.Scene.AnchorPlaced);
+
+        state.AddToEnd(Point(0f));
+
+        Assert.True(state.Scene.AnchorPlaced);
+        Assert.Equal(Vector3.Zero, state.Scene.Anchor.Position);
+        Assert.Equal(1, told);
+    }
 }

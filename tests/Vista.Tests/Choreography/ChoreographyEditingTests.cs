@@ -190,4 +190,27 @@ public class ChoreographyEditingTests
         var scene = ChoreographyEditing.New(SceneEditing.New(), "Walk");
         Assert.Same(scene, ChoreographyEditing.Follow(scene));
     }
+
+    [Fact]
+    public void SelectedRefusesASelectionTheSceneDoesNotHave()
+    {
+        var scene = SceneEditing.New() with { SelectedChoreographyId = Guid.NewGuid() };
+        Assert.Throws<InvalidOperationException>(() => ChoreographyEditing.Selected(scene));
+    }
+
+    [Fact]
+    public void RenamingToAnotherOnesNameIsRefused()
+    {
+        var scene = Three();
+        var first = scene.Choreographies[0].Id;
+        var error = Assert.Throws<ArgumentException>(() => ChoreographyEditing.Rename(scene, first, "choreography 2"));
+        Assert.Equal("A choreography with that name exists.", error.Message);
+    }
+
+    [Fact]
+    public void DeletingOneTheSceneDoesNotHaveIsRefused()
+    {
+        var error = Assert.Throws<ArgumentException>(() => ChoreographyEditing.Delete(Three(), Guid.NewGuid()));
+        Assert.Equal(ChoreographyEditing.NoSuchChoreography, error.Message);
+    }
 }

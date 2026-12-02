@@ -113,4 +113,12 @@ public class SceneNamesTests
         Assert.Equal(("Enter a name.", false), SceneNames.PresetCheck("  ", ["Dusk"]));
         Assert.Equal((Unusable, false), SceneNames.PresetCheck("a/b", ["a/b"]));
     }
+
+    [Fact]
+    public void ATooLongNameIsRefusedForItsLengthBeforeItBeingTaken()
+    {
+        var name = new string('a', 101);
+        Assert.Equal("That name is too long.", SceneNames.ListRefusal(name, [name], null, "Taken."));
+        Assert.Equal("Taken.", SceneNames.ListRefusal("Dusk", ["dusk"], null, "Taken."));
+    }
 }
