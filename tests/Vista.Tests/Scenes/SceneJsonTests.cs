@@ -356,6 +356,36 @@ public class SceneJsonTests
     }
 
     [Fact]
+    public void AFormat3FileOnDiskIsWrittenAsItIsRead()
+    {
+        var file = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Scenes", "Fixtures", "format-3-scene.json")
+        );
+        var read = SceneJson.Read(file);
+
+        Assert.Equal(new[] { "Arrival", "Departure" }, read.Choreographies.Select(c => c.Name));
+        Assert.Null(read.Choreographies[0].PlaylistId);
+        Assert.Equal(read.Playlists[0].Id, read.Choreographies[1].PlaylistId);
+        Assert.Equal(file.ReplaceLineEndings("\n"), SceneJson.Write(read).ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void AChoreographyThatIsNullIsRefused()
+    {
+        var json = Edited(FullScene(), n => n["choreographies"] = new JsonArray((JsonNode?)null));
+
+        Assert.Throws<InvalidDataException>(() => SceneJson.Read(json));
+    }
+
+    [Fact]
+    public void AFormat3FileWithoutChoreographiesIsRefused()
+    {
+        var json = Edited(FullScene(), n => n.AsObject().Remove("choreographies"));
+
+        Assert.Throws<InvalidDataException>(() => SceneJson.Read(json));
+    }
+
+    [Fact]
     public void AFormat3FileIsWrittenAsItIsRead()
     {
         var json = SceneJson.Write(WithTwoChoreographies(FullScene()));

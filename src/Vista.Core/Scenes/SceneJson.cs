@@ -16,6 +16,9 @@ public static class SceneJson
     /// <summary>The first scene file format, which a settings record with no scenes entry counts as.</summary>
     public const int FirstSceneFormat = 1;
 
+    /// <summary>The scene file format that added the switchboard, after which a scene file had no choreographies.</summary>
+    public const int SwitchboardSceneFormat = 2;
+
     /// <summary>The scene file format this version writes; it reads this one and every earlier one.</summary>
     public const int SceneFormat = 3;
 
@@ -58,7 +61,7 @@ public static class SceneJson
         FormatOf(json) switch
         {
             FirstSceneFormat => FromV1(Parse<SceneFileV1>(json, FirstSceneFormat)),
-            2 => FromV2(Parse<SceneFileV2>(json, 2)),
+            SwitchboardSceneFormat => FromV2(Parse<SceneFileV2>(json, SwitchboardSceneFormat)),
             SceneFormat => FromFile(Parse<SceneFile>(json, SceneFormat)),
             > SceneFormat => throw new NewerFormatException(),
             var other => throw new InvalidDataException($"There is no scene format {other}."),
