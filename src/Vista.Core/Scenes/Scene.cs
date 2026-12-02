@@ -1,6 +1,5 @@
 using Vista.Core.Choreography;
 using Vista.Core.Tracks;
-using Choreo = Vista.Core.Choreography.Choreography;
 
 namespace Vista.Core.Scenes;
 
@@ -16,7 +15,7 @@ public sealed record Scene(
 )
 {
     /// <summary>The scene's choreographies, in the order they were made.</summary>
-    public IReadOnlyList<Choreo> Choreographies { get; init; } = ChoreographyEditing.FirstList;
+    public IReadOnlyList<SceneChoreography> Choreographies { get; init; } = ChoreographyEditing.FirstList;
 
     /// <summary>The choreography the Timeline shows and edits.</summary>
     public Guid SelectedChoreographyId { get; init; } = ChoreographyEditing.FirstId;

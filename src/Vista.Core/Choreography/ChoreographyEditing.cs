@@ -25,18 +25,18 @@ public static class ChoreographyEditing
     public static readonly Guid FirstId = new("c40f7a52-6b1e-4d3a-9e58-2f0b8d71a6c3");
 
     /// <summary>A new scene's choreographies: one empty choreography named <see cref="FirstName"/>.</summary>
-    public static IReadOnlyList<Choreography> FirstList { get; } = [new(FirstId, FirstName, null, [])];
+    public static IReadOnlyList<SceneChoreography> FirstList { get; } = [new(FirstId, FirstName, null, [])];
 
     /// <summary>The selected choreography, which the Timeline shows and edits.</summary>
-    public static Choreography Selected(Scene scene) =>
+    public static SceneChoreography Selected(Scene scene) =>
         scene.Choreographies.First(c => c.Id == scene.SelectedChoreographyId);
 
     /// <summary>The choreography <paramref name="id"/>, refusing an unknown one.</summary>
-    public static Choreography Get(Scene scene, Guid id) =>
+    public static SceneChoreography Get(Scene scene, Guid id) =>
         TryGet(scene, id, out var choreography) ? choreography : throw new ArgumentException(NoSuchChoreography);
 
     /// <summary>Finds choreography <paramref name="id"/>; false when the scene has none with it.</summary>
-    public static bool TryGet(Scene scene, Guid id, [NotNullWhen(true)] out Choreography? choreography)
+    public static bool TryGet(Scene scene, Guid id, [NotNullWhen(true)] out SceneChoreography? choreography)
     {
         choreography = scene.Choreographies.FirstOrDefault(c => c.Id == id);
         return choreography is not null;
@@ -80,7 +80,7 @@ public static class ChoreographyEditing
     public static Scene New(Scene scene, string name)
     {
         RequireName(scene, name);
-        var added = new Choreography(Guid.NewGuid(), name.Trim(), scene.SelectedPlaylistId, []);
+        var added = new SceneChoreography(Guid.NewGuid(), name.Trim(), scene.SelectedPlaylistId, []);
         return scene with
         {
             Choreographies = ListEdit.Insert(scene.Choreographies, scene.Choreographies.Count, added),
@@ -149,7 +149,7 @@ public static class ChoreographyEditing
     private static IEnumerable<string> Names(Scene scene) => scene.Choreographies.Select(c => c.Name);
 
     /// <summary>The scene with <paramref name="choreography"/> in place of the choreography with its id.</summary>
-    private static Scene WithChoreography(Scene scene, Choreography choreography) =>
+    private static Scene WithChoreography(Scene scene, SceneChoreography choreography) =>
         scene with
         {
             Choreographies = ListEdit.Replace(
