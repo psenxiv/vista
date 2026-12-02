@@ -24,10 +24,9 @@ internal abstract class Film : TimelineStory
     private float step;
 
     protected Film(int characters, Func<TimelineStory, int, ActorAction[]> actions, Staging staging, Scene scene)
-        : base(characters, actions, staging)
+        : base(characters, actions, staging, scene)
     {
         aim = new AimTracker(nearby);
-        Game.State.LoadScene(scene);
         evaluators = Game.State.Scene.Tracks.ToDictionary(track => track.Id, track => new TrackEvaluator(track));
         World.Shot = () => filmed ? Frame() : null;
         World.Overlaid = false;

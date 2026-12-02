@@ -1,10 +1,11 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.Enums;
-using Dalamud.Plugin;
 using Storybook.Fakes;
 using Vista.Core.Choreography;
+using Vista.Core.Scenes;
 using Vista.Core.Session;
+using Vista.Plugin;
 using Vista.Plugin.Choreography;
 using Vista.Plugin.Editor;
 using Vista.Plugin.Game;
@@ -32,27 +33,34 @@ internal abstract class TimelineStory : Story
     private static readonly int[] Races = [101, 201, 501, 601, 1101];
 
     private readonly TimelineWindow window;
+    private readonly FilePickerWindow picker;
     private readonly PointGizmo gizmo = new();
     private readonly Staging staging;
     private Dictionary<string, uint>? ids;
 
-    protected TimelineStory(int characters, Func<TimelineStory, int, ActorAction[]> actions, Staging? staging = null)
+    protected TimelineStory(
+        int characters,
+        Func<TimelineStory, int, ActorAction[]> actions,
+        Staging? staging = null,
+        Scene? scene = null
+    )
     {
         this.staging = staging ?? new Staging(HomeOf, NameOf, Ground.Hill, 16f);
         Ground.Shape = this.staging.Ground;
-        var folder = Directory.CreateTempSubdirectory("storybook");
-        Services.Set(Fake.Of<IDalamudPluginInterface>(("get_ConfigDirectory", _ => folder)));
         GposeCharacters.Everyone.Clear();
         for (var i = 0; i < characters; i++)
             Join(i);
         Game = FakeGame.In(CameraMode.View);
+        if (scene is not null)
+            Game.State.LoadScene(scene);
         Session = new ChoreographySession(Game, new Faults(() => Game.State.Mode));
-        window = new TimelineWindow(Game, Session, gizmo);
+        picker = new FilePickerWindow(Game, new SceneFiles(new Configuration(), Game));
+        picker.AddChoreographies(new ChoreographyPickerSource(Game.State, Session));
+        window = new TimelineWindow(Game, Session, gizmo, picker);
         World = new World(Session, gizmo) { Edge = this.staging.Edge, Stage = this.staging.Stage };
 
         var entries = Enumerable.Range(0, characters).Select(i => Entry(i, actions(this, i)));
-        var listed = entries.Where(entry => entry.Actor.Actions.Count > 0).ToList();
-        File.WriteAllText(Path.Combine(folder.FullName, "choreography.json"), ChoreographyJson.Write(listed));
+        Game.State.SetChoreographyActors([.. entries.Where(entry => entry.Actor.Actions.Count > 0)]);
         window.OnOpen();
         Session.Drag(8.2);
     }
@@ -85,7 +93,12 @@ internal abstract class TimelineStory : Story
         if (PanelDrop is { } drop)
             ImGui.SetNextWindowPos(at + new Vector2(0f, drop * (height + 40f)));
         Show(window, Vector2.Max(at, origin + new Vector2(20f)), new Vector2(MathF.Min(size.X - 40f, 980f), height));
+        if (picker.IsOpen)
+            Show(picker, origin + new Vector2(MathF.Max(20f, size.X - 520f), 20f), picker.Size ?? Vector2.Zero);
     }
+
+    /// <summary>Opens the picker of the scene's choreographies.</summary>
+    protected void ShowChoreographies() => picker.Show(FilePickerKind.Choreography);
 
     public override void Press(char key, bool ctrl)
     {
@@ -216,6 +229,20 @@ internal sealed class TimelineWithTwentyActors : TimelineWithActors
         : base(20) => Session.SelectAction(1, 1);
 
     public override string Name => "Timeline/Twenty actors";
+}
+
+internal sealed class TimelineWithChoreographies : TimelineWithActors
+{
+    public TimelineWithChoreographies()
+    {
+        var first = Game.State.Scene.SelectedChoreographyId;
+        Game.State.NewChoreography("The handover");
+        Game.State.NewChoreography("Arrival at the gate");
+        Game.State.SelectChoreography(first);
+        ShowChoreographies();
+    }
+
+    public override string Name => "Timeline/Choreographies";
 }
 
 internal sealed class TimelineInLive : TimelineWithActors
