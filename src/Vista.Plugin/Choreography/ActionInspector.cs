@@ -206,7 +206,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
 
     private void DrawSetOff(Shown shown, MoveAction move)
     {
-        Label("Set-off turn");
+        Label("Start turn");
         var speed = Angles.Degrees(move.SetOffSpeed ?? ActorSchedule.SetOffSpeed);
         Field(
             shown,
@@ -217,7 +217,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             (s, value) => ActionEditing.SetSetOffSpeed(s, shown.Index, Angles.Radians(value))
         );
         ImGui.SameLine();
-        if (Reset("reset-set-off", "Reset set-off turn", move.SetOffSpeed is not null))
+        if (Reset("reset-set-off", "Reset start turn", move.SetOffSpeed is not null))
             Change(shown, s => ActionEditing.SetSetOffSpeed(s, shown.Index, null));
     }
 
@@ -242,7 +242,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     /// <summary>The action's rotation as a dial and a field, or dimmed, the way the actor faces without one.</summary>
     private void DrawRotation(Shown shown)
     {
-        Label("Rotation");
+        Label(shown.Action is MoveAction ? "End rotation" : "Rotation");
         var rotation = shown.Action.Rotation;
         var facing = rotation ?? shown.Facing;
         // The dial follows the field while that holds a value.
