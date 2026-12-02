@@ -10,12 +10,12 @@ public class ChoreographyEditingTests
     private static ActorEntry Entry(int id) =>
         new(id, ChoreographyFixtures.Someone, new Actor(Vector3.Zero, 0f, [ChoreographyFixtures.Walk(1f, 0f, 2f)]));
 
-    // A new scene, then "Choreography 2" and "Choreography 3" added, the third selected.
+    // A new scene, then "Timeline 2" and "Timeline 3" added, the third selected.
     private static Scene Three()
     {
         var scene = SceneEditing.New();
-        scene = ChoreographyEditing.New(scene, "Choreography 2");
-        return ChoreographyEditing.New(scene, "Choreography 3");
+        scene = ChoreographyEditing.New(scene, "Timeline 2");
+        return ChoreographyEditing.New(scene, "Timeline 3");
     }
 
     private static string[] Names(Scene scene) => scene.Choreographies.Select(c => c.Name).ToArray();
@@ -25,7 +25,7 @@ public class ChoreographyEditingTests
     {
         var scene = SceneEditing.New();
         var only = Assert.Single(scene.Choreographies);
-        Assert.Equal("Choreography 1", only.Name);
+        Assert.Equal("Timeline 1", only.Name);
         Assert.Empty(only.Actors);
         Assert.Equal(only.Id, scene.SelectedChoreographyId);
         Assert.Same(only, ChoreographyEditing.Selected(scene));
@@ -36,7 +36,7 @@ public class ChoreographyEditingTests
     {
         var scene = SceneEditing.New();
         var made = ChoreographyEditing.New(scene, "  Walk  ");
-        Assert.Equal(["Choreography 1", "Walk"], Names(made));
+        Assert.Equal(["Timeline 1", "Walk"], Names(made));
         var added = ChoreographyEditing.Selected(made);
         Assert.Equal("Walk", added.Name);
         Assert.Empty(added.Actors);
@@ -68,7 +68,7 @@ public class ChoreographyEditingTests
         scene = scene with { Choreographies = [source] };
         Assert.Equal(second, scene.SelectedPlaylistId);
         var copied = ChoreographyEditing.Duplicate(scene, source.Id, "Copy");
-        Assert.Equal(["Choreography 1", "Copy"], Names(copied));
+        Assert.Equal(["Timeline 1", "Copy"], Names(copied));
         var copy = ChoreographyEditing.Selected(copied);
         Assert.NotEqual(source.Id, copy.Id);
         Assert.Equal(source.Actors, copy.Actors);
@@ -101,7 +101,7 @@ public class ChoreographyEditingTests
         );
 
         var middle = ChoreographyEditing.Delete(ChoreographyEditing.Select(scene, second), second);
-        Assert.Equal(["Choreography 1", "Choreography 3"], Names(middle));
+        Assert.Equal(["Timeline 1", "Timeline 3"], Names(middle));
         Assert.Equal(third, middle.SelectedChoreographyId);
 
         var last = ChoreographyEditing.Delete(scene, third);
@@ -119,7 +119,7 @@ public class ChoreographyEditingTests
         var error = Assert.Throws<ArgumentException>(() =>
             ChoreographyEditing.Delete(scene, scene.SelectedChoreographyId)
         );
-        Assert.Equal("The last choreography can't be deleted.", error.Message);
+        Assert.Equal("The last timeline can't be deleted.", error.Message);
         Assert.True(ChoreographyEditing.CanDelete(Three()));
     }
 
@@ -128,19 +128,16 @@ public class ChoreographyEditingTests
     {
         var scene = SceneEditing.New();
         var id = scene.SelectedChoreographyId;
-        Assert.Equal("Choreography 2", ChoreographyEditing.NewSuggestion(scene));
-        Assert.Equal("Choreography 1 copy", ChoreographyEditing.CopySuggestion(scene, id));
-        Assert.Equal("A choreography with that name exists.", ChoreographyEditing.NameRefusal(scene, "choreography 1"));
+        Assert.Equal("Timeline 2", ChoreographyEditing.NewSuggestion(scene));
+        Assert.Equal("Timeline 1 copy", ChoreographyEditing.CopySuggestion(scene, id));
+        Assert.Equal("A timeline with that name exists.", ChoreographyEditing.NameRefusal(scene, "timeline 1"));
         Assert.Equal("Enter a name.", ChoreographyEditing.NameRefusal(scene, "  "));
-        Assert.Null(ChoreographyEditing.NameRefusal(scene, "Choreography 1", id));
+        Assert.Null(ChoreographyEditing.NameRefusal(scene, "Timeline 1", id));
         Assert.Null(ChoreographyEditing.NameRefusal(scene, "CHOREOGRAPHY 1", id));
         Assert.Null(ChoreographyEditing.NameRefusal(scene, "Walk"));
-        Assert.Throws<ArgumentException>(() => ChoreographyEditing.New(scene, "Choreography 1"));
-        Assert.Throws<ArgumentException>(() => ChoreographyEditing.Duplicate(scene, id, "Choreography 1"));
-        Assert.Equal(
-            "Choreography 3",
-            ChoreographyEditing.NewSuggestion(ChoreographyEditing.New(scene, "Choreography 2"))
-        );
+        Assert.Throws<ArgumentException>(() => ChoreographyEditing.New(scene, "Timeline 1"));
+        Assert.Throws<ArgumentException>(() => ChoreographyEditing.Duplicate(scene, id, "Timeline 1"));
+        Assert.Equal("Timeline 3", ChoreographyEditing.NewSuggestion(ChoreographyEditing.New(scene, "Timeline 2")));
     }
 
     [Fact]
@@ -203,8 +200,8 @@ public class ChoreographyEditingTests
     {
         var scene = Three();
         var first = scene.Choreographies[0].Id;
-        var error = Assert.Throws<ArgumentException>(() => ChoreographyEditing.Rename(scene, first, "choreography 2"));
-        Assert.Equal("A choreography with that name exists.", error.Message);
+        var error = Assert.Throws<ArgumentException>(() => ChoreographyEditing.Rename(scene, first, "timeline 2"));
+        Assert.Equal("A timeline with that name exists.", error.Message);
     }
 
     [Fact]

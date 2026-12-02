@@ -239,6 +239,7 @@ internal sealed class TimelineWithChoreographies : TimelineWithActors
         Game.State.NewChoreography("The handover");
         Game.State.NewChoreography("Arrival at the gate");
         Game.State.SelectChoreography(first);
+        Game.State.RenameChoreography(first, "The duel at the old mill, take two");
         ShowChoreographies();
     }
 

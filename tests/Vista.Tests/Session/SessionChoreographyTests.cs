@@ -10,7 +10,7 @@ namespace Vista.Tests.Session;
 
 public class SessionChoreographyTests
 {
-    private const string Refused = "Choreographies can only change in View or Edit.";
+    private const string Refused = "Timelines can only change in View or Edit.";
 
     // Wol standing at x on the origin's ground, facing +Z, with no actions.
     private static ActorEntry Standing(float x) => new(1, Someone, new Actor(new Vector3(x, 0f, 0f), 0f, []));
@@ -138,20 +138,20 @@ public class SessionChoreographyTests
         view.Release(CameraMode.View);
         var first = Selected(view).Id;
 
-        Assert.Null(view.NewChoreography("Choreography 2"));
+        Assert.Null(view.NewChoreography("Timeline 2"));
         var second = Selected(view).Id;
         Assert.Null(view.RenameChoreography(second, "Dance"));
         Assert.Null(view.DuplicateChoreography(second, "Dance 2"));
         var copy = Selected(view).Id;
         Assert.Null(view.SelectChoreography(first));
         Assert.Null(view.DeleteChoreography(copy));
-        Assert.Equal(["Choreography 1", "Dance"], view.Scene.Choreographies.Select(c => c.Name));
+        Assert.Equal(["Timeline 1", "Dance"], view.Scene.Choreographies.Select(c => c.Name));
         Assert.Equal(first, view.Scene.SelectedChoreographyId);
 
         var live = LiveTwoPoints();
         var before = live.Scene;
         var only = Selected(live).Id;
-        Assert.Equal(Refused, live.NewChoreography("Choreography 2"));
+        Assert.Equal(Refused, live.NewChoreography("Timeline 2"));
         Assert.Equal(Refused, live.RenameChoreography(only, "Dance"));
         Assert.Equal(Refused, live.DuplicateChoreography(only, "Dance"));
         Assert.Equal(Refused, live.SelectChoreography(only));
@@ -162,7 +162,7 @@ public class SessionChoreographyTests
         Assert.Same(before, live.Scene);
 
         var off = EmptyPlaylistSession();
-        Assert.Equal(Refused, off.NewChoreography("Choreography 2"));
+        Assert.Equal(Refused, off.NewChoreography("Timeline 2"));
         Assert.Equal(Refused, off.RestoreChoreographies(off.Scene.Choreographies, Selected(off).Id));
     }
 
@@ -171,7 +171,7 @@ public class SessionChoreographyTests
     {
         var state = Editing();
 
-        state.NewChoreography("Choreography 2");
+        state.NewChoreography("Timeline 2");
         var second = Selected(state).Id;
         state.RenameChoreography(second, "Dance");
         state.DuplicateChoreography(second, "Dance 2");
@@ -194,11 +194,11 @@ public class SessionChoreographyTests
     [Fact]
     public void SelectingAChoreographyInViewSelectsItsPlaylist()
     {
-        // Choreography 1 refers to Playlist 1; Choreography 2 was selected when Playlist 2 was made, so it refers to that.
+        // Timeline 1 refers to Playlist 1; Timeline 2 was selected when Playlist 2 was made, so it refers to that.
         var state = Editing();
         var first = Selected(state).Id;
         var playlist1 = state.Scene.SelectedPlaylistId;
-        state.NewChoreography("Choreography 2");
+        state.NewChoreography("Timeline 2");
         var second = Selected(state).Id;
         state.NewPlaylist("Playlist 2");
         var playlist2 = state.Scene.SelectedPlaylistId;
@@ -241,12 +241,12 @@ public class SessionChoreographyTests
     [Fact]
     public void RestoringChoreographiesKeepsCurrentReferences()
     {
-        // Saved: Choreography 1 and 2, both on Playlist 1, the second selected. Since: Playlist 2 made while the
+        // Saved: Timeline 1 and 2, both on Playlist 1, the second selected. Since: Playlist 2 made while the
         // second was selected, so it refers to Playlist 2; the second renamed; the first selected, with Playlist 1.
         var state = Editing();
         var first = Selected(state).Id;
         var playlist1 = state.Scene.SelectedPlaylistId;
-        state.NewChoreography("Choreography 2");
+        state.NewChoreography("Timeline 2");
         var second = Selected(state).Id;
         var saved = state.Scene.Choreographies;
         state.NewPlaylist("Playlist 2");
@@ -258,7 +258,7 @@ public class SessionChoreographyTests
         Assert.Null(state.RestoreChoreographies(saved, second));
 
         Assert.Equal(second, state.Scene.SelectedChoreographyId);
-        Assert.Equal(["Choreography 1", "Choreography 2"], state.Scene.Choreographies.Select(c => c.Name));
+        Assert.Equal(["Timeline 1", "Timeline 2"], state.Scene.Choreographies.Select(c => c.Name));
         Assert.Equal(playlist2, state.Scene.SelectedPlaylistId);
         Assert.Equal([playlist1, playlist2], state.Scene.Choreographies.Select(c => c.PlaylistId!.Value));
     }
@@ -413,7 +413,7 @@ public class SessionChoreographyTests
         state.BeginLiveEdit();
         Assert.Null(state.PreviewPoint(1, Point(25f)));
 
-        Assert.Null(state.NewChoreography("Choreography 2"));
+        Assert.Null(state.NewChoreography("Timeline 2"));
 
         Assert.False(state.LiveEditing);
         Assert.True(state.CanUndo);
@@ -437,7 +437,7 @@ public class SessionChoreographyTests
     {
         var state = Editing();
         var first = Selected(state).Id;
-        state.NewChoreography("Choreography 2");
+        state.NewChoreography("Timeline 2");
         state.AddToEnd(Point(0f));
         Assert.Null(state.SelectChoreography(first));
 

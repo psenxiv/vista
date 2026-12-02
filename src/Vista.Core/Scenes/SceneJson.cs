@@ -101,9 +101,9 @@ public static class SceneJson
             c => new SceneChoreography(c.Id, c.Name, c.Playlist, ChoreographyJson.ReadDtos(c.Actors))
         );
         if (choreographies.Count == 0)
-            throw new InvalidDataException("A scene needs a choreography.");
+            throw new InvalidDataException("A scene needs a timeline.");
         if (choreographies.Select(c => c.Id).Distinct().Count() != choreographies.Count)
-            throw new InvalidDataException("Two choreographies share an id.");
+            throw new InvalidDataException("Two timelines share an id.");
         var selected = choreographies.Any(c => c.Id == file.SelectedChoreography)
             ? file.SelectedChoreography
             : choreographies[0].Id;

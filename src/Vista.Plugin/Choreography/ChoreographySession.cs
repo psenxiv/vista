@@ -255,7 +255,7 @@ internal sealed partial class ChoreographySession
     {
         LetGo("plugin unload");
         cast.Forget("it couldn't be put back before unloading");
-        Faults.Attempt("writing the choreography into the scene", () => Follow());
+        Faults.Attempt("writing the timeline into the scene", () => Follow());
     }
 
     /// <summary>Puts the actors where the timeline has them. Runs each framework update, after the keys.</summary>

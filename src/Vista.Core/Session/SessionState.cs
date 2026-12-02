@@ -244,7 +244,7 @@ public sealed class SessionState
     private const string SelectAnchorFirst = "Select an anchor first.";
 
     /// <summary>Why a choreography change was refused: Vista is Off or Live.</summary>
-    private const string ChoreographiesOnlyInViewOrEdit = "Choreographies can only change in View or Edit.";
+    private const string ChoreographiesOnlyInViewOrEdit = "Timelines can only change in View or Edit.";
 
     /// <summary>What the player is told once Vista has stopped, and why Edit and Live are refused.</summary>
     public const string StopMessage =

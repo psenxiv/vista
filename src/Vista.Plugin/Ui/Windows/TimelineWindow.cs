@@ -2,6 +2,7 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Vista.Core.Choreography;
@@ -17,6 +18,9 @@ namespace Vista.Plugin.Ui.Windows;
 /// <summary>The Timeline window: the toolbar, the timeline, the selected block's fields and the emotes. Closing it lets go of nobody.</summary>
 internal sealed class TimelineWindow : Window
 {
+    /// <summary>The widest the timeline's name gets on the toolbar, unscaled; a longer name is cut.</summary>
+    private const float NameWidth = 240f;
+
     private readonly GameSession game;
     private readonly ChoreographySession choreography;
     private readonly PointGizmo gizmo;
@@ -101,7 +105,8 @@ internal sealed class TimelineWindow : Window
     private void DrawChoreographyName(float buttonsWidth)
     {
         var spacing = ImGui.GetStyle().ItemSpacing.X;
-        var width = MathF.Max(ImGui.GetContentRegionAvail().X - buttonsWidth - (spacing * 2f), 1f);
+        var room = ImGui.GetContentRegionAvail().X - buttonsWidth - (spacing * 2f);
+        var width = Math.Clamp(room, 1f, NameWidth * ImGuiHelpers.GlobalScale);
         var name = ChoreographyEditing.Selected(game.State.Scene).Name;
         using var padding = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         if (

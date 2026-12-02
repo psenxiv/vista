@@ -7,19 +7,19 @@ namespace Vista.Core.Choreography;
 /// <summary>Edits a scene's choreographies: create, rename, duplicate, delete and select one, and make it follow the selected playlist.</summary>
 public static class ChoreographyEditing
 {
-    private const string Stem = "Choreography";
+    private const string Stem = "Timeline";
 
     /// <summary>The name of a new scene's choreography.</summary>
     public const string FirstName = $"{Stem} 1";
 
     /// <summary>Why a choreography name can't be used: another choreography has it.</summary>
-    public const string NameTaken = "A choreography with that name exists.";
+    public const string NameTaken = "A timeline with that name exists.";
 
     /// <summary>Why a choreography Id can't be used: no choreography has it.</summary>
-    public const string NoSuchChoreography = "There is no such choreography.";
+    public const string NoSuchChoreography = "There is no such timeline.";
 
     /// <summary>Why a choreography can't be deleted: it is the only one.</summary>
-    public const string LastChoreography = "The last choreography can't be deleted.";
+    public const string LastChoreography = "The last timeline can't be deleted.";
 
     /// <summary>The id of a new scene's choreography.</summary>
     public static readonly Guid FirstId = new("c40f7a52-6b1e-4d3a-9e58-2f0b8d71a6c3");
@@ -51,7 +51,7 @@ public static class ChoreographyEditing
             NameTaken
         );
 
-    /// <summary>The first "Choreography n" no choreography has.</summary>
+    /// <summary>The first "Timeline n" no choreography has.</summary>
     public static string NewSuggestion(Scene scene) => SceneNames.NextFree(Stem, Names(scene));
 
     /// <summary>A name for a copy of choreography <paramref name="id"/> that no choreography has.</summary>

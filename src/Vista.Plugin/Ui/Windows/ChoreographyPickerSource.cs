@@ -9,15 +9,15 @@ namespace Vista.Plugin.Ui.Windows;
 internal sealed class ChoreographyPickerSource(SessionState session, ChoreographySession choreography) : IPickerSource
 {
     /// <summary>The window title, and the tooltip of the strip that opens it.</summary>
-    public const string OpenChoreography = "Open choreography";
+    public const string OpenChoreography = "Open timeline";
 
     public string Title => OpenChoreography;
 
     public string PrimaryLabel => "Open";
 
-    public string EmptyText => "No choreographies match.";
+    public string EmptyText => "No timelines match.";
 
-    public string Noun => "choreography";
+    public string Noun => "timeline";
 
     public bool ShowsTracks => false;
 
