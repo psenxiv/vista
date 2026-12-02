@@ -3,18 +3,13 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Vista.Core.Choreography;
 using Vista.Core.Display;
+using Vista.Core.Editing;
 
 namespace Vista.Plugin.Choreography;
 
 /// <summary>A block, or one of its edges, held by the mouse from the press until it's let go.</summary>
 internal sealed class ActionDrag(ChoreographySession choreography)
 {
-    /// <summary>How far, in pixels, the mouse moves before a press is a drag.</summary>
-    private const float BeginsAfter = 4f;
-
-    /// <summary>How near, in pixels, a block snaps to the end of a run.</summary>
-    private const float SnapReach = 8f;
-
     private readonly DragHold hold = new(choreography);
     private Press? press;
 
@@ -22,11 +17,11 @@ internal sealed class ActionDrag(ChoreographySession choreography)
     public TimelineRow? Laid => press?.Laid;
 
     /// <summary>True when a block's right or left edge is held.</summary>
-    public bool OnEdge => press is { OnEdge: true } or { OnStart: true };
+    public bool OnEdge => press is { Hit.RightEdge: true } or { Hit.LeftEdge: true };
 
     /// <summary>How far into its emote the block held by its left edge now begins, or null.</summary>
     public double? Skip =>
-        press is { Dragged: true, OnStart: true } p
+        press is { Kind: BlockDragKind.Skip } p
         && choreography.Rows.Find(p.Row) is { } row
         && p.ActionIndex < row.Schedule.Actor.Actions.Count
         && row.Schedule.Actor.Actions[p.ActionIndex] is EmoteAction emote
@@ -38,7 +33,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
 
     /// <summary>The block being carried to another place in the order, or null.</summary>
     public Carry? Carried =>
-        press is { Dragged: true, Carries: true } p
+        press is { Kind: BlockDragKind.Carry } p
             ? new Carry(
                 p.Schedule,
                 p.ActionIndex,
@@ -50,7 +45,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
 
     /// <summary>True while a block is dragged to shift it and hasn't moved from where it was, as at a neighbour.</summary>
     public bool Stuck =>
-        press is { Dragged: true, Carries: false, OnEdge: false, OnStart: false } p
+        press is { Kind: BlockDragKind.Shift or BlockDragKind.ShiftWithRest, Hit.LeftEdge: false } p
         && choreography.Rows.Find(p.Row) is { } row
         && p.ActionIndex < row.Schedule.Blocks.Count
         && Math.Abs(row.Schedule.Blocks[p.ActionIndex].Start - p.Blocks[p.ActionIndex].Start)
@@ -72,7 +67,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         var goesOn = CanGoOn(p);
         if (!held || !goesOn)
         {
-            if (goesOn && p is { Picks: true, Dragged: false })
+            if (goesOn && p is { Picks: true, Kind: null })
                 choreography.PickAction(p.Row, p.ActionIndex);
             else if (goesOn)
                 Drop(p);
@@ -81,20 +76,21 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         }
 
         var by = ImGui.GetMousePos() - p.At;
-        if (!p.Dragged)
+        if (p.Kind is not { } kind)
         {
-            if (MathF.Abs(by.X) <= BeginsAfter && (p.OnEdge || p.OnStart || MathF.Abs(by.Y) <= BeginsAfter))
+            if (!BlockDrag.Begins(p.Hit, by))
                 return;
-            BeginMoving(p, drawnTo);
+            kind = BeginMoving(p, drawnTo);
         }
 
-        if (p.Carries)
+        if (kind == BlockDragKind.Carry)
         {
             p.To = CarriedTo(p);
             return;
         }
 
-        p.Actor = Moved(p, by.X);
+        var end = p.Blocks[p.ActionIndex].End;
+        p.Actor = BlockDrag.Moved(p.Laid, p.Schedule, p.ActionIndex, end, kind, by.X, ImGui.GetIO().KeyShift);
         choreography.Edit(p.Row, p.Actor);
     }
 
@@ -105,18 +101,19 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         hold.End();
     }
 
-    /// <summary>Begins from the row as it is now, since a field or a measured emote may have changed it since the press.</summary>
-    private void BeginMoving(Press p, Func<ActionSpan, double> drawnTo)
+    /// <summary>Begins from the row as it is now, since a field or a measured emote may have changed it since the press; what the drag does.</summary>
+    private BlockDragKind BeginMoving(Press p, Func<ActionSpan, double> drawnTo)
     {
         if (p.Picks)
             choreography.SelectAction(p.Row, p.ActionIndex);
         var schedule = choreography.Rows.Find(p.Row)!.Schedule;
         (p.Schedule, p.Actor) = (schedule, schedule.Actor);
         p.Blocks = [.. schedule.Blocks.Select(block => new DrawnBlock(block.Start, drawnTo(block), false))];
-        p.Dragged = true;
-        p.Rest = ImGui.GetIO().KeyCtrl;
-        p.Carries = !p.OnEdge && !p.OnStart && !p.Rest && ImGui.GetIO().KeyAlt;
+        var io = ImGui.GetIO();
+        var kind = BlockDrag.KindOf(p.Hit, schedule.Actor.Actions[p.ActionIndex], io.KeyCtrl, io.KeyAlt);
+        p.Kind = kind;
         hold.Begin();
+        return kind;
     }
 
     /// <summary>True while the row and the block are there and can be changed and, once dragged, nothing else has changed the actions.</summary>
@@ -124,7 +121,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         choreography.CanEdit
         && !hold.Lost
         && choreography.Rows.Find(p.Row) is { } row
-        && (p.Dragged || p.Picks ? ReferenceEquals(row.Schedule.Actor, p.Actor) : IsSelected(p));
+        && (p.Kind is not null || p.Picks ? ReferenceEquals(row.Schedule.Actor, p.Actor) : IsSelected(p));
 
     /// <summary>True while what was pressed is still selected, as pressing it made it; a key that deletes or undoes changes that.</summary>
     private bool IsSelected(Press p) =>
@@ -139,24 +136,10 @@ internal sealed class ActionDrag(ChoreographySession choreography)
     /// <summary>Puts the block carried where it was carried to.</summary>
     private void Drop(Press p)
     {
-        if (p is not { Dragged: true, To: { } to })
+        if (p is not { Kind: not null, To: { } to })
             return;
         var (actor, action) = ActionEditing.Reorder(p.Schedule, p.ActionIndex, to);
         choreography.Edit(p.Row, actor, action);
-    }
-
-    /// <summary>The actor with the block or edge moved <paramref name="pixels"/> from the press, and as it was then at none.</summary>
-    private static Actor Moved(Press p, float pixels)
-    {
-        if (pixels == 0f)
-            return p.Schedule.Actor;
-        var by = p.Laid.Seconds(pixels);
-        var free = ImGui.GetIO().KeyShift;
-        if (p.OnStart && p.Schedule.Actor.Actions[p.ActionIndex] is EmoteAction emote)
-            return ActionEditing.SetSkip(p.Schedule, p.ActionIndex, p.Schedule.SkipOf(emote) + by);
-        return p.OnEdge
-            ? ActionEditing.Resize(p.Schedule, p.ActionIndex, p.Blocks[p.ActionIndex].End + by, whole: !free)
-            : ActionEditing.Drag(p.Schedule, p.ActionIndex, by, p.Rest, free ? 0.0 : p.Laid.Seconds(SnapReach));
     }
 
     /// <summary>A block being carried, the block it would go beside, and how far the mouse has gone.</summary>
@@ -180,10 +163,8 @@ internal sealed class ActionDrag(ChoreographySession choreography)
 
         public int ActionIndex { get; } = row.Schedule.Blocks[hit.Block].ActionIndex;
 
-        public bool OnEdge { get; } = hit.RightEdge;
-
-        /// <summary>True when the block's left edge is held, which cuts the start off an emote.</summary>
-        public bool OnStart { get; } = hit.LeftEdge;
+        /// <summary>Where on the block it was pressed.</summary>
+        public TimelineHit Hit { get; } = hit;
 
         /// <summary>Where the row's blocks were drawn as the drag began.</summary>
         public IReadOnlyList<DrawnBlock> Blocks { get; set; } = [];
@@ -193,14 +174,8 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         /// <summary>Whether Ctrl was held at the press, so that letting go without dragging adds the block to the selection or takes it out.</summary>
         public bool Picks { get; } = ImGui.GetIO().KeyCtrl;
 
-        /// <summary>Whether the mouse has moved far enough since.</summary>
-        public bool Dragged { get; set; }
-
-        /// <summary>Whether Ctrl was held as the drag began.</summary>
-        public bool Rest { get; set; }
-
-        /// <summary>Whether the block is carried, rather than shifted in time.</summary>
-        public bool Carries { get; set; }
+        /// <summary>What the drag does, once the mouse has moved far enough.</summary>
+        public BlockDragKind? Kind { get; set; }
 
         /// <summary>Where the block would go in the order if let go of, or null for its own place.</summary>
         public TimelineSlot? To { get; set; }
