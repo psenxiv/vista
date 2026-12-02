@@ -98,10 +98,7 @@ internal sealed partial class ChoreographySession
 
     /// <summary>True when actions can be changed: in View or Edit in GPose, with Vista not stopped and no self-test running.</summary>
     public bool CanEdit =>
-        game.State.Mode is CameraMode.View or CameraMode.Editing
-        && Plugin.ClientState.IsGPosing
-        && !Stopped
-        && !game.SelfTestRunning;
+        TimelineLock.Of(game.State.Mode, Plugin.ClientState.IsGPosing) is null && !Stopped && !game.SelfTestRunning;
 
     /// <summary>The timeline's end, as of the last frame.</summary>
     public TimelineEnd End { get; private set; } = TimelineLength.Of([], null, playlistLoops: false);
