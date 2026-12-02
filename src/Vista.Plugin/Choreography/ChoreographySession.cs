@@ -19,6 +19,7 @@ internal sealed partial class ChoreographySession
     private readonly ActorCast cast;
     private readonly ChoreographyHistory history;
     private readonly PlacingCues cues = new();
+    private readonly ChoreographyFollower follower = new();
     private readonly List<SeenCharacter> seen = [];
     private readonly List<(GposeCharacter Actor, Vector3 Feet)> shown = [];
     private readonly Func<uint, WeaponChange> weaponOf;
@@ -71,7 +72,6 @@ internal sealed partial class ChoreographySession
         get => panelOpen;
         set
         {
-            // Opening it puts everyone where the timeline has them.
             moved |= value && !panelOpen;
             opened |= value;
             panelOpen = value;

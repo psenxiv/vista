@@ -212,7 +212,7 @@ internal sealed partial class ChoreographySession
             return null;
         if (row.Listed)
             return (row, actor);
-        if (WhyNotRead(actor, target) is { } why)
+        if (ReadStart(actor, target) is { } why)
         {
             actor.Refuse(why);
             return null;
@@ -222,7 +222,7 @@ internal sealed partial class ChoreographySession
     }
 
     /// <summary>Lays a row with no actions out from where its actor stands, with how long their emotes take; why it can't, or null.</summary>
-    private ActorRefusal? WhyNotRead(RowActor actor, GposeCharacter target)
+    private ActorRefusal? ReadStart(RowActor actor, GposeCharacter target)
     {
         if (actor.Puppet.Busy || cast.HeldByAnother(actor, target))
             return ActorCast.StillHeld;

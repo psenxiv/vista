@@ -8,8 +8,6 @@ namespace Vista.Plugin.Choreography;
 /// <summary>Undoing and redoing edits of the actions, the scene's choreographies, and keeping the rows in step with the selected one.</summary>
 internal sealed partial class ChoreographySession
 {
-    private readonly ChoreographyFollower follower = new();
-
     /// <summary>True when the last thing done that can be undone here is an edit of the actions, rather than of the scene.</summary>
     public bool UndoesFirst => EditOrder.GoesFirst(history.UndoStamp, game.State.UndoStamp);
 
