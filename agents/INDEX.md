@@ -53,6 +53,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Camera/CameraState`: a camera frame from a rotation or from angles, its forward and its roll.
 - `Camera/FreeCamMotion`: a free-cam step, turn and roll, the look-at distance, and a look-at point from angles or a rotation.
 - `Editing/PoseMatrix`: a pose to and from the gizmo's matrix, and a matrix's unit forward and up.
+- `Choreography/ChoreographyPlaces`: an actor between the scene's anchor and the world, the selected choreography's actors in the world, keeping actors in place when the anchor moves, and a restored scene keeping the open one's choreographies.
 
 ### Scalars and curves
 
@@ -68,7 +69,6 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Choreography/Footing`: how far the ground can be from the line between marks, and the height an actor stands at.
 - `Choreography/AnimationFile`: how long one of the game's animation files plays, and where a race's file for an animation may be.
 - `Choreography/TimelineLength`: the shortest timeline, its end from its rows, and when two times on it are the same.
-- `Choreography/ChoreographyPlaces`: an actor between the scene's anchor and the world, the selected choreography's actors in the world, and keeping actors in place when the anchor moves.
 - `Display/LengthChoice`: the length an emote starts with when another kind of length is chosen for it.
 - `Choreography/ActionEditing`: the limits of an action's speed, turn speed and length, holding an action to them, and whether it's within them.
 - `Choreography/EmoteSearch`: emotes by name as it's typed, the best matches first.
@@ -104,7 +104,8 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 ### Hit tests
 
-- `Display/MarkerHitTest`: the item nearest a click within a radius, with ties to the earlier or the later; `TrackMarkerHitTest` ranks the kinds of track marker on it, and `ActorMarkerHitTest` the actors'.
+- `Display/MarkerHitTest`: the item nearest a click within a radius, with ties to the earlier or the later; `TrackMarkerHitTest` ranks the kinds of track marker on it.
+- `Display/ActorMarkerHitTest`: the actors' marker nearest a click, scored on its own: characters reach further, and a marker must be a step nearer to win over one ranked before it.
 - `Display/TimelineRow`: where a row of blocks is on screen, where a dragged playhead goes on it, which block and which edge a click is on, where a block carried along it would go (`TimelineSlot`), and where each run of an emote ends.
 
 ### Views
