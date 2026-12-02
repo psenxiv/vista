@@ -92,7 +92,7 @@ internal sealed unsafe class ActorPuppet
     public ActorRefusal? Take(GposeCharacter target)
     {
         if (Busy)
-            return new ActorRefusal(ActorProblem.PuttingBack, "an actor is still being let go", Waits: true);
+            return ActorCast.StillHeld;
         if (!GposeCharacters.TryFind(target, out var character, out var refused))
             return refused;
 
