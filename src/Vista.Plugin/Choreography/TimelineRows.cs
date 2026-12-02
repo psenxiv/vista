@@ -144,22 +144,21 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     }
 
     /// <summary>The ruler's ticks, each with its seconds.</summary>
-    private void DrawSeconds(TimelineRow row, Vector2 min, Vector2 max)
+    private static void DrawSeconds(TimelineRow row, Vector2 min, Vector2 max)
     {
         var list = ImGui.GetWindowDrawList();
         max.Y -= Scaled(RulerFoot);
         var step = Ticks.Step(row.View.Span, Math.Max((int)(row.Width / Scaled(LabelGap)), 1));
         var format = Ticks.Format(step);
-        var graph = new TimingGraph(min, max - min, Length, 0f) { TimeFrom = row.View.From, TimeTo = row.View.To };
         var minor = step / MinorTicks;
         if (minor / row.View.Span * row.Width >= MinorGap)
-            foreach (var time in graph.TickTimes(minor))
+            foreach (var time in row.View.TickTimes(minor))
                 list.AddLine(
                     new Vector2(row.X(time), max.Y - MinorTickLength),
                     new Vector2(row.X(time), max.Y),
                     ImGui.GetColorU32(UiColours.Faint())
                 );
-        foreach (var time in graph.TickTimes(step))
+        foreach (var time in row.View.TickTimes(step))
         {
             var x = row.X(time);
             list.AddLine(

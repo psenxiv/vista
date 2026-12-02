@@ -7,9 +7,6 @@ namespace Vista.Core.Display;
 /// <summary>The timing graph's plot: time across, distance up, and the maths for its handles.</summary>
 public readonly record struct TimingGraph(Vector2 Origin, Vector2 Size, float Duration, float Distance)
 {
-    /// <summary>Seconds or yalms past the view's edge that still count as in it, so a tick or key on the edge isn't lost to rounding.</summary>
-    private const float Slack = 1e-4f;
-
     /// <summary>The first second in view; 0 unless zoomed.</summary>
     public float TimeFrom { get; init; }
 
@@ -29,21 +26,15 @@ public readonly record struct TimingGraph(Vector2 Origin, Vector2 Size, float Du
     private float DistanceRange => MathF.Max(DistanceTo - DistanceFrom, MinRange);
 
     /// <summary>The times of ticks <paramref name="step"/> seconds apart across the view.</summary>
-    public IReadOnlyList<float> TickTimes(float step)
-    {
-        var ticks = new List<float>();
-        for (var k = (int)MathF.Ceiling((TimeFrom / step) - Slack); k * step <= TimeTo + Slack; k++)
-            ticks.Add(k * step);
-        return ticks;
-    }
+    public IReadOnlyList<float> TickTimes(float step) => new TimingView(TimeFrom, TimeTo).TickTimes(step);
 
     /// <summary>The distances of ticks <paramref name="step"/> yalms apart up the view, leaving out zero.</summary>
     public IReadOnlyList<float> TickDistances(float step)
     {
         var ticks = new List<float>();
         for (
-            var k = Math.Max(1, (int)MathF.Ceiling((DistanceFrom / step) - Slack));
-            k * step <= DistanceTo + Slack;
+            var k = Math.Max(1, (int)MathF.Ceiling((DistanceFrom / step) - TimingView.Slack));
+            k * step <= DistanceTo + TimingView.Slack;
             k++
         )
             ticks.Add(k * step);
@@ -51,10 +42,11 @@ public readonly record struct TimingGraph(Vector2 Origin, Vector2 Size, float Du
     }
 
     /// <summary>Whether <paramref name="time"/> is in view.</summary>
-    public bool ShowsTime(float time) => time >= TimeFrom - Slack && time <= TimeTo + Slack;
+    public bool ShowsTime(float time) => time >= TimeFrom - TimingView.Slack && time <= TimeTo + TimingView.Slack;
 
     /// <summary>Whether <paramref name="distance"/> is in view; not a number counts as in view.</summary>
-    public bool ShowsDistance(float distance) => !(distance < DistanceFrom - Slack || distance > DistanceTo + Slack);
+    public bool ShowsDistance(float distance) =>
+        !(distance < DistanceFrom - TimingView.Slack || distance > DistanceTo + TimingView.Slack);
 
     /// <summary>Whether <paramref name="point"/> falls inside the plot rectangle.</summary>
     public bool Contains(Vector2 point) =>

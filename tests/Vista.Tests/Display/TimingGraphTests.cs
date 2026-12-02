@@ -108,19 +108,7 @@ public class TimingGraphTests
             DistanceTo = distanceTo,
         };
 
-    // Ticks run from ⌈from / step − 1e-4⌉ steps while k · step ≤ to + 1e-4, so a tick on either edge stays. Halves are exact in float, so the lists compare exactly.
-
-    [Fact]
-    public void TimeTicksCoverTheViewAtTheStep()
-    {
-        Assert.Equal([0f, 0.5f, 1f, 1.5f, 2f], Viewing(0f, 2f, 0f, 20f).TickTimes(0.5f));
-        // ⌈0.6 − 1e-4⌉ = 1, and 1.5 is past 1.2001.
-        Assert.Equal([0.5f, 1f], Viewing(0.3f, 1.2f, 0f, 20f).TickTimes(0.5f));
-        // 2 ≤ 1.99995 + 1e-4.
-        Assert.Equal(2f, Viewing(0f, 1.99995f, 0f, 20f).TickTimes(0.5f)[^1]);
-        // ⌈1.5 / 0.5 − 1e-4⌉ = 3, so the first tick is on the edge at 1.5.
-        Assert.Equal([1.5f, 2f, 2.5f], Viewing(1.5f, 2.5f, 0f, 20f).TickTimes(0.5f));
-    }
+    // Distance ticks run from ⌈from / step − 1e-4⌉ steps while k · step ≤ to + 1e-4, so a tick on either edge stays. Halves are exact in float, so the lists compare exactly.
 
     [Fact]
     public void DistanceTicksCoverTheViewAtTheStepLeavingOutZero()

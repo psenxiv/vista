@@ -11,6 +11,9 @@ public readonly record struct TimingView(float From, float To)
     /// <summary>The shortest stretch the graph zooms to.</summary>
     public const float MinSpan = 0.2f;
 
+    /// <summary>Seconds or yalms past a view's edge that still count as in it, so a tick or key on the edge isn't lost to rounding.</summary>
+    internal const float Slack = 1e-4f;
+
     /// <summary>Yalms the curve must cover across the view for it to count as moving.</summary>
     private const float FlatDistance = 1e-3f;
 
@@ -31,6 +34,15 @@ public readonly record struct TimingView(float From, float To)
 
     /// <summary>This view, or null when it shows the whole shot.</summary>
     public TimingView? UnlessWhole(float duration) => IsWhole(duration) ? null : this;
+
+    /// <summary>The times of ticks <paramref name="step"/> seconds apart across the view.</summary>
+    public IReadOnlyList<float> TickTimes(float step)
+    {
+        var ticks = new List<float>();
+        for (var k = (int)MathF.Ceiling((From / step) - Slack); k * step <= To + Slack; k++)
+            ticks.Add(k * step);
+        return ticks;
+    }
 
     /// <summary>Slides the view by a drag of <paramref name="pixels"/> across a plot <paramref name="width"/> pixels wide, stopping at either end of the shot.</summary>
     public TimingView Drag(float pixels, float width, float duration) => Pan(pixels / width * Span, duration);
