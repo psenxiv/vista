@@ -169,7 +169,7 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
 
     private ActorRow? Grabbed(Vector2 mouse) =>
         session.Rows.Selected is { Listed: true } row
-        && session.CanEditRow(row.Id)
+        && session.CanEdit
         && overlay.Nearest(mouse) is { Row: { } hit } target
         && hit == row.Id
         && target.Action == session.Rows.SelectedAction
