@@ -60,7 +60,7 @@ public readonly record struct TimelineRow(TimingView View, float Left, float Wid
     }
 
     /// <summary>The block at <paramref name="x"/>: of those drawn there, the last widened to be clickable, else the last; and whether it's at a resizable block's right edge, or else its left edge.</summary>
-    public TimelineHit? Hit(IReadOnlyList<(double Start, double End, bool Resizable)> blocks, float x)
+    public TimelineHit? Hit(IReadOnlyList<DrawnBlock> blocks, float x)
     {
         int? drawn = null;
         int? widened = null;
@@ -85,7 +85,7 @@ public readonly record struct TimelineRow(TimingView View, float Left, float Wid
     }
 
     /// <summary>Where block <paramref name="held"/> would go if let go of at <paramref name="x"/>: before or after whichever other block drawn is nearest, by the side of its middle; null with no other in view.</summary>
-    public TimelineSlot? Slot(IReadOnlyList<(double Start, double End, bool Resizable)> blocks, int held, float x)
+    public TimelineSlot? Slot(IReadOnlyList<DrawnBlock> blocks, int held, float x)
     {
         TimelineSlot? slot = null;
         var nearest = float.PositiveInfinity;

@@ -56,7 +56,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private readonly ViewZoom<int> zoom = new();
     private readonly PlayheadFollow follow = new();
     private readonly ActionDrag drag = new(choreography);
-    private readonly List<(double Start, double End, bool Resizable)> extents = [];
+    private readonly List<DrawnBlock> extents = [];
     private readonly List<double> cuts = [];
     private bool scrubbing;
 
@@ -378,11 +378,13 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         double.IsPositiveInfinity(block.End) ? Math.Max(choreography.End.Seconds, block.Start) : block.End;
 
     /// <summary>A row's blocks as they're clicked.</summary>
-    private List<(double Start, double End, bool Resizable)> Extents(ActorSchedule schedule)
+    private List<DrawnBlock> Extents(ActorSchedule schedule)
     {
         extents.Clear();
         foreach (var block in schedule.Blocks)
-            extents.Add((block.Start, EndOf(block), schedule.Actor.Actions[block.ActionIndex] is EmoteAction));
+            extents.Add(
+                new DrawnBlock(block.Start, EndOf(block), schedule.Actor.Actions[block.ActionIndex] is EmoteAction)
+            );
         return extents;
     }
 

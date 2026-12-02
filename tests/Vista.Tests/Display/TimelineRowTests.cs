@@ -8,8 +8,7 @@ public class TimelineRowTests
     // 0 to 10 s over 1000 px from x 50: 100 px a second.
     private static readonly TimelineRow Row = new(new TimingView(0f, 10f), 50f, 1000f);
 
-    private static (double Start, double End, bool Resizable) B(double start, double end, bool resizable = true) =>
-        (start, end, resizable);
+    private static DrawnBlock B(double start, double end, bool resizable = true) => new(start, end, resizable);
 
     [Fact]
     public void XAndTimeAreEachOthersInverse()

@@ -112,7 +112,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
             choreography.SelectAction(p.Row, p.ActionIndex);
         var schedule = choreography.Rows.Find(p.Row)!.Schedule;
         (p.Schedule, p.Actor) = (schedule, schedule.Actor);
-        p.Blocks = [.. schedule.Blocks.Select(block => (block.Start, drawnTo(block), false))];
+        p.Blocks = [.. schedule.Blocks.Select(block => new DrawnBlock(block.Start, drawnTo(block), false))];
         p.Dragged = true;
         p.Rest = ImGui.GetIO().KeyCtrl;
         p.Carries = !p.OnEdge && !p.OnStart && !p.Rest && ImGui.GetIO().KeyAlt;
@@ -163,7 +163,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
     public readonly record struct Carry(
         ActorSchedule Schedule,
         int ActionIndex,
-        (double Start, double End, bool Resizable) Beside,
+        DrawnBlock Beside,
         TimelineSlot? To,
         Vector2 By
     );
@@ -186,7 +186,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         public bool OnStart { get; } = hit.LeftEdge;
 
         /// <summary>Where the row's blocks were drawn as the drag began.</summary>
-        public IReadOnlyList<(double Start, double End, bool Resizable)> Blocks { get; set; } = [];
+        public IReadOnlyList<DrawnBlock> Blocks { get; set; } = [];
 
         public Vector2 At { get; } = at;
 

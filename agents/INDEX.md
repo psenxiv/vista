@@ -106,7 +106,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 - `Display/MarkerHitTest`: the item nearest a click within a radius, with ties to the earlier or the later; `TrackMarkerHitTest` ranks the kinds of track marker on it.
 - `Display/ActorMarkerHitTest`: the actors' marker nearest a click, scored on its own: characters reach further, and a marker must be a step nearer to win over one ranked before it.
-- `Display/TimelineRow`: where a row of blocks is on screen, where a dragged playhead goes on it, which block and which edge a click is on, where a block carried along it would go (`TimelineSlot`), and where each run of an emote ends.
+- `Display/TimelineRow`: where a row of blocks (`DrawnBlock`) is on screen, where a dragged playhead goes on it, which block and which edge a click is on, where a block carried along it would go (`TimelineSlot`), and where each run of an emote ends.
 
 ### Views
 
