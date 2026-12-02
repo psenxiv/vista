@@ -49,7 +49,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Camera/Angles`: the degree constant, degrees and radians, wrapping to half a turn, the shortest signed difference between two angles, and unwrapping a sequence of angles.
 - `Camera/Vectors`: the angle between two vectors, the signed angle about an axis, normalising or flattening with a fallback, and whether a vector is finite.
 - `Camera/CameraRotation`: rotations from yaw, pitch and roll and back, the facing at a yaw and pitch and the yaw and pitch of a facing or a view matrix, rotations from a forward and up and their basis matrix, the forward and up of a rotation, squaring an up to a forward, rolling an up about a forward, the upright up, and the shortest rotation between two directions.
-- `Choreography/Turning`: an actor's turn: which way round, when two rotations count as the same, a rotation wrapped to (−π, π], a rotation to and from a camera's yaw, and the way a model's rotation faces and back.
+- `Choreography/Turning`: an actor's turn: which way round, when two rotations are close enough to look the same, a rotation wrapped to (−π, π], a rotation to and from a camera's yaw, and the way a model's rotation faces and back.
 - `Camera/CameraState`: a camera frame from a rotation or from angles, its forward and its roll.
 - `Camera/FreeCamMotion`: a free-cam step, turn and roll, the look-at distance, and a look-at point from angles or a rotation.
 - `Editing/PoseMatrix`: a pose to and from the gizmo's matrix, and a matrix's unit forward and up.
@@ -111,6 +111,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 ### Views
 
+- `Display/TimingView`: a span of seconds in view: panning and zooming it, the ticks across it, and whether it reaches an end, allowing for its floats.
 - `Display/ViewZoom`: a timing graph's or scrub bar's zoom kept between frames, slid to keep a time in view.
 - `Display/PlayheadFollow`: a zoomed view that scrolls with a playing playhead at its middle.
 
@@ -157,7 +158,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 ### Gizmos
 
-- `Editing/GizmoEdit` and `ActorHandle`: a dragged gizmo turned into a point or anchor, when two angles count as the same and keeping the one there so it doesn't flip, and what the actors' gizmo is put on.
+- `Editing/GizmoEdit` and `ActorHandle`: a dragged gizmo turned into a point or anchor, when two angles are the same within round-off and keeping the one there so it doesn't flip, and what the actors' gizmo is put on.
 - `Editor/Gizmo`: the ImGuizmo setup and calls the point and anchor gizmos share, and waiting out a drag one of them dropped.
 - `Editor/Overlay`: the line thicknesses the overlay and the Timing window's key rings draw with.
 

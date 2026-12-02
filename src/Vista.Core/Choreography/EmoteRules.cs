@@ -15,7 +15,7 @@ public static partial class EmoteRules
     /// <summary>What the standing idle poses, which have no name of their own, are called, with their number after it.</summary>
     private const string IdlePoseName = "Idle Pose";
 
-    /// <summary>An emote row with main timeline <paramref name="key"/> as an emote, with what it does to the weapon, a standing idle pose named for its number, or null for one with no name or only a face's timeline, one whose mode isn't <paramref name="modeAllowed"/>, or one played once after an opening, which can't be run again as a whole. <paramref name="loopsMode"/> is a mode the game loops the emote in.</summary>
+    /// <summary>An emote row as an offered emote, or null when it isn't offered.</summary>
     public static GameEmote? Read(
         uint id,
         string name,

@@ -27,8 +27,10 @@ internal static class ActionColours
     /// <summary>Behind a mark's number.</summary>
     public const uint MarkInside = 0xFF141210;
 
-    /// <summary>The ring in the world of a character with no actions, and of one selected.</summary>
+    /// <summary>The ring in the world of a character with no actions.</summary>
     public const uint NobodysRing = 0x90FFFFFF;
+
+    /// <summary>The ring in the world of a character with no actions, selected.</summary>
     public const uint NobodySelected = 0xFFFFFFFF;
 }
 #endif

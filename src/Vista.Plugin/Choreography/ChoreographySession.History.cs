@@ -45,7 +45,7 @@ internal sealed partial class ChoreographySession
     /// <summary>Renames choreography <paramref name="id"/>. Returns why it was refused, or null.</summary>
     public string? RenameChoreography(Guid id, string name) => Operate(() => game.State.RenameChoreography(id, name));
 
-    /// <summary>Copies choreography <paramref name="id"/> under <paramref name="name"/> and selects the copy. Returns why it was refused, or null.</summary>
+    /// <summary>Copies choreography <paramref name="id"/> under <paramref name="name"/>, selecting the copy when the original was selected. Returns why it was refused, or null.</summary>
     public string? DuplicateChoreography(Guid id, string name) =>
         Operate(() => game.State.DuplicateChoreography(id, name));
 

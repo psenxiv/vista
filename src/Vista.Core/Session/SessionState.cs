@@ -813,7 +813,7 @@ public sealed class SessionState
     public string? RenameChoreography(Guid id, string name) =>
         ChangeChoreographies(scene => ChoreographyEditing.Rename(scene, id, name));
 
-    /// <summary>Copies choreography <paramref name="id"/> under <paramref name="name"/> and selects the copy. Not a scene undo step. Returns why it was refused, or null.</summary>
+    /// <summary>Copies choreography <paramref name="id"/> under <paramref name="name"/>, selecting the copy when the original was selected. Not a scene undo step. Returns why it was refused, or null.</summary>
     public string? DuplicateChoreography(Guid id, string name) =>
         ChangeChoreographies(scene => ChoreographyEditing.Duplicate(scene, id, name));
 
