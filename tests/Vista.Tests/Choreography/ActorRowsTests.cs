@@ -40,7 +40,8 @@ public class ActorRowsTests
         var first = rows.Add(Someone, Two());
         rows.Remove(first);
 
-        Assert.NotEqual(first, rows.Add(Someone, Two()));
+        // Ids are given out one after another, so the next is one above the removed one.
+        Assert.Equal(first + 1, rows.Add(Someone, Two()));
     }
 
     [Fact]

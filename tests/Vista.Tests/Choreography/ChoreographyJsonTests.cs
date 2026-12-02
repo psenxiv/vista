@@ -230,7 +230,7 @@ public class ChoreographyJsonTests
     [InlineData("actions/1/length/count", "99")]
     [InlineData("actions/2/length/seconds", "0.1")]
     [InlineData("actions/2/length/seconds", "600")]
-    [InlineData("actions/1/skip", "0")]
+    [InlineData("actions/1/skip", "0", true)] // No skip, which a file leaves out.
     [InlineData("actions/1/skip", "600")]
     [InlineData("actions/0/speed", "0.1")]
     [InlineData("actions/0/speed", "20")]
@@ -246,8 +246,16 @@ public class ChoreographyJsonTests
     [InlineData("position/z", "-100000")]
     [InlineData("actions/0/mark/x", "100000")]
     [InlineData("actions/0/start", "86400")]
-    public void AValueAtTheEdgeOfItsRangeIsRead(string path, string value) =>
-        Assert.Equal(Actors.Count, Read(With(path, value)).Count);
+    public void AValueAtTheEdgeOfItsRangeIsRead(string path, string value, bool omitted = false)
+    {
+        var written = JsonNode.Parse(SceneJson.Write(SceneJson.Read(With(path, value))))!;
+        var node = path.Split('/')
+            .Aggregate(written["choreographies"]![0]!["actors"]![0], (n, step) => n is null ? null : Child(n, step));
+        // A float is written as the shortest text that reads back as it, so the values compare as floats.
+        Assert.Equal(omitted ? null : Number(value), Number(node?.ToJsonString()));
+    }
+
+    private static float? Number(string? text) => text is null ? null : float.Parse(text, CultureInfo.InvariantCulture);
 
     [Theory]
     // Out of range.

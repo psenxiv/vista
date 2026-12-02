@@ -38,7 +38,7 @@ public class SessionChoreographyTests
 
         var live = LiveTwoPoints();
         var loads = live.SceneLoads;
-        Assert.NotNull(live.LoadScene(EmptyPlaylistScene()));
+        Assert.Equal("A scene can't be loaded while Live.", live.LoadScene(EmptyPlaylistScene()));
         Assert.Equal(loads, live.SceneLoads);
     }
 
