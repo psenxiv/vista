@@ -244,7 +244,6 @@ public class SessionSwitchboardTests
 
         Assert.False(state.CanPlayBoard);
         Assert.Equal(PlayOutcome.Refused, state.PlayBoard());
-        Assert.Equal(PlayOutcome.Refused, state.RestartBoard());
         Assert.Equal(PlayOutcome.Refused, state.GoToStartBoard());
         state.LiveFrame(0.5f);
         Assert.False(state.IsPlaying);
@@ -870,26 +869,11 @@ public class SessionSwitchboardTests
     }
 
     [Fact]
-    public void RestartingEditsBoardPlaysItsShotFromTheStart()
-    {
-        var state = EditingSwitchboard();
-        var board = state.Board!;
-        CutTo(board, 0);
-        state.Transport.EditingFrame(4f, flying: false);
-        state.PauseBoard();
-
-        Assert.Equal(PlayOutcome.Previewed, state.RestartBoard());
-        Assert.Equal(0.0, board.Head, 1e-6);
-        Assert.True(state.BoardPlaying);
-    }
-
-    [Fact]
-    public void TheBoardsPlayAndRestartAreRefusedWithNothingOnProgram()
+    public void TheBoardsPlayIsRefusedWithNothingOnProgram()
     {
         var state = EditingSwitchboard();
         Assert.False(state.CanPlayBoard);
         Assert.Equal(PlayOutcome.Refused, state.PlayBoard());
-        Assert.Equal(PlayOutcome.Refused, state.RestartBoard());
 
         // Off has no switchboard, and the board's Play doesn't go Live from there.
         state.Release();
@@ -899,7 +883,7 @@ public class SessionSwitchboardTests
     }
 
     [Fact]
-    public void LivesBoardPausesPlaysAndRestartsTheProgramShot()
+    public void LivesBoardPausesAndPlaysTheProgramShot()
     {
         var state = EditingSwitchboard();
         state.Cue();
@@ -916,9 +900,6 @@ public class SessionSwitchboardTests
         Assert.Equal(PlayOutcome.Resumed, state.PlayBoard());
         state.LiveFrame(1f);
         Assert.Equal(2.0, board.Head, 1e-6);
-
-        Assert.Equal(PlayOutcome.Started, state.RestartBoard());
-        Assert.Equal(0.0, board.Head, 1e-6);
     }
 
     [Fact]

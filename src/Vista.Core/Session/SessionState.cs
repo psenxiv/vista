@@ -470,27 +470,25 @@ public sealed class SessionState
         return PlayOutcome.Previewed;
     }
 
-    /// <summary>Plays the mode's switchboard's Program shot from its start: in Live as Restart does. Refused with nothing on Program.</summary>
-    public PlayOutcome RestartBoard()
-    {
-        if (Board is not { HasProgram: true } board)
-            return PlayOutcome.Refused;
-        if (Mode == CameraMode.Live)
-            return Restart();
-        board.Restart();
-        return PlayOutcome.Previewed;
-    }
-
     /// <summary>Restarts the mode's switchboard's Program shot while it plays, otherwise leaves it paused on its first frame. Refused with nothing on Program.</summary>
     public PlayOutcome GoToStartBoard()
     {
         if (Board is not { HasProgram: true } board)
             return PlayOutcome.Refused;
         if (board.IsPlaying)
-            return RestartBoard();
+            return RestartBoard(board);
         board.Restart();
         board.Pause();
         return PlayOutcome.WentToStart;
+    }
+
+    /// <summary>Plays <paramref name="board"/>'s Program shot from its start: in Live as Restart does.</summary>
+    private PlayOutcome RestartBoard(SwitchboardPlayer board)
+    {
+        if (Mode == CameraMode.Live)
+            return Restart();
+        board.Restart();
+        return PlayOutcome.Previewed;
     }
 
     /// <summary>Holds the mode's switchboard's Program shot on its frame.</summary>
