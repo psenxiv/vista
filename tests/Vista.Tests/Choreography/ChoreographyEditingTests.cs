@@ -61,20 +61,33 @@ public class ChoreographyEditingTests
     [Fact]
     public void DuplicateCopiesActorsAndReferenceAndIsSelected()
     {
-        var scene = SceneEditing.New();
-        var source = scene.Choreographies[0] with
-        {
-            Actors = [Entry(1), Entry(2)],
-            PlaylistId = scene.SelectedPlaylistId,
-        };
+        // The source refers to the first playlist while the second is selected, so a copied reference differs from the selection.
+        var scene = PlaylistEditing.New(SceneEditing.New(), "Playlist 2");
+        var (first, second) = (scene.Playlists[0].Id, scene.Playlists[1].Id);
+        var source = scene.Choreographies[0] with { Actors = [Entry(1), Entry(2)], PlaylistId = first };
         scene = scene with { Choreographies = [source] };
+        Assert.Equal(second, scene.SelectedPlaylistId);
         var copied = ChoreographyEditing.Duplicate(scene, source.Id, "Copy");
         Assert.Equal(["Choreography 1", "Copy"], Names(copied));
         var copy = ChoreographyEditing.Selected(copied);
         Assert.NotEqual(source.Id, copy.Id);
         Assert.Equal(source.Actors, copy.Actors);
-        Assert.Equal(source.PlaylistId, copy.PlaylistId);
+        Assert.Equal(first, copy.PlaylistId);
+        Assert.Equal(first, copied.SelectedPlaylistId);
         Assert.Same(source, ChoreographyEditing.Get(copied, source.Id));
+    }
+
+    [Fact]
+    public void DeletingTheSelectedOneSelectsTheNeighboursPlaylist()
+    {
+        var scene = PlaylistEditing.New(SceneEditing.New(), "Playlist 2");
+        var (first, second) = (scene.Playlists[0].Id, scene.Playlists[1].Id);
+        var a = scene.Choreographies[0] with { PlaylistId = first };
+        var b = new SceneChoreography(Guid.NewGuid(), "B", second, []);
+        scene = scene with { Choreographies = [a, b], SelectedChoreographyId = a.Id, SelectedPlaylistId = first };
+        var deleted = ChoreographyEditing.Delete(scene, a.Id);
+        Assert.Equal(b.Id, deleted.SelectedChoreographyId);
+        Assert.Equal(second, deleted.SelectedPlaylistId);
     }
 
     [Fact]
@@ -145,6 +158,7 @@ public class ChoreographyEditingTests
         var selected = ChoreographyEditing.Select(other, secondChoreo);
         Assert.Equal(secondChoreo, selected.SelectedChoreographyId);
         Assert.Equal(second, selected.SelectedPlaylistId);
+        Assert.Same(selected, ChoreographyEditing.Select(selected, secondChoreo));
     }
 
     [Fact]

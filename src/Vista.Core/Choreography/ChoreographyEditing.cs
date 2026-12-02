@@ -104,11 +104,13 @@ public static class ChoreographyEditing
         var source = Get(scene, id);
         RequireName(scene, name);
         var copy = source with { Id = Guid.NewGuid(), Name = name.Trim() };
-        return scene with
-        {
-            Choreographies = ListEdit.Insert(scene.Choreographies, scene.Choreographies.Count, copy),
-            SelectedChoreographyId = copy.Id,
-        };
+        return Select(
+            scene with
+            {
+                Choreographies = ListEdit.Insert(scene.Choreographies, scene.Choreographies.Count, copy),
+            },
+            copy.Id
+        );
     }
 
     /// <summary>Deletes choreography <paramref name="id"/>, refusing the last; deleting the selected one selects the next, or the previous when it was last.</summary>
@@ -119,14 +121,10 @@ public static class ChoreographyEditing
             throw new ArgumentException(LastChoreography);
         var index = ListEdit.IndexOf(scene.Choreographies, c => c.Id == id);
         var remaining = scene.Choreographies.Where(c => c.Id != id).ToArray();
-        return scene with
-        {
-            Choreographies = remaining,
-            SelectedChoreographyId =
-                scene.SelectedChoreographyId == id
-                    ? remaining[Math.Min(index, remaining.Length - 1)].Id
-                    : scene.SelectedChoreographyId,
-        };
+        var without = scene with { Choreographies = remaining };
+        return scene.SelectedChoreographyId == id
+            ? Select(without, remaining[Math.Min(index, remaining.Length - 1)].Id)
+            : without;
     }
 
     /// <summary>Makes the selected choreography follow the selected playlist; the same scene when it already does.</summary>
