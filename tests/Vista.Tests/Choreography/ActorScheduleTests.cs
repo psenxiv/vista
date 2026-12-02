@@ -100,7 +100,7 @@ public class ActorScheduleTests
     {
         var schedule = Schedule([Walk(4f, 0f, 0f) with { SetOffSpeed = MathF.PI / 4f }]);
 
-        // A quarter turn at 45° a second takes the whole 2 s walk: half done at 1 s, a yalm along at 0.5 s with an eighth of it done... at 1 s, 2 yalms along.
+        // A quarter turn at 45° a second takes the whole 2 s walk: at 1 s it is half done and 2 yalms along, and at 2 s done.
         Faces(schedule, 1.0, MathF.PI / 4f);
         IsAt(schedule, 1.0, 2f, 0f, 0f);
         Faces(schedule, 2.0, MathF.PI / 2f);

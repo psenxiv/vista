@@ -120,6 +120,11 @@ public class TimelineRowTests
     }
 
     [Fact]
+    public void ABlockStartingAtTheViewsStartHasALeftEdge() =>
+        // Drawn 50 to 250, so 53 is within the first 6 pixels.
+        Assert.Equal(new TimelineHit(0, false, true), Row.Hit([B(0, 2)], 53f));
+
+    [Fact]
     public void ABlockUnderEighteenPixelsHasItsFirstThirdAsTheLeftEdge()
     {
         // 3 to 3.12 s is drawn 350 to 362, 12 px: a third is 4, so the left edge ends at 354.

@@ -71,6 +71,27 @@ public class ActionSettingTests
     }
 
     [Fact]
+    public void DeletingSeveralTakesTheFirstAndSkipsOnePastTheLast()
+    {
+        // Emotes at 0, 3 (joined), 6 (joined) and 12. Without the third, the fourth keeps 12; without the first, the second starts where it was drawn, 3. Index 4 is past the last.
+        var schedule = Schedule([Emote(start: 0.0), Emote(), Emote(), Emote(start: 12.0)]);
+
+        StartsAre(ActionEditing.Delete(schedule, [0, 2, 4]), 3.0, 12.0);
+    }
+
+    [Fact]
+    public void AnOpenEmoteLastMadeToPlayTwiceIsLeftAlone()
+    {
+        // 3 s, then Waves from 3: twice is two 1.5 s runs, 3 to 6.
+        var schedule = Schedule([Emote(start: 0.0), Open()]);
+
+        var twice = schedule.With(ActionEditing.SetLength(schedule, 1, new EmoteLength.Times(2)));
+
+        StartsAre(twice.Actor, 0.0, null);
+        BlockIs(twice, 1, 3.0, 6.0);
+    }
+
+    [Fact]
     public void MovingAMarkAwayTakesJoinedBlocksAlongAndPushesTheRestWhichGoBack()
     {
         var schedule = Schedule([Walk(0f, 0f, 4f, start: 0.0), Emote(), Emote(start: 6.0)]);

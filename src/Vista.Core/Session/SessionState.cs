@@ -629,12 +629,12 @@ public sealed class SessionState
             return PlayOutcome.Refused;
         EndLiveEdit();
         Transport.DropScrub();
-        Transport.FollowPreview(new TrackPlayback(World.WorldOf(Local), aimTargets), FollowedShot(), time);
+        Transport.FollowPreview(new TrackPlayback(World.WorldOf(Local), aimTargets), ShotOnTimeline(), time);
         return PlayOutcome.Previewed;
     }
 
     /// <summary>Where the edited track plays on the timeline: its first entry's segment in the selected playlist, else once from 0.</summary>
-    private FollowedShot FollowedShot()
+    private FollowedShot ShotOnTimeline()
     {
         if (SelectedPlaylistRow is var (timeline, _))
         {

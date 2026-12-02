@@ -139,11 +139,16 @@ public static class ActionEditing
     public static Actor SetSetOffSpeed(ActorSchedule s, int action, float? speed) =>
         s.Actor.Actions[action] is MoveAction move ? Changed(s, action, move with { SetOffSpeed = speed }) : s.Actor;
 
-    /// <summary>Has an emote begin <paramref name="seconds"/> into itself, from none to all but the shortest a run counts as of its first run.</summary>
-    public static Actor SetSkip(ActorSchedule s, int action, double seconds) =>
-        s.Actor.Actions[action] is EmoteAction emote && double.IsFinite(seconds)
-            ? Changed(s, action, emote with { Skip = s.SkipOf(emote with { Skip = seconds }) })
-            : s.Actor;
+    /// <summary>Has an emote begin <paramref name="seconds"/> into itself, from none to all but the shortest a run counts as of its first run; an open one keeps its first run before the next action.</summary>
+    public static Actor SetSkip(ActorSchedule s, int action, double seconds)
+    {
+        if (s.Actor.Actions[action] is not EmoteAction emote || !double.IsFinite(seconds))
+            return s.Actor;
+        var actor = Changed(s, action, emote with { Skip = s.SkipOf(emote with { Skip = seconds }) });
+        return IsOpen(emote) && action + 1 < s.Blocks.Count && !ReferenceEquals(actor, s.Actor)
+            ? WithRoomForARun(s, actor, action, s.Blocks[action + 1].Start)
+            : actor;
+    }
 
     /// <summary>Gives an action its own turn speed, held to the limits, or null for the usual one.</summary>
     public static Actor SetTurnSpeed(ActorSchedule s, int action, float? speed) =>

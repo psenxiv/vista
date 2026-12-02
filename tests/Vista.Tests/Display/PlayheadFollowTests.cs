@@ -56,7 +56,7 @@ public class PlayheadFollowTests
     {
         Play(13f);
 
-        // 1.1 s past the middle, 0.1 s of it this frame's: 1 s left, down to a factor e^(−0.12 / 0.12) = 0.367879 after one time constant.
+        // 1.12 s past the middle, 0.12 s of it this frame's: 1 s left, down to a factor e^(−0.12 / 0.12) = 0.367879 after one time constant.
         var view = follow.Next(View, 13.12f, playing: true, dt: 0.12f, Length);
 
         // The middle is 0.367879 s behind 13.12 s: 12.752121, 2 s more than the start.
@@ -152,5 +152,25 @@ public class PlayheadFollowTests
     {
         Assert.Equal(from, view.From, 1e-4f);
         Assert.Equal(from + 4f, view.To, 1e-4f);
+    }
+
+    [Fact]
+    public void APlayheadThatMovesLessThanTheFrameGlidesFromWhereItGot()
+    {
+        Play(13f);
+
+        // 1.05 s past the middle, 0.05 s of it this frame's: 1 × 0.367879 left, so the middle is at 13.05 − 0.367879 = 12.682121.
+        IsFrom(10.682121f, follow.Next(View, 13.05f, playing: true, dt: 0.12f, Length));
+    }
+
+    [Fact]
+    public void AViewSlidByHandStaysThroughAFrameThePlayheadDoesntMove()
+    {
+        Play(12f);
+        follow.Hold();
+
+        Next(View, 12f);
+
+        Assert.Equal(View, Next(View, 12.5f));
     }
 }

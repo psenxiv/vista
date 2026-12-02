@@ -71,12 +71,11 @@ public sealed class ActorRows
     public void Restore(ChoreographySnapshot snapshot, Func<ActorEntry, Func<uint, EmoteRun>> runs)
     {
         var restored = snapshot.Actors.Select(entry => Restored(entry, runs)).ToList();
-        // A row that was selected with no actions stays, as it was before it was placed or given any.
-        if (snapshot.Row is { } kept && restored.All(r => r.Id != kept) && Find(kept) is { } unlisted)
+        // A row that was selected with no actions stays, unless it was placed since.
+        if (snapshot.Row is { } kept && restored.All(r => r.Id != kept) && Find(kept) is { Placed: false } unlisted)
             restored.Add(
                 unlisted with
                 {
-                    Placed = false,
                     Schedule = unlisted.Schedule.With(unlisted.Schedule.Actor with { Actions = [] }),
                 }
             );
@@ -120,6 +119,23 @@ public sealed class ActorRows
             return;
         picked.Add((now, current));
         (selected, SelectedAction) = key;
+    }
+
+    /// <summary>Deletes every picked action of the rows <paramref name="editable"/> allows, leaving the selected row selected with none.</summary>
+    public void DeletePicked(Func<int, bool> editable)
+    {
+        var picks = Picked.ToList();
+        var order = picks.Select(p => p.Row).Distinct().OrderBy(id => id == selected).ToList();
+        foreach (var id in order)
+        {
+            if (!editable(id) || Find(id) is not { } row)
+                continue;
+            Set(
+                id,
+                ActionEditing.Delete(row.Schedule, picks.Where(p => p.Row == id).Select(p => p.Action)),
+                action: -1
+            );
+        }
     }
 
     /// <summary>Selects a row and no action of it, or no row when there's none with <paramref name="id"/>; the one selected before goes if it has no actions.</summary>

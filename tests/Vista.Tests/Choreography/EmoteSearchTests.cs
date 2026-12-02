@@ -16,4 +16,8 @@ public class EmoteSearchTests
     [InlineData("", new[] { "Ball Dance", "Dance", "Dance Off", "Sundance", "Wave" })]
     public void TheBestMatchesComeFirst(string text, string[] found) =>
         Assert.Equal(found, EmoteSearch.Of(Names, name => name, text));
+
+    [Fact]
+    public void TheExactNameComesBeforeOneGivenFirstThatStartsWithIt() =>
+        Assert.Equal(["Dance", "Dance Off"], EmoteSearch.Of(["Dance Off", "Dance"], name => name, "dance"));
 }

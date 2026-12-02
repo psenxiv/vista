@@ -60,8 +60,9 @@ internal sealed unsafe class ActorPuppet
     private nint? body;
     private bool trusted;
 
-    // The timeline slot 0 played when last looked at.
+    // The timeline slot 0 played when last looked at, and the body's animations then.
     private ushort lastPlaying;
+    private readonly HashSet<nint> seen = [];
     private ActorObserver observer = new(0);
     private bool overridden;
     private bool throughBrio;
@@ -188,17 +189,17 @@ internal sealed unsafe class ActorPuppet
         var ends = AtEnd(character, moment, emote);
         SetSpeeds(character, moment, still || ends);
         Seek(character, moment, emote, still || ends);
-        HoldWeapon(character, moment, weapon ?? before?.WeaponDrawn);
+        HoldWeapon(character, moment, weapon ?? before?.WeaponDrawn, still);
     }
 
-    /// <summary>Draws or sheathes the weapon when it isn't as it should be, standing as the game does it and otherwise at once.</summary>
-    private void HoldWeapon(Character* character, ActorMoment moment, bool? drawn)
+    /// <summary>Draws or sheathes the weapon when it isn't as it should be, standing and playing as the game does it, and otherwise at once.</summary>
+    private void HoldWeapon(Character* character, ActorMoment moment, bool? drawn, bool still)
     {
         if (drawn is not { } wanted || character->IsWeaponDrawn == wanted)
             return;
         character->Timeline.IsWeaponDrawn = wanted;
         Plugin.Log.Information("[actors] weapon {State:l}", wanted ? "drawn" : "sheathed");
-        if (moment.Activity != Activity.Standing)
+        if (moment.Activity != Activity.Standing || still)
             return;
         var timeline = wanted ? DrawTimeline : SheatheTimeline;
         character->Timeline.TimelineSequencer.PlayTimeline(timeline);
@@ -441,9 +442,11 @@ internal sealed unsafe class ActorPuppet
     private nint? Watched(Character* character)
     {
         var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
+        // The game may load the new animation in the update that changed slot 0, so what was there before that counts as old.
         if (playing != lastPlaying && outgoing is null)
-            (outgoing, body) = ((AnimationSeek.Bodies(character), Stopwatch.GetTimestamp()), null);
+            (outgoing, body) = ((new HashSet<nint>(seen), Stopwatch.GetTimestamp()), null);
         lastPlaying = playing;
+        AnimationSeek.Bodies(character, seen);
 
         if (outgoing is { } before)
         {

@@ -78,4 +78,17 @@ public class EmoteSkipTests
         var resized = (EmoteAction)ActionEditing.Resize(schedule, 0, 2.4, whole: true).Actions[0];
         Assert.Equal(new EmoteLength.Times(2), resized.Length);
     }
+
+    [Fact]
+    public void LesseningAnOpenEmotesSkipPushesTheNextPastItsFirstRun()
+    {
+        // Waves skipping 1 s runs from 0 to 0.5, and the next starts there. With no skip its first run ends at 1.5.
+        var schedule = Schedule([Open(start: 0.0) with { Skip = 1.0 }, Emote(start: 0.5)]);
+
+        StartsAre(ActionEditing.SetSkip(schedule, 0, 0.0), 0.0, 1.5);
+    }
+
+    [Fact]
+    public void ASkipThatIsNotANumberIsNone() =>
+        Assert.Equal(0.0, Schedule([]).SkipOf(Open() with { Skip = double.NaN }), 1e-9);
 }

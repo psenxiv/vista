@@ -125,7 +125,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         && !hold.Lost
         && choreography.IsHere(p.Row)
         && choreography.Rows.Find(p.Row) is { } row
-        && (p.Dragged ? ReferenceEquals(row.Schedule.Actor, p.Actor) : p.Picks || IsSelected(p));
+        && (p.Dragged || p.Picks ? ReferenceEquals(row.Schedule.Actor, p.Actor) : IsSelected(p));
 
     /// <summary>True while what was pressed is still selected, as pressing it made it; a key that deletes or undoes changes that.</summary>
     private bool IsSelected(Press p) =>

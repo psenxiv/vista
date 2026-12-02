@@ -377,4 +377,43 @@ public class SessionPreviewTests
 
         Assert.Equal(PlayOutcome.Refused, state.PlayAlong(() => 0.0));
     }
+
+    [Fact]
+    public void PlayingAlongIsRefusedWithNothingToPlay()
+    {
+        var state = EditingThreePoints();
+        state.AddTrack();
+
+        Assert.Equal(PlayOutcome.Refused, state.PlayAlong(() => 0.0));
+    }
+
+    [Fact]
+    public void PlayingAlongEndsAScrub()
+    {
+        var state = EditingThreePoints();
+        state.Transport.BeginScrub();
+
+        state.PlayAlong(() => 0.0);
+
+        Assert.False(state.Transport.Scrubbing);
+    }
+
+    [Fact]
+    public void ATrackNotInThePlaylistPlaysAlongFromZero()
+    {
+        // The playlist plays only Track 2, so Track 1 plays once from 0: at 4 s it is 4 s in.
+        var state = EditingThreePoints();
+        var first = state.EditedTrackId;
+        state.AddTrack();
+        state.SetTrackSpeed(2f);
+        state.AddToEnd(Fixtures.Point(0f));
+        state.AddToEnd(Fixtures.Point(4f));
+        state.AddToPlaylist([TrackId(state, 1)]);
+        state.SwitchTrack(first);
+
+        state.PlayAlong(() => 4.0);
+        state.Transport.AdvancePreview(0.016f);
+
+        Assert.Equal(4.0, state.Transport.ScrubHead, 9);
+    }
 }

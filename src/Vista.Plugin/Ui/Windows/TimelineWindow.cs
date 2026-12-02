@@ -110,7 +110,7 @@ internal sealed class TimelineWindow : Window
         ImGui.SameLine();
         using (ImRaii.Disabled(!choreography.CanPlayTogether))
         {
-            var playing = choreography.Playing && game.State.IsPlaying;
+            var playing = choreography.Playing || game.State.IsPlaying;
             if (IconButton.Draw("timeline-with-camera", FontAwesomeIcon.Video, playing ? "Pause" : "Play with camera"))
                 choreography.PlayTogether();
         }

@@ -81,9 +81,12 @@ internal static unsafe class AnimationSeek
     }
 
     /// <summary>Every animation the body has, including those on their way out.</summary>
-    public static HashSet<nint> Bodies(Character* character)
+    public static HashSet<nint> Bodies(Character* character) => Bodies(character, []);
+
+    /// <summary>Fills <paramref name="found"/> with every animation the body has, including those on their way out.</summary>
+    public static HashSet<nint> Bodies(Character* character, HashSet<nint> found)
     {
-        var found = new HashSet<nint>();
+        found.Clear();
         if (Skeletons(character) is not { } skeleton)
             return found;
         var animated = ((FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton*)skeleton)

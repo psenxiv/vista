@@ -38,7 +38,7 @@ public class ActorMarkerHitTestTests
     // The selected row's own is hit until the character is 6 px nearer.
     [InlineData(5f, 0f, 0)]
     [InlineData(7f, 0f, 1)]
-    // And the character until another row's is.
+    // The character only 5 px nearer isn't enough.
     [InlineData(7f, 2f, 0)]
     public void TheSelectedRowsOwnComeBeforeCharacters(float action, float character, int hit) =>
         Assert.Equal(hit, Hit(Action(action, Selected), Character(character)));

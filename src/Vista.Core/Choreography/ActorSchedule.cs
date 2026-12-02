@@ -91,7 +91,7 @@ public sealed class ActorSchedule
     /// <summary>The same actor laid out with other lengths for their emotes' runs, and the same speeds.</summary>
     internal ActorSchedule With(Func<uint, EmoteRun> runs) => new(Actor, runs, speeds, turnSpeed);
 
-    /// <summary>How long <paramref name="emote"/> takes the actor, its opening shorter by what it skips; a run under the shortest a run counts as or not finite counts as that, and an opening below 0 or not finite as none.</summary>
+    /// <summary>How long <paramref name="emote"/> takes the actor, its opening shorter by what it skips; a run under the shortest a run counts as or not finite counts as that; the opening is below 0 when the skip goes past it.</summary>
     public EmoteRun RunOf(EmoteAction emote)
     {
         var full = FullRunOf(emote);

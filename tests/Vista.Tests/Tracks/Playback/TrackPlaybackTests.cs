@@ -386,4 +386,14 @@ public class TrackPlaybackTests
         playback.Restart();
         AimsAt(new Vector3(-10f, 0f, -10f), playback.Advance(1f / 60f)!.Value, 3);
     }
+
+    [Fact]
+    public void AClockThatIsNotANumberIsTheStart()
+    {
+        var playback = new TrackPlayback(StraightTrack());
+
+        playback.At(double.NaN, 0.1f);
+
+        Assert.Equal(0.0, playback.ShotTime, 1e-9);
+    }
 }

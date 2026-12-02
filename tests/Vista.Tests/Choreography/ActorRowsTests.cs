@@ -232,7 +232,7 @@ public class ActorRowsTests
     }
 
     [Fact]
-    public void UndoingAPlacingLeavesTheRowSelectedAndUnlisted()
+    public void UndoingAPlacingTakesTheRowAwayAndDeselectsIt()
     {
         var rows = new ActorRows();
         var id = rows.Add(Someone, Empty());
@@ -242,8 +242,8 @@ public class ActorRowsTests
 
         rows.Restore(before, Unasked);
 
-        Assert.False(rows.Find(id)!.Listed);
-        SelectedIs(rows, id);
+        Assert.Null(rows.Find(id));
+        SelectedIs(rows, null);
     }
 
     [Fact]
@@ -655,5 +655,63 @@ public class ActorRowsTests
         rows.Pick(second, 0);
         rows.Set(first, new Actor(Vector3.Zero, 0f, [Emote(start: 0.0)]));
         Assert.Equal([(second, 0)], rows.Picked);
+    }
+
+    [Fact]
+    public void RestoringWithNothingSelectedLeavesNothingPicked()
+    {
+        var rows = new ActorRows();
+        var (first, second) = (rows.Add(Someone, Two()), rows.Add(Someone, Two()));
+        var none = rows.Snapshot();
+        rows.SelectAction(first, 0);
+        rows.Pick(second, 1);
+
+        rows.Restore(none, Unasked);
+
+        Assert.Empty(rows.Picked);
+    }
+
+    [Fact]
+    public void RemovingARowTakesItsPicksAway()
+    {
+        var rows = new ActorRows();
+        var (first, second) = (rows.Add(Someone, Two()), rows.Add(Someone, Two()));
+        rows.SelectAction(first, 0);
+        rows.Pick(second, 1);
+        rows.Pick(first, 1);
+
+        rows.Remove(second);
+
+        Assert.Equal([(first, 0), (first, 1)], rows.Picked);
+    }
+
+    [Fact]
+    public void DeletingThePickedDeletesThemOnEveryRowAndKeepsTheSelectedRow()
+    {
+        var rows = new ActorRows();
+        var (first, second) = (rows.Add(Someone, Two()), rows.Add(Someone, Two()));
+        rows.SelectAction(first, 0);
+        rows.Pick(second, 1);
+        rows.Pick(second, 0);
+
+        rows.DeletePicked(_ => true);
+
+        Assert.Single(rows.Find(first)!.Schedule.Actor.Actions);
+        Assert.Empty(rows.Find(second)!.Schedule.Actor.Actions);
+        SelectedIs(rows, second);
+    }
+
+    [Fact]
+    public void DeletingThePickedLeavesRowsThatCantBeChanged()
+    {
+        var rows = new ActorRows();
+        var (first, second) = (rows.Add(Someone, Two()), rows.Add(Someone, Two()));
+        rows.SelectAction(first, 0);
+        rows.Pick(second, 1);
+
+        rows.DeletePicked(id => id == first);
+
+        Assert.Single(rows.Find(first)!.Schedule.Actor.Actions);
+        Assert.Equal(2, rows.Find(second)!.Schedule.Actor.Actions.Count);
     }
 }

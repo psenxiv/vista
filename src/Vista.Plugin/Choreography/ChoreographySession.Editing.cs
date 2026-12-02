@@ -21,8 +21,9 @@ internal sealed partial class ChoreographySession
 
     /// <summary>True when Delete does something: an action is selected, or a placed row with none.</summary>
     public bool CanDelete =>
-        CanEdit
-        && (Rows.SelectedAction is not null || Rows.Selected is { Placed: true, Schedule.Actor.Actions.Count: 0 });
+        Rows.Selected is { } row
+        && CanEditRow(row.Id)
+        && (Rows.SelectedAction is not null || row is { Placed: true, Schedule.Actor.Actions.Count: 0 });
 
     /// <summary>True when the selected row's actor can be given actions.</summary>
     public bool CanAdd => CanEdit && SelectedActor is not null;
@@ -115,25 +116,13 @@ internal sealed partial class ChoreographySession
         if (!CanEdit || Rows.Selected is not { } row)
             return;
         if (Rows.Picked.Count > 1)
-            Change(DeletePicked);
+            Change(() => Rows.DeletePicked(CanEditRow));
+        else if (!CanEditRow(row.Id))
+            return;
         else if (Rows.SelectedAction is { } action)
             Change(() => Rows.Set(row.Id, ActionEditing.Delete(row.Schedule, action), action: -1));
-        else if (row is { Placed: true, Schedule.Actor.Actions.Count: 0 } && CanEditRow(row.Id))
+        else if (row is { Placed: true, Schedule.Actor.Actions.Count: 0 })
             Change(() => Rows.Remove(row.Id));
-    }
-
-    /// <summary>Deletes every picked action of the rows that can be changed, the selected row's last so that it stays selected.</summary>
-    private void DeletePicked()
-    {
-        var picked = Rows.Picked.ToList();
-        var order = picked.Select(p => p.Row).Distinct().OrderBy(id => id == Rows.Selected?.Id).ToList();
-        foreach (var id in order)
-        {
-            if (!CanEditRow(id) || Rows.Find(id) is not { } row)
-                continue;
-            var actions = picked.Where(p => p.Row == id).Select(p => p.Action);
-            Rows.Set(id, ActionEditing.Delete(row.Schedule, actions), action: -1);
-        }
     }
 
     /// <summary>Takes the selected move's gait for the next one.</summary>
