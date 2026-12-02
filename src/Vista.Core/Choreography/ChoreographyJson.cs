@@ -3,7 +3,7 @@ using static Vista.Core.Scenes.FileJson;
 
 namespace Vista.Core.Choreography;
 
-/// <summary>Maps actors and their actions to and from what a scene file holds.</summary>
+/// <summary>Maps a scene's choreographies, their actors and their actions to and from what a scene file holds.</summary>
 public static class ChoreographyJson
 {
     /// <summary>The largest id an actor can have, which leaves plenty to give out above it.</summary>
@@ -35,11 +35,28 @@ public static class ChoreographyJson
         Open,
     }
 
-    /// <summary>The actors as they are written in a file.</summary>
-    internal static List<ActorDto> ToDtos(IReadOnlyList<ActorEntry> entries) => entries.Select(FromEntry).ToList();
+    /// <summary>The choreographies as they are written in a file.</summary>
+    internal static List<ChoreographyDto> ToDtos(IReadOnlyList<SceneChoreography> choreographies) =>
+        choreographies
+            .Select(c => new ChoreographyDto(c.Id, c.Name, c.PlaylistId, c.Actors.Select(FromEntry).ToList()))
+            .ToList();
+
+    /// <summary>The choreographies in <paramref name="dtos"/>, and <paramref name="selected"/> or the first's id when none has it; throws InvalidDataException when there are none, two share an id, or an actor is out of range.</summary>
+    internal static (List<SceneChoreography> Choreographies, Guid Selected) Read(
+        IReadOnlyList<ChoreographyDto?> dtos,
+        Guid selected
+    )
+    {
+        var choreographies = Each(dtos, c => new SceneChoreography(c.Id, c.Name, c.Playlist, ReadActors(c.Actors)));
+        if (choreographies.Count == 0)
+            throw new InvalidDataException("A scene needs a timeline.");
+        if (choreographies.Select(c => c.Id).Distinct().Count() != choreographies.Count)
+            throw new InvalidDataException("Two timelines share an id.");
+        return (choreographies, choreographies.Any(c => c.Id == selected) ? selected : choreographies[0].Id);
+    }
 
     /// <summary>The actors in <paramref name="dtos"/>; throws InvalidDataException when one is out of range or two share an id.</summary>
-    internal static List<ActorEntry> ReadDtos(IReadOnlyList<ActorDto?> dtos)
+    private static List<ActorEntry> ReadActors(IReadOnlyList<ActorDto?> dtos)
     {
         var entries = Each(dtos, actor => Checked(ToEntry(actor)));
         return entries.DistinctBy(entry => entry.Id).Count() == entries.Count
@@ -157,6 +174,9 @@ public static class ChoreographyJson
             );
         return entry;
     }
+
+    /// <summary>A choreography as a file holds it.</summary>
+    internal sealed record ChoreographyDto(Guid Id, string Name, Guid? Playlist, IReadOnlyList<ActorDto?> Actors);
 
     /// <summary>An actor as a file holds it.</summary>
     internal sealed record ActorDto(

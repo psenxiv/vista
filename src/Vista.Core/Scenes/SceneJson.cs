@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using Vista.Core.Camera;
 using Vista.Core.Choreography;
@@ -45,14 +44,7 @@ public static class SceneJson
                 scene.Tracks.Select(t => FromTrack(t, identity: true)).ToList(),
                 FromSwitchboard(scene.Switchboard),
                 scene.SelectedChoreographyId,
-                scene
-                    .Choreographies.Select(c => new ChoreographyDto(
-                        c.Id,
-                        c.Name,
-                        c.PlaylistId,
-                        ChoreographyJson.ToDtos(c.Actors)
-                    ))
-                    .ToList()
+                ChoreographyJson.ToDtos(scene.Choreographies)
             )
         );
 
@@ -68,18 +60,7 @@ public static class SceneJson
         };
 
     /// <summary>The format number of the scene or preset file in <paramref name="json"/>; throws InvalidDataException when it has none.</summary>
-    public static int FormatOf(string json)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            return FileJson.FormatOf(document.RootElement);
-        }
-        catch (JsonException e)
-        {
-            throw new InvalidDataException(e.Message, e);
-        }
-    }
+    public static int FormatOf(string json) => FileJson.FormatOf(json);
 
     /// <summary>The preset as indented JSON, without the track's id, name or anchor.</summary>
     public static string WritePreset(Preset preset) =>
@@ -96,17 +77,7 @@ public static class SceneJson
 
     private static Scene FromFile(SceneFile file)
     {
-        var choreographies = Each(
-            file.Choreographies,
-            c => new SceneChoreography(c.Id, c.Name, c.Playlist, ChoreographyJson.ReadDtos(c.Actors))
-        );
-        if (choreographies.Count == 0)
-            throw new InvalidDataException("A scene needs a timeline.");
-        if (choreographies.Select(c => c.Id).Distinct().Count() != choreographies.Count)
-            throw new InvalidDataException("Two timelines share an id.");
-        var selected = choreographies.Any(c => c.Id == file.SelectedChoreography)
-            ? file.SelectedChoreography
-            : choreographies[0].Id;
+        var (choreographies, selected) = ChoreographyJson.Read(file.Choreographies, file.SelectedChoreography);
         return FromV2(file.AsV2()) with { Choreographies = choreographies, SelectedChoreographyId = selected };
     }
 
@@ -368,19 +339,12 @@ public static class SceneJson
         IReadOnlyList<TrackDto?> Tracks,
         SwitchboardDto? Switchboard,
         Guid SelectedChoreography,
-        IReadOnlyList<ChoreographyDto?> Choreographies
+        IReadOnlyList<ChoreographyJson.ChoreographyDto?> Choreographies
     )
     {
         public SceneFileV2 AsV2() =>
             new(Format, Anchor, AnchorPlaced, SelectedPlaylist, Hidden, Playlists, Tracks, Switchboard);
     }
-
-    private sealed record ChoreographyDto(
-        Guid Id,
-        string Name,
-        Guid? Playlist,
-        IReadOnlyList<ChoreographyJson.ActorDto?> Actors
-    );
 
     /// <summary>A scene file in format 2, which held no choreographies; frozen, as files in it are still read.</summary>
     private sealed record SceneFileV2(

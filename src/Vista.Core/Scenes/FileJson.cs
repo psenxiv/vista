@@ -37,8 +37,22 @@ internal static class FileJson
         }
     }
 
+    /// <summary>The format number of the file in <paramref name="json"/>; throws InvalidDataException when it has none.</summary>
+    public static int FormatOf(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return FormatOf(document.RootElement);
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException(e.Message, e);
+        }
+    }
+
     /// <summary>The format number of a file; throws InvalidDataException when it has none.</summary>
-    public static int FormatOf(JsonElement root) =>
+    private static int FormatOf(JsonElement root) =>
         root.ValueKind == JsonValueKind.Object
         && root.TryGetProperty("format", out var format)
         && format.ValueKind == JsonValueKind.Number
