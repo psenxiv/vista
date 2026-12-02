@@ -144,8 +144,9 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
             {
                 var name = choreography.Emotes.Find(emote.Emote)?.Name ?? string.Empty;
                 var width = MathF.Max(WidthOf(name) + Scaled(BetweenNames), Scaled(EmoteEvery));
-                // The first is as near as its badge allows, and the rest clear of each other's names.
-                var place = there + new Vector2(emotes == 0f ? Scaled(FirstEmote) : emotes + (width / 2f), 0f);
+                // The first is as near as its badge and its name, clear of the mark, allow, and the rest clear of each other's names.
+                var first = MathF.Max(Scaled(FirstEmote), Scaled(ClearOfCharacter) + (WidthOf(name) / 2f));
+                var place = there + new Vector2(emotes == 0f ? first : emotes + (width / 2f), 0f);
                 emotes = MathF.Max(place.X - there.X + (width / 2f), Scaled(ClearOfCharacter) + width);
                 DrawEmote(list, place, name, there.X + Scaled(ClearOfCharacter), markColour, thickness);
                 Add(new ActorMarker(place, row.Id, i, IsCharacter: false), target);
