@@ -4,6 +4,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using Vista.Core.Choreography;
 using Vista.Core.Display;
 using Vista.Core.Input;
 using Vista.Plugin.Choreography;
@@ -19,16 +20,18 @@ internal sealed class TimelineWindow : Window
     private readonly GameSession game;
     private readonly ChoreographySession choreography;
     private readonly PointGizmo gizmo;
+    private readonly FilePickerWindow picker;
     private readonly TimelineRows timeline;
     private readonly ActionInspector inspector;
     private readonly EmotePicker emotes;
 
-    public TimelineWindow(GameSession game, ChoreographySession choreography, PointGizmo gizmo)
+    public TimelineWindow(GameSession game, ChoreographySession choreography, PointGizmo gizmo, FilePickerWindow picker)
         : base("Timeline###vista-actors")
     {
         this.game = game;
         this.choreography = choreography;
         this.gizmo = gizmo;
+        this.picker = picker;
         timeline = new TimelineRows(game, choreography);
         inspector = new ActionInspector(game, choreography);
         emotes = new EmotePicker(choreography);
@@ -68,15 +71,16 @@ internal sealed class TimelineWindow : Window
         ImGui.SameLine(0f, ImGui.GetStyle().ItemSpacing.X * 2f);
         DrawTime();
         ImGui.SameLine();
-        Layout.RightAlign(
-            IconButton.RowWidth(
-                FontAwesomeIcon.Undo,
-                FontAwesomeIcon.Redo,
-                FontAwesomeIcon.ArrowsAlt,
-                FontAwesomeIcon.SyncAlt,
-                FontAwesomeIcon.Trash
-            )
+        var buttons = IconButton.RowWidth(
+            FontAwesomeIcon.Undo,
+            FontAwesomeIcon.Redo,
+            FontAwesomeIcon.ArrowsAlt,
+            FontAwesomeIcon.SyncAlt,
+            FontAwesomeIcon.Trash
         );
+        DrawChoreographyName(buttons);
+        ImGui.SameLine();
+        Layout.RightAlign(buttons);
         DrawHistory();
         ImGui.SameLine();
         DrawGizmoMode();
@@ -91,6 +95,38 @@ internal sealed class TimelineWindow : Window
                 )
             )
                 choreography.DeleteSelected();
+    }
+
+    /// <summary>The selected choreography's name in a strip between the time and the buttons; clicking it opens the list.</summary>
+    private void DrawChoreographyName(float buttonsWidth)
+    {
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var width = MathF.Max(ImGui.GetContentRegionAvail().X - buttonsWidth - (spacing * 2f), 1f);
+        var name = ChoreographyEditing.Selected(game.State.Scene).Name;
+        using var padding = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        if (
+            !ImGui.BeginChild(
+                "timeline-choreography",
+                new Vector2(width, ImGui.GetFrameHeight()),
+                false,
+                ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse
+            )
+        )
+        {
+            ImGui.EndChild();
+            return;
+        }
+
+        if (
+            NameStrip.Draw(
+                "timeline-choreography-name",
+                name,
+                ChoreographyPickerSource.OpenChoreography,
+                choreography.CanEdit
+            )
+        )
+            picker.Show(FilePickerKind.Choreography);
+        ImGui.EndChild();
     }
 
     private void DrawTransport()
