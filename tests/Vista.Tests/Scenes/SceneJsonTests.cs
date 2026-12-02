@@ -321,7 +321,7 @@ public class SceneJsonTests
     {
         var actor = new ActorEntry(
             3,
-            new ActorCharacter("Wol", 74, CharacterKind.Player, 101, 201, 132),
+            Choreography.ChoreographyFixtures.Someone,
             new Actor(new Vector3(1.5f, 0f, -2f), 0.5f, [new MoveAction(0.0, new Vector3(4f, 0f, 6f), Gait.Walk)])
         );
         var first = new SceneChoreography(Guid.NewGuid(), "Arrival", null, [actor]);

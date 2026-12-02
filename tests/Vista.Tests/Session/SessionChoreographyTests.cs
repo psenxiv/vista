@@ -13,7 +13,7 @@ public class SessionChoreographyTests
     private const string Refused = "Timelines can only change in View or Edit.";
 
     // Wol standing at x on the origin's ground, facing +Z, with no actions.
-    private static ActorEntry Standing(float x) => new(1, Someone, new Actor(new Vector3(x, 0f, 0f), 0f, []));
+    private static ActorEntry Standing(float x) => Wol(new Vector3(x, 0f, 0f));
 
     private static SceneChoreography Selected(SessionState state) => ChoreographyEditing.Selected(state.Scene);
 

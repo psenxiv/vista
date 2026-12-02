@@ -9,26 +9,20 @@ namespace Vista.Tests.Choreography;
 
 public class ChoreographyFollowerTests
 {
-    private readonly SessionState state = EmptyPlaylistSession();
-    private readonly ActorRows rows = new();
-    private readonly ChoreographyFollower follower = new();
+    private readonly FollowedTimeline timeline = new();
+    private readonly SessionState state;
+    private readonly ActorRows rows;
 
     // In View, with the rows read from the loaded scene as the Timeline does.
     public ChoreographyFollowerTests()
     {
-        state.Release(CameraMode.View);
-        Assert.Equal(FollowOutcome.Load, Follow());
-        Reload();
+        state = timeline.State;
+        rows = timeline.Rows;
     }
 
-    private FollowOutcome Follow(bool opened = true) => follower.Follow(state, rows, opened);
+    private FollowOutcome Follow(bool opened = true) => timeline.Follow(opened);
 
-    /// <summary>Reads the scene's selected choreography into the rows, as the Timeline does when told to.</summary>
-    private void Reload()
-    {
-        rows.Restore(new ChoreographySnapshot(ChoreographyPlaces.Entries(state.Scene), null, null), _ => Runs);
-        follower.Followed(state, rows);
-    }
+    private void Reload() => timeline.Reload();
 
     /// <summary>The selected choreography's actors as the scene holds them, relative to its anchor.</summary>
     private IReadOnlyList<ActorEntry> InScene => ChoreographyEditing.Selected(state.Scene).Actors;
@@ -79,10 +73,10 @@ public class ChoreographyFollowerTests
         Assert.Null(state.LoadScene(EmptyPlaylistScene()));
 
         Assert.Equal(FollowOutcome.Load, Follow());
-        Assert.True(follower.Switched(state));
+        Assert.True(timeline.Switched);
         Assert.Empty(InScene);
         Reload();
-        Assert.False(follower.Switched(state));
+        Assert.False(timeline.Switched);
         Assert.Equal(FollowOutcome.InStep, Follow());
     }
 
@@ -93,7 +87,7 @@ public class ChoreographyFollowerTests
         Assert.Null(state.NewChoreography("Second"));
 
         Assert.Equal(FollowOutcome.Switch, Follow());
-        Assert.True(follower.Switched(state));
+        Assert.True(timeline.Switched);
         Assert.Empty(InScene);
         Reload();
         Assert.Equal(FollowOutcome.InStep, Follow());
@@ -105,7 +99,7 @@ public class ChoreographyFollowerTests
         Assert.Null(state.RenameChoreography(state.Scene.SelectedChoreographyId, "Renamed"));
 
         Assert.Equal(FollowOutcome.Reload, Follow());
-        Assert.False(follower.Switched(state));
+        Assert.False(timeline.Switched);
         Reload();
         Assert.Equal(FollowOutcome.InStep, Follow());
     }

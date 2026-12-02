@@ -10,14 +10,16 @@ namespace Vista.Tests.Choreography;
 
 public class ChoreographyHistoryTests
 {
-    private readonly SessionState state = EmptyPlaylistSession();
-    private readonly ActorRows rows = new();
+    private readonly FollowedTimeline timeline = new();
+    private readonly SessionState state;
+    private readonly ActorRows rows;
     private readonly ChoreographyHistory history;
 
     // In View, with the rows read into a step and restored from one as the Timeline does.
     public ChoreographyHistoryTests()
     {
-        state.Release(CameraMode.View);
+        state = timeline.State;
+        rows = timeline.Rows;
         history = new ChoreographyHistory(
             () => ChoreographyStep.Of(state.Scene, rows.Snapshot()),
             Restore,
@@ -29,29 +31,33 @@ public class ChoreographyHistoryTests
     private void Restore(ChoreographyStep step)
     {
         Assert.Null(state.RestoreChoreographies(step.Choreographies, step.Selected));
-        rows.Restore(step.RowsIn(state.Scene), TheirRuns);
+        timeline.Reload(step.RowsIn(state.Scene));
     }
 
     /// <summary>Writes the rows to the scene's selected choreography, as the Timeline does after each change.</summary>
-    private void WriteThrough() => Assert.Null(state.SetChoreographyActors(rows.Snapshot().Actors));
+    private void WriteThrough() => Assert.Equal(FollowOutcome.InStep, timeline.Follow());
 
     /// <summary>Puts the scene's selected choreography into the rows, as the Timeline does when it changes.</summary>
-    private void Reload() =>
-        rows.Restore(new ChoreographySnapshot(ChoreographyPlaces.Entries(state.Scene), null, null), TheirRuns);
+    private void Reload() => timeline.Reload();
 
     /// <summary>Runs a choreography operation as one step, writing the rows through before it and reading them back after.</summary>
-    private void Operate(Func<string?> operation) =>
+    private void Operate(Func<string?> operation)
+    {
+        WriteThrough();
         history.Change(() =>
         {
-            WriteThrough();
             Assert.Null(operation());
             Reload();
         });
+    }
 
-    private static Func<uint, EmoteRun> TheirRuns(ActorEntry entry) => Runs;
-
-    /// <summary>A row with one emote that starts at <paramref name="start"/>.</summary>
-    private int Row(double start = 0.0) => rows.Add(Someone, Schedule([Emote(start: start)]));
+    /// <summary>Adds a row and gives it one emote that starts at <paramref name="start"/>, as the Timeline does.</summary>
+    private int Row(double start = 0.0)
+    {
+        var row = rows.Add(Someone, Schedule([]));
+        StartsAt(row, start);
+        return row;
+    }
 
     private void StartsAt(int row, double start) => rows.Set(row, new Actor(Vector3.Zero, 0f, [Emote(start: start)]));
 
@@ -189,7 +195,7 @@ public class ChoreographyHistoryTests
         var (first, second) = (Row(), Row());
         var entries = rows.Snapshot().Actors;
 
-        history.Change(() => rows.Restore(new ChoreographySnapshot([entries[1], entries[0]], null, null), TheirRuns));
+        history.Change(() => rows.Restore(new ChoreographySnapshot([entries[1], entries[0]], null, null), RunsOf));
 
         Assert.Equal([second, first], rows.Rows.Select(r => r.Id));
         Assert.True(Undo());
@@ -570,6 +576,8 @@ public class ChoreographyHistoryTests
         // Undone, he's at his local (-10, 0, 0) from the carried anchor: (10, 0, 0) in the world.
         state.Edit();
         Assert.Null(state.AddToEnd(Point(10f)));
+        // The anchor moved, so the Timeline reads the rows again.
+        Reload();
         var row = Row();
         history.Change(() => StandsAt(row, 1f));
         WriteThrough();
@@ -592,6 +600,8 @@ public class ChoreographyHistoryTests
         // undo puts him at (20 - 20, 0, 0) = (0, 0, 0) in the world, and the redo back at (1, 0, 0).
         state.Edit();
         Assert.Null(state.AddToEnd(Point(10f)));
+        // The anchor moved, so the Timeline reads the rows again.
+        Reload();
         var row = Row();
         history.Change(() => StandsAt(row, 1f));
         WriteThrough();

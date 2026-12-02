@@ -465,7 +465,7 @@ public class ActorRowsTests
         rows.Reassign(id, Someone with { Name = "Other" }, _ => new EmoteRun(0.0, 4.0));
         var reassigned = rows.Snapshot();
 
-        rows.Restore(snapshot, _ => Runs);
+        rows.Restore(snapshot, RunsOf);
 
         // Two runs of 1.5 s from 1.
         Assert.Same(Someone, rows.Find(id)!.Who);
@@ -488,7 +488,7 @@ public class ActorRowsTests
         var snapshot = rows.Snapshot();
         rows.Reassign(id, Someone, Runs);
         var first = rows.Find(id)!.Casting;
-        rows.Restore(snapshot, _ => Runs);
+        rows.Restore(snapshot, RunsOf);
 
         rows.Reassign(id, Someone, Runs);
 
@@ -554,12 +554,12 @@ public class ActorRowsTests
                 null,
                 null
             ),
-            _ => Runs
+            RunsOf
         );
         Assert.Equal(8, rows.Add(Someone, Two()));
 
         // Those given out before aren't used again either.
-        rows.Restore(new ChoreographySnapshot([new ActorEntry(2, Someone, Two().Actor)], null, null), _ => Runs);
+        rows.Restore(new ChoreographySnapshot([new ActorEntry(2, Someone, Two().Actor)], null, null), RunsOf);
         Assert.Equal(9, rows.Add(Someone, Two()));
     }
 

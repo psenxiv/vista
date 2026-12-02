@@ -2,13 +2,13 @@ using System.Numerics;
 using Vista.Core.Choreography;
 using Vista.Core.Scenes;
 using Xunit;
+using static Vista.Tests.Choreography.ChoreographyFixtures;
 
 namespace Vista.Tests.Choreography;
 
 public class ChoreographyEditingTests
 {
-    private static ActorEntry Entry(int id) =>
-        new(id, ChoreographyFixtures.Someone, new Actor(Vector3.Zero, 0f, [ChoreographyFixtures.Walk(1f, 0f, 2f)]));
+    private static ActorEntry Entry(int id) => Wol(Vector3.Zero, 0f, Walk(1f, 0f, 2f)) with { Id = id };
 
     // A new scene, then "Timeline 2" and "Timeline 3" added, the third selected.
     private static Scene Three()
@@ -49,7 +49,7 @@ public class ChoreographyEditingTests
     {
         var scene = SceneEditing.New();
         var id = scene.SelectedChoreographyId;
-        var withActor = scene with { Choreographies = [scene.Choreographies[0] with { Actors = [Entry(1)] }] };
+        var withActor = WithActors(scene, Entry(1));
         var renamed = ChoreographyEditing.Rename(withActor, id, " Opening ");
         var after = ChoreographyEditing.Get(renamed, id);
         Assert.Equal("Opening", after.Name);

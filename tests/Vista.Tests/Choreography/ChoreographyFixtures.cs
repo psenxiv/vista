@@ -2,6 +2,8 @@ using System.Numerics;
 using CsCheck;
 using Vista.Core.Camera;
 using Vista.Core.Choreography;
+using Vista.Core.Scenes;
+using Vista.Core.Session;
 using Vista.Core.Tracks;
 using Xunit;
 using static Vista.Tests.Fixtures;
@@ -25,6 +27,22 @@ internal static class ChoreographyFixtures
 
     /// <summary>Wol, a player of race 101, last seen at index 201 in territory 132.</summary>
     internal static readonly ActorCharacter Someone = new("Wol", 74, CharacterKind.Player, 101, 201, 132);
+
+    /// <summary>The runs every actor's emotes take: <see cref="Runs"/>.</summary>
+    internal static readonly Func<ActorEntry, Func<uint, EmoteRun>> RunsOf = _ => Runs;
+
+    /// <summary>Wol as actor 1, starting at <paramref name="at"/> facing <paramref name="rotation"/>, with <paramref name="actions"/>.</summary>
+    internal static ActorEntry Wol(Vector3 at, float rotation = 0f, params ActorAction[] actions) =>
+        new(1, Someone, new Actor(at, rotation, actions));
+
+    /// <summary><paramref name="scene"/> with its selected choreography holding <paramref name="actors"/> as written, relative to the anchor.</summary>
+    internal static Scene WithActors(Scene scene, params IReadOnlyList<ActorEntry> actors) =>
+        scene with
+        {
+            Choreographies = scene
+                .Choreographies.Select(c => c.Id == scene.SelectedChoreographyId ? c with { Actors = actors } : c)
+                .ToArray(),
+        };
 
     /// <summary>The schedule of an actor at the origin facing +Z, or with another rotation.</summary>
     internal static ActorSchedule Schedule(ActorAction[] actions, float rotation = 0f) =>
@@ -198,6 +216,40 @@ internal static class ChoreographyFixtures
             }
 
             Assert.Equal(e, placed);
+        }
+    }
+
+    /// <summary>A session in View and the Timeline's rows, kept in step with its selected choreography by a follower, as the Timeline keeps them.</summary>
+    internal sealed class FollowedTimeline
+    {
+        private readonly ChoreographyFollower follower = new();
+
+        /// <summary>Starts in View with the rows read from the loaded scene.</summary>
+        internal FollowedTimeline()
+        {
+            State.Release(CameraMode.View);
+            Assert.Equal(FollowOutcome.Load, Follow());
+            Reload();
+        }
+
+        internal SessionState State { get; } = EmptyPlaylistSession();
+
+        internal ActorRows Rows { get; } = new();
+
+        /// <summary>True when another scene was loaded or another choreography selected since the rows were last followed.</summary>
+        internal bool Switched => follower.Switched(State);
+
+        /// <summary>Writes changed rows into the scene, or says how they must be read from it.</summary>
+        internal FollowOutcome Follow(bool opened = true) => follower.Follow(State, Rows, opened);
+
+        /// <summary>Puts <paramref name="snapshot"/>, or the scene's selected choreography's actors in the world, into the rows, as the Timeline does when told to.</summary>
+        internal void Reload(ChoreographySnapshot? snapshot = null)
+        {
+            Rows.Restore(
+                snapshot ?? new ChoreographySnapshot(ChoreographyPlaces.Entries(State.Scene), null, null),
+                RunsOf
+            );
+            follower.Followed(State, Rows);
         }
     }
 }
