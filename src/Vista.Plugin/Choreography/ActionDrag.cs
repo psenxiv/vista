@@ -6,7 +6,7 @@ using Vista.Core.Display;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>A block or its right edge held by the mouse, from the press until it's let go or can't go on. A block is shifted in time, or with Alt held as it begins carried to another place in the order.</summary>
+/// <summary>A block or its right edge held by the mouse, from the press until it's let go or can't go on. A block is shifted in time, or with Alt held as it begins carried to another place in the order; its right edge sets an emote's length, and its left edge how much of its start is cut off.</summary>
 internal sealed class ActionDrag(ChoreographySession choreography)
 {
     /// <summary>How far, in pixels, the mouse moves before a press is a drag.</summary>
@@ -21,8 +21,17 @@ internal sealed class ActionDrag(ChoreographySession choreography)
     /// <summary>The row's place on screen as it was at the press, or null with nothing held.</summary>
     public TimelineRow? Laid => press?.Laid;
 
-    /// <summary>True when a block's right edge is held.</summary>
-    public bool OnEdge => press is { OnEdge: true };
+    /// <summary>True when a block's right or left edge is held.</summary>
+    public bool OnEdge => press is { OnEdge: true } or { OnStart: true };
+
+    /// <summary>How far into its emote the block held by its left edge now begins, or null.</summary>
+    public double? Skip =>
+        press is { Dragged: true, OnStart: true } p
+        && choreography.Rows.Find(p.Row) is { } row
+        && p.ActionIndex < row.Schedule.Actor.Actions.Count
+        && row.Schedule.Actor.Actions[p.ActionIndex] is EmoteAction emote
+            ? row.Schedule.SkipOf(emote)
+            : null;
 
     /// <summary>True when the block held is on row <paramref name="row"/>.</summary>
     public bool IsOn(int row) => press?.Row == row;
@@ -41,7 +50,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
 
     /// <summary>True while a block is dragged to shift it and hasn't moved from where it was, as at a neighbour.</summary>
     public bool Stuck =>
-        press is { Dragged: true, Carries: false, OnEdge: false } p
+        press is { Dragged: true, Carries: false, OnEdge: false, OnStart: false } p
         && choreography.Rows.Find(p.Row) is { } row
         && p.ActionIndex < row.Schedule.Blocks.Count
         && Math.Abs(row.Schedule.Blocks[p.ActionIndex].Start - p.Blocks[p.ActionIndex].Start)
@@ -72,7 +81,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         var by = ImGui.GetMousePos() - p.At;
         if (!p.Dragged)
         {
-            if (MathF.Abs(by.X) <= BeginsAfter && (p.OnEdge || MathF.Abs(by.Y) <= BeginsAfter))
+            if (MathF.Abs(by.X) <= BeginsAfter && (p.OnEdge || p.OnStart || MathF.Abs(by.Y) <= BeginsAfter))
                 return;
             BeginMoving(p, drawnTo);
         }
@@ -102,7 +111,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         p.Blocks = [.. schedule.Blocks.Select(block => (block.Start, drawnTo(block), false))];
         p.Dragged = true;
         p.Rest = ImGui.GetIO().KeyCtrl;
-        p.Carries = !p.OnEdge && !p.Rest && ImGui.GetIO().KeyAlt;
+        p.Carries = !p.OnEdge && !p.OnStart && !p.Rest && ImGui.GetIO().KeyAlt;
         hold.Begin();
     }
 
@@ -140,6 +149,8 @@ internal sealed class ActionDrag(ChoreographySession choreography)
             return p.Schedule.Actor;
         var by = p.Laid.Seconds(pixels);
         var free = ImGui.GetIO().KeyShift;
+        if (p.OnStart && p.Schedule.Actor.Actions[p.ActionIndex] is EmoteAction emote)
+            return ActionEditing.SetSkip(p.Schedule, p.ActionIndex, p.Schedule.SkipOf(emote) + by);
         return p.OnEdge
             ? ActionEditing.Resize(p.Schedule, p.ActionIndex, p.Blocks[p.ActionIndex].End + by, whole: !free)
             : ActionEditing.Drag(p.Schedule, p.ActionIndex, by, p.Rest, free ? 0.0 : p.Laid.Seconds(SnapReach));
@@ -167,6 +178,9 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         public int ActionIndex { get; } = row.Schedule.Blocks[hit.Block].ActionIndex;
 
         public bool OnEdge { get; } = hit.RightEdge;
+
+        /// <summary>True when the block's left edge is held, which cuts the start off an emote.</summary>
+        public bool OnStart { get; } = hit.LeftEdge;
 
         /// <summary>Where the row's blocks were drawn as the drag began.</summary>
         public IReadOnlyList<(double Start, double End, bool Resizable)> Blocks { get; set; } = [];

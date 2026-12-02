@@ -113,14 +113,18 @@ internal static class ChoreographyFixtures
     );
 
     private static readonly Gen<ActorAction> AnyEmote = Gen.Select(
-        AnyStart,
-        Gen.OneOfConst(Wave, Sit),
-        AnyLength,
-        AnyRotation,
-        AnyTurnSpeed,
-        (start, emote, length, rotation, turn) =>
-            (ActorAction)new EmoteAction(start, emote, length, rotation) { TurnSpeed = turn }
-    );
+            AnyStart,
+            Gen.OneOfConst(Wave, Sit),
+            AnyLength,
+            AnyRotation,
+            AnyTurnSpeed,
+            (start, emote, length, rotation, turn) =>
+                new EmoteAction(start, emote, length, rotation) { TurnSpeed = turn }
+        )
+        .Select(
+            Gen.OneOf(Gen.Const(0.0), Gen.Double[0.0, 3.0]),
+            (emote, skip) => (ActorAction)(emote with { Skip = skip })
+        );
 
     /// <summary>Any move or emote, joined or not.</summary>
     internal static readonly Gen<ActorAction> AnyAction = Gen.Frequency((3, AnyMove), (2, AnyEmote));

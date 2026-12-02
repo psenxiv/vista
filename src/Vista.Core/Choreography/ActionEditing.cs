@@ -135,6 +135,12 @@ public static class ActionEditing
     public static Actor SetSetOffSpeed(ActorSchedule s, int action, float? speed) =>
         s.Actor.Actions[action] is MoveAction move ? Changed(s, action, move with { SetOffSpeed = speed }) : s.Actor;
 
+    /// <summary>Has an emote begin <paramref name="seconds"/> into itself, from none to all but the shortest a run counts as of its first run.</summary>
+    public static Actor SetSkip(ActorSchedule s, int action, double seconds) =>
+        s.Actor.Actions[action] is EmoteAction emote && double.IsFinite(seconds)
+            ? Changed(s, action, emote with { Skip = s.SkipOf(emote with { Skip = seconds }) })
+            : s.Actor;
+
     /// <summary>Gives an action its own turn speed, held to the limits, or null for the usual one.</summary>
     public static Actor SetTurnSpeed(ActorSchedule s, int action, float? speed) =>
         Changed(s, action, s.Actor.Actions[action] with { TurnSpeed = speed });
@@ -368,7 +374,11 @@ public static class ActionEditing
                 Speed = Held(move.Speed, MinSpeed, MaxSpeed),
                 SetOffSpeed = Held(move.SetOffSpeed, MinTurnSpeed, MaxTurnSpeed),
             },
-            EmoteAction emote when Held(emote.Length) is { } length => emote with { Length = length },
+            EmoteAction emote when Held(emote.Length) is { } length && double.IsFinite(emote.Skip) => emote with
+            {
+                Length = length,
+                Skip = Math.Clamp(emote.Skip, 0.0, MaxSeconds),
+            },
             _ => null,
         };
     }

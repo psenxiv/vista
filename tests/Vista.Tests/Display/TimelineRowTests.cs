@@ -110,6 +110,26 @@ public class TimelineRowTests
     }
 
     [Fact]
+    public void LeftEdgeIsTheFirstSixPixelsInclusive()
+    {
+        // Drawn 250 to 450: 250 + 6 = 256 is the edge, 257 isn't.
+        var blocks = new[] { B(2, 4) };
+
+        Assert.Equal(new TimelineHit(0, false, true), Row.Hit(blocks, 256f));
+        Assert.Equal(new TimelineHit(0, false), Row.Hit(blocks, 257f));
+    }
+
+    [Fact]
+    public void ABlockUnderEighteenPixelsHasItsFirstThirdAsTheLeftEdge()
+    {
+        // 3 to 3.12 s is drawn 350 to 362, 12 px: a third is 4, so the left edge ends at 354.
+        var blocks = new[] { B(3, 3.12) };
+
+        Assert.Equal(new TimelineHit(0, false, true), Row.Hit(blocks, 354f));
+        Assert.Equal(new TimelineHit(0, false), Row.Hit(blocks, 355f));
+    }
+
+    [Fact]
     public void ABlockUnderEighteenPixelsHasItsLastThirdAsTheEdge()
     {
         // 3 to 3.12 s is drawn 350 to 362, 12 px: a third is 4, so the edge starts at 358.
@@ -125,6 +145,7 @@ public class TimelineRowTests
         var blocks = new[] { B(2, 4, resizable: false) };
 
         Assert.Equal(new TimelineHit(0, false), Row.Hit(blocks, 449f));
+        Assert.Equal(new TimelineHit(0, false), Row.Hit(blocks, 251f));
     }
 
     [Fact]

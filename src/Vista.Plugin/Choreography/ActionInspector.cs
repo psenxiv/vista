@@ -49,6 +49,8 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         (float)ActionEditing.MaxSeconds
     );
 
+    private static readonly PendingField.Range SkipRange = new(0.02f, 0f, (float)ActionEditing.MaxSeconds);
+
     private readonly PendingEdit<float> pending = new(() => choreography.CanEdit);
 
     private readonly DragHold dial = new(choreography);
@@ -169,6 +171,8 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             var name = choreography.Emotes.Find(emote.Emote)?.Name ?? "Emote";
             Title(shown.Row, RowFit.Ellipsis(name, MostTitle * ImGuiHelpers.GlobalScale, t => ImGui.CalcTextSize(t).X));
             DrawLength(shown, emote);
+            Next();
+            DrawSkip(shown, emote);
         }
 
         Next();
@@ -293,6 +297,20 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     {
         dial.End();
         dialEnded = false;
+    }
+
+    /// <summary>How far into the emote it begins.</summary>
+    private void DrawSkip(Shown shown, EmoteAction emote)
+    {
+        Label("Start at");
+        Field(
+            shown,
+            "skip",
+            (float)shown.Schedule.SkipOf(emote),
+            Units.SecondsField,
+            SkipRange,
+            (s, value) => ActionEditing.SetSkip(s, shown.Index, value)
+        );
     }
 
     /// <summary>An emote's length: which of the three kinds, and the number the first two have.</summary>

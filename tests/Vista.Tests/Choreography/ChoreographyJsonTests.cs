@@ -36,7 +36,7 @@ public class ChoreographyJsonTests
                   "speed": 1.25,
                   "setOffSpeed": 3
                 },
-                { "kind": "emote", "start": null, "rotation": 1, "turnSpeed": 2, "emote": 16, "length": { "kind": "times", "count": 3 } },
+                { "kind": "emote", "start": null, "rotation": 1, "turnSpeed": 2, "emote": 16, "length": { "kind": "times", "count": 3 }, "skip": 0.25 },
                 { "kind": "emote", "start": null, "rotation": null, "turnSpeed": null, "emote": 50, "length": { "kind": "seconds", "seconds": 7.5 } },
                 { "kind": "emote", "start": 40, "rotation": null, "turnSpeed": null, "emote": 50, "length": { "kind": "open" } },
                 { "kind": "run", "start": 60, "rotation": null, "turnSpeed": null, "mark": { "x": 0, "y": 0, "z": 9 } }
@@ -88,7 +88,7 @@ public class ChoreographyJsonTests
                         TurnSpeed = 4f,
                         SetOffSpeed = 3f,
                     },
-                    new EmoteAction(null, 16, new EmoteLength.Times(3), 1f) { TurnSpeed = 2f },
+                    new EmoteAction(null, 16, new EmoteLength.Times(3), 1f) { TurnSpeed = 2f, Skip = 0.25 },
                     new EmoteAction(null, 50, new EmoteLength.Seconds(7.5)),
                     new EmoteAction(40.0, 50, new EmoteLength.Open()),
                     new MoveAction(60.0, new Vector3(0f, 0f, 9f), Gait.Run),
@@ -163,6 +163,8 @@ public class ChoreographyJsonTests
     [InlineData("actions/1/length/count", "99")]
     [InlineData("actions/2/length/seconds", "0.1")]
     [InlineData("actions/2/length/seconds", "600")]
+    [InlineData("actions/1/skip", "0")]
+    [InlineData("actions/1/skip", "600")]
     [InlineData("actions/0/speed", "0.1")]
     [InlineData("actions/0/speed", "20")]
     // 10 and 1440 degrees in radians.
@@ -187,6 +189,8 @@ public class ChoreographyJsonTests
     [InlineData("actions/1/length/count", "1.5")]
     [InlineData("actions/2/length/seconds", "0.09")]
     [InlineData("actions/2/length/seconds", "600.1")]
+    [InlineData("actions/1/skip", "-0.1")]
+    [InlineData("actions/1/skip", "600.1")]
     [InlineData("actions/0/speed", "0.09")]
     [InlineData("actions/0/speed", "20.1")]
     [InlineData("actions/0/turnSpeed", "0.1744")]

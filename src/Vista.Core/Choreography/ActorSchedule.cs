@@ -45,7 +45,7 @@ public sealed class ActorSchedule
                 var until = EndOf(emote, layout.Time, next);
                 Endless = double.IsPositiveInfinity(until);
                 End = Endless ? layout.Time : until;
-                layout.Emote(i, emote, until);
+                layout.Emote(i, emote, until, SkipOf(emote));
             }
             else
             {
@@ -91,8 +91,22 @@ public sealed class ActorSchedule
     /// <summary>The same actor laid out with other lengths for their emotes' runs, and the same speeds.</summary>
     internal ActorSchedule With(Func<uint, EmoteRun> runs) => new(Actor, runs, speeds, turnSpeed);
 
-    /// <summary>How long <paramref name="emote"/> takes the actor; a run under the shortest a run counts as or not finite counts as that, and an opening below 0 or not finite as none.</summary>
+    /// <summary>How long <paramref name="emote"/> takes the actor, its opening shorter by what it skips; a run under the shortest a run counts as or not finite counts as that, and an opening below 0 or not finite as none.</summary>
     public EmoteRun RunOf(EmoteAction emote)
+    {
+        var full = FullRunOf(emote);
+        return full with { Opening = full.Opening - SkipOf(emote) };
+    }
+
+    /// <summary>How far into <paramref name="emote"/> it begins: what it skips, leaving at least the shortest a run counts as of its first run.</summary>
+    public double SkipOf(EmoteAction emote)
+    {
+        var full = FullRunOf(emote);
+        var most = Math.Max(full.Opening + full.Seconds - MinRun, 0.0);
+        return double.IsFinite(emote.Skip) ? Math.Clamp(emote.Skip, 0.0, most) : 0.0;
+    }
+
+    private EmoteRun FullRunOf(EmoteAction emote)
     {
         var (opening, seconds) = runs(emote.Emote);
         return new EmoteRun(
@@ -187,8 +201,12 @@ public sealed class ActorSchedule
             Add(activity, action, null, Time + seconds, position, 0.0, sweep, seconds, 1f);
         }
 
-        /// <summary>Emotes on the spot until <paramref name="until"/>.</summary>
-        public void Emote(int action, EmoteAction emote, double until) => Add(Activity.Emoting, action, emote, until);
+        /// <summary>Emotes on the spot until <paramref name="until"/>, from <paramref name="skip"/> seconds into the emote.</summary>
+        public void Emote(int action, EmoteAction emote, double until, double skip)
+        {
+            if (until > Time)
+                Add(Activity.Emoting, action, emote, until, position, 0.0, 0f, 0.0, 1f, skip);
+        }
 
         /// <summary>Goes to a move's mark at its own speed or <paramref name="usual"/>, its gait's, turning to face it while setting off at its own set-off speed or the usual one; with no distance, goes there at once.</summary>
         public void Move(int action, MoveAction move, float usual)
@@ -224,7 +242,7 @@ public sealed class ActorSchedule
                 Add(activity, action, emote, until, position, 0.0, 0f, 0.0, 1f);
         }
 
-        /// <summary>Adds a stretch, whose animation carries on from the one before unless that's another or either is an emote.</summary>
+        /// <summary>Adds a stretch, whose animation carries on from the one before unless that's another or either is an emote, when it starts <paramref name="from"/> seconds in.</summary>
         private void Add(
             Activity activity,
             int? action,
@@ -234,13 +252,14 @@ public sealed class ActorSchedule
             double travelSeconds,
             float sweep,
             double turnSeconds,
-            float pace
+            float pace,
+            double from = 0.0
         )
         {
             var carriesOn =
                 activity != Activity.Emoting && stretches.Count > 0 && stretches[^1].First.Activity == activity;
             var began = carriesOn ? stretches[^1].First.Began : Time;
-            var into = carriesOn ? stretches[^1].Into(Time) : 0.0;
+            var into = carriesOn ? stretches[^1].Into(Time) : from;
             var first = new ActorMoment(position, rotation, activity, emote, began, action, into, pace);
             stretches.Add(new Stretch(Time, first, to, travelSeconds, sweep, turnSeconds));
             Time = until;

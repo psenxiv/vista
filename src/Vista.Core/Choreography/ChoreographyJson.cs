@@ -95,7 +95,8 @@ public static class ChoreographyJson
                 emote.Rotation,
                 emote.TurnSpeed,
                 Emote: emote.Emote,
-                Length: FromLength(emote.Length)
+                Length: FromLength(emote.Length),
+                Skip: emote.Skip == 0.0 ? null : emote.Skip
             ),
             _ => throw new ArgumentException("There's no such action.", nameof(action)),
         };
@@ -122,6 +123,7 @@ public static class ChoreographyJson
             )
             {
                 TurnSpeed = action.TurnSpeed,
+                Skip = action.Skip ?? 0.0,
             },
             _ => throw new InvalidDataException("An action is missing what its kind needs."),
         };
@@ -183,7 +185,8 @@ public static class ChoreographyJson
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? Speed = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? SetOffSpeed = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] uint? Emote = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LengthDto? Length = null
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LengthDto? Length = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Skip = null
     );
 
     private sealed record LengthDto(

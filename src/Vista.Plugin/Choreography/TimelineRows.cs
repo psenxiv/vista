@@ -241,6 +241,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         DrawCarried(row);
         if (drag.Stuck)
             ImGui.SetTooltip(ReorderHint);
+        else if (drag.Skip is { } skip)
+            ImGui.SetTooltip(FormattableString.Invariant($"Starts {skip:0.00} s in"));
         if (empty)
             DrawInvitation(row, top, height);
         DrawPlayhead(row, top, top + height);
@@ -268,7 +270,11 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             Press(row, actor, hit);
         if (drag.IsOn(actor.Id))
             drag.Continue(ImGui.IsItemActive(), EndOf);
-        if (drag.Laid is null ? hit is { RightEdge: true } && choreography.CanEditRow(actor.Id) : drag.OnEdge)
+        if (
+            drag.Laid is null
+                ? hit is { RightEdge: true } or { LeftEdge: true } && choreography.CanEditRow(actor.Id)
+                : drag.OnEdge
+        )
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
     }
 
