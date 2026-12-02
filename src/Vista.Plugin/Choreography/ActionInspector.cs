@@ -41,7 +41,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     /// <summary>No ends: an action's rotation is wrapped as it's set.</summary>
     private static readonly PendingField.Range RotationRange = new(PoseGrid.AngleSpeed, 0f, 0f);
 
-    private static readonly PendingField.Range TimesRange = new(0.05f, 1f, ActionEditing.MaxTimes);
+    private static readonly PendingField.Range TimesRange = new(0.05f, ActionEditing.MinTimes, ActionEditing.MaxTimes);
 
     private static readonly PendingField.Range SecondsRange = new(
         0.02f,
