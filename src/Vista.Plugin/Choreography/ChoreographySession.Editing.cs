@@ -226,7 +226,7 @@ internal sealed partial class ChoreographySession
     {
         if (actor.Puppet.Busy || cast.HeldByAnother(actor, target))
             return ActorCast.StillHeld;
-        if (ActorPuppet.Where(target, out var refusal) is not var (position, rotation))
+        if (GposeCharacters.Where(target, out var refusal) is not var (position, rotation))
             return refusal;
         if (!Vectors.IsFinite(position) || !float.IsFinite(rotation))
             return new ActorRefusal(ActorProblem.NoPosition, "where they stand isn't a number");

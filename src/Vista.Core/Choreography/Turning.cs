@@ -1,3 +1,4 @@
+using System.Numerics;
 using Vista.Core.Camera;
 
 namespace Vista.Core.Choreography;
@@ -20,6 +21,12 @@ public static class Turning
 
     /// <summary>The rotation of an actor that faces the way a camera at <paramref name="yaw"/> does.</summary>
     public static float RotationOf(float yaw) => Wrap(yaw - MathF.PI);
+
+    /// <summary>The rotation a model with <paramref name="rotation"/> faces, as an actor's rotation; it's taken to turn only about the vertical.</summary>
+    public static float FacingOf(Quaternion rotation) => Angles.Wrap(2f * MathF.Atan2(rotation.Y, rotation.W));
+
+    /// <summary>A model's rotation that faces the way an actor with <paramref name="rotation"/> does.</summary>
+    public static Quaternion ModelRotation(float rotation) => Quaternion.CreateFromAxisAngle(Vector3.UnitY, rotation);
 
     /// <summary>The signed angle to turn through, the short way, left for half a turn, or 0 when the rotations count as the same.</summary>
     public static float Sweep(float from, float to)

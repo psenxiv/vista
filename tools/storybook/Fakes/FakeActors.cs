@@ -25,6 +25,12 @@ internal static unsafe class GposeCharacters
             into.AddRange(Everyone.Select(who => new SeenCharacter(who, true, Places[who.Index].At)));
     }
 
+    public static (Vector3 Position, float Rotation)? Where(GposeCharacter target, out ActorRefusal? refusal)
+    {
+        refusal = null;
+        return Places[target.Index];
+    }
+
     public static bool TryFind(
         GposeCharacter actor,
         out Character* character,
@@ -55,12 +61,6 @@ internal sealed class ActorPuppet
     public string? Problem => null;
 
     public EmoteMeasure? Measured => null;
-
-    public static (Vector3 Position, float Rotation)? Where(GposeCharacter target, out ActorRefusal? refusal)
-    {
-        refusal = null;
-        return GposeCharacters.Places[target.Index];
-    }
 
     public ActorRefusal? Take(GposeCharacter target)
     {

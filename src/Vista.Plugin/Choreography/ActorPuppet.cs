@@ -25,9 +25,6 @@ internal sealed unsafe class ActorPuppet
     private const ushort Walk = 13;
     private const ushort Run = 22;
 
-    /// <summary>How far, in yalms, the actor or its model can be from where it was just put before something else is holding it there.</summary>
-    private const float Held = 0.05f;
-
     /// <summary>How long, in seconds, an animation is given to load before its length is read.</summary>
     private const double LoadedAfter = 0.5;
 
@@ -36,9 +33,6 @@ internal sealed unsafe class ActorPuppet
 
     /// <summary>How far, in yalms, the actor has to move before the ground is looked for again.</summary>
     private const float GroundMoved = 0.001f;
-
-    /// <summary>How far, in radians, a model faces from its actor when another plugin has turned it.</summary>
-    private const float Turned = 0.02f;
 
     /// <summary>How many animation slots are held still: base, upper body, facial and add.</summary>
     private const int Slots = 4;
@@ -87,31 +81,6 @@ internal sealed unsafe class ActorPuppet
 
     /// <summary>How long an emote's animation was seen to be as of the last placing, when that's newly known.</summary>
     public EmoteMeasure? Measured { get; private set; }
-
-    /// <summary>Where <paramref name="target"/> is and which way it faces; null with why when it can't be moved.</summary>
-    public static (Vector3 Position, float Rotation)? Where(GposeCharacter target, out ActorRefusal? refusal)
-    {
-        var found = GposeCharacters.TryFind(target, out var character, out var refused);
-        refusal = found ? null : refused;
-        return found ? Shown(character) : null;
-    }
-
-    /// <summary>Where the actor is seen to be and which way it faces, which is its model's place when another plugin moved only that. The model must be drawn.</summary>
-    public static (Vector3 Position, float Rotation) Shown(Character* character)
-    {
-        var model = character->DrawObject->Object;
-        var position = (Vector3)model.Position - (Vector3)character->DrawOffset;
-        var rotation = (Quaternion)model.Rotation;
-        var facing = Angles.Wrap(2f * MathF.Atan2(rotation.Y, rotation.W));
-        var turned = MathF.Abs(Angles.Delta(facing, character->Rotation)) > Turned;
-        return (
-            Apart(position, character->Position) ? position : character->Position,
-            turned ? facing : character->Rotation
-        );
-    }
-
-    /// <summary>True when two places are further apart on the level than moving the actor leaves them.</summary>
-    private static bool Apart(Vector3 a, Vector3 b) => CameraRotation.Sideways(a - b) > Held;
 
     /// <summary>Takes hold of <paramref name="target"/>, remembering how it was. Writes nothing yet. Returns why it was refused, or null.</summary>
     public ActorRefusal? Take(GposeCharacter target)
@@ -310,14 +279,14 @@ internal sealed unsafe class ActorPuppet
     private void Insist(GposeCharacter target, Character* character, Vector3 position, float rotation)
     {
         var expected = position + (Vector3)character->DrawOffset;
-        var refused = Vector3.Distance(character->Position, position) > Held;
+        var refused = Vector3.Distance(character->Position, position) > SeenPlace.Held;
         if (throughBrio && !refused)
         {
             Plugin.Log.Information("[actors] Brio no longer holds index {Index}", target.Index);
             (overridden, throughBrio) = (false, false);
         }
 
-        if (!refused && !overridden && !Apart(character->DrawObject->Object.Position, expected))
+        if (!refused && !overridden && !SeenPlace.Apart(character->DrawObject->Object.Position, expected))
             return;
 
         if (!overridden)
@@ -330,7 +299,7 @@ internal sealed unsafe class ActorPuppet
         throughBrio |= refused;
         character->Position = position;
         character->Rotation = rotation;
-        SetModel(target, character, expected, Quaternion.CreateFromAxisAngle(Vector3.UnitY, rotation), throughBrio);
+        SetModel(target, character, expected, Turning.ModelRotation(rotation), throughBrio);
     }
 
     /// <summary>Puts the model there, through Brio when asked and it's there, so that it doesn't put the model back.</summary>

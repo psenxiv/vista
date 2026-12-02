@@ -1,7 +1,9 @@
 #if DEBUG
+using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
+using Vista.Core.Choreography;
 using GameControl = FFXIVClientStructs.FFXIV.Client.Game.Control.Control;
 using GameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
@@ -36,10 +38,28 @@ internal static unsafe class GposeCharacters
             if (!native->IsCharacter())
                 continue;
             var drawn = native->DrawObject != null;
-            into.Add(
-                new SeenCharacter(Listed(obj), drawn, drawn ? ActorPuppet.Shown((Character*)native).Position : default)
-            );
+            into.Add(new SeenCharacter(Listed(obj), drawn, drawn ? Shown((Character*)native).Position : default));
         }
+    }
+
+    /// <summary>Where <paramref name="target"/> is and which way it faces; null with why when it can't be moved.</summary>
+    public static (Vector3 Position, float Rotation)? Where(GposeCharacter target, out ActorRefusal? refusal)
+    {
+        var found = TryFind(target, out var character, out var refused);
+        refusal = found ? null : refused;
+        return found ? Shown(character) : null;
+    }
+
+    /// <summary>Where the character is seen to be and which way it faces, which is its model's place when another plugin moved only that. The model must be drawn.</summary>
+    private static (Vector3 Position, float Rotation) Shown(Character* character)
+    {
+        var model = character->DrawObject->Object;
+        return SeenPlace.Of(
+            character->Position,
+            character->Rotation,
+            (Vector3)model.Position - (Vector3)character->DrawOffset,
+            Turning.FacingOf(model.Rotation)
+        );
     }
 
     /// <summary>Finds <paramref name="actor"/> in the object table now and checks everything that must hold before a write; with <paramref name="anyMode"/>, its mode isn't checked and mustn't be changed unless it's one of ours. The pointer is good only until the caller returns.</summary>
