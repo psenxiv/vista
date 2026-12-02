@@ -83,11 +83,7 @@ internal sealed class RowActor
     public bool IsMissing => Here && !Present;
 
     /// <summary>True when <paramref name="character"/> is them: the same name, world, kind and territory.</summary>
-    public bool Is(ActorCharacter character) =>
-        character.Name == Who.Name
-        && character.World == Who.World
-        && character.Kind == Who.Kind
-        && character.Territory == Who.Territory;
+    public bool Is(ActorCharacter character) => Who.Resembles(character) && character.Territory == Who.Territory;
 
     /// <summary>Takes <paramref name="actor"/> to be them until GPose ends.</summary>
     public void Bind(GposeCharacter actor)

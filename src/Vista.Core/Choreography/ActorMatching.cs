@@ -3,7 +3,7 @@ namespace Vista.Core.Choreography;
 /// <summary>Which of GPose's characters becomes the actor of which row whose actor isn't found.</summary>
 public static class ActorMatching
 {
-    /// <summary>Each of <paramref name="unmatched"/>, by the table index they were last at, paired with the first candidate with their name, world and kind that no row has or was given; one whose model isn't drawn is theirs all the same, so it's given to no other, but isn't paired yet. Pairs are positions in the two lists.</summary>
+    /// <summary>Pairs each unmatched row with the first free character like them, in table order; an undrawn one is claimed but not paired.</summary>
     public static IReadOnlyList<(int Actor, int Candidate)> Pair(
         IReadOnlyList<(ActorCharacter Who, int LastIndex)> unmatched,
         IReadOnlyList<ActorCandidate> candidates
@@ -17,7 +17,7 @@ public static class ActorMatching
             for (var c = 0; c < candidates.Count; c++)
             {
                 var candidate = candidates[c];
-                if (!Resembles(unmatched[actor].Who, candidate.Who) || candidate.Taken || !claimed.Add(c))
+                if (!unmatched[actor].Who.Resembles(candidate.Who) || candidate.Taken || !claimed.Add(c))
                     continue;
                 if (candidate.Drawn)
                     pairs.Add((actor, c));
@@ -27,8 +27,4 @@ public static class ActorMatching
 
         return pairs;
     }
-
-    /// <summary>True when two characters have the same name, world and kind.</summary>
-    private static bool Resembles(ActorCharacter a, ActorCharacter b) =>
-        a.Name == b.Name && a.World == b.World && a.Kind == b.Kind;
 }
