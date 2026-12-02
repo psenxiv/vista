@@ -121,14 +121,14 @@ public sealed class ActorRows
         (selected, SelectedAction) = key;
     }
 
-    /// <summary>Deletes every picked action of the rows <paramref name="editable"/> allows, leaving the selected row selected with none.</summary>
-    public void DeletePicked(Func<int, bool> editable)
+    /// <summary>Deletes every picked action, leaving the selected row selected with none.</summary>
+    public void DeletePicked()
     {
         var picks = Picked.ToList();
         var order = picks.Select(p => p.Row).Distinct().OrderBy(id => id == selected).ToList();
         foreach (var id in order)
         {
-            if (!editable(id) || Find(id) is not { } row)
+            if (Find(id) is not { } row)
                 continue;
             Set(
                 id,

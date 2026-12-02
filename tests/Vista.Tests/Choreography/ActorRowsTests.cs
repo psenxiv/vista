@@ -694,24 +694,10 @@ public class ActorRowsTests
         rows.Pick(second, 1);
         rows.Pick(second, 0);
 
-        rows.DeletePicked(_ => true);
+        rows.DeletePicked();
 
         Assert.Single(rows.Find(first)!.Schedule.Actor.Actions);
         Assert.Empty(rows.Find(second)!.Schedule.Actor.Actions);
         SelectedIs(rows, second);
-    }
-
-    [Fact]
-    public void DeletingThePickedLeavesRowsThatCantBeChanged()
-    {
-        var rows = new ActorRows();
-        var (first, second) = (rows.Add(Someone, Two()), rows.Add(Someone, Two()));
-        rows.SelectAction(first, 0);
-        rows.Pick(second, 1);
-
-        rows.DeletePicked(id => id == first);
-
-        Assert.Single(rows.Find(first)!.Schedule.Actor.Actions);
-        Assert.Equal(2, rows.Find(second)!.Schedule.Actor.Actions.Count);
     }
 }

@@ -59,9 +59,9 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         var list = ImGui.GetBackgroundDrawList();
         var selected = choreography.Rows.Selected;
         foreach (var row in choreography.Rows.Rows)
-            if (row != selected && row.Listed && choreography.IsHere(row.Id))
+            if (row != selected && row.Listed)
                 DrawRow(list, view, row, isSelected: false);
-        if (selected is { Listed: true } && choreography.IsHere(selected.Id))
+        if (selected is { Listed: true })
             DrawRow(list, view, selected, isSelected: true);
         DrawActors(list, view);
     }

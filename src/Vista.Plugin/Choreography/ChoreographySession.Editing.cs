@@ -10,22 +10,13 @@ namespace Vista.Plugin.Choreography;
 /// <summary>Selecting actors and their actions, and changing the actions.</summary>
 internal sealed partial class ChoreographySession
 {
-    /// <summary>True when a row's actions were made in the territory the player is in.</summary>
-    public bool IsHere(int row) => cast.Of(row) is { Here: true };
-
-    /// <summary>True when a row's actions can be changed on the timeline, wherever it was made.</summary>
-    public bool CanEditRow(int row) => CanEdit;
-
-    /// <summary>True when a row's places can be changed in the world: it was made in the territory the player is in.</summary>
-    public bool CanPlaceRow(int row) => CanEdit && IsHere(row);
-
     /// <summary>True when a row's start can be moved: it's listed, or where its actor stands has been read.</summary>
     public bool CanPlace(ActorRow row) => row.Listed || cast.Of(row.Id) is { Lengths: not null };
 
     /// <summary>True when Delete does something: an action is selected, or a placed row with none.</summary>
     public bool CanDelete =>
         Rows.Selected is { } row
-        && CanEditRow(row.Id)
+        && CanEdit
         && (Rows.SelectedAction is not null || row is { Placed: true, Schedule.Actor.Actions.Count: 0 });
 
     /// <summary>True when the selected row's actor can be given actions.</summary>
@@ -92,13 +83,13 @@ internal sealed partial class ChoreographySession
     /// <summary>Gives a row the actor an edit made, selecting <paramref name="action"/> when given and taking hold of nobody.</summary>
     public void Edit(int row, Actor actor, int? action = null)
     {
-        if (CanEditRow(row))
+        if (CanEdit)
             Change(() => Rows.Set(row, actor, action));
     }
 
     /// <summary>True when a row's actions can be given to <paramref name="target"/>: someone there who has none.</summary>
     public bool CanReassign(int row, GposeCharacter target) =>
-        CanEditRow(row) && Rows.Find(row) is { Listed: true } && cast.RowOf(target) is null;
+        CanEdit && Rows.Find(row) is { Listed: true } && cast.RowOf(target) is null;
 
     /// <summary>Gives a row's actions to another character, letting go of the one who had them.</summary>
     public void Reassign(int row, GposeCharacter target)
@@ -119,8 +110,8 @@ internal sealed partial class ChoreographySession
         if (!CanEdit || Rows.Selected is not { } row)
             return;
         if (Rows.Picked.Count > 1)
-            Change(() => Rows.DeletePicked(CanEditRow));
-        else if (!CanEditRow(row.Id))
+            Change(() => Rows.DeletePicked());
+        else if (!CanEdit)
             return;
         else if (Rows.SelectedAction is { } action)
             Change(() => Rows.Set(row.Id, ActionEditing.Delete(row.Schedule, action), action: -1));
@@ -142,14 +133,14 @@ internal sealed partial class ChoreographySession
     public void SetGait(Gait gait)
     {
         NextGait = gait;
-        if (Rows is { Selected: { } row, SelectedAction: { } action } && CanEditRow(row.Id))
+        if (Rows is { Selected: { } row, SelectedAction: { } action } && CanEdit)
             Change(() => Rows.Set(row.Id, ActionEditing.SetGait(row.Schedule, action, gait)));
     }
 
     /// <summary>Moves where a row's actions start from, held at its height when it <paramref name="floats"/>, placing a row that has none; call each frame while it's dragged.</summary>
     public void MoveStart(int row, Vector3 position, float rotation, bool floats)
     {
-        if (!CanPlaceRow(row) || Rows.Find(row) is not { } found || !CanPlace(found))
+        if (!CanEdit || Rows.Find(row) is not { } found || !CanPlace(found))
             return;
         var started = ActionEditing.MoveStart(found.Schedule, position, rotation, floats);
         startShown = Dragging ? row : null;
@@ -165,7 +156,7 @@ internal sealed partial class ChoreographySession
     /// <summary>True when the selected start, or the selected move's mark, is held above the ground and can be put on it.</summary>
     public bool CanPlaceOnGround =>
         Rows.Selected is { } row
-        && CanPlaceRow(row.Id)
+        && CanEdit
         && (
             Rows.SelectedAction is { } action
                 ? row.Schedule.Actor.Actions[action] is MoveAction { Floats: true }

@@ -276,11 +276,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             Press(row, actor, hit);
         if (drag.IsOn(actor.Id))
             drag.Continue(ImGui.IsItemActive(), EndOf);
-        if (
-            drag.Laid is null
-                ? hit is { RightEdge: true } or { LeftEdge: true } && choreography.CanEditRow(actor.Id)
-                : drag.OnEdge
-        )
+        if (drag.Laid is null ? hit is { RightEdge: true } or { LeftEdge: true } && choreography.CanEdit : drag.OnEdge)
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
     }
 
@@ -409,7 +405,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var picks = hit is not null && ImGui.GetIO().KeyCtrl;
         if (!picks)
             Select(actor.Id, hit?.Block);
-        if (hit is { } on && choreography.CanEditRow(actor.Id))
+        if (hit is { } on && choreography.CanEdit)
             drag.Begin(row, actor, on);
         else if (picks)
             choreography.PickAction(actor.Id, actor.Schedule.Blocks[hit!.Value.Block].ActionIndex);

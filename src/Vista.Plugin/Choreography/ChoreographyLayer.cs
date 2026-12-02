@@ -46,10 +46,7 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
             ? new TimelineKeys(
                 Open: true,
                 CanDelete: choreography.CanDelete,
-                GizmoShown: Shown
-                    && choreography.Rows.Selected is { } row
-                    && choreography.CanPlace(row)
-                    && choreography.IsHere(row.Id)
+                GizmoShown: Shown && choreography.Rows.Selected is { } row && choreography.CanPlace(row)
             )
             : default;
 

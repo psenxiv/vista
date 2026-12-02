@@ -49,7 +49,6 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
             !shows
             || choreography.Rows.Selected is not { } row
             || !choreography.CanPlace(row)
-            || !choreography.IsHere(row.Id)
             || abandoned
             || Interrupted(row)
         )
