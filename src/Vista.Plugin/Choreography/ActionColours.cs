@@ -1,7 +1,7 @@
 #if DEBUG
 namespace Vista.Plugin.Choreography;
 
-/// <summary>The timeline's colours other than the actors' own, as ImGui ABGR.</summary>
+/// <summary>The timeline's colours and the actors' in the world, other than each actor's own, as ImGui ABGR.</summary>
 internal static class ActionColours
 {
     /// <summary>A shot of the playlist.</summary>
@@ -26,5 +26,9 @@ internal static class ActionColours
 
     /// <summary>Behind a mark's number.</summary>
     public const uint MarkInside = 0xFF141210;
+
+    /// <summary>The ring in the world of a character with no actions, and of one selected.</summary>
+    public const uint NobodysRing = 0x90FFFFFF;
+    public const uint NobodySelected = 0xFFFFFFFF;
 }
 #endif

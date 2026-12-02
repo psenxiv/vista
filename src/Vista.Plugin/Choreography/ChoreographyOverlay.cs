@@ -40,8 +40,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     private const float BetweenNames = 12f;
     private const float ClearOfCharacter = 22f;
 
-    // A character with no actions, and how strongly paths are drawn with no row selected, and the rings of characters that aren't.
-    private const uint NobodysRing = 0x90FFFFFF;
+    // How strongly paths are drawn with no row selected, and the rings of characters that aren't.
     private const float UnselectedPath = 0.4f;
     private const float OtherRing = 0.7f;
 
@@ -90,8 +89,8 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     private uint RingOf(GposeCharacter actor, bool strong)
     {
         if (choreography.RowOf(actor) is not { } row || choreography.Rows.Find(row) is not { Listed: true })
-            return strong ? uint.MaxValue : NobodysRing;
-        return ActorColours.Faded(ActorColours.Of(row), strong ? 1f : OtherRing);
+            return strong ? ActionColours.NobodySelected : ActionColours.NobodysRing;
+        return UiColours.Faded(ActorColours.Of(row), strong ? 1f : OtherRing);
     }
 
     /// <summary>A row's start, its path over the ground through its marks, a numbered ring at each, a badge for each emote and an arrow for each rotation, with the selected one's in the selection's colour.</summary>
@@ -100,7 +99,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         var own = ActorColours.Of(row.Id);
         var colour =
             isSelected ? own
-            : choreography.Rows.Selected is null ? ActorColours.Faded(own, UnselectedPath)
+            : choreography.Rows.Selected is null ? UiColours.Faded(own, UnselectedPath)
             : EditorColours.OtherMarkerRing;
         var thickness = isSelected ? Overlay.SelectedLineThickness : Overlay.LineThickness;
         var selected = isSelected ? choreography.Rows.SelectedAction : null;

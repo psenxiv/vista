@@ -132,7 +132,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Ui/Widgets/Feedback`: the feedback form's link and label, and opening it.
 - `Ui/Widgets/IconButton`: frameless icon buttons with tooltips, toggles, window toggles, row actions, row hover, icons drawn as text, the not-found warning, and icon and row widths.
 - `Ui/Widgets/Layout`: the spacing and field and dialog widths the windows share, a size at Dalamud's scale, right-aligning, `CentreRemaining` to centre content in the space left in a window, `CentredText` to draw a line centred there, centring a window as it appears, `PadLikeWindowTop` to match the window's top padding, and minimum window sizes.
-- `Ui/Widgets/WindowStyle`: a window's spacing, popup style and selected-row colours, or the popup style alone.
+- `Ui/Widgets/WindowStyle`: a window's spacing, popup style and selected-row colours, or the popup style alone, and dimming what's drawn inside.
 - `Ui/Widgets/ScrubBar`: what the scrub bars share: their smaller grab and zooming with the wheel.
 - `Ui/Widgets/PlaylistBar`: the scrub bar over a playing shot, drawn by the Switchboard window for its Program shot and by the Vista window for Live's playlist.
 - `Ui/Widgets/Tooltip` and `Menu`: a tooltip on the item just drawn, shown even while disabled, and a menu's items: plain, ticked, one of several choices, with an icon, and a labelled slider, number field or colour; and a menu ignoring the mouse while one is held.
@@ -149,7 +149,8 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 ### Colours
 
-- `Ui/Widgets/UiColours`: the Vista window's colours, selected rows included.
+- `Ui/Widgets/UiColours`: the Vista window's colours, selected rows included, and a colour at a share of its opacity.
+- `Choreography/ActorColours` and `ActionColours` (debug builds only): each actor's colour, and the timeline's other colours and the actors' in the world.
 - `Editor/EditorColours`: the overlay's colours, the framing guides' shadow, and the slate's number.
 
 ### Gizmos

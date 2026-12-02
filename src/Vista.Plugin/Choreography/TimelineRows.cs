@@ -256,7 +256,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         if (drag.IsOn(actor.Id))
             carried = (min.Y, max.Y, colour);
         if (ImGui.IsItemVisible())
-            using (ActionStrip.Dim(problem is not null))
+            using (WindowStyle.Dimmed(problem is not null))
                 DrawActions(new ActionStrip(row, min.Y, max.Y, colour, selected), row, actor);
 
         var hit = ImGui.IsItemHovered() ? row.Hit(Extents(actor.Schedule), ImGui.GetMousePos().X) : null;
@@ -287,7 +287,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         list.AddLine(min with { Y = max.Y }, new Vector2(right, max.Y), ImGui.GetColorU32(ActionColours.RowLine));
 
         var acts = actor.Schedule.At(choreography.Playhead).Activity != Activity.Standing;
-        using (ActionStrip.Dim(problem is not null))
+        using (WindowStyle.Dimmed(problem is not null))
         {
             DrawSwatch(new Vector2(min.X + Layout.Scaled(SwatchLeft), (min.Y + max.Y) / 2f), colour, acts);
             DrawNameText(actor, min, max);
@@ -326,7 +326,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                 mark += isMove ? 1 : 0;
                 if (isMove != moves)
                     continue;
-                using (ActionStrip.Dim(IsCarried(actor, block.ActionIndex)))
+                using (WindowStyle.Dimmed(IsCarried(actor, block.ActionIndex)))
                     DrawAction(strip, row, actor.Schedule, block, mark);
             }
         }

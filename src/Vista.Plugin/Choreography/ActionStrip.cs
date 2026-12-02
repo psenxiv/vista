@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Utility.Raii;
 using Vista.Core.Choreography;
 using Vista.Core.Display;
 using Vista.Plugin.Ui.Widgets;
@@ -65,11 +64,11 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
 
     private float BlockBottom => Middle + HalfBlock;
 
-    private uint Line => Shown(solid ? colour : ActorColours.Faded(colour, QuietAlpha));
+    private uint Line => Shown(solid ? colour : UiColours.Faded(colour, QuietAlpha));
 
-    private uint Fill => Shown(solid ? colour : ActorColours.Faded(colour, TintAlpha));
+    private uint Fill => Shown(solid ? colour : UiColours.Faded(colour, TintAlpha));
 
-    private uint OnFill => Shown(solid ? ActionColours.Text : ActorColours.Faded(colour, 0.95f));
+    private uint OnFill => Shown(solid ? ActionColours.Text : UiColours.Faded(colour, 0.95f));
 
     /// <summary>The line the actor stands on while they do nothing.</summary>
     public void Standing() =>
@@ -78,7 +77,7 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
             .AddLine(
                 new Vector2(row.Left, Middle),
                 new Vector2(row.Left + row.Width, Middle),
-                Shown(ActorColours.Faded(colour, StandingAlpha))
+                Shown(UiColours.Faded(colour, StandingAlpha))
             );
 
     /// <summary>A move: a figure walking or running, and a line to its mark with its <paramref name="number"/>.</summary>
@@ -126,7 +125,7 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
         list.PopClipRect();
         if (endless)
         {
-            var clear = ActorColours.Faded(Fill, 0.1f);
+            var clear = UiColours.Faded(Fill, 0.1f);
             list.AddRectFilledMultiColor(
                 new Vector2(fades, BlockTop),
                 new Vector2(to, BlockBottom),
@@ -148,7 +147,7 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     /// <summary>The lines inside an emote's block, clear of its name and its ∞.</summary>
     private void RunEnds(ImDrawListPtr list, IReadOnlyList<float> places, float least, float most)
     {
-        var line = ActorColours.Faded(OnFill, RunEndAlpha);
+        var line = UiColours.Faded(OnFill, RunEndAlpha);
         foreach (var x in places)
         {
             if (x < least || x > most)
@@ -202,10 +201,6 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
         list.AddRectFilled(min, max, Shown(ActionColours.MarkInside), Rounding + LiftedGap);
         list.AddRect(min, max, Shown(ActionColours.Outline), Rounding + LiftedGap, ImDrawFlags.None, OutlineThickness);
     }
-
-    /// <summary>The style for a row whose actor isn't written to, and where a carried block was.</summary>
-    public static IDisposable? Dim(bool dimmed) =>
-        dimmed ? ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * UiColours.DimAlpha) : null;
 
     private float TextTop => MathF.Round(Middle - (ImGui.GetTextLineHeight() / 2f));
 

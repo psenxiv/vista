@@ -27,6 +27,10 @@ internal static class WindowStyle
                 .Push(ImGuiCol.HeaderActive, UiColours.SelectedActive())
         );
 
+    /// <summary>What's drawn inside at <see cref="UiColours.DimAlpha"/> of the opacity, while <paramref name="dimmed"/>.</summary>
+    public static IDisposable Dimmed(bool dimmed) =>
+        ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * UiColours.DimAlpha, dimmed);
+
     /// <summary>Pushed scopes, popped in reverse.</summary>
     private sealed class Scopes(params IDisposable[] scopes) : IDisposable
     {

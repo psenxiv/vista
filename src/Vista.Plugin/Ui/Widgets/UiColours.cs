@@ -8,7 +8,7 @@ internal static class UiColours
     /// <summary>Selection and toggles that are on.</summary>
     public const uint Accent = 0xFFF0A040;
 
-    /// <summary>Loop counts.</summary>
+    /// <summary>Loop counts, and what's wrong with an actor.</summary>
     public const uint Amber = 0xFF40C0FF;
 
     /// <summary>LIVE, destructive hover and the switchboard's Program.</summary>
@@ -51,6 +51,10 @@ internal static class UiColours
         var background = ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg];
         return ImGui.ColorConvertFloat4ToU32(background with { W = alpha });
     }
+
+    /// <summary><paramref name="colour"/> at <paramref name="share"/> of its opacity.</summary>
+    public static uint Faded(uint colour, float share) =>
+        (colour & 0x00FFFFFF) | ((uint)((colour >> 24) * share) << 24);
 
     /// <summary>The accent with its alpha set to <paramref name="alpha"/>.</summary>
     private static uint AccentAt(float alpha) =>

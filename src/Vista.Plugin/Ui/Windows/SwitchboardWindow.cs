@@ -318,13 +318,7 @@ internal sealed class SwitchboardWindow : Window, IDisposable
         var inset = style.FramePadding * 2f;
         using var font = slotText.Push();
         var nameTop = min.Y + inset.Y + ImGui.GetTextLineHeight() + (style.ItemSpacing.Y / 2f);
-        using (
-            ImRaii.PushStyle(
-                ImGuiStyleVar.Alpha,
-                style.Alpha * UiColours.DimAlpha,
-                held is not null && !SwitchboardEditing.CanPlay(scene, slot)
-            )
-        )
+        using (WindowStyle.Dimmed(held is not null && !SwitchboardEditing.CanPlay(scene, slot)))
         {
             var number = $"{slot + 1}";
             list.AddText(min + inset, ImGui.GetColorU32(held is null ? UiColours.Dim() : UiColours.Muted()), number);

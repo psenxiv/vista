@@ -19,9 +19,5 @@ internal static class ActorColours
 
     /// <summary>The colour of the actor of row <paramref name="row"/>, the same for as long as the row lasts.</summary>
     public static uint Of(int row) => All[(row - 1) % All.Length];
-
-    /// <summary><paramref name="colour"/> at <paramref name="share"/> of its opacity.</summary>
-    public static uint Faded(uint colour, float share) =>
-        (colour & 0x00FFFFFF) | ((uint)((colour >> 24) * share) << 24);
 }
 #endif
