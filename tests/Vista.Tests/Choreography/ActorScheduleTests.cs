@@ -670,30 +670,6 @@ public class ActorScheduleTests
         BlockIs(schedule, 1, 2.0, 4.0);
     }
 
-    /// <summary>Up to six actions, where one after an open emote is given a start of its own, since it's never joined.</summary>
-    private static readonly Gen<ActorAction[]> AnyActions = AnyAction
-        .Array[0, 6]
-        .Select(actions =>
-            actions
-                .Select(
-                    (action, i) =>
-                        i > 0 && actions[i - 1] is EmoteAction { Length: EmoteLength.Open }
-                            ? action with
-                            {
-                                Start = action.Start ?? 10.0 * i,
-                            }
-                            : action
-                )
-                .ToArray()
-        );
-
-    private static readonly Gen<Actor> AnyActor = Gen.Select(
-        AnyMark,
-        Gen.Float[-MathF.PI, MathF.PI],
-        AnyActions,
-        (position, rotation, actions) => new Actor(position, rotation, actions)
-    );
-
     [Fact]
     [Trait("Category", "Property")]
     public void ASchedulesBlocksFollowOnAndItsActorNeverJumps()
