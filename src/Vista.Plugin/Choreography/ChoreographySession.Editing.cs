@@ -13,8 +13,11 @@ internal sealed partial class ChoreographySession
     /// <summary>True when a row's actions were made in the territory the player is in.</summary>
     public bool IsHere(int row) => cast.Of(row) is { Here: true };
 
-    /// <summary>True when a row's actions can be changed: those made in the territory the player is in.</summary>
-    public bool CanEditRow(int row) => CanEdit && IsHere(row);
+    /// <summary>True when a row's actions can be changed on the timeline, wherever it was made.</summary>
+    public bool CanEditRow(int row) => CanEdit;
+
+    /// <summary>True when a row's places can be changed in the world: it was made in the territory the player is in.</summary>
+    public bool CanPlaceRow(int row) => CanEdit && IsHere(row);
 
     /// <summary>True when a row's start can be moved: it's listed, or where its actor stands has been read.</summary>
     public bool CanPlace(ActorRow row) => row.Listed || cast.Of(row.Id) is { Lengths: not null };
@@ -146,7 +149,7 @@ internal sealed partial class ChoreographySession
     /// <summary>Moves where a row's actions start from, held at its height when it <paramref name="floats"/>, placing a row that has none; call each frame while it's dragged.</summary>
     public void MoveStart(int row, Vector3 position, float rotation, bool floats)
     {
-        if (!CanEditRow(row) || Rows.Find(row) is not { } found || !CanPlace(found))
+        if (!CanPlaceRow(row) || Rows.Find(row) is not { } found || !CanPlace(found))
             return;
         var started = ActionEditing.MoveStart(found.Schedule, position, rotation, floats);
         startShown = Dragging ? row : null;
@@ -162,7 +165,7 @@ internal sealed partial class ChoreographySession
     /// <summary>True when the selected start, or the selected move's mark, is held above the ground and can be put on it.</summary>
     public bool CanPlaceOnGround =>
         Rows.Selected is { } row
-        && CanEditRow(row.Id)
+        && CanPlaceRow(row.Id)
         && (
             Rows.SelectedAction is { } action
                 ? row.Schedule.Actor.Actions[action] is MoveAction { Floats: true }

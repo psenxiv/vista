@@ -117,7 +117,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         var problem = choreography.ProblemOf(row.Id);
         var missing = choreography.IsMissing(row.Id);
         DrawCharacter(row, missing);
-        var enabled = choreography.CanEditRow(row.Id) && game.State.Mode == CameraMode.Editing && row.Listed;
+        var enabled = choreography.CanPlaceRow(row.Id) && game.State.Mode == CameraMode.Editing && row.Listed;
         using (ImRaii.Disabled(!enabled))
             if (ImGui.Button("Move to camera"))
                 choreography.BringStartToCamera();

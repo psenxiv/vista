@@ -123,7 +123,6 @@ internal sealed class ActionDrag(ChoreographySession choreography)
     private bool CanGoOn(Press p) =>
         choreography.CanEdit
         && !hold.Lost
-        && choreography.IsHere(p.Row)
         && choreography.Rows.Find(p.Row) is { } row
         && (p.Dragged || p.Picks ? ReferenceEquals(row.Schedule.Actor, p.Actor) : IsSelected(p));
 
