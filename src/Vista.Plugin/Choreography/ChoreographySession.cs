@@ -144,10 +144,13 @@ internal sealed partial class ChoreographySession
             clock.Play(End);
     }
 
+    /// <summary>True in Edit, where the camera's preview and the timeline can play together.</summary>
+    public bool CanPlayTogether => CanPlay && game.State.Mode == CameraMode.Editing;
+
     /// <summary>In Edit, plays or pauses the camera's preview and the timeline together, the timeline at the preview's time in the playlist when the track is in it.</summary>
     public void PlayTogether()
     {
-        if (!CanPlay || game.State.Mode != CameraMode.Editing)
+        if (!CanPlayTogether)
             return;
         if (game.State.IsPlaying || clock.Playing)
         {

@@ -106,6 +106,14 @@ internal sealed class TimelineWindow : Window
             if (IconButton.Draw("timeline-go-to-start", FontAwesomeIcon.StepBackward, "Go to start"))
                 choreography.GoToStart();
         }
+
+        ImGui.SameLine();
+        using (ImRaii.Disabled(!choreography.CanPlayTogether))
+        {
+            var playing = choreography.Playing && game.State.IsPlaying;
+            if (IconButton.Draw("timeline-with-camera", FontAwesomeIcon.Video, playing ? "Pause" : "Play with camera"))
+                choreography.PlayTogether();
+        }
     }
 
     /// <summary>Where the playhead is, and dimmed, the timeline's length.</summary>
