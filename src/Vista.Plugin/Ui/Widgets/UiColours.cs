@@ -45,7 +45,7 @@ internal static class UiColours
         return ImGui.ColorConvertFloat4ToU32(frame with { W = frame.W * 0.4f });
     }
 
-    /// <summary>A light veil over what can't be used: the window's background at <paramref name="alpha"/>.</summary>
+    /// <summary>A veil over what can't be used: the window's background at <paramref name="alpha"/>.</summary>
     public static uint Veil(float alpha)
     {
         var background = ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg];

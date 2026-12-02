@@ -48,14 +48,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     private const string ReorderHint = "Alt + drag to reorder";
 
-    // How much the rows are veiled while they can't be changed, lighter where the Timeline still plays.
-    private const float LockedVeil = 0.35f;
-    private const float PlayingVeil = 0.2f;
-
-    // The backing that keeps the lock's text readable over the blocks.
-    private const float LockBacking = 0.9f;
-    private const float LockPadding = 10f;
-    private const float LockRounding = 4f;
+    // How much the rows are veiled while they can't be changed, a little less where the Timeline still plays.
+    private const float LockedVeil = 0.88f;
+    private const float PlayingVeil = 0.75f;
 
     // What to do first, and then once a character is selected.
     private const string SelectSomeone = "Select a character to start";
@@ -440,7 +435,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         ImGui.GetWindowDrawList().AddText(at, ImGui.GetColorU32(UiColours.Muted()), text);
     }
 
-    /// <summary>A light veil over the rows, saying why they can't be changed.</summary>
+    /// <summary>A veil over the rows, saying why they can't be changed.</summary>
     private static void DrawLock(TimelineRow row, float top, float height, TimelineLock locked)
     {
         var list = ImGui.GetWindowDrawList();
@@ -453,8 +448,6 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         );
         var size = ImGui.CalcTextSize(locked.Text);
         var at = new Vector2(row.Left + ((row.Width - size.X) / 2f), top + ((height - size.Y) / 2f));
-        var pad = new Vector2(Scaled(LockPadding), Scaled(LockPadding) / 2f);
-        list.AddRectFilled(at - pad, at + size + pad, UiColours.Veil(LockBacking), Scaled(LockRounding));
         list.AddText(at, ImGui.GetColorU32(ImGuiCol.Text), locked.Text);
     }
 
