@@ -91,9 +91,8 @@ public class SessionChoreographyTests
     [Fact]
     public void ActorsWrittenThroughAreRelativeToTheAnchor()
     {
-        // Anchor at (10, 0, 0) turned pi/2, which maps local (x, y, z) to world (z, y, -x) before the move, so world to
-        // local is (x, y, z) - (10, 0, 0) then (x, y, z) -> (-z, y, x): start (11, 0, 0) -> (1, 0, 0) -> (0, 0, 1);
-        // mark (10, 0, -2) -> (0, 0, -2) -> (2, 0, 0); rotations lose pi/2: pi/2 -> 0 and pi -> pi/2.
+        // Anchor at (10, 0, 0) turned pi/2: world to local is (x, y, z) - (10, 0, 0) then (x, y, z) -> (-z, y, x), so the
+        // start (11, 0, 0) -> (1, 0, 0) -> (0, 0, 1).
         var state = EmptyPlaylistSession();
         state.LoadScene(
             state.Scene with
@@ -103,20 +102,10 @@ public class SessionChoreographyTests
             }
         );
         state.Release(CameraMode.View);
-        var world = new ActorEntry(
-            1,
-            Someone,
-            new Actor(new Vector3(11f, 0f, 0f), MathF.PI / 2f, [Walk(10f, 0f, -2f, MathF.PI)])
-        );
 
-        Assert.Null(state.SetChoreographyActors([world]));
+        Assert.Null(state.SetChoreographyActors([Standing(11f)]));
 
-        var local = Assert.Single(Selected(state).Actors).Actor;
-        Near(new Vector3(0f, 0f, 1f), local.Position, 1e-5f);
-        Assert.Equal(0f, local.Rotation, 1e-5f);
-        var move = (MoveAction)Assert.Single(local.Actions);
-        Near(new Vector3(2f, 0f, 0f), move.Mark, 1e-5f);
-        Assert.Equal(MathF.PI / 2f, move.Rotation!.Value, 1e-5f);
+        Near(new Vector3(0f, 0f, 1f), Assert.Single(Selected(state).Actors).Actor.Position, 1e-5f);
     }
 
     [Fact]

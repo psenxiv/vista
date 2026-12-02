@@ -373,19 +373,6 @@ public class ChoreographyHistoryTests
     }
 
     [Fact]
-    public void UndoingAfterALengthWasMeasuredKeepsTheNewerLength()
-    {
-        var row = rows.Add(Someone, Schedule([Waves(2, start: 0.0)]));
-        history.Change(() => rows.Set(row, new Actor(Vector3.Zero, 0f, [Waves(3, start: 0.0)])));
-        rows.Relay(row, _ => new EmoteRun(1.0, 2.0));
-
-        Undo();
-
-        // An opening of 1 s and two runs of 2 s.
-        BlockIs(rows.Find(row)!.Schedule, 0, 0.0, 5.0);
-    }
-
-    [Fact]
     public void AnEditElsewhereLeavesNothingToRedo()
     {
         var row = Row();

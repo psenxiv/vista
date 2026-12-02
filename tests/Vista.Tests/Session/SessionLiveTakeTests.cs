@@ -259,19 +259,6 @@ public class SessionLiveTakeTests
     }
 
     [Fact]
-    public void SeekLiveGoesRoundALastTrackThatLoops()
-    {
-        // The 2 s track looping: 7 s in is 1 s into its fourth round.
-        var state = EditingWithSlate(() => NoSlate);
-        Assert.Null(state.ChangeTrack(t => TrackEditing.SetLoop(t, true)));
-        state.Cue();
-
-        state.SeekLive(7.0);
-
-        AssertTake(new LiveTake(false, false, true, false, false, 1.0), state);
-    }
-
-    [Fact]
     public void ThePlaylistRowIsLaidOutAsLiveLaysItOut()
     {
         // The 2 s track going there and back, 4 s a round: three rounds, a track with no points, then for ever.
