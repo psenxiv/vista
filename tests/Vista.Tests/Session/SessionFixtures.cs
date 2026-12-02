@@ -16,6 +16,12 @@ internal static class SessionFixtures
     /// <summary>A second spot for Guard's aim point, level with the track's end.</summary>
     internal static readonly Vector3 WatchedAtB = new(10f, 0f, -10f);
 
+    // The slates count in 1 s and flash for 0.1 s.
+    internal static readonly SlateSettings NoSlate = new(false, 1, false, 100, false);
+    internal static readonly SlateSettings StartOn = new(true, 1, false, 100, false);
+    internal static readonly SlateSettings EndOn = new(false, 1, true, 100, false);
+    internal static readonly SlateSettings BothOn = new(true, 1, true, 100, false);
+
     /// <summary>A control point at head height: <see cref="Fixtures.Point"/> with <paramref name="y"/> defaulting to 5.</summary>
     internal static ControlPoint HeadHeightPoint(float x, float y = 5f, float z = 0f) => Fixtures.Point(x, y, z);
 

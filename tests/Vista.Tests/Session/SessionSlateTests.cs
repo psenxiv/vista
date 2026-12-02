@@ -9,10 +9,6 @@ namespace Vista.Tests.Session;
 // The playlist is one 2 s track, x = 0 to 10. A slate counts in 1 s and flashes for 0.1 s.
 public class SessionSlateTests
 {
-    private static readonly SlateSettings StartOn = new(true, 1, false, 100, false);
-    private static readonly SlateSettings EndOn = new(false, 1, true, 100, false);
-    private static readonly SlateSettings BothOn = new(true, 1, true, 100, false);
-
     /// <summary>Live, with Play pressed on the first frame.</summary>
     private static SessionState Counting(SlateSettings settings)
     {

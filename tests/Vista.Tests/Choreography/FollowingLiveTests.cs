@@ -11,10 +11,6 @@ public class FollowingLiveTests
     private const double Tolerance = 1e-3;
 
     private static readonly TimelineEnd Ends = new(30.0, false);
-    private static readonly SlateSettings NoSlate = new(false, 1, false, 100, false);
-
-    // A count-in of 1 s and a flash of 0.1 s.
-    private static readonly SlateSettings StartOn = new(true, 1, false, 100, false);
 
     /// <summary>One game frame: the clock shows this frame's presses, then follows Live through it.</summary>
     private static void Frame(SessionState state, TimelineClock clock, float dt)

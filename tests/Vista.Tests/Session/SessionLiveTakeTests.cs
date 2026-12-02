@@ -14,9 +14,6 @@ public class SessionLiveTakeTests
 {
     private const double Tolerance = 1e-3;
 
-    private static readonly SlateSettings NoSlate = new(false, 1, false, 100, false);
-    private static readonly SlateSettings BothOn = new(true, 1, true, 100, false);
-
     private static LiveTake Take(SessionState state) => state.CurrentTake!.Value;
 
     /// <summary>Asserts everything a take says, its head within <see cref="Tolerance"/>.</summary>
