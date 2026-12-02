@@ -41,7 +41,7 @@ internal sealed unsafe class ActorPuppet
     private const int Slots = 4;
 
     private GposeCharacter? actor;
-    private ActorMemory? before;
+    private ActorMemory? memory;
     private readonly BrioBridge brio = new();
 
     // How long each emote's opening movement is, by emote, as seen.
@@ -77,7 +77,7 @@ internal sealed unsafe class ActorPuppet
     public GposeCharacter? Target => actor;
 
     /// <summary>True while an actor is held, from its first write until it's been let go.</summary>
-    public bool Busy => before is not null;
+    public bool Busy => memory is not null;
 
     /// <summary>True while an actor is held and is written to.</summary>
     public bool Holds => Busy && leaving is null;
@@ -102,10 +102,10 @@ internal sealed unsafe class ActorPuppet
             target.Kind,
             target.BaseId
         );
-        var memory = ActorMemory.Of(character, Slots);
-        Plugin.Log.Information("[actors] it was: {State:l}", memory.Text);
+        var was = ActorMemory.Of(character, Slots);
+        Plugin.Log.Information("[actors] it was: {State:l}", was.Text);
         actor = target;
-        before = memory;
+        memory = was;
         leaving = null;
         observer = new ActorObserver(target.Index);
         shown = null;
@@ -161,7 +161,7 @@ internal sealed unsafe class ActorPuppet
         var ends = AtEnd(character, moment, emote);
         SetSpeeds(character, moment, still || ends);
         Seek(character, moment, emote, still || ends);
-        HoldWeapon(character, moment, weapon ?? before?.WeaponDrawn, still);
+        HoldWeapon(character, moment, weapon ?? memory?.WeaponDrawn, still);
     }
 
     /// <summary>Draws or sheathes the weapon when it isn't as it should be, standing and playing as the game does it, and otherwise at once.</summary>
@@ -181,7 +181,7 @@ internal sealed unsafe class ActorPuppet
     /// <summary>Puts the held actor back as it was and lets go of it. One that can't be written to now is tried again at the next call; one that's gone is forgotten.</summary>
     public void LetGo(string reason)
     {
-        if (actor is not { } target || before is not { } memory)
+        if (actor is not { } target || this.memory is not { } memory)
             return;
         if (!GposeCharacters.TryFind(target, out var character, out var refused, anyMode: true))
         {
@@ -240,7 +240,7 @@ internal sealed unsafe class ActorPuppet
     private void Clear()
     {
         actor = null;
-        before = null;
+        memory = null;
         leaving = null;
         shown = null;
         ground = null;
@@ -397,7 +397,7 @@ internal sealed unsafe class ActorPuppet
                 break;
             case Activity.Emoting when emote is not null && moment.Emote is { } action && playing == emote.Main:
                 Measure(watched, emote, opening: false, LoadedAfter);
-                var intro = emote.Intro == 0 ? 0f : intros.GetValueOrDefault(emote.Id, float.NaN);
+                var intro = IntroOf(emote);
                 if (!float.IsNaN(intro))
                     AnimationSeek.Set(
                         character,
@@ -446,9 +446,12 @@ internal sealed unsafe class ActorPuppet
         )
             return false;
         var length = AnimationSeek.Length(watched);
-        var intro = played.Intro == 0 ? 0f : intros.GetValueOrDefault(played.Id, float.NaN);
+        var intro = IntroOf(played);
         return !float.IsNaN(intro) && moment.Into - intro >= length - EndHeld;
     }
+
+    /// <summary>How long an emote's opening movement was seen to be: 0 when it has none, and NaN until it's been seen.</summary>
+    private float IntroOf(GameEmote emote) => emote.Intro == 0 ? 0f : intros.GetValueOrDefault(emote.Id, float.NaN);
 
     /// <summary>Reports how long the animation started last is, once that's believed.</summary>
     private void Measure(nint watched, GameEmote emote, bool opening, double after)
