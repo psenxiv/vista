@@ -1,15 +1,11 @@
 using System.Text.Json.Serialization;
-using Vista.Core.Scenes;
 using static Vista.Core.Scenes.FileJson;
 
 namespace Vista.Core.Choreography;
 
-/// <summary>Reads and writes the file the actors and their actions are kept in.</summary>
+/// <summary>Maps actors and their actions to and from what a scene file holds.</summary>
 public static class ChoreographyJson
 {
-    /// <summary>The file format this version writes and the only one it reads.</summary>
-    public const int Format = 1;
-
     /// <summary>The largest id an actor can have, which leaves plenty to give out above it.</summary>
     private const int MaxId = 1_000_000;
 
@@ -38,13 +34,6 @@ public static class ChoreographyJson
         [JsonStringEnumMemberName("open")]
         Open,
     }
-
-    /// <summary>The entries as indented JSON.</summary>
-    public static string Write(IReadOnlyList<ActorEntry> entries) =>
-        FileJson.Write(new ChoreographyFile(Format, ToDtos(entries)));
-
-    /// <summary>The entries in <paramref name="json"/>; throws InvalidDataException when it's malformed or another format.</summary>
-    public static IReadOnlyList<ActorEntry> Read(string json) => ReadDtos(Parse<ChoreographyFile>(json, Format).Actors);
 
     /// <summary>The actors as they are written in a file.</summary>
     internal static List<ActorDto> ToDtos(IReadOnlyList<ActorEntry> entries) => entries.Select(FromEntry).ToList();
@@ -168,8 +157,6 @@ public static class ChoreographyJson
             );
         return entry;
     }
-
-    private sealed record ChoreographyFile(int Format, IReadOnlyList<ActorDto?> Actors);
 
     /// <summary>An actor as a file holds it.</summary>
     internal sealed record ActorDto(
