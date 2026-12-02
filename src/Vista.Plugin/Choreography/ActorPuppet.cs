@@ -14,6 +14,9 @@ internal sealed unsafe class ActorPuppet
 {
     private const ushort Idle = 3;
 
+    // How near, in seconds, an emote played once gets to its animation's end before it's held there: a few frames.
+    private const double EndHeld = 0.06;
+
     // The game's own drawing and sheathing of the weapon.
     private const ushort DrawTimeline = 1;
     private const ushort SheatheTimeline = 2;
@@ -170,8 +173,10 @@ internal sealed unsafe class ActorPuppet
         }
 
         shownAction = moment.ActionIndex;
-        SetSpeeds(character, moment, still);
-        Seek(character, moment, emote, still);
+        // One played once that's at its end while its block goes on stays on its last frame, so the game never ends it.
+        var ends = AtEnd(character, moment, emote);
+        SetSpeeds(character, moment, still || ends);
+        Seek(character, moment, emote, still || ends);
         HoldWeapon(character, moment, weapon ?? before?.WeaponDrawn);
     }
 
@@ -400,6 +405,20 @@ internal sealed unsafe class ActorPuppet
                     AnimationSeek.Set(character, Math.Max(into - intro, 0.0), action.Repeats || emote.Loops, still);
                 break;
         }
+    }
+
+    /// <summary>True when an emote played once is within a few frames of the end of the animation the game plays for it.</summary>
+    private bool AtEnd(Character* character, ActorMoment moment, GameEmote? emote)
+    {
+        if (
+            moment is not { Activity: Activity.Emoting, Emote.Repeats: false }
+            || emote is not { Loops: false } played
+            || character->Timeline.TimelineSequencer.TimelineIds[0] != played.Main
+            || AnimationSeek.Length(character) is not { } length
+        )
+            return false;
+        var intro = played.Intro == 0 ? 0f : intros.GetValueOrDefault(played.Id, float.NaN);
+        return !float.IsNaN(intro) && moment.Into - intro >= length - EndHeld;
     }
 
     /// <summary>Reports how long the animation slot 0 plays is, once that's believed.</summary>
