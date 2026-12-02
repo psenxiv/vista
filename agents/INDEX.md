@@ -142,6 +142,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Ui/Widgets/BorderedField`, `PendingField`, `LiveDrag` and `TextEdit`: a bordered number field, a field drawn for a `PendingEdit`, a field previewed live as one undo step, and text edited in place; with `FieldDraw`, `PendingField` and `LiveDrag` run a field the caller draws.
 - `Ui/Widgets/NameStrip`: the band under a side panel's heading that names its open scene or selected playlist, and opens the list to choose another when clicked.
 - `Ui/Widgets/DragRows` and `RowText`: dragging list rows, their drag source, the space under a list and reading a row's click, and a row's fitted name, inside the item just drawn or an explicit rectangle; text cut with an ellipsis to its room, and text's size at a height in a font.
+- `Ui/Widgets/SearchBox`: the search at the top of a drop-down's list, emptied and focused as it opens, and the line saying it found nothing.
 - `Ui/Widgets/CharacterPicker` and `Refusal`: the character drop-down, and telling the player why an action was refused (the log and a notification).
 - `Ui/Widgets/Notice`: a warning notification that fades, which `Refusal` and the scene files' unreadable-file notices show.
 - `Ui/Widgets/PromptDialog`, `NamePrompt` and `DeleteConfirm`: a modal's begin and Cancel, a name prompt (Ok or Replace, checked against a caller-given refusal and notice), and a delete confirmation; each instance keeps its own popup id.

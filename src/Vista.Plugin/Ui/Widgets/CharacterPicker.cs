@@ -19,23 +19,13 @@ internal static class CharacterPicker
         if (!ImGui.BeginCombo("##character", chosen, ImGuiComboFlags.HeightLarge))
             return null;
 
-        if (ImGui.IsWindowAppearing())
-        {
-            search = string.Empty;
-            ImGui.SetKeyboardFocusHere();
-        }
-
-        ImGui.SetNextItemWidth(-1f);
-        ImGui.InputTextWithHint("##search", "Search", ref search, 64);
+        SearchBox.Draw(ref search);
 
         var filter = search.Trim();
         var listed = characters.Listed(search);
 
         if (listed.Count == 0)
-        {
-            using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Muted()))
-                ImGui.TextUnformatted(filter.Length == 0 ? "No characters nearby" : "No matches");
-        }
+            SearchBox.Nothing(filter.Length == 0 ? "No characters nearby" : "No matches");
 
         string? refusal = null;
         for (var i = 0; i < listed.Count; i++)

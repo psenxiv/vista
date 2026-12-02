@@ -32,7 +32,7 @@ internal sealed class EmotePicker(ChoreographySession choreography)
                 choreography.SetGait((Gait)gait);
         }
 
-        ImGui.SameLine(0f, ImGui.GetStyle().ItemSpacing.X * 2.5f);
+        ActionInspector.Next();
         using var disabled = ImRaii.Disabled(!choreography.CanAdd);
         DrawSearch();
     }
@@ -44,25 +44,11 @@ internal sealed class EmotePicker(ChoreographySession choreography)
         using var combo = ImRaii.Combo("##all-emotes", "Search emotes", ImGuiComboFlags.HeightLarge);
         if (!combo)
             return;
-        if (ImGui.IsWindowAppearing())
-        {
-            search = string.Empty;
-            ImGui.SetKeyboardFocusHere();
-        }
-
-        ImGui.SetNextItemWidth(-1f);
-        var entered = ImGui.InputTextWithHint(
-            "##search",
-            "Search",
-            ref search,
-            64,
-            ImGuiInputTextFlags.EnterReturnsTrue
-        );
+        var entered = SearchBox.Draw(ref search, ImGuiInputTextFlags.EnterReturnsTrue);
         var text = search.Trim();
         var found = choreography.Emotes.Search(text);
         if (found.Count == 0)
-            using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Muted()))
-                ImGui.TextUnformatted("No matches");
+            SearchBox.Nothing("No matches");
         if (entered && text.Length > 0 && found.Count > 0)
         {
             choreography.AddEmote(found[0]);

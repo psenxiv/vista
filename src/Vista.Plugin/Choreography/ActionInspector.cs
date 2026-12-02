@@ -384,7 +384,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     }
 
     /// <summary>The gap between one thing that can be set and the next.</summary>
-    private static void Next() => ImGui.SameLine(0f, ImGui.GetStyle().ItemSpacing.X * 2.5f);
+    internal static void Next() => ImGui.SameLine(0f, ImGui.GetStyle().ItemSpacing.X * 2.5f);
 
     private void LengthField(
         Shown shown,
