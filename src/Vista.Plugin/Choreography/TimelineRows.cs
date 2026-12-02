@@ -48,6 +48,15 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     private const string ReorderHint = "Alt + drag to reorder";
 
+    // How much the rows are veiled while they can't be changed, lighter where the Timeline still plays.
+    private const float LockedVeil = 0.35f;
+    private const float PlayingVeil = 0.2f;
+
+    // The backing that keeps the lock's text readable over the blocks.
+    private const float LockBacking = 0.9f;
+    private const float LockPadding = 10f;
+    private const float LockRounding = 4f;
+
     // What to do first, and then once a character is selected.
     private const string SelectSomeone = "Select a character to start";
     private const string AddSomething = "Double-click the ground or add an emote";
@@ -243,7 +252,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             ImGui.SetTooltip(ReorderHint);
         else if (drag.Skip is { } skip)
             ImGui.SetTooltip(FormattableString.Invariant($"Starts {skip:0.00} s in"));
-        if (empty)
+        if (TimelineLock.Of(game.State.Mode, Plugin.ClientState.IsGPosing) is { } locked)
+            DrawLock(row, top, height, locked);
+        else if (empty)
             DrawInvitation(row, top, height);
         DrawPlayhead(row, top, top + height);
     }
@@ -427,6 +438,24 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var size = ImGui.CalcTextSize(text);
         var at = new Vector2(row.Left + ((row.Width - size.X) / 2f), top + ((height - size.Y) / 2f));
         ImGui.GetWindowDrawList().AddText(at, ImGui.GetColorU32(UiColours.Muted()), text);
+    }
+
+    /// <summary>A light veil over the rows, saying why they can't be changed.</summary>
+    private static void DrawLock(TimelineRow row, float top, float height, TimelineLock locked)
+    {
+        var list = ImGui.GetWindowDrawList();
+        var left = ImGui.GetWindowPos().X;
+        var right = left + ImGui.GetWindowSize().X;
+        list.AddRectFilled(
+            new Vector2(left, top),
+            new Vector2(right, top + height),
+            UiColours.Veil(locked.Plays ? PlayingVeil : LockedVeil)
+        );
+        var size = ImGui.CalcTextSize(locked.Text);
+        var at = new Vector2(row.Left + ((row.Width - size.X) / 2f), top + ((height - size.Y) / 2f));
+        var pad = new Vector2(Scaled(LockPadding), Scaled(LockPadding) / 2f);
+        list.AddRectFilled(at - pad, at + size + pad, UiColours.Veil(LockBacking), Scaled(LockRounding));
+        list.AddText(at, ImGui.GetColorU32(ImGuiCol.Text), locked.Text);
     }
 
     /// <summary>The playhead's line between two heights, while it's in view.</summary>

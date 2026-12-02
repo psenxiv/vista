@@ -218,6 +218,20 @@ internal sealed class TimelineWithTwentyActors : TimelineWithActors
     public override string Name => "Timeline/Twenty actors";
 }
 
+internal sealed class TimelineInLive : TimelineWithActors
+{
+    public TimelineInLive() => FakeGame.Enter(Game, CameraMode.Live);
+
+    public override string Name => "Timeline/In Live";
+}
+
+internal sealed class TimelineOff : TimelineWithActors
+{
+    public TimelineOff() => FakeGame.Enter(Game, CameraMode.Off);
+
+    public override string Name => "Timeline/Off";
+}
+
 internal sealed class TimelineWithNobody() : TimelineStory(6, (_, _) => [])
 {
     public override string Name => "Timeline/Nobody yet";

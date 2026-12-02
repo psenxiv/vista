@@ -45,6 +45,13 @@ internal static class UiColours
         return ImGui.ColorConvertFloat4ToU32(frame with { W = frame.W * 0.4f });
     }
 
+    /// <summary>A light veil over what can't be used: the window's background at <paramref name="alpha"/>.</summary>
+    public static uint Veil(float alpha)
+    {
+        var background = ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg];
+        return ImGui.ColorConvertFloat4ToU32(background with { W = alpha });
+    }
+
     /// <summary>The accent with its alpha set to <paramref name="alpha"/>.</summary>
     private static uint AccentAt(float alpha) =>
         ImGui.ColorConvertFloat4ToU32(ImGui.ColorConvertU32ToFloat4(Accent) with { W = alpha });
