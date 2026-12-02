@@ -13,7 +13,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 
 ### Core
 
-- `Choreography`: an actor's actions and their editing, the rows, who their actors are and which is selected, undoing and redoing edits of them (`ChoreographyStep` holds the choreographies and selection as one step), a scene's named choreographies (`SceneChoreography`) and editing them (`ChoreographyEditing`), where an actor is, which way they face and what they're doing at a time, where their feet go on the ground, how long an emote goes on for and an animation file plays, and the timeline's clock, by itself or following Live.
+- `Choreography`: an actor's actions and their editing, the rows, who their actors are and which is selected, undoing and redoing edits of them (`ChoreographyStep` holds the choreographies and selection as one step), keeping the rows and the scene's selected choreography in step (`ChoreographyFollower`), a scene's named choreographies (`SceneChoreography`) and editing them (`ChoreographyEditing`), where an actor is, which way they face and what they're doing at a time, where their feet go on the ground, how long an emote goes on for and an animation file plays, and the timeline's clock, by itself or following Live.
 - `Camera`: the camera's pose (`CameraState`), angle and rotation maths, free-cam motion and fly speed, screen projection, and the rules every frame written must keep.
 - `Display`: what the editor draws, as numbers: the camera glyph, track paths and turn heat, marker hit tests, the timing graph and its view, a view's zoom kept between frames, tick spacing, row text fitting, edge scrolling, panel widths, the track name size, the scrub bar over a playing track or playlist, the Playlist panel's heading while Live plays the playlist, the active frame with its aspect choices, masks and guide lines, and where the slate's number goes and the colour of its flashes.
 - `Editing`: turning input into edits: pose field limits, gizmo matrices and drags, clicks on markers and list rows, block moves of dragged rows, wheel notches, and field values held until let go.
@@ -30,14 +30,14 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 
 ### Plugin
 
-- `Choreography` (debug builds only): GPose's actors and the one check before anything is written to one, holding each row's actor and letting go of them, their emotes and how long those take, selecting actors, changing their actions and reassigning them, undoing and redoing that, the keys they take, picking a scene's choreography (`ChoreographyPickerSource`), drawing and clicking them in the world, and what the Timeline window is made of: its timeline, the drags on it, and the selected block's and emotes' fields.
+- `Choreography` (debug builds only): GPose's actors and the one check before anything is written to one, holding each row's actor and letting go of them, their emotes and how long those take, selecting actors, changing their actions and reassigning them, undoing and redoing that, the keys they take, drawing and clicking them in the world, and what the Timeline window is made of: its timeline, the drags on it, and the selected block's and emotes' fields.
 - `Editor`: what's drawn over the game: in Edit and View the overlay and the point and anchor gizmos, in View, Edit and Live the framing guides, and in Live the slate; editor keys and colours.
 - `Game`: reading and writing the game: the camera and its hook, the frame time, the free-cam, input blocking, movement lock, the UI toggle, the slate's chimes, ground and nearby characters, and faults.
 - `SelfTest`: running `/vista selftest` in the game.
 - `Session`: carrying the session's mode changes out in the game, and the save folder and scene files.
 - `Ui/Main`: the main Vista window, with its menu bar (the Monitor menu in a class of its own), its Hierarchy and Playlist panels, its point list, and the scrub bar over the edited track or, in Live, the playlist it plays.
 - `Ui/Widgets`: the ImGui pieces the windows share.
-- `Ui/Windows`: every other window: Camera, Point, Timing, Target, Watch and Follow Target, Switchboard (with the Use switchboard toggle and the scrub bar over its Program shot), User Guide, Setup, Welcome, Timeline (debug builds only) and the scene, preset and playlist picker, with one source per kind it lists.
+- `Ui/Windows`: every other window: Camera, Point, Timing, Target, Watch and Follow Target, Switchboard (with the Use switchboard toggle and the scrub bar over its Program shot), User Guide, Setup, Welcome, Timeline (debug builds only) and the scene, preset, playlist and choreography picker, with one source per kind it lists (`ChoreographyPickerSource` in debug builds only).
 - `Guide` and `Demo` hold the User Guide's Markdown pages and the demo scene, embedded in the plugin.
 
 ## Helper homes

@@ -732,4 +732,18 @@ public class ActorRowsTests
         rows.Remove(row);
         Assert.Equal(7, rows.Version);
     }
+
+    [Fact]
+    public void SayingWhoAnActorIsAgainLeavesTheVersion()
+    {
+        var rows = new ActorRows();
+        var row = rows.Add(Someone, Two());
+
+        rows.SetWho(row, Someone);
+        Assert.Equal(0, rows.Version);
+        rows.SetWho(row, Someone with { Index = 240 });
+        Assert.Equal(1, rows.Version);
+        rows.SetWho(row, Someone with { Index = 240 });
+        Assert.Equal(1, rows.Version);
+    }
 }

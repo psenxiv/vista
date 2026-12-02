@@ -112,8 +112,6 @@ internal sealed partial class ChoreographySession
             return;
         if (Rows.Picked.Count > 1)
             Change(() => Rows.DeletePicked());
-        else if (!CanEdit)
-            return;
         else if (Rows.SelectedAction is { } action)
             Change(() => Rows.Set(row.Id, ActionEditing.Delete(row.Schedule, action), action: -1));
         else if (row is { Placed: true, Schedule.Actor.Actions.Count: 0 })

@@ -41,10 +41,10 @@ public sealed class ActorRows
         return lastId;
     }
 
-    /// <summary>Sets who a row's actor is.</summary>
+    /// <summary>Sets who a row's actor is; the version moves only when that changes.</summary>
     public void SetWho(int id, ActorCharacter who)
     {
-        if (Find(id) is not { } row)
+        if (Find(id) is not { } row || row.Who == who)
             return;
         Replace(row with { Who = who });
         Version++;

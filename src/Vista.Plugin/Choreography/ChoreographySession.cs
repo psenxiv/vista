@@ -220,11 +220,11 @@ internal sealed partial class ChoreographySession
         scrubbed = true;
     }
 
-    /// <summary>Keeps the rows and the scene in step, lets go of the actors that must be, and notices the mode and GPose changing. Runs each framework update before anything else of the choreography's, and again before placing them.</summary>
+    /// <summary>Lets go of the actors that must be, keeps the rows and the scene in step, and notices the mode and GPose changing. Runs each framework update before anything else of the choreography's, and again before placing them.</summary>
     public void Watch()
     {
-        Follow();
         cast.Watch(LetGoReason());
+        Follow();
         Dragging &= !Stopped;
 
         var mode = game.State.Mode;
