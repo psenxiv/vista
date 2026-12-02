@@ -84,8 +84,9 @@ internal sealed unsafe class ActorObserver(int index)
             return;
         summed = true;
         Plugin.Log.Information(
-            "[actors] held index {Index} for 10 s: moved by the game on {Moved} of {Frames} frames, furthest {Furthest} y",
+            "[actors] held index {Index} for {Seconds} s: moved by the game on {Moved} of {Frames} frames, furthest {Furthest} y",
             index,
+            WatchedMilliseconds / 1000,
             movedFrames,
             frames,
             furthest

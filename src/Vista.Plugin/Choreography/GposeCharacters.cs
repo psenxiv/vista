@@ -89,7 +89,7 @@ internal static unsafe class GposeCharacters
     }
 
     /// <summary>True when the object is the local player; with nothing to compare with, it's taken to be.</summary>
-    public static bool IsLocalPlayer(GameObject* obj)
+    private static bool IsLocalPlayer(GameObject* obj)
     {
         var control = GameControl.Instance();
         return control == null

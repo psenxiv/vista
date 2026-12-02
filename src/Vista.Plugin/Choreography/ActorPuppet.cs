@@ -6,7 +6,6 @@ using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using Vista.Core.Choreography;
 using Vista.Core.Camera;
 using Vista.Plugin.Game;
-using GameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace Vista.Plugin.Choreography;
 
@@ -123,12 +122,10 @@ internal sealed unsafe class ActorPuppet
             return refused;
 
         Plugin.Log.Information(
-            "[actors] taking hold of index {Index}, kind {Kind}, base id {Base}: entity id {Entity:X}, local player {Local}",
+            "[actors] taking hold of index {Index}, kind {Kind}, base id {Base}",
             target.Index,
             target.Kind,
-            target.BaseId,
-            character->EntityId,
-            GposeCharacters.IsLocalPlayer((GameObject*)character)
+            target.BaseId
         );
         var memory = ActorMemory.Of(character, Slots);
         Plugin.Log.Information("[actors] it was: {State:l}", memory.Text);
