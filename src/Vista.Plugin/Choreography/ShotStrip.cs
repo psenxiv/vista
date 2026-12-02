@@ -8,10 +8,11 @@ namespace Vista.Plugin.Choreography;
 /// <summary>Draws the playlist's row as a strip of shots from <paramref name="top"/> to <paramref name="bottom"/> on screen.</summary>
 internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
 {
-    internal const string EndlessMark = "∞";
+    /// <summary>How far, in pixels, a strip's text is from a block's ends.</summary>
+    internal const float TextPadding = 7f;
+
     private const float Gap = 1f;
     private const float Rounding = 2f;
-    private const float TextPadding = 7f;
     private const float DashLength = 2f;
     private const float DashEvery = 6f;
 
@@ -30,7 +31,7 @@ internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
             Rounding
         );
         var colour = ImGui.GetColorU32(now ? ImGui.GetColorU32(ImGuiCol.Text) : ActionColours.ShotText);
-        var room = to - from - (2f * TextPadding) - (endless ? Width(EndlessMark) + TextPadding : 0f);
+        var room = to - from - (2f * TextPadding) - (endless ? Width(Units.Endless) + TextPadding : 0f);
         list.AddText(new Vector2(from + TextPadding, TextTop), colour, RowFit.Ellipsis(name, room, Width));
         if (endless)
             Endless(end);
@@ -42,8 +43,8 @@ internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
         var right = row.X(end);
         if (right > row.Left + row.Width + Gap)
             return;
-        var at = new Vector2(right - TextPadding - Width(EndlessMark), TextTop);
-        ImGui.GetWindowDrawList().AddText(at, ImGui.GetColorU32(ActionColours.ShotText), EndlessMark);
+        var at = new Vector2(right - TextPadding - Width(Units.Endless), TextTop);
+        ImGui.GetWindowDrawList().AddText(at, ImGui.GetColorU32(ActionColours.ShotText), Units.Endless);
     }
 
     /// <summary>A dashed line where one shot cuts to the next, down to <paramref name="to"/>.</summary>

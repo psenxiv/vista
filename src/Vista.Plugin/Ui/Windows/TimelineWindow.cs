@@ -165,9 +165,7 @@ internal sealed class TimelineWindow : Window
         ImGui.TextUnformatted(Units.Clock(choreography.Playhead));
         ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim()))
-            ImGui.TextUnformatted(
-                $"/ {Units.Clock(end.Seconds)}{(end.Endless ? $" {ShotStrip.EndlessMark}" : string.Empty)}"
-            );
+            ImGui.TextUnformatted($"/ {Units.Clock(end.Seconds)}{(end.Endless ? $" {Units.Endless}" : string.Empty)}");
     }
 
     private void DrawHistory()

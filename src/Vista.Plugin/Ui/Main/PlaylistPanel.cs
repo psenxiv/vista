@@ -253,7 +253,7 @@ internal sealed class PlaylistPanel
         var format = repeats switch
         {
             Repeats.Count => "%d",
-            Repeats.Forever => "∞",
+            Repeats.Forever => Units.Endless,
             _ => "—",
         };
         var colour = repeats == Repeats.Once ? UiColours.Dim() : UiColours.Amber;

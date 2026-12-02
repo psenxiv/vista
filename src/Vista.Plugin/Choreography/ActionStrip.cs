@@ -17,7 +17,6 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     private const float TallestBlock = 24f;
     private const float BlockGap = 4f;
     private const float Rounding = 4f;
-    private const float TextPadding = 7f;
     private const float OutlineGap = 1.5f;
     private const float OutlineThickness = 1.5f;
 
@@ -139,11 +138,11 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
             Endless(list, to);
         }
 
-        var nameRoom = fades - from - (2f * TextPadding);
+        var nameRoom = fades - from - (2f * ShotStrip.TextPadding);
         var text = nameRoom > 0f ? RowFit.Ellipsis(name, nameRoom, Width) : string.Empty;
-        list.AddText(new Vector2(from + TextPadding, TextTop), OnFill, text);
-        var mark = endless ? Width(ShotStrip.EndlessMark) + (2f * TextPadding) : 0f;
-        RunEnds(list, runEnds, from + TextPadding + Width(text) + RunEndGap, to - mark);
+        list.AddText(new Vector2(from + ShotStrip.TextPadding, TextTop), OnFill, text);
+        var mark = endless ? Width(Units.Endless) + (2f * ShotStrip.TextPadding) : 0f;
+        RunEnds(list, runEnds, from + ShotStrip.TextPadding + Width(text) + RunEndGap, to - mark);
     }
 
     /// <summary>The lines inside an emote's block, clear of its name and its ∞.</summary>
@@ -253,10 +252,6 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     }
 
     private void Endless(ImDrawListPtr list, float right) =>
-        list.AddText(
-            new Vector2(right - TextPadding - Width(ShotStrip.EndlessMark), TextTop),
-            Line,
-            ShotStrip.EndlessMark
-        );
+        list.AddText(new Vector2(right - ShotStrip.TextPadding - Width(Units.Endless), TextTop), Line, Units.Endless);
 }
 #endif

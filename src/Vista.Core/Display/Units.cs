@@ -24,6 +24,9 @@ public static class Units
     /// <summary>ImGui's format for an angle in degrees: one decimal.</summary>
     public const string DegreesField = "%.1f°";
 
+    /// <summary>What goes on for ever, until it's stopped.</summary>
+    public const string Endless = "∞";
+
     /// <summary><paramref name="seconds"/> as text with its unit, to <see cref="SecondsField"/>'s precision.</summary>
     public static string Seconds(double seconds) => $"{SecondsValue(seconds)} s";
 

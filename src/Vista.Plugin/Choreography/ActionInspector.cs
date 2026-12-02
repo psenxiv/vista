@@ -28,7 +28,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
     private const float TitleLeft = 9f;
     private const float CharacterWidth = 190f;
 
-    private static readonly string[] LengthKinds = ["Times", "Seconds", ShotStrip.EndlessMark];
+    private static readonly string[] LengthKinds = ["Times", "Seconds", Units.Endless];
 
     private static readonly PendingField.Range SpeedRange = new(0.02f, ActionEditing.MinSpeed, ActionEditing.MaxSpeed);
 
