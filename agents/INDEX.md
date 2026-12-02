@@ -66,7 +66,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 - `Editing/EditLimits`: the range of each pose field (pitch, angle, FoV, coordinates): a value that isn't finite changes nothing, a finite one is clamped or wrapped; and an angle in degrees as the fields show it.
 - `Choreography/Footing`: how far the ground can be from the line between marks, and the height an actor stands at.
-- `Choreography/AnimationFile`: how long one of the game's animation files plays.
+- `Choreography/AnimationFile`: how long one of the game's animation files plays, and where a race's file for an animation may be.
 - `Choreography/TimelineLength`: the shortest timeline, its end from its rows, and when two times on it are the same.
 - `Choreography/ChoreographyPlaces`: an actor between the scene's anchor and the world, the selected choreography's actors in the world, and keeping actors in place when the anchor moves.
 - `Display/LengthChoice`: the length an emote starts with when another kind of length is chosen for it.

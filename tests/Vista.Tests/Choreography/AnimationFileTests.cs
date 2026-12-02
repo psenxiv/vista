@@ -75,6 +75,21 @@ public class AnimationFileTests
             Assert.Null(AnimationFile.Seconds(whole.AsSpan(0, length)));
     }
 
+    [Theory]
+    // An Au Ra woman (1401, an even hundred) falls back on a Midlander woman's file and then a man's.
+    [InlineData(1401, new[] { "c1401", "c0201", "c0101" })]
+    // An Au Ra man (1301, an odd hundred) falls back on a Midlander man's only.
+    [InlineData(1301, new[] { "c1301", "c0101" })]
+    // A Midlander woman falls back on a man's.
+    [InlineData(201, new[] { "c0201", "c0101" })]
+    // A Midlander man has his own file only, tried once.
+    [InlineData(101, new[] { "c0101" })]
+    public void AnAnimationsFileIsLookedForInTheRaceAndThenAMidlanders(int race, string[] folders) =>
+        Assert.Equal(
+            folders.Select(folder => $"chara/human/{folder}/animation/a0001/bt_common/emote/hello.pap"),
+            AnimationFile.Paths(race, "emote/hello")
+        );
+
     private static byte[] File(params byte[][] entries)
     {
         var header = new byte[Timeline];

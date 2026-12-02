@@ -14,10 +14,6 @@ internal sealed class EmoteLengths
     /// <summary>How far, in seconds, a length seen must be from the one used to be used instead.</summary>
     private const double Different = 0.05;
 
-    // Midlander men's and women's, which the races without a file of their own use.
-    private const int Man = 101;
-    private const int Woman = 201;
-
     private readonly int race;
     private readonly EmoteCatalogue emotes;
 
@@ -30,7 +26,7 @@ internal sealed class EmoteLengths
     /// <summary>The lengths for a race, or a Midlander man's when it isn't known.</summary>
     public EmoteLengths(int race, EmoteCatalogue emotes)
     {
-        this.race = race == 0 ? Man : race;
+        this.race = race == 0 ? AnimationFile.MidlanderMan : race;
         this.emotes = emotes;
     }
 
@@ -44,12 +40,12 @@ internal sealed class EmoteLengths
     public static unsafe EmoteLengths For(GposeCharacter actor, EmoteCatalogue emotes)
     {
         if (!GposeCharacters.TryFind(actor, out var character, out _, anyMode: true))
-            return new EmoteLengths(Man, emotes);
+            return new EmoteLengths(AnimationFile.MidlanderMan, emotes);
         var drawn = character->DrawObject;
         var human =
             drawn->Object.GetObjectType() == ObjectType.CharacterBase
             && ((CharacterBase*)drawn)->GetModelType() == CharacterBase.ModelType.Human;
-        return new EmoteLengths(human ? ((Human*)drawn)->RaceSexId : Man, emotes);
+        return new EmoteLengths(human ? ((Human*)drawn)->RaceSexId : AnimationFile.MidlanderMan, emotes);
     }
 
     /// <summary>The lengths as they are now, which what's seen later doesn't change.</summary>
@@ -120,10 +116,8 @@ internal sealed class EmoteLengths
         if (timeline == 0)
             return null;
         var key = Plugin.Data.GetExcelSheet<ActionTimeline>().GetRow(timeline).Key.ExtractText();
-        // Women's codes have even hundreds.
-        foreach (var from in new[] { race, race / 100 % 2 == 0 ? Woman : Man, Man })
+        foreach (var path in AnimationFile.Paths(race, key))
         {
-            var path = $"chara/human/c{from:D4}/animation/a0001/bt_common/{key}.pap";
             if (Plugin.Data.GetFile(path) is { } file && AnimationFile.Seconds(file.Data) is { } seconds)
                 return seconds;
         }
