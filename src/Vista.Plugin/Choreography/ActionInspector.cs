@@ -8,14 +8,12 @@ using Vista.Core.Choreography;
 using Vista.Core.Camera;
 using Vista.Core.Display;
 using Vista.Core.Editing;
-using Vista.Core.Session;
-using Vista.Plugin.Session;
 using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
 /// <summary>The selected block's fields, or the selected actor's character and what can be done with them.</summary>
-internal sealed class ActionInspector(GameSession game, ChoreographySession choreography)
+internal sealed class ActionInspector(ChoreographySession choreography)
 {
     // Wide enough for a negative angle with a decimal.
     private const float FieldWidth = 82f;
@@ -117,8 +115,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         var problem = choreography.ProblemOf(row.Id);
         var missing = choreography.IsMissing(row.Id);
         DrawCharacter(row, missing);
-        var enabled = choreography.CanEdit && game.State.Mode == CameraMode.Editing && row.Listed;
-        using (ImRaii.Disabled(!enabled))
+        using (ImRaii.Disabled(!choreography.CanBringStartToCamera))
             if (ImGui.Button("Move start to camera"))
                 choreography.BringStartToCamera();
         DrawPlaceOnGround();

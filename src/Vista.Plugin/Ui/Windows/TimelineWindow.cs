@@ -36,7 +36,7 @@ internal sealed class TimelineWindow : Window
         this.gizmo = gizmo;
         this.picker = picker;
         timeline = new TimelineRows(game, choreography);
-        inspector = new ActionInspector(game, choreography);
+        inspector = new ActionInspector(choreography);
         emotes = new EmotePicker(choreography);
         RespectCloseHotkey = false;
         // The wheel zooms and scrolls the timeline; it must never scroll the window as well.

@@ -159,6 +159,10 @@ internal sealed partial class ChoreographySession
                 : row is { Listed: true, Schedule.Actor.Floats: true }
         );
 
+    /// <summary>True when the selected actor's start can be brought to the camera: in Edit, with them listed.</summary>
+    public bool CanBringStartToCamera =>
+        CanEdit && game.State.Mode == CameraMode.Editing && Rows.Selected is { Listed: true };
+
     /// <summary>Puts the selected start, or the selected move's mark, on the ground under it.</summary>
     public void PlaceOnGround()
     {
@@ -180,7 +184,7 @@ internal sealed partial class ChoreographySession
     /// <summary>Moves where the selected row's actions start from to the ground under the free camera, facing the way it looks.</summary>
     public void BringStartToCamera()
     {
-        if (game.State.Mode != CameraMode.Editing)
+        if (!CanBringStartToCamera)
             return;
         var camera = game.CameraPosition;
         if (Rows.Selected is { } row && Ground.Below(camera) is { } ground && game.CameraAngles is { } look)
