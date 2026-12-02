@@ -14,29 +14,50 @@ internal static unsafe class AnimationSeek
     /// <summary>How close, in seconds, another part's animation must be in length to the body's to be the same one.</summary>
     private const float SameLength = 0.05f;
 
-    /// <summary>How long the body's animation is, or null while none plays.</summary>
-    public static float? Length(Character* character) =>
-        Body(character) is { } control ? Duration((hkaDefaultAnimationControl*)control) : null;
+    /// <summary>How long one of the body's animations is.</summary>
+    public static float Length(nint body) => Duration((hkaDefaultAnimationControl*)body);
 
-    /// <summary>The body's animation that <see cref="Length"/> reads, or null while none plays.</summary>
-    public static nint? Body(Character* character)
+    /// <summary>The body's first animation that isn't on its way out, or null while none plays.</summary>
+    public static nint? Body(Character* character) => Body(character, null);
+
+    /// <summary>The body's first animation that isn't on its way out and isn't one of <paramref name="old"/>, or null.</summary>
+    public static nint? Body(Character* character, IReadOnlySet<nint>? old)
     {
         if (Skeletons(character) is not { } skeleton)
             return null;
         for (var index = 0; index < Count(skeleton, 0); index++)
         {
-            if (Control(skeleton, 0, index) is { } control && Duration((hkaDefaultAnimationControl*)control) > 0f)
+            if (
+                Control(skeleton, 0, index) is { } control
+                && Duration((hkaDefaultAnimationControl*)control) > 0f
+                && old?.Contains(control) != true
+            )
                 return control;
         }
 
         return null;
     }
 
-    /// <summary>Puts every part's animation at <paramref name="seconds"/>, going round when <paramref name="loops"/> and otherwise stopping at the end; while it plays, only once it's far from there.</summary>
-    public static void Set(Character* character, double seconds, bool loops, bool still)
+    /// <summary>True while <paramref name="body"/> is one of the body's animations and isn't on its way out.</summary>
+    public static bool Has(Character* character, nint body)
     {
-        if (Skeletons(character) is not { } found || Length(character) is not { } length)
+        if (Skeletons(character) is not { } skeleton)
+            return false;
+        for (var index = 0; index < Count(skeleton, 0); index++)
+        {
+            if (Control(skeleton, 0, index) == body)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Puts <paramref name="body"/>, and each other part's animation as long as it, at <paramref name="seconds"/>, going round when <paramref name="loops"/> and otherwise stopping at the end; while it plays, only once it's far from there.</summary>
+    public static void Set(Character* character, nint body, double seconds, bool loops, bool still)
+    {
+        if (Skeletons(character) is not { } found)
             return;
+        var length = Length(body);
         var skeleton = (FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton*)found;
         if (!still && !loops && seconds >= length)
             return;
@@ -44,7 +65,7 @@ internal static unsafe class AnimationSeek
         for (var part = 0; part < skeleton->PartialSkeletonCount; part++)
         for (var index = 0; index < Count(found, part); index++)
         {
-            if (Control(found, part, index) is not { } at)
+            if (Control(found, part, index) is not { } at || (part == 0 && at != body))
                 continue;
             var control = (hkaDefaultAnimationControl*)at;
             var duration = Duration(control);

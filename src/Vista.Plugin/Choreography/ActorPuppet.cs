@@ -56,7 +56,11 @@ internal sealed unsafe class ActorPuppet
     // The body's animations when one was last started, by Vista or by the game going on to an emote's loop, which it shows for a frame or more until the new one loads.
     private (HashSet<nint> Controls, long At)? outgoing;
 
-    // The timeline slot 0 played at the last placing.
+    // The body's animation read and moved, and whether it's known to be the one started last rather than the first found.
+    private nint? body;
+    private bool trusted;
+
+    // The timeline slot 0 played when last looked at.
     private ushort lastPlaying;
     private ActorObserver observer = new(0);
     private bool overridden;
@@ -351,6 +355,7 @@ internal sealed unsafe class ActorPuppet
     {
         reading.Restart();
         outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
+        body = null;
         switch (moment.Activity)
         {
             case Activity.TurningLeft:
@@ -401,10 +406,7 @@ internal sealed unsafe class ActorPuppet
         var into = moment.Into;
         var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
         reading.See(playing);
-        if (playing != lastPlaying)
-            outgoing ??= (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
-        lastPlaying = playing;
-        if (!Loaded(character))
+        if (Watched(character) is not { } watched)
             return;
         switch (moment.Activity)
         {
@@ -412,34 +414,50 @@ internal sealed unsafe class ActorPuppet
             case Activity.TurningRight when playing == TurnRight:
             case Activity.Walking when playing == Walk:
             case Activity.Running when playing == Run:
-                AnimationSeek.Set(character, into, loops: true, still);
+                AnimationSeek.Set(character, watched, into, loops: true, still);
                 break;
             case Activity.Emoting when emote is { Intro: not 0 } && playing == emote.Intro:
-                if (AnimationSeek.Length(character) is { } length)
-                    intros[emote.Id] = length;
-                Measure(character, emote, opening: true, OpeningLoadedAfter);
-                AnimationSeek.Set(character, into, loops: false, still);
+                if (trusted)
+                    intros[emote.Id] = AnimationSeek.Length(watched);
+                Measure(watched, emote, opening: true, OpeningLoadedAfter);
+                AnimationSeek.Set(character, watched, into, loops: false, still);
                 break;
             case Activity.Emoting when emote is not null && moment.Emote is { } action && playing == emote.Main:
-                Measure(character, emote, opening: false, LoadedAfter);
+                Measure(watched, emote, opening: false, LoadedAfter);
                 var intro = emote.Intro == 0 ? 0f : intros.GetValueOrDefault(emote.Id, float.NaN);
                 if (!float.IsNaN(intro))
-                    AnimationSeek.Set(character, Math.Max(into - intro, 0.0), action.Repeats || emote.Loops, still);
+                    AnimationSeek.Set(
+                        character,
+                        watched,
+                        Math.Max(into - intro, 0.0),
+                        action.Repeats || emote.Loops,
+                        still
+                    );
                 break;
         }
     }
 
-    /// <summary>True once the body shows an animation it didn't have when the last was started, or that's had long enough to load: until then it shows an old one, which mustn't be moved.</summary>
-    private bool Loaded(Character* character)
+    /// <summary>The body's animation to read and move: the one that loaded after the last start, or after the game went on to another, kept while it's there; null while that's loading.</summary>
+    private nint? Watched(Character* character)
     {
-        if (outgoing is not { } before)
-            return true;
-        var body = AnimationSeek.Body(character);
-        var fresh = body is { } control && !before.Controls.Contains(control);
-        if (!fresh && Stopwatch.GetElapsedTime(before.At).TotalSeconds <= LoadedAfter)
-            return false;
-        outgoing = null;
-        return true;
+        var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
+        if (playing != lastPlaying && outgoing is null)
+            (outgoing, body) = ((AnimationSeek.Bodies(character), Stopwatch.GetTimestamp()), null);
+        lastPlaying = playing;
+
+        if (outgoing is { } before)
+        {
+            if (AnimationSeek.Body(character, before.Controls) is { } fresh)
+                (body, trusted, outgoing) = (fresh, true, null);
+            else if (Stopwatch.GetElapsedTime(before.At).TotalSeconds <= LoadedAfter)
+                return null;
+            else
+                (body, trusted, outgoing) = (AnimationSeek.Body(character), false, null);
+        }
+
+        if (body is not { } held || !AnimationSeek.Has(character, held))
+            (body, trusted) = (AnimationSeek.Body(character), false);
+        return body;
     }
 
     /// <summary>True when an emote played once is within a few frames of the end of the animation the game plays for it.</summary>
@@ -449,18 +467,18 @@ internal sealed unsafe class ActorPuppet
             moment is not { Activity: Activity.Emoting, Emote.Repeats: false }
             || emote is not { Loops: false } played
             || character->Timeline.TimelineSequencer.TimelineIds[0] != played.Main
-            || !Loaded(character)
-            || AnimationSeek.Length(character) is not { } length
+            || Watched(character) is not { } watched
         )
             return false;
+        var length = AnimationSeek.Length(watched);
         var intro = played.Intro == 0 ? 0f : intros.GetValueOrDefault(played.Id, float.NaN);
         return !float.IsNaN(intro) && moment.Into - intro >= length - EndHeld;
     }
 
-    /// <summary>Reports how long the animation slot 0 plays is, once that's believed.</summary>
-    private void Measure(Character* character, GameEmote emote, bool opening, double after)
+    /// <summary>Reports how long the animation started last is, once that's believed.</summary>
+    private void Measure(nint watched, GameEmote emote, bool opening, double after)
     {
-        if (reading.Read(AnimationSeek.Length(character), after) is { } length)
+        if (reading.Read(trusted ? AnimationSeek.Length(watched) : null, after) is { } length)
             Measured = new EmoteMeasure(emote.Id, opening, length);
     }
 
