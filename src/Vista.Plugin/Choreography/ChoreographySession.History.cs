@@ -1,7 +1,6 @@
 #if DEBUG
 using Vista.Core.Choreography;
 using Vista.Core.Session;
-using Vista.Core.Tracks;
 using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
@@ -9,12 +8,7 @@ namespace Vista.Plugin.Choreography;
 /// <summary>Undoing and redoing edits of the actions, the scene's choreographies, and keeping the rows in step with the selected one.</summary>
 internal sealed partial class ChoreographySession
 {
-    // The scene's choreographies, selection, anchor and loads, and the rows' version, as the rows were last written into the scene or read from it.
-    private IReadOnlyList<SceneChoreography>? followed;
-    private Guid followedSelected;
-    private Anchor followedAnchor;
-    private int followedLoads;
-    private int writtenVersion;
+    private readonly ChoreographyFollower follower = new();
 
     /// <summary>True when the last thing done that can be undone here is an edit of the actions, rather than of the scene.</summary>
     public bool UndoesFirst => EditOrder.GoesFirst(history.UndoStamp, game.State.UndoStamp);
@@ -107,49 +101,20 @@ internal sealed partial class ChoreographySession
         if (Follow())
             return false;
         history.Change(edit);
-        WriteThrough();
+        Follow();
         return true;
     }
 
-    /// <summary>Reads the rows from the scene when it was loaded, or its anchor, selected choreography or choreographies moved since they were last written or read; otherwise writes changed rows into it. True when they were read.</summary>
+    /// <summary>Writes changed rows into the scene, or reads them from it when it was loaded or moved under them, forgetting the steps to undo of another scene. True when they were read.</summary>
     private bool Follow()
     {
-        var state = game.State;
-        var scene = state.Scene;
-        if (state.SceneLoads != followedLoads)
-        {
-            Reload(InScene(null, null));
-            history.Clear();
-            return true;
-        }
-
-        var same = scene.SelectedChoreographyId == followedSelected;
-        // Rows changed against an anchor that's gone would undo its move if written, so the scene wins.
-        if (!same || scene.Anchor != followedAnchor)
-        {
-            Reload(same ? InScene(Rows.Selected?.Id, Rows.SelectedAction) : InScene(null, null));
-            return true;
-        }
-
-        WriteThrough();
-        if (ReferenceEquals(scene.Choreographies, followed))
+        var outcome = follower.Follow(game.State, Rows, opened);
+        if (outcome == FollowOutcome.InStep)
             return false;
-        Reload(InScene(Rows.Selected?.Id, Rows.SelectedAction));
+        Reload(outcome == FollowOutcome.Reload ? InScene(Rows.Selected?.Id, Rows.SelectedAction) : InScene(null, null));
+        if (outcome == FollowOutcome.Load)
+            history.Clear();
         return true;
-    }
-
-    /// <summary>Writes the rows into the scene's selected choreography when they changed since, once the panel has opened, in View or Edit, and unless a live edit of the scene is open, which would lose them.</summary>
-    private void WriteThrough()
-    {
-        if (
-            !opened
-            || Rows.Version == writtenVersion
-            || game.State.LiveEditing
-            || game.State.Mode is CameraMode.Off or CameraMode.Live
-        )
-            return;
-        if (game.State.SetChoreographyActors(Rows.Snapshot().Actors) is null)
-            Followed();
     }
 
     /// <summary>The scene's selected choreography's actors in the world, with <paramref name="row"/> and <paramref name="action"/> selected.</summary>
@@ -159,7 +124,7 @@ internal sealed partial class ChoreographySession
     /// <summary>Puts <paramref name="rows"/>, read from the scene, into the rows, ending a drag; another choreography or scene lets go of the actors not in it and puts everyone at their places.</summary>
     private void Reload(ChoreographySnapshot rows)
     {
-        if (game.State.Scene.SelectedChoreographyId != followedSelected || game.State.SceneLoads != followedLoads)
+        if (follower.Switched(game.State))
         {
             // Emptied first, so that no row of the last one is kept for one of the same id.
             Rows.Restore(new ChoreographySnapshot([], null, null), RunsOf);
@@ -168,7 +133,7 @@ internal sealed partial class ChoreographySession
         }
 
         Rows.Restore(rows, RunsOf);
-        Followed();
+        follower.Followed(game.State, Rows);
         // Not through the setter, which would follow the scene again.
         if (dragging)
         {
@@ -182,17 +147,6 @@ internal sealed partial class ChoreographySession
     {
         history.Release();
         startShown = null;
-    }
-
-    /// <summary>Notes the scene and the rows as being in step.</summary>
-    private void Followed()
-    {
-        var scene = game.State.Scene;
-        followed = scene.Choreographies;
-        followedSelected = scene.SelectedChoreographyId;
-        followedAnchor = scene.Anchor;
-        followedLoads = game.State.SceneLoads;
-        writtenVersion = Rows.Version;
     }
 
     /// <summary>How long a row's emotes take, as its actor was seen to take them, or their race's from the game's files.</summary>

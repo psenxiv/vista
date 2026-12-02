@@ -844,7 +844,7 @@ public sealed class SessionState
     }
 
     /// <summary>Why the choreographies can't change in this mode, or null.</summary>
-    private string? ChoreographyRefusal =>
+    public string? ChoreographyRefusal =>
         Mode is CameraMode.Off or CameraMode.Live ? ChoreographiesOnlyInViewOrEdit : null;
 
     /// <summary>Applies a change to the scene's choreographies in View or Edit, outside the scene's undo history. Returns why it was refused, or null.</summary>
