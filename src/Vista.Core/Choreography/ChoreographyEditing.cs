@@ -128,6 +128,16 @@ public static class ChoreographyEditing
             : without;
     }
 
+    /// <summary>Puts back <paramref name="choreographies"/> with <paramref name="selected"/> selected, each keeping the scene's playlist for it; a change of selection selects that one's playlist, refusing an unknown one.</summary>
+    public static Scene Restore(Scene scene, IReadOnlyList<SceneChoreography> choreographies, Guid selected)
+    {
+        var kept = choreographies
+            .Select(c => TryGet(scene, c.Id, out var current) ? c with { PlaylistId = current.PlaylistId } : c)
+            .ToArray();
+        var restored = scene with { Choreographies = kept };
+        return selected == scene.SelectedChoreographyId ? restored : Select(restored, selected);
+    }
+
     /// <summary>Makes the selected choreography follow the selected playlist; the same scene when it already does.</summary>
     public static Scene Follow(Scene scene)
     {
@@ -148,7 +158,7 @@ public static class ChoreographyEditing
     private static IEnumerable<string> Names(Scene scene) => scene.Choreographies.Select(c => c.Name);
 
     /// <summary>The scene with <paramref name="choreography"/> in place of the choreography with its id.</summary>
-    private static Scene WithChoreography(Scene scene, SceneChoreography choreography) =>
+    internal static Scene WithChoreography(Scene scene, SceneChoreography choreography) =>
         scene with
         {
             Choreographies = ListEdit.Replace(

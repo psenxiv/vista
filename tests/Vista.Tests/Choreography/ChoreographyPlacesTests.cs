@@ -105,4 +105,36 @@ public class ChoreographyPlacesTests
         Near(new Vector3(2f, 0f, 0f), ChoreographyEditing.Selected(moved).Actors[0].Actor.Position, 1e-5f);
         Assert.Equal(scene.SelectedChoreographyId, moved.SelectedChoreographyId);
     }
+
+    [Fact]
+    public void WithCurrentTakesTheCurrentChoreographiesAndSelection()
+    {
+        // Restored: one choreography; current: that and "Timeline 2", which is selected.
+        var restored = SceneEditing.New();
+        var current = ChoreographyEditing.New(restored, "Timeline 2");
+
+        var kept = ChoreographyPlaces.WithCurrent(restored, current);
+
+        Assert.Same(current.Choreographies, kept.Choreographies);
+        Assert.Equal(current.SelectedChoreographyId, kept.SelectedChoreographyId);
+        Assert.Same(kept, ChoreographyPlaces.WithCurrent(kept, current));
+    }
+
+    [Fact]
+    public void WithCurrentReanchoredKeepsTheActorsWhereTheyAreInTheWorld()
+    {
+        // Current: anchor at the origin, Wol at local (1, 0, 0), so world (1, 0, 0). Restored: the anchor turned at
+        // (10, 0, 0). World minus the anchor is (-9, 0, 0); turning by -pi/2 maps (x, y, z) to (-z, y, x), so (0, 0, -9).
+        var current = SceneEditing.New();
+        current = current with
+        {
+            Choreographies = [ChoreographyEditing.Selected(current) with { Actors = [Entry(Vector3.UnitX, 0f)] }],
+        };
+        var restored = current with { Anchor = Turned, AnchorPlaced = true };
+
+        var kept = ChoreographyPlaces.WithCurrent(restored, current, reanchored: true);
+
+        Near(new Vector3(0f, 0f, -9f), ChoreographyEditing.Selected(kept).Actors[0].Actor.Position, 1e-5f);
+        Assert.Equal(Turned, kept.Anchor);
+    }
 }

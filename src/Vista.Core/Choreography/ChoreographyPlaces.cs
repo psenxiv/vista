@@ -1,5 +1,4 @@
 using System.Numerics;
-using Vista.Core.Editing;
 using Vista.Core.Scenes;
 using Vista.Core.Tracks;
 
@@ -21,22 +20,14 @@ public static class ChoreographyPlaces
         ChoreographyEditing.Selected(scene).Actors.Select(a => ToWorld(a, scene.Anchor)).ToArray();
 
     /// <summary>The scene with the selected choreography's actors replaced by <paramref name="world"/>, kept relative to the anchor.</summary>
-    public static Scene WithActors(Scene scene, IReadOnlyList<ActorEntry> world)
-    {
-        var selected = ChoreographyEditing.Selected(scene);
-        var local = world.Select(a => ToLocal(a, scene.Anchor)).ToArray();
-        return scene with
-        {
-            Choreographies = ListEdit.Replace(
-                scene.Choreographies,
-                ListEdit.IndexOf(scene.Choreographies, c => c.Id == selected.Id),
-                selected with
-                {
-                    Actors = local,
-                }
-            ),
-        };
-    }
+    public static Scene WithActors(Scene scene, IReadOnlyList<ActorEntry> world) =>
+        ChoreographyEditing.WithChoreography(
+            scene,
+            ChoreographyEditing.Selected(scene) with
+            {
+                Actors = world.Select(a => ToLocal(a, scene.Anchor)).ToArray(),
+            }
+        );
 
     /// <summary>The choreographies re-expressed so their actors stay where they are in the world when the anchor goes from <paramref name="from"/> to <paramref name="to"/>.</summary>
     public static IReadOnlyList<SceneChoreography> Reanchor(
@@ -47,6 +38,23 @@ public static class ChoreographyPlaces
         choreographies
             .Select(c => c with { Actors = c.Actors.Select(a => ToLocal(ToWorld(a, from), to)).ToArray() })
             .ToArray();
+
+    /// <summary><paramref name="restored"/> with <paramref name="current"/>'s choreographies and their selection; <paramref name="reanchored"/> re-expresses them against the restored anchor so the actors stay where they are.</summary>
+    public static Scene WithCurrent(Scene restored, Scene current, bool reanchored = false)
+    {
+        var choreographies = reanchored
+            ? Reanchor(current.Choreographies, current.Anchor, restored.Anchor)
+            : current.Choreographies;
+        return
+            ReferenceEquals(restored.Choreographies, choreographies)
+            && restored.SelectedChoreographyId == current.SelectedChoreographyId
+            ? restored
+            : restored with
+            {
+                Choreographies = choreographies,
+                SelectedChoreographyId = current.SelectedChoreographyId,
+            };
+    }
 
     private static ActorEntry Convert(ActorEntry entry, Func<Vector3, Vector3> place, Func<float, float> turn)
     {

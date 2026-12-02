@@ -189,6 +189,58 @@ public class ChoreographyEditingTests
     }
 
     [Fact]
+    public void RestoreKeepsTheScenesPlaylistForEachAndSelectsTheRestoredOnesPlaylist()
+    {
+        // Saved: Timelines 1, 2 and 3, all on Playlist 1, the third selected. Since: the third deleted, which
+        // selects the second; Playlist 2 made and the second following it; the second renamed; the first selected.
+        var scene = ChoreographyEditing.Follow(SceneEditing.New());
+        var first = scene.SelectedChoreographyId;
+        var playlist1 = scene.SelectedPlaylistId;
+        scene = ChoreographyEditing.New(scene, "Timeline 2");
+        var second = scene.SelectedChoreographyId;
+        scene = ChoreographyEditing.New(scene, "Timeline 3");
+        var saved = scene.Choreographies;
+        scene = ChoreographyEditing.Delete(scene, scene.SelectedChoreographyId);
+        scene = ChoreographyEditing.Follow(PlaylistEditing.New(scene, "Playlist 2"));
+        var playlist2 = scene.SelectedPlaylistId;
+        scene = ChoreographyEditing.Select(ChoreographyEditing.Rename(scene, second, "Dance"), first);
+
+        var restored = ChoreographyEditing.Restore(scene, saved, second);
+
+        // The names are the saved ones; the first and second keep the scene's references, the third its own.
+        Assert.Equal(["Timeline 1", "Timeline 2", "Timeline 3"], Names(restored));
+        Assert.Equal([playlist1, playlist2, playlist1], restored.Choreographies.Select(c => c.PlaylistId!.Value));
+        Assert.Equal(second, restored.SelectedChoreographyId);
+        Assert.Equal(playlist2, restored.SelectedPlaylistId);
+    }
+
+    [Fact]
+    public void RestoringWithTheSameSelectionLeavesThePlaylist()
+    {
+        // Saved on Playlist 1; Playlist 2 made and selected since, with the choreography still on Playlist 1.
+        var scene = ChoreographyEditing.Follow(SceneEditing.New());
+        var playlist1 = scene.SelectedPlaylistId;
+        var saved = scene.Choreographies;
+        scene = PlaylistEditing.New(scene, "Playlist 2");
+        var playlist2 = scene.SelectedPlaylistId;
+
+        var restored = ChoreographyEditing.Restore(scene, saved, scene.SelectedChoreographyId);
+
+        Assert.Equal(playlist2, restored.SelectedPlaylistId);
+        Assert.Equal(playlist1, ChoreographyEditing.Selected(restored).PlaylistId);
+    }
+
+    [Fact]
+    public void RestoringASelectionTheListDoesNotHaveIsRefused()
+    {
+        var scene = Three();
+        var error = Assert.Throws<ArgumentException>(() =>
+            ChoreographyEditing.Restore(scene, scene.Choreographies, Guid.NewGuid())
+        );
+        Assert.Equal("There is no such timeline.", error.Message);
+    }
+
+    [Fact]
     public void SelectedRefusesASelectionTheSceneDoesNotHave()
     {
         var scene = SceneEditing.New() with { SelectedChoreographyId = Guid.NewGuid() };

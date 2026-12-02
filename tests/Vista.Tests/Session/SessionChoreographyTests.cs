@@ -239,28 +239,13 @@ public class SessionChoreographyTests
     }
 
     [Fact]
-    public void RestoringChoreographiesKeepsCurrentReferences()
+    public void RestoringASelectionTheListDoesNotHaveIsARefusal()
     {
-        // Saved: Timeline 1 and 2, both on Playlist 1, the second selected. Since: Playlist 2 made while the
-        // second was selected, so it refers to Playlist 2; the second renamed; the first selected, with Playlist 1.
         var state = Editing();
-        var first = Selected(state).Id;
-        var playlist1 = state.Scene.SelectedPlaylistId;
-        state.NewChoreography("Timeline 2");
-        var second = Selected(state).Id;
-        var saved = state.Scene.Choreographies;
-        state.NewPlaylist("Playlist 2");
-        var playlist2 = state.Scene.SelectedPlaylistId;
-        state.RenameChoreography(second, "Dance");
-        state.SelectChoreography(first);
-        Assert.Equal(playlist1, state.Scene.SelectedPlaylistId);
+        var before = state.Scene;
 
-        Assert.Null(state.RestoreChoreographies(saved, second));
-
-        Assert.Equal(second, state.Scene.SelectedChoreographyId);
-        Assert.Equal(["Timeline 1", "Timeline 2"], state.Scene.Choreographies.Select(c => c.Name));
-        Assert.Equal(playlist2, state.Scene.SelectedPlaylistId);
-        Assert.Equal([playlist1, playlist2], state.Scene.Choreographies.Select(c => c.PlaylistId!.Value));
+        Assert.Equal("There is no such timeline.", state.RestoreChoreographies(before.Choreographies, Guid.NewGuid()));
+        Assert.Same(before, state.Scene);
     }
 
     [Fact]

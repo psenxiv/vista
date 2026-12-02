@@ -822,26 +822,9 @@ public sealed class SessionState
     /// <summary>Deletes choreography <paramref name="id"/>, refusing the last. Not a scene undo step. Returns why it was refused, or null.</summary>
     public string? DeleteChoreography(Guid id) => ChangeChoreographies(scene => ChoreographyEditing.Delete(scene, id));
 
-    /// <summary>Puts back <paramref name="choreographies"/> with <paramref name="selected"/> selected, each keeping its current playlist reference; a change of selection selects that one's playlist. Throws on an unknown <paramref name="selected"/>. Returns why it was refused, or null.</summary>
-    public string? RestoreChoreographies(IReadOnlyList<SceneChoreography> choreographies, Guid selected)
-    {
-        if (ChoreographyRefusal is { } refusal)
-            return refusal;
-        EndLiveEdit();
-        var kept = choreographies
-            .Select(c =>
-                ChoreographyEditing.TryGet(Scene, c.Id, out var current)
-                    ? c with
-                    {
-                        PlaylistId = current.PlaylistId,
-                    }
-                    : c
-            )
-            .ToArray();
-        var restored = Scene with { Choreographies = kept };
-        Scene = selected == Scene.SelectedChoreographyId ? restored : ChoreographyEditing.Select(restored, selected);
-        return null;
-    }
+    /// <summary>Puts back <paramref name="choreographies"/> with <paramref name="selected"/> selected, each keeping its current playlist reference; a change of selection selects that one's playlist. Returns why it was refused, or null.</summary>
+    public string? RestoreChoreographies(IReadOnlyList<SceneChoreography> choreographies, Guid selected) =>
+        ChangeChoreographies(scene => ChoreographyEditing.Restore(scene, choreographies, selected));
 
     /// <summary>Why the choreographies can't change in this mode, or null.</summary>
     public string? ChoreographyRefusal =>
@@ -1336,7 +1319,7 @@ public sealed class SessionState
         // Previews rebuild the lists, so compare values: a drag back to the start is no step.
         if (SameValues(start.Scene, Scene))
         {
-            Scene = WithCurrentChoreographies(start.Scene);
+            Scene = ChoreographyPlaces.WithCurrent(start.Scene, Scene);
             return;
         }
 
@@ -1516,7 +1499,10 @@ public sealed class SessionState
             ClearForSwitch();
         var board = s.Scene.Switchboard;
         var air = SwitchboardEditing.Follow(Scene.Switchboard.Live, Scene.Switchboard.Slots, board.Slots);
-        Scene = WithCurrentChoreographies(s.Scene, s.Reanchored) with { Switchboard = board with { Live = air } };
+        Scene = ChoreographyPlaces.WithCurrent(s.Scene, Scene, s.Reanchored) with
+        {
+            Switchboard = board with { Live = air },
+        };
         EditedTrackId = s.Edited;
         Selection.Restore(s.Selection, pointsBefore);
         TellReanchored(s.Reanchored, from, s.Scene.Anchor);
@@ -1527,23 +1513,6 @@ public sealed class SessionState
     {
         if (reanchored)
             ChoreographiesReanchored?.Invoke(this, new ReanchoredEventArgs(from, to));
-    }
-
-    /// <summary><paramref name="scene"/> with the open scene's choreographies and their selection, which the scene's history never puts back; <paramref name="reanchored"/> re-expresses them against its anchor so the actors stay where they are.</summary>
-    private Scene WithCurrentChoreographies(Scene scene, bool reanchored = false)
-    {
-        var choreographies = reanchored
-            ? ChoreographyPlaces.Reanchor(Scene.Choreographies, Scene.Anchor, scene.Anchor)
-            : Scene.Choreographies;
-        return
-            ReferenceEquals(scene.Choreographies, choreographies)
-            && scene.SelectedChoreographyId == Scene.SelectedChoreographyId
-            ? scene
-            : scene with
-            {
-                Choreographies = choreographies,
-                SelectedChoreographyId = Scene.SelectedChoreographyId,
-            };
     }
 
     /// <summary>Clears every selection, key and leg and puts the scrub head at 0, as switching tracks does.</summary>
