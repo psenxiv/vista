@@ -45,7 +45,7 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
         }
 
         var action = choreography.Rows.SelectedAction;
-        var handle = drag?.From ?? HandleOf(row.Schedule, action);
+        var handle = drag?.From ?? ActorHandle.Of(row.Schedule, action);
         var rotate = drag?.Rotate ?? (!handle.Moves || points.Mode == GizmoMode.Rotate);
         var local = drag?.Local ?? (rotate || points.Mode == GizmoMode.MoveLocal);
         Manipulate(view, handle, rotate, local);
@@ -79,7 +79,7 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
             || !ReferenceEquals(drag.Given, row.Schedule.Actor)
         );
 
-    private void Manipulate(EditorView view, Handle handle, bool rotate, bool local)
+    private void Manipulate(EditorView view, ActorHandle handle, bool rotate, bool local)
     {
         Gizmo.Begin(view);
         if (drag is null)
@@ -120,15 +120,19 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
         if (dragged.ActionIndex is { } action)
             choreography.Edit(
                 row.Id,
-                Same(ring, from.Rotation)
+                GizmoEdit.Same(ring, from.Rotation)
                     ? row.Schedule.Actor
-                    : ActionEditing.SetRotation(row.Schedule, action, Steady(now.Actions[action].Rotation, ring))
+                    : ActionEditing.SetRotation(
+                        row.Schedule,
+                        action,
+                        GizmoEdit.Steady(now.Actions[action].Rotation, ring)
+                    )
             );
         else
             choreography.MoveStart(
                 row.Id,
                 from.Position,
-                Same(ring, from.Rotation) ? from.Rotation : Steady(now.Rotation, ring),
+                GizmoEdit.Same(ring, from.Rotation) ? from.Rotation : GizmoEdit.Steady(now.Rotation, ring),
                 row.Schedule.Actor.Floats
             );
     }
@@ -137,18 +141,6 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
     {
         hold.End();
         drag = null;
-    }
-
-    /// <summary>What the gizmo is put on: the action, or the start with none.</summary>
-    private static Handle HandleOf(ActorSchedule schedule, int? selected)
-    {
-        if (selected is not { } action)
-            return new Handle(schedule.Actor.Position, schedule.Actor.Rotation, Moves: true);
-        var turned = schedule.Turned(action);
-        var rotation = schedule.Actor.Actions[action].Rotation ?? turned.Rotation;
-        return schedule.Actor.Actions[action] is MoveAction move
-            ? new Handle(move.Mark, rotation, Moves: true)
-            : new Handle(turned.Position, rotation, Moves: false);
     }
 
     /// <summary>Whether the start, or the move <paramref name="action"/>'s mark, is held at its height.</summary>
@@ -161,17 +153,8 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
             Y = Footing.Height(mark.Y, Ground.Within(mark, Footing.Reach)),
         };
 
-    private static bool Same(float a, float b) => MathF.Abs(Angles.Delta(a, b)) <= GizmoEdit.Tolerance;
-
-    /// <summary><paramref name="wanted"/>, or the rotation there already when they're the same, so that it doesn't flip between equal angles.</summary>
-    private static float Steady(float? there, float wanted) =>
-        there is { } rotation && Same(rotation, wanted) ? rotation : wanted;
-
-    /// <summary>Where the gizmo is, the rotation its ring shows, and whether it has arrows.</summary>
-    private readonly record struct Handle(Vector3 Position, float Rotation, bool Moves);
-
     /// <summary>A drag: the row, the action and the gizmo as they were when it began, and the actor it last gave the row.</summary>
-    private sealed record Drag(ActorRow Row, int? ActionIndex, Handle From, bool Rotate, bool Local)
+    private sealed record Drag(ActorRow Row, int? ActionIndex, ActorHandle From, bool Rotate, bool Local)
     {
         public required Actor Given { get; set; }
     }

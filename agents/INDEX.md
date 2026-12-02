@@ -156,6 +156,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 ### Gizmos
 
+- `Editing/GizmoEdit` and `ActorHandle`: a dragged gizmo turned into a point or anchor, when two angles count as the same and keeping the one there so it doesn't flip, and what the actors' gizmo is put on.
 - `Editor/Gizmo`: the ImGuizmo setup and calls the point and anchor gizmos share, and waiting out a drag one of them dropped.
 - `Editor/Overlay`: the line thicknesses the overlay and the Timing window's key rings draw with.
 

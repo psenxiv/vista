@@ -72,5 +72,10 @@ public static class GizmoEdit
                 Position = dragged.Translation,
             };
 
-    private static bool Same(float a, float b) => MathF.Abs(Angles.Delta(b, a)) <= Tolerance;
+    /// <summary>True when angles <paramref name="a"/> and <paramref name="b"/> differ by no more than round-off.</summary>
+    public static bool Same(float a, float b) => MathF.Abs(Angles.Delta(b, a)) <= Tolerance;
+
+    /// <summary><paramref name="wanted"/>, or the angle <paramref name="there"/> already when they're the same, so that it doesn't flip between equal angles.</summary>
+    public static float Steady(float? there, float wanted) =>
+        there is { } angle && Same(angle, wanted) ? angle : wanted;
 }

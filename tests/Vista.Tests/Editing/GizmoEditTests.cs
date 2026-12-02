@@ -122,4 +122,17 @@ public class GizmoEditTests
         Assert.Equal(new Vector3(4f, 5f, 6f), moved.Position);
         Assert.Equal(0.2f, moved.Yaw);
     }
+
+    [Theory]
+    // Within 1e-4 of the angle there, it stays; further, or with none there, it's what's wanted.
+    [InlineData(1f, 1.00005f, 1f)]
+    [InlineData(1f, 1.001f, 1.001f)]
+    [InlineData(null, 2f, 2f)]
+    public void SteadyKeepsTheAngleThereWhenTheyAreTheSame(float? there, float wanted, float steadied) =>
+        Assert.Equal(steadied, GizmoEdit.Steady(there, wanted));
+
+    [Fact]
+    public void SteadyKeepsTheAngleThereAcrossHalfATurn() =>
+        // −π + 5e-5 is 5e-5 round from π.
+        Assert.Equal(MathF.PI, GizmoEdit.Steady(MathF.PI, -MathF.PI + 5e-5f));
 }
