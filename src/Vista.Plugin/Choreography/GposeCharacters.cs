@@ -4,6 +4,7 @@ using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using Vista.Core.Choreography;
+using Vista.Plugin.Game;
 using GameControl = FFXIVClientStructs.FFXIV.Client.Game.Control.Control;
 using GameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
@@ -15,22 +16,24 @@ internal static unsafe class GposeCharacters
     /// <summary>The entity id of an object the server doesn't know, and of no target.</summary>
     public const uint NoEntity = 0xE0000000;
 
-    private const int FirstIndex = 201;
-    private const int LastIndex = 242;
-
     // Those listed last, by place in the range, so that a name is read again only once another is there.
-    private static readonly GposeCharacter?[] listed = new GposeCharacter?[LastIndex - FirstIndex + 1];
+    private static readonly GposeCharacter?[] listed = new GposeCharacter?[
+        CharacterTable.LastGposeIndex - CharacterTable.FirstGposeIndex + 1
+    ];
 
     /// <summary>True for a player or NPC in GPose's range of the object table.</summary>
-    public static bool Includes(IGameObject obj) =>
-        obj.ObjectIndex is >= FirstIndex and <= LastIndex
-        && obj.ObjectKind is ObjectKind.Pc or ObjectKind.BattleNpc or ObjectKind.EventNpc;
+    private static bool Includes(IGameObject obj) =>
+        CharacterTable.InGposeRange(obj) && CharacterTable.IsCharacter(obj);
 
     /// <summary>Fills <paramref name="into"/> with every character in GPose, in table order, those whose model isn't drawn too; none outside GPose.</summary>
     public static void List(List<SeenCharacter> into)
     {
         into.Clear();
-        for (var index = FirstIndex; index <= LastIndex && Plugin.ClientState.IsGPosing; index++)
+        for (
+            var index = CharacterTable.FirstGposeIndex;
+            index <= CharacterTable.LastGposeIndex && Plugin.ClientState.IsGPosing;
+            index++
+        )
         {
             if (At(index) is not { } obj)
                 continue;
@@ -145,7 +148,7 @@ internal static unsafe class GposeCharacters
     /// <summary>The object as it was last listed, or described afresh when it's another.</summary>
     private static GposeCharacter Listed(IGameObject obj)
     {
-        ref var known = ref listed[obj.ObjectIndex - FirstIndex];
+        ref var known = ref listed[obj.ObjectIndex - CharacterTable.FirstGposeIndex];
         if (known is null || !Is((GameObject*)obj.Address, known))
             known = Describe(obj);
         return known;

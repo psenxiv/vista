@@ -172,7 +172,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 - `Game/CameraAccess`: reading and writing the world camera.
 - `Game/FrameTime`: how long the frame is, as the game animates by; what everything Vista plays moves on by.
-- `Game/CharacterTable` and `Ground`: the characters loaded nearby, and the ground under a point.
+- `Game/CharacterTable` and `Ground`: the characters loaded nearby, which objects are characters, the places GPose puts its copies of them in, and the ground under a point.
 - `Game/PhysicalKeys`: keys read from their physical state.
 - `Game/HotkeyKeys`: mapping a bound hotkey's Core key to Dalamud's `VirtualKey`, the only place that does, and reading the modifiers held.
 

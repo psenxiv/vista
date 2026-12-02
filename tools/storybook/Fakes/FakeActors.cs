@@ -1,5 +1,4 @@
 using System.Numerics;
-using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using Vista.Core.Choreography;
 
@@ -13,8 +12,6 @@ internal static unsafe class GposeCharacters
 
     /// <summary>Where each stands and which way they face, by table index.</summary>
     public static readonly Dictionary<int, (Vector3 At, float Facing)> Places = [];
-
-    public static bool Includes(IGameObject obj) => true;
 
     public static bool Allowed(CharacterModes mode) => true;
 
