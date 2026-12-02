@@ -622,6 +622,34 @@ public sealed class SessionState
         return (new PlaylistPlayback(PlaylistItems(selected)).Timeline, selected.Loops);
     }
 
+    /// <summary>In Edit, previews the edited track in step with the timeline's <paramref name="time"/>, from where its entry first plays in the selected playlist or from 0, holding its first and last frames. Refused outside Edit or with nothing to play.</summary>
+    public PlayOutcome PlayAlong(Func<double> time)
+    {
+        if (Mode != CameraMode.Editing || !CanStart)
+            return PlayOutcome.Refused;
+        EndLiveEdit();
+        Transport.DropScrub();
+        Transport.FollowPreview(new TrackPlayback(World.WorldOf(Local), aimTargets), FollowedShot(), time);
+        return PlayOutcome.Previewed;
+    }
+
+    /// <summary>Where the edited track plays on the timeline: its first entry's segment in the selected playlist, else once from 0.</summary>
+    private FollowedShot FollowedShot()
+    {
+        if (SelectedPlaylistRow is var (timeline, _))
+        {
+            var entries = PlaylistEditing
+                .Selected(Scene)
+                .Entries.Where(e => e.TrackId == EditedTrackId)
+                .Select(e => e.Id)
+                .ToHashSet();
+            if (timeline.Segments.FirstOrDefault(s => entries.Contains(s.EntryId)) is { } segment)
+                return new FollowedShot(segment.Start, segment.PassLength, segment.Passes, segment.LoopsForever);
+        }
+
+        return new FollowedShot(0.0, PlaybackClock.CycleLength(Local.Direction, Duration), 1, Local.Loop);
+    }
+
     /// <summary>Starts an Edit preview from the scrub head, or from the beginning when asked or when the scrub head is where the shot finishes.</summary>
     private PlayOutcome StartPreview(bool fromStart)
     {

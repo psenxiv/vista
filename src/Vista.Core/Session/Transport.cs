@@ -22,6 +22,7 @@ public sealed class Transport
     private readonly SessionState session;
     private readonly NearbyCharacters? aimTargets;
     private TrackPlayback? preview;
+    private (FollowedShot Shot, Func<double> Time)? following;
     private CameraState? previewFrame;
     private bool previewShown;
     private double scrubTime;
@@ -46,6 +47,9 @@ public sealed class Transport
 
     /// <summary>True while the edited track's preview is playing.</summary>
     public bool Previewing => preview is not null;
+
+    /// <summary>True while the preview follows a timeline's time rather than its own clock.</summary>
+    public bool Following => following is not null;
 
     /// <summary>True between <see cref="BeginScrub"/> and <see cref="EndScrub"/>.</summary>
     public bool Scrubbing { get; private set; }
@@ -101,7 +105,9 @@ public sealed class Transport
     {
         if (preview is not { } playback)
             return null;
-        var frame = playback.Advance(dt * PlaybackRate);
+        var frame = following is var (shot, time)
+            ? playback.At(shot.ClockAt(time()), dt)
+            : playback.Advance(dt * PlaybackRate);
         previewFrame = frame;
         if (playback.IsFinished)
             StopPreview();
@@ -165,6 +171,7 @@ public sealed class Transport
             return false;
         scrubTime = playback.ShotTime;
         preview = null;
+        following = null;
         return true;
     }
 
@@ -218,6 +225,14 @@ public sealed class Transport
 
         previewFrame = null;
         preview = playback;
+        following = null;
+    }
+
+    /// <summary>Plays <paramref name="playback"/> as the Edit preview at <paramref name="shot"/>'s clock for the timeline's <paramref name="time"/>, holding its first and last frames, until stopped.</summary>
+    internal void FollowPreview(TrackPlayback playback, FollowedShot shot, Func<double> time)
+    {
+        StartPreview(playback, fromStart: true);
+        following = (shot, time);
     }
 
     /// <summary>Stops a scrub drag without resuming anything, as changing mode does.</summary>

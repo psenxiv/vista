@@ -294,4 +294,87 @@ public class SessionPreviewTests
 
         Assert.Equal((PlayOutcome.Refused, null), state.GoToStart());
     }
+
+    [Fact]
+    public void PlayingAlongFollowsTheTimelineFromZeroAndHoldsTheEnds()
+    {
+        // Track 1 isn't in the playlist, so it plays once from 0: its 10 s shot at the timeline's time, held at 10 past it.
+        var state = EditingThreePoints();
+        var time = 0.0;
+
+        Assert.Equal(PlayOutcome.Previewed, state.PlayAlong(() => time));
+
+        state.Transport.AdvancePreview(0.016f);
+        Assert.Equal(0.0, state.Transport.ScrubHead, 9);
+        time = 5.0;
+        // At 5 s the shot is on its middle key, x = 10.
+        Assert.Equal(10f, state.Transport.AdvancePreview(0.016f)!.Value.Position.X, 3);
+        time = 15.0;
+        state.Transport.AdvancePreview(0.016f);
+        Assert.Equal(10.0, state.Transport.ScrubHead, 9);
+        Assert.True(state.Transport.Previewing);
+        Assert.True(state.Transport.Following);
+    }
+
+    [Fact]
+    public void PlayingAlongStartsWhereTheTrackFirstPlaysInThePlaylist()
+    {
+        // The playlist plays Track 2's 2 s shot, then Track 1's 10 s from 2 s: Track 1 holds its start until 2 s, and at 7 s is 5 s in.
+        var state = EditingThreePoints();
+        var first = state.EditedTrackId;
+        state.AddTrack();
+        state.SetTrackSpeed(2f);
+        state.AddToEnd(Fixtures.Point(0f));
+        state.AddToEnd(Fixtures.Point(4f));
+        state.AddToPlaylist([TrackId(state, 1)]);
+        state.AddToPlaylist([first]);
+        state.SwitchTrack(first);
+        var time = 1.0;
+
+        state.PlayAlong(() => time);
+        state.Transport.AdvancePreview(0.016f);
+        Assert.Equal(0.0, state.Transport.ScrubHead, 9);
+        time = 7.0;
+        state.Transport.AdvancePreview(0.016f);
+        Assert.Equal(5.0, state.Transport.ScrubHead, 9);
+    }
+
+    [Fact]
+    public void PlayingAlongAReversedTrackHoldsItsLastPointFirst()
+    {
+        // Reversed, the shot plays from 10 s back to 0: at timeline 0 it shows 10, at 4 it shows 6.
+        var state = EditingThreePoints();
+        state.ChangeTrack(t => TrackEditing.SetDirection(t, PlaybackDirection.Reverse));
+        var time = 0.0;
+
+        state.PlayAlong(() => time);
+        state.Transport.AdvancePreview(0.016f);
+        Assert.Equal(10.0, state.Transport.ScrubHead, 9);
+        time = 4.0;
+        state.Transport.AdvancePreview(0.016f);
+        Assert.Equal(6.0, state.Transport.ScrubHead, 9);
+    }
+
+    [Fact]
+    public void StoppingAPlayAlongLeavesTheScrubHeadWhereItWas()
+    {
+        var state = EditingThreePoints();
+        var time = 3.0;
+        state.PlayAlong(() => time);
+        state.Transport.AdvancePreview(0.016f);
+
+        Assert.True(state.Stop());
+
+        Assert.False(state.Transport.Following);
+        Assert.Equal(3.0, state.Transport.ScrubHead, 9);
+    }
+
+    [Fact]
+    public void PlayingAlongIsRefusedOutsideEdit()
+    {
+        var state = EditingThreePoints();
+        state.Release(CameraMode.View);
+
+        Assert.Equal(PlayOutcome.Refused, state.PlayAlong(() => 0.0));
+    }
 }

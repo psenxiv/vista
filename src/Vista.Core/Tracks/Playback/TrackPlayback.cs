@@ -53,6 +53,14 @@ public sealed class TrackPlayback
         return aim.Frame(_evaluator, _track, ShotTime, step);
     }
 
+    /// <summary>Puts the clock at <paramref name="clock"/>, kept within the cycle, and evaluates the shot there, the smoothing moved on by <paramref name="dt"/>.</summary>
+    public CameraState? At(double clock, float dt)
+    {
+        _clock = Math.Clamp(double.IsFinite(clock) ? clock : 0.0, 0.0, Cycle);
+        IsFinished = false;
+        return aim.Frame(_evaluator, _track, ShotTime, Math.Max(dt, 0f));
+    }
+
     /// <summary>Puts the clock back to the start of the cycle, clears <see cref="IsFinished"/> and starts the smoothing afresh.</summary>
     public void Restart()
     {

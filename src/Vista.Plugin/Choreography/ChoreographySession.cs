@@ -1,7 +1,6 @@
 #if DEBUG
 using System.Numerics;
 using Vista.Core.Choreography;
-using Vista.Core.Scenes;
 using Vista.Core.Session;
 using Vista.Plugin.Game;
 using Vista.Plugin.Session;
@@ -147,7 +146,7 @@ internal sealed partial class ChoreographySession
     /// <summary>True in Edit, where the camera's preview and the timeline can play together.</summary>
     public bool CanPlayTogether => CanPlay && game.State.Mode == CameraMode.Editing;
 
-    /// <summary>In Edit, plays or pauses the camera's preview and the timeline together, the timeline at the preview's time in the playlist when the track is in it.</summary>
+    /// <summary>In Edit, plays or pauses the timeline with the camera following it on the edited track.</summary>
     public void PlayTogether()
     {
         if (!CanPlayTogether)
@@ -160,20 +159,8 @@ internal sealed partial class ChoreographySession
             return;
         }
 
-        var scene = game.State.Scene;
-        var track = game.State.StoredTrack.Id;
-        var entries = PlaylistEditing.Selected(scene).Entries.Where(e => e.TrackId == track).Select(e => e.Id);
-        if (
-            game.State.SelectedPlaylistRow is var (timeline, _)
-            && PlaylistSeek.OfShot(timeline, entries.ToHashSet(), game.State.Transport.ScrubHead) is { } time
-        )
-        {
-            clock.Seek(time);
-            moved = true;
-        }
-
-        game.StartPlay();
-        if (game.State.IsPlaying)
+        game.PlayAlong(() => clock.Time);
+        if (game.State.Transport.Following)
             clock.Play(End);
     }
 
@@ -283,6 +270,9 @@ internal sealed partial class ChoreographySession
     /// <summary>Takes hold of the actors that are to be taken and places every one that's held.</summary>
     private void PlaceActors()
     {
+        if (game.State.Transport.Following && !clock.Playing)
+            game.StopPlay();
+
         if (game.State.CurrentTake is { } take)
             clock.Follow(take, take, 0.0, End);
 
