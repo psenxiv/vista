@@ -49,7 +49,7 @@ internal sealed class TrackEditorWindow : Window
     ];
 
     private const float SpeedWidth = 90f;
-    private const float ModeWidth = 80f;
+    private const float ModeWidth = 88f;
     private const float MinWidth = 420f;
     private const float MinHeight = 260f;
 

@@ -17,6 +17,9 @@ namespace Vista.Plugin.Choreography;
 /// <summary>The selected block's fields, or the selected actor's character and what can be done with them.</summary>
 internal sealed class ActionInspector(GameSession game, ChoreographySession choreography)
 {
+    // Wide enough for a negative angle with a decimal.
+    private const float FieldWidth = 82f;
+
     private const string TurnSpeedFormat = "%.0f°/s";
     private const string SpeedFormat = Units.YalmsPerSecondField + " y/s";
     private const string RotationField = "rotation";
@@ -303,7 +306,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
                 v => new EmoteLength.Seconds(v)
             );
         else
-            ImGui.Dummy(new Vector2(Layout.FieldWidth, ImGui.GetFrameHeight()));
+            ImGui.Dummy(new Vector2(FieldWidth, ImGui.GetFrameHeight()));
     }
 
     /// <summary>The length an emote has when its kind is changed to one of <see cref="LengthKinds"/>.</summary>
@@ -368,7 +371,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
             FieldId(shown, name),
             current,
             format,
-            Layout.FieldWidth,
+            FieldWidth,
             range,
             value => Change(shown, s => change(s, value))
         );

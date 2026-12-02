@@ -9,7 +9,7 @@ public static class TimelineLength
     public const double MinSeconds = 10.0;
 
     /// <summary>Times on the timeline closer than this many seconds are the same.</summary>
-    internal const double SameSeconds = 0.001;
+    public const double SameSeconds = 0.001;
 
     /// <summary>The end from each actor's schedule's end and whether it's endless, and the playlist, null when there's no row; a playlist or last entry that loops counts one round.</summary>
     public static TimelineEnd Of(

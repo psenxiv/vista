@@ -27,6 +27,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     private const float FlagLength = 20f;
     private const float FlagHeight = 14f;
     private const float PoleFoot = 3.5f;
+    private const float PoleThickness = 4f;
 
     // A mark's badge is on it, and an emote's beside the mark it happens at and clear of a character there, or beside the emote before it, with its name under it.
     private const float BadgeRadius = 9.5f;
@@ -162,7 +163,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         }
     }
 
-    /// <summary>A flag where a row starts, which can be clicked at its foot or on the flag.</summary>
+    /// <summary>A flag where a row starts, with a ring on the ground at its foot, which can be clicked at its foot or on the flag.</summary>
     private void DrawStart(ImDrawListPtr list, EditorView view, ActorRow row, Vector3 at, bool selected, uint colour)
     {
         var target = new ActorTarget(null, row.Id, null);
@@ -173,9 +174,11 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         )
             return;
         var (length, height) = (Scaled(FlagLength), Scaled(FlagHeight));
-        list.AddLine(foot, top, shown, Overlay.SelectedLineThickness);
+        list.AddLine(foot, top, shown, PoleThickness);
         list.AddTriangleFilled(top, top + new Vector2(length, height / 2f), top + new Vector2(0f, height), shown);
         list.AddCircleFilled(foot, PoleFoot, shown);
+        var ring = selected ? Overlay.SelectedLineThickness : Overlay.LineThickness;
+        Overlay.DrawRing(list, view, at, MarkRadius, shown, ring, selected ? SelectedSides : OtherSides);
         Add(new ActorMarker(foot, row.Id, null, IsCharacter: false), target);
         var middle = top + new Vector2(length / 3f, height / 2f);
         Add(new ActorMarker(middle, row.Id, null, IsCharacter: false), target);

@@ -46,7 +46,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private const float HeadHeight = 13f;
     private const float PlayheadThickness = 1.5f;
 
-    private const string ShiftHint = "Alt + drag to shift";
+    private const string ReorderHint = "Alt + drag to reorder";
 
     // What to do first, and then once a character is selected.
     private const string SelectSomeone = "Select a character to start";
@@ -239,6 +239,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         }
 
         DrawCarried(row);
+        if (drag.Stuck)
+            ImGui.SetTooltip(ReorderHint);
         if (empty)
             DrawInvitation(row, top, height);
         DrawPlayhead(row, top, top + height);
@@ -373,9 +375,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var strip = new ActionStrip(under, top + carry.By.Y, bottom + carry.By.Y, colour, true);
         strip.Lifted(block.Start, EndOf(block));
         DrawAction(strip, under, carry.Schedule, block, mark);
-        if (carry.To is not { } slot)
-            ImGui.SetTooltip(ShiftHint);
-        else if (row.Span(carry.Beside.Start, carry.Beside.End) is var (from, to))
+        if (carry.To is { } slot && row.Span(carry.Beside.Start, carry.Beside.End) is var (from, to))
             ActionStrip.Slot(slot.After ? to : from, top, bottom);
     }
 

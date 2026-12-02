@@ -6,7 +6,7 @@ using Vista.Core.Display;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>A block or its right edge held by the mouse, from the press until it's let go or can't go on. A block is carried to another place in the order, or with Alt or Ctrl held as it begins shifted in time.</summary>
+/// <summary>A block or its right edge held by the mouse, from the press until it's let go or can't go on. A block is shifted in time, or with Alt held as it begins carried to another place in the order.</summary>
 internal sealed class ActionDrag(ChoreographySession choreography)
 {
     /// <summary>How far, in pixels, the mouse moves before a press is a drag.</summary>
@@ -38,6 +38,14 @@ internal sealed class ActionDrag(ChoreographySession choreography)
                 ImGui.GetMousePos() - p.At
             )
             : null;
+
+    /// <summary>True while a block is dragged to shift it and hasn't moved from where it was, as at a neighbour.</summary>
+    public bool Stuck =>
+        press is { Dragged: true, Carries: false, OnEdge: false } p
+        && choreography.Rows.Find(p.Row) is { } row
+        && p.ActionIndex < row.Schedule.Blocks.Count
+        && Math.Abs(row.Schedule.Blocks[p.ActionIndex].Start - p.Blocks[p.ActionIndex].Start)
+            < TimelineLength.SameSeconds;
 
     /// <summary>Remembers a press on a block of <paramref name="row"/>; nothing changes until the mouse moves.</summary>
     public void Begin(TimelineRow laid, ActorRow row, TimelineHit hit)
@@ -94,7 +102,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         p.Blocks = [.. schedule.Blocks.Select(block => (block.Start, drawnTo(block), false))];
         p.Dragged = true;
         p.Rest = ImGui.GetIO().KeyCtrl;
-        p.Carries = !p.OnEdge && !p.Rest && !ImGui.GetIO().KeyAlt;
+        p.Carries = !p.OnEdge && !p.Rest && ImGui.GetIO().KeyAlt;
         hold.Begin();
     }
 
