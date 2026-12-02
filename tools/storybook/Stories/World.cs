@@ -187,12 +187,12 @@ internal sealed class World(ChoreographySession session, PointGizmo gizmo)
             if (action is { } i)
                 session.Edit(row.Id, ActionEditing.SetRotation(row.Schedule, i, rotation));
             else
-                session.MoveStart(row.Id, from, rotation);
+                session.MoveStart(row.Id, from, rotation, row.Schedule.Actor.Floats);
         }
         else if (action is { } i)
             session.Edit(row.Id, ActionEditing.SetMark(row.Schedule, i, to));
         else
-            session.MoveStart(row.Id, to, row.Schedule.Actor.Rotation);
+            session.MoveStart(row.Id, to, row.Schedule.Actor.Rotation, floats: false);
     }
 
     private void Click()

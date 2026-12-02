@@ -13,6 +13,8 @@ internal static class Ground
     public static float? Within(Vector3 point, float reach) =>
         MathF.Abs(HeightAt(point) - point.Y) <= reach ? HeightAt(point) : null;
 
+    public static float? Near(Vector3 point, float reach) => Within(point, reach) ?? Below(point);
+
     public static float HeightAt(Vector3 point) => Shape(new Vector2(point.X, point.Z));
 
     /// <summary>A low hill.</summary>
