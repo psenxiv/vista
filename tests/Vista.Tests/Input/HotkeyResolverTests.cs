@@ -409,19 +409,23 @@ public class HotkeyResolverTests
         Assert.Null(HotkeyResolver.Resolve(key, modifiers, View));
     }
 
-    [Theory]
-    [InlineData(Key.Space, Modifiers.None)]
-    [InlineData(Key.Space, Modifiers.Ctrl)]
-    [InlineData(Key.Z, Modifiers.Ctrl)]
-    [InlineData(Key.Y, Modifiers.Ctrl)]
-    public void WithThePanelOpenLiveKeepsItsOwnPresses(Key key, Modifiers modifiers)
+    [Fact]
+    public void WithThePanelOpenLiveKeepsItsOwnPresses()
     {
-        var open = new TimelineKeys(true, true, true);
-        Assert.Equal(
-            HotkeyResolver.Resolve(key, modifiers, Live),
-            HotkeyResolver.Resolve(key, modifiers, Live with { Timeline = open })
-        );
-        Assert.False(HotkeyResolver.Resolve(key, modifiers, Live with { Timeline = open })?.ForTimeline ?? false);
+        // As the Live rows of TimelineDefaultTable have them: Space and Ctrl+Space are Live's; Ctrl+Z and Ctrl+Y aren't Vista's.
+        foreach (var context in new[] { Live, Live with { Timeline = new TimelineKeys(true, true, true) } })
+        {
+            Assert.Equal(
+                new HotkeyPress(HotkeyTable.Play, Acts: true, Hidden: true),
+                HotkeyResolver.Resolve(Key.Space, Modifiers.None, context)
+            );
+            Assert.Equal(
+                new HotkeyPress(HotkeyTable.Restart, Acts: true, Hidden: true),
+                HotkeyResolver.Resolve(Key.Space, Modifiers.Ctrl, context)
+            );
+            Assert.Null(HotkeyResolver.Resolve(Key.Z, Modifiers.Ctrl, context));
+            Assert.Null(HotkeyResolver.Resolve(Key.Y, Modifiers.Ctrl, context));
+        }
     }
 
     [Theory]
@@ -434,15 +438,17 @@ public class HotkeyResolverTests
         Assert.Equal((true, true), (press?.Acts, press?.Hidden));
     }
 
-    [Theory]
-    [InlineData(Key.Z, Modifiers.Ctrl)]
-    [InlineData(Key.Y, Modifiers.Ctrl)]
-    public void WithThePanelOpenEditKeepsItsOwnUndoAndRedo(Key key, Modifiers modifiers)
+    [Fact]
+    public void WithThePanelOpenEditKeepsItsOwnUndoAndRedo()
     {
-        var open = new TimelineKeys(true, true, true);
+        var open = Edit with { Timeline = new TimelineKeys(true, true, true) };
         Assert.Equal(
-            HotkeyResolver.Resolve(key, modifiers, Edit),
-            HotkeyResolver.Resolve(key, modifiers, Edit with { Timeline = open })
+            new HotkeyPress(HotkeyTable.Undo, Acts: true, Hidden: true),
+            HotkeyResolver.Resolve(Key.Z, Modifiers.Ctrl, open)
+        );
+        Assert.Equal(
+            new HotkeyPress(HotkeyTable.Redo, Acts: true, Hidden: true),
+            HotkeyResolver.Resolve(Key.Y, Modifiers.Ctrl, open)
         );
     }
 
