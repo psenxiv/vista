@@ -62,7 +62,7 @@ internal sealed class PlaylistPanel
         {
             // Cut to the room left of the buttons, so a long name can't widen the panel.
             var room = ImGui.GetContentRegionAvail().X - buttons - ImGui.GetStyle().ItemSpacing.X;
-            ImGui.TextUnformatted(RowFit.Ellipsis(heading, room, s => ImGui.CalcTextSize(s).X));
+            ImGui.TextUnformatted(RowText.Fit(heading, room));
         }
         else
         {

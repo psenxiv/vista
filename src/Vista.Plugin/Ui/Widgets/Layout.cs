@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 
@@ -16,6 +17,9 @@ internal static class Layout
 
     /// <summary>A dialog's width: its character list, name field and full-width button.</summary>
     public const float DialogWidth = 260f;
+
+    /// <summary><paramref name="pixels"/> at Dalamud's scale.</summary>
+    public static float Scaled(float pixels) => pixels * ImGuiHelpers.GlobalScale;
 
     /// <summary>Moves the cursor so an item of <paramref name="width"/> ends at the right edge.</summary>
     public static void RightAlign(float width) =>

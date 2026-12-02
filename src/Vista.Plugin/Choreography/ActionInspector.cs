@@ -170,7 +170,7 @@ internal sealed class ActionInspector(GameSession game, ChoreographySession chor
         else if (shown.Action is EmoteAction emote)
         {
             var name = choreography.Emotes.Find(emote.Emote)?.Name ?? "Emote";
-            Title(shown.Row, RowFit.Ellipsis(name, MostTitle * ImGuiHelpers.GlobalScale, t => ImGui.CalcTextSize(t).X));
+            Title(shown.Row, RowText.Fit(name, Layout.Scaled(MostTitle)));
             DrawLength(shown, emote);
             Next();
             DrawSkip(shown, emote);

@@ -227,7 +227,7 @@ internal sealed class SwitchboardWindow : Window, IDisposable
         if (Held(scene, slot) is not { } held)
         {
             var room = max.X - style.FramePadding.X - left;
-            var shown = RowFit.Ellipsis(empty, room, s => ImGui.CalcTextSize(s).X);
+            var shown = RowText.Fit(empty, room);
             list.AddText(new Vector2(left, top), ImGui.GetColorU32(UiColours.Muted()), shown);
             return;
         }

@@ -2,7 +2,6 @@
 using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Vista.Core.Choreography;
 using Vista.Core.Display;
@@ -69,7 +68,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private (int? Row, int? Action) shown;
 
     /// <summary>The least height it's drawn at.</summary>
-    public static float LeastHeight => Scaled(RulerHeight + ShotsHeight) + (Scaled(RowHeight) * LeastRows);
+    public static float LeastHeight =>
+        Layout.Scaled(RulerHeight + ShotsHeight) + (Layout.Scaled(RowHeight) * LeastRows);
 
     private float Length => (float)choreography.End.Seconds;
 
@@ -103,8 +103,6 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         Zoom(row, corner.Y, corner.Y + size.Y);
     }
 
-    private static float Scaled(float pixels) => pixels * ImGuiHelpers.GlobalScale;
-
     /// <summary>Where every row's time is on screen: right of the names and left of the scroll bar, with as much room between as the bar has at its right, following the playhead while it plays.</summary>
     private TimelineRow Lay(Vector2 corner, float width)
     {
@@ -114,7 +112,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         view = follow.Next(view, (float)choreography.Playhead, choreography.Playing && !scrubbing, dt, Length);
         zoom.Set(view, Length);
 
-        var names = Scaled(NameWidth);
+        var names = Layout.Scaled(NameWidth);
         var room = width - names - ImGui.GetStyle().ScrollbarSize - ImGui.GetStyle().WindowPadding.X;
         return new TimelineRow(view, corner.X + names, MathF.Max(room, 1f));
     }
@@ -135,7 +133,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     {
         ImGui.SetCursorScreenPos(ImGui.GetCursorScreenPos() with { X = row.Left });
         using (ImRaii.Disabled(!choreography.CanPlay))
-            ImGui.InvisibleButton("ruler", new Vector2(row.Width, Scaled(RulerHeight)));
+            ImGui.InvisibleButton("ruler", new Vector2(row.Width, Layout.Scaled(RulerHeight)));
         scrubbing = ImGui.IsItemActive() && ImGui.IsMouseDown(ImGuiMouseButton.Left);
         if (scrubbing)
             choreography.Drag(row.HeadAt(ImGui.GetMousePos().X, choreography.End.Seconds));
@@ -147,8 +145,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private static void DrawSeconds(TimelineRow row, Vector2 min, Vector2 max)
     {
         var list = ImGui.GetWindowDrawList();
-        max.Y -= Scaled(RulerFoot);
-        var step = Ticks.Step(row.View.Span, Math.Max((int)(row.Width / Scaled(LabelGap)), 1));
+        max.Y -= Layout.Scaled(RulerFoot);
+        var step = Ticks.Step(row.View.Span, Math.Max((int)(row.Width / Layout.Scaled(LabelGap)), 1));
         var format = Ticks.Format(step);
         var minor = step / MinorTicks;
         if (minor / row.View.Span * row.Width >= MinorGap)
@@ -183,15 +181,15 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var playlist = PlaylistEditing.Selected(scene);
         using var id = ImRaii.PushId("playlist");
         ImGui.SetCursorScreenPos(ImGui.GetCursorScreenPos() with { X = left });
-        ImGui.InvisibleButton("name", new Vector2(row.Left - left, Scaled(ShotsHeight)));
+        ImGui.InvisibleButton("name", new Vector2(row.Left - left, Layout.Scaled(ShotsHeight)));
         var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
-        max.Y = min.Y + Scaled(ShotHeight);
+        max.Y = min.Y + Layout.Scaled(ShotHeight);
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Muted()))
             RowText.Draw(playlist.Id, playlist.Name, min, max, row.Left - left);
         ImGui.SameLine(0f, 0f);
-        ImGui.InvisibleButton("shots", new Vector2(row.Width, Scaled(ShotsHeight)));
+        ImGui.InvisibleButton("shots", new Vector2(row.Width, Layout.Scaled(ShotsHeight)));
 
-        var strip = new ShotStrip(row, min.Y, min.Y + Scaled(ShotHeight));
+        var strip = new ShotStrip(row, min.Y, min.Y + Layout.Scaled(ShotHeight));
         var now = choreography.Playhead;
         foreach (var segment in timeline.Segments)
         {
@@ -250,7 +248,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         using var id = ImRaii.PushId(actor.Id);
         var problem = choreography.ProblemOf(actor.Id);
         var colour = ActorColours.Of(actor.Id);
-        var height = Scaled(RowHeight);
+        var height = Layout.Scaled(RowHeight);
         DrawName(row, actor, selected, problem, colour, height);
         ImGui.SameLine(0f, 0f);
         ImGui.InvisibleButton("blocks", new Vector2(row.Width, height));
@@ -291,7 +289,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var acts = actor.Schedule.At(choreography.Playhead).Activity != Activity.Standing;
         using (ActionStrip.Dim(problem is not null))
         {
-            DrawSwatch(new Vector2(min.X + Scaled(SwatchLeft), (min.Y + max.Y) / 2f), colour, acts);
+            DrawSwatch(new Vector2(min.X + Layout.Scaled(SwatchLeft), (min.Y + max.Y) / 2f), colour, acts);
             DrawNameText(actor, min, max);
         }
 
@@ -304,14 +302,14 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     {
         var list = ImGui.GetWindowDrawList();
         if (filled)
-            list.AddCircleFilled(centre, Scaled(SwatchRadius), ImGui.GetColorU32(colour));
-        list.AddCircle(centre, Scaled(SwatchRadius), ImGui.GetColorU32(colour), 0, 1.75f);
+            list.AddCircleFilled(centre, Layout.Scaled(SwatchRadius), ImGui.GetColorU32(colour));
+        list.AddCircle(centre, Layout.Scaled(SwatchRadius), ImGui.GetColorU32(colour), 0, 1.75f);
     }
 
     private void DrawNameText(ActorRow actor, Vector2 min, Vector2 max)
     {
         var padding = ImGui.GetStyle().FramePadding.X * 2f;
-        var left = min.X + Scaled(NameLeft) - padding;
+        var left = min.X + Layout.Scaled(NameLeft) - padding;
         RowText.Draw(actor.Id, choreography.NameOf(actor.Id), min with { X = left }, max, max.X - left);
     }
 
@@ -457,24 +455,29 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private void DrawHead(TimelineRow row, float top, float bottom)
     {
         var x = MathF.Round(row.X(choreography.Playhead));
-        if (x < row.Left - Scaled(HeadWidth) || x > row.Left + row.Width + Scaled(HeadWidth))
+        if (x < row.Left - Layout.Scaled(HeadWidth) || x > row.Left + row.Width + Layout.Scaled(HeadWidth))
             return;
         var list = ImGui.GetWindowDrawList();
         var colour = ImGui.GetColorU32(EditorColours.Playhead);
-        var foot = top + Scaled(RulerHeight - RulerFoot);
+        var foot = top + Layout.Scaled(RulerHeight - RulerFoot);
         list.AddRectFilled(
-            new Vector2(x - Scaled(HeadWidth), foot - Scaled(HeadHeight)),
-            new Vector2(x + Scaled(HeadWidth), foot - Scaled(HeadWidth)),
+            new Vector2(x - Layout.Scaled(HeadWidth), foot - Layout.Scaled(HeadHeight)),
+            new Vector2(x + Layout.Scaled(HeadWidth), foot - Layout.Scaled(HeadWidth)),
             colour,
             2f
         );
         list.AddTriangleFilled(
-            new Vector2(x - Scaled(HeadWidth), foot - Scaled(HeadWidth) - 1f),
+            new Vector2(x - Layout.Scaled(HeadWidth), foot - Layout.Scaled(HeadWidth) - 1f),
             new Vector2(x, foot),
-            new Vector2(x + Scaled(HeadWidth), foot - Scaled(HeadWidth) - 1f),
+            new Vector2(x + Layout.Scaled(HeadWidth), foot - Layout.Scaled(HeadWidth) - 1f),
             colour
         );
-        list.AddLine(new Vector2(x, foot - Scaled(HeadWidth)), new Vector2(x, bottom), colour, PlayheadThickness);
+        list.AddLine(
+            new Vector2(x, foot - Layout.Scaled(HeadWidth)),
+            new Vector2(x, bottom),
+            colour,
+            PlayheadThickness
+        );
     }
 
     /// <summary>The wheel anywhere but over the names zooms around the mouse, and a drag of the right button slides the view, while nothing is held.</summary>

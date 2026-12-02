@@ -106,7 +106,7 @@ internal static class PlaylistBar
                 ImGuiCond.Always,
                 new Vector2(0.5f, 1f)
             );
-            ImGui.SetTooltip(RowFit.Ellipsis(label, size.X, s => ImGui.CalcTextSize(s).X));
+            ImGui.SetTooltip(RowText.Fit(label, size.X));
         }
         ImGui.EndDisabled();
         return true;

@@ -1,16 +1,27 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using Vista.Core.Display;
 
 namespace Vista.Plugin.Ui.Widgets;
 
-/// <summary>Text drawn inside a list row's selectable, or an explicit rectangle for a row whose click area spans wider columns than the text's own.</summary>
+/// <summary>Text fitted to its room: cut with an ellipsis, measured at a height, or drawn inside a list row's selectable or an explicit rectangle for a row whose click area spans wider columns than the text's own.</summary>
 internal static class RowText
 {
     // The row whose name is scrolling, the frame it was last drawn hovered, and when its hover began.
     private static object? hovered;
     private static int hoveredFrame;
     private static double hoveredSince;
+
+    /// <summary><paramref name="text"/> in the current font, cut with an ellipsis to fit <paramref name="room"/> pixels.</summary>
+    public static string Fit(string text, float room) => RowFit.Ellipsis(text, room, s => ImGui.CalcTextSize(s).X);
+
+    /// <summary>How big <paramref name="text"/> is drawn in <paramref name="font"/> at <paramref name="height"/> pixels.</summary>
+    public static Vector2 SizeAt(ImFontPtr font, float height, string text)
+    {
+        using (ImRaii.PushFont(font))
+            return ImGui.CalcTextSize(text) * (height / ImGui.GetFontSize());
+    }
 
     /// <summary>Draws <paramref name="text"/> inside the item just drawn, row <paramref name="row"/>: centred on its height, inset by twice the frame padding, clipped to its first <paramref name="width"/> pixels, cut with an ellipsis, and scrolled while hovered.</summary>
     public static void Draw(object row, string text, float width) =>
@@ -37,7 +48,7 @@ internal static class RowText
         }
         else if (overflow > 0f)
         {
-            shown = RowFit.Ellipsis(text, room, s => ImGui.CalcTextSize(s).X);
+            shown = Fit(text, room);
         }
 
         var at = new Vector2(min.X + padding - shift, min.Y + ((max.Y - min.Y - ImGui.GetTextLineHeight()) * 0.5f));

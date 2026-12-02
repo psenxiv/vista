@@ -3,12 +3,11 @@ using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Utility;
-using Dalamud.Interface.Utility.Raii;
 using Vista.Core.Choreography;
 using Vista.Core.Display;
 using Vista.Core.Tracks;
 using Vista.Plugin.Editor;
+using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
@@ -145,12 +144,15 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
             else if (actions[i] is EmoteAction emote && view.ToScreenBeyondNear(at) is { } there)
             {
                 var name = choreography.Emotes.Find(emote.Emote)?.Name ?? string.Empty;
-                var width = MathF.Max(WidthOf(name) + Scaled(BetweenNames), Scaled(EmoteEvery));
+                var width = MathF.Max(WidthOf(name) + Layout.Scaled(BetweenNames), Layout.Scaled(EmoteEvery));
                 // The first is as near as its badge and its name, clear of the mark, allow, and the rest clear of each other's names.
-                var first = MathF.Max(Scaled(FirstEmote), Scaled(ClearOfCharacter) + (WidthOf(name) / 2f));
+                var first = MathF.Max(
+                    Layout.Scaled(FirstEmote),
+                    Layout.Scaled(ClearOfCharacter) + (WidthOf(name) / 2f)
+                );
                 var place = there + new Vector2(emotes == 0f ? first : emotes + (width / 2f), 0f);
-                emotes = MathF.Max(place.X - there.X + (width / 2f), Scaled(ClearOfCharacter) + width);
-                DrawEmote(list, place, name, there.X + Scaled(ClearOfCharacter), markColour, thickness);
+                emotes = MathF.Max(place.X - there.X + (width / 2f), Layout.Scaled(ClearOfCharacter) + width);
+                DrawEmote(list, place, name, there.X + Layout.Scaled(ClearOfCharacter), markColour, thickness);
                 Add(new ActorMarker(place, row.Id, i, IsCharacter: false), target);
             }
 
@@ -176,7 +178,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
             || view.ToScreenBeyondNear(at + (Vector3.UnitY * PoleHeight)) is not { } top
         )
             return;
-        var (length, height) = (Scaled(FlagLength), Scaled(FlagHeight));
+        var (length, height) = (Layout.Scaled(FlagLength), Layout.Scaled(FlagHeight));
         list.AddLine(foot, top, shown, PoleThickness);
         list.AddTriangleFilled(top, top + new Vector2(length, height / 2f), top + new Vector2(0f, height), shown);
         list.AddCircleFilled(foot, PoleFoot, shown);
@@ -197,15 +199,13 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     )
     {
         DrawBadge(list, centre, EmoteRadius, UiBuilder.IconFont, EmoteIcon, EmoteGlyph, colour, thickness);
-        var at = new Vector2(MathF.Max(centre.X - (WidthOf(name) / 2f), left), centre.Y + Scaled(NameGap));
-        list.AddText(ImGui.GetFont(), Scaled(NameText), at + Vector2.One, EditorColours.GuideShadow, name);
-        list.AddText(ImGui.GetFont(), Scaled(NameText), at, colour, name);
+        var at = new Vector2(MathF.Max(centre.X - (WidthOf(name) / 2f), left), centre.Y + Layout.Scaled(NameGap));
+        list.AddText(ImGui.GetFont(), Layout.Scaled(NameText), at + Vector2.One, EditorColours.GuideShadow, name);
+        list.AddText(ImGui.GetFont(), Layout.Scaled(NameText), at, colour, name);
     }
 
     /// <summary>How wide an emote's name is, as it's drawn.</summary>
-    private static float WidthOf(string name) => ImGui.CalcTextSize(name).X * (Scaled(NameText) / ImGui.GetFontSize());
-
-    private static float Scaled(float pixels) => pixels * ImGuiHelpers.GlobalScale;
+    private static float WidthOf(string name) => RowText.SizeAt(ImGui.GetFont(), Layout.Scaled(NameText), name).X;
 
     private static void DrawBadge(
         ImDrawListPtr list,
@@ -218,13 +218,11 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         float thickness
     )
     {
-        var radius = Scaled(radiusPixels);
+        var radius = Layout.Scaled(radiusPixels);
         list.AddCircleFilled(centre, radius, EditorColours.Marker);
         list.AddCircle(centre, radius, colour, 0, thickness);
-        var scaled = Scaled(height);
-        Vector2 size;
-        using (ImRaii.PushFont(font))
-            size = ImGui.CalcTextSize(text) * (scaled / ImGui.GetFontSize());
+        var scaled = Layout.Scaled(height);
+        var size = RowText.SizeAt(font, scaled, text);
         list.AddText(font, scaled, centre - (size / 2f), colour, text);
     }
 

@@ -2,6 +2,7 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Vista.Core.Display;
+using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
@@ -31,8 +32,8 @@ internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
             Rounding
         );
         var colour = ImGui.GetColorU32(now ? ImGui.GetColorU32(ImGuiCol.Text) : ActionColours.ShotText);
-        var room = to - from - (2f * TextPadding) - (endless ? Width(Units.Endless) + TextPadding : 0f);
-        list.AddText(new Vector2(from + TextPadding, TextTop), colour, RowFit.Ellipsis(name, room, Width));
+        var room = to - from - (2f * TextPadding) - (endless ? ImGui.CalcTextSize(Units.Endless).X + TextPadding : 0f);
+        list.AddText(new Vector2(from + TextPadding, TextTop), colour, RowText.Fit(name, room));
         if (endless)
             Endless(end);
     }
@@ -43,7 +44,7 @@ internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
         var right = row.X(end);
         if (right > row.Left + row.Width + Gap)
             return;
-        var at = new Vector2(right - TextPadding - Width(Units.Endless), TextTop);
+        var at = new Vector2(right - TextPadding - ImGui.CalcTextSize(Units.Endless).X, TextTop);
         ImGui.GetWindowDrawList().AddText(at, ImGui.GetColorU32(ActionColours.ShotText), Units.Endless);
     }
 
@@ -58,7 +59,5 @@ internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
         for (var y = from; y < to; y += DashEvery)
             list.AddLine(new Vector2(x, y), new Vector2(x, MathF.Min(y + DashLength, to)), colour);
     }
-
-    private static float Width(string text) => ImGui.CalcTextSize(text).X;
 }
 #endif

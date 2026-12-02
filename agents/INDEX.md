@@ -131,7 +131,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 - `Ui/Widgets/Feedback`: the feedback form's link and label, and opening it.
 - `Ui/Widgets/IconButton`: frameless icon buttons with tooltips, toggles, window toggles, row actions, row hover, icons drawn as text, the not-found warning, and icon and row widths.
-- `Ui/Widgets/Layout`: the spacing and field and dialog widths the windows share, right-aligning, `CentreRemaining` to centre content in the space left in a window, `CentredText` to draw a line centred there, centring a window as it appears, `PadLikeWindowTop` to match the window's top padding, and minimum window sizes.
+- `Ui/Widgets/Layout`: the spacing and field and dialog widths the windows share, a size at Dalamud's scale, right-aligning, `CentreRemaining` to centre content in the space left in a window, `CentredText` to draw a line centred there, centring a window as it appears, `PadLikeWindowTop` to match the window's top padding, and minimum window sizes.
 - `Ui/Widgets/WindowStyle`: a window's spacing, popup style and selected-row colours, or the popup style alone.
 - `Ui/Widgets/ScrubBar`: what the scrub bars share: their smaller grab and zooming with the wheel.
 - `Ui/Widgets/PlaylistBar`: the scrub bar over a playing shot, drawn by the Switchboard window for its Program shot and by the Vista window for Live's playlist.
@@ -141,7 +141,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Ui/Widgets/PoseGrid`: the Point and Camera windows' shared layout and fields.
 - `Ui/Widgets/BorderedField`, `PendingField`, `LiveDrag` and `TextEdit`: a bordered number field, a field drawn for a `PendingEdit`, a field previewed live as one undo step, and text edited in place; with `FieldDraw`, `PendingField` and `LiveDrag` run a field the caller draws.
 - `Ui/Widgets/NameStrip`: the band under a side panel's heading that names its open scene or selected playlist, and opens the list to choose another when clicked.
-- `Ui/Widgets/DragRows` and `RowText`: dragging list rows, their drag source, the space under a list and reading a row's click, and a row's fitted name, inside the item just drawn or an explicit rectangle.
+- `Ui/Widgets/DragRows` and `RowText`: dragging list rows, their drag source, the space under a list and reading a row's click, and a row's fitted name, inside the item just drawn or an explicit rectangle; text cut with an ellipsis to its room, and text's size at a height in a font.
 - `Ui/Widgets/CharacterPicker` and `Refusal`: the character drop-down, and telling the player why an action was refused (the log and a notification).
 - `Ui/Widgets/Notice`: a warning notification that fades, which `Refusal` and the scene files' unreadable-file notices show.
 - `Ui/Widgets/PromptDialog`, `NamePrompt` and `DeleteConfirm`: a modal's begin and Cancel, a name prompt (Ok or Replace, checked against a caller-given refusal and notice), and a delete confirmation; each instance keeps its own popup id.

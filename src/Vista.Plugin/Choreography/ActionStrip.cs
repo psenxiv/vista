@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Vista.Core.Choreography;
 using Vista.Core.Display;
@@ -59,7 +58,8 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
 
     private float Middle => MathF.Round((top + bottom) / 2f);
 
-    private float HalfBlock => MathF.Round(MathF.Min(Scaled(TallestBlock), bottom - top - Scaled(2f * BlockGap)) / 2f);
+    private float HalfBlock =>
+        MathF.Round(MathF.Min(Layout.Scaled(TallestBlock), bottom - top - Layout.Scaled(2f * BlockGap)) / 2f);
 
     private float BlockTop => Middle - HalfBlock;
 
@@ -87,7 +87,7 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
         if (Drawn(start, end) is not var (from, to))
             return;
         var list = ImGui.GetWindowDrawList();
-        var radius = MathF.Min(MathF.Min(Scaled(MarkRadius), HalfBlock), (to - from) / 2f);
+        var radius = MathF.Min(MathF.Min(Layout.Scaled(MarkRadius), HalfBlock), (to - from) / 2f);
         var mark = new Vector2(to - radius - MathF.Min(MarkInset, ((to - from) / 2f) - radius), Middle);
         var ends = IsInView(end);
         if (!ends)
@@ -139,10 +139,10 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
         }
 
         var nameRoom = fades - from - (2f * ShotStrip.TextPadding);
-        var text = nameRoom > 0f ? RowFit.Ellipsis(name, nameRoom, Width) : string.Empty;
+        var text = nameRoom > 0f ? RowText.Fit(name, nameRoom) : string.Empty;
         list.AddText(new Vector2(from + ShotStrip.TextPadding, TextTop), OnFill, text);
-        var mark = endless ? Width(Units.Endless) + (2f * ShotStrip.TextPadding) : 0f;
-        RunEnds(list, runEnds, from + ShotStrip.TextPadding + Width(text) + RunEndGap, to - mark);
+        var mark = endless ? ImGui.CalcTextSize(Units.Endless).X + (2f * ShotStrip.TextPadding) : 0f;
+        RunEnds(list, runEnds, from + ShotStrip.TextPadding + ImGui.CalcTextSize(text).X + RunEndGap, to - mark);
     }
 
     /// <summary>The lines inside an emote's block, clear of its name and its ∞.</summary>
@@ -209,11 +209,7 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
 
     private float TextTop => MathF.Round(Middle - (ImGui.GetTextLineHeight() / 2f));
 
-    private static float Scaled(float pixels) => pixels * ImGuiHelpers.GlobalScale;
-
     private static uint Shown(uint colour) => ImGui.GetColorU32(colour);
-
-    private static float Width(string text) => ImGui.CalcTextSize(text).X;
 
     /// <summary>True when <paramref name="time"/> is within what the row shows, its ends included.</summary>
     private bool IsInView(double time) =>
@@ -227,10 +223,8 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     private float Figure(ImDrawListPtr list, float from, float to, Gait gait)
     {
         var icon = gait == Gait.Run ? RunIcon : WalkIcon;
-        var height = Scaled(FigureSize);
-        Vector2 size;
-        using (ImRaii.PushFont(UiBuilder.IconFont))
-            size = ImGui.CalcTextSize(icon) * (height / ImGui.GetFontSize());
+        var height = Layout.Scaled(FigureSize);
+        var size = RowText.SizeAt(UiBuilder.IconFont, height, icon);
         if (from + size.X > to)
             return from;
         list.AddText(UiBuilder.IconFont, height, new Vector2(from, Middle - (size.Y / 2f)), Line, icon);
@@ -252,6 +246,10 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     }
 
     private void Endless(ImDrawListPtr list, float right) =>
-        list.AddText(new Vector2(right - ShotStrip.TextPadding - Width(Units.Endless), TextTop), Line, Units.Endless);
+        list.AddText(
+            new Vector2(right - ShotStrip.TextPadding - ImGui.CalcTextSize(Units.Endless).X, TextTop),
+            Line,
+            Units.Endless
+        );
 }
 #endif
