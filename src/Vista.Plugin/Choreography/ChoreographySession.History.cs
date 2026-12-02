@@ -138,10 +138,15 @@ internal sealed partial class ChoreographySession
         return true;
     }
 
-    /// <summary>Writes the rows into the scene's selected choreography when they changed since, unless a live edit of the scene is open, which would lose them.</summary>
+    /// <summary>Writes the rows into the scene's selected choreography when they changed since, once the panel has opened, in View or Edit, and unless a live edit of the scene is open, which would lose them.</summary>
     private void WriteThrough()
     {
-        if (Rows.Version == writtenVersion || game.State.LiveEditing)
+        if (
+            !opened
+            || Rows.Version == writtenVersion
+            || game.State.LiveEditing
+            || game.State.Mode is CameraMode.Off or CameraMode.Live
+        )
             return;
         if (game.State.SetChoreographyActors(Rows.Snapshot().Actors) is null)
             Followed();
@@ -151,7 +156,7 @@ internal sealed partial class ChoreographySession
     private ChoreographySnapshot InScene(int? row, int? action) =>
         new(ChoreographyPlaces.Entries(game.State.Scene), row, action);
 
-    /// <summary>Puts <paramref name="rows"/>, read from the scene, into the rows; another choreography or scene lets go of the actors not in it and puts everyone at their places.</summary>
+    /// <summary>Puts <paramref name="rows"/>, read from the scene, into the rows, ending a drag; another choreography or scene lets go of the actors not in it and puts everyone at their places.</summary>
     private void Reload(ChoreographySnapshot rows)
     {
         if (game.State.Scene.SelectedChoreographyId != followedSelected || game.State.SceneLoads != followedLoads)
@@ -164,6 +169,19 @@ internal sealed partial class ChoreographySession
 
         Rows.Restore(rows, RunsOf);
         Followed();
+        // Not through the setter, which would follow the scene again.
+        if (dragging)
+        {
+            dragging = false;
+            EndDrag();
+        }
+    }
+
+    /// <summary>Records the drag as one step and forgets which start it showed.</summary>
+    private void EndDrag()
+    {
+        history.Release();
+        startShown = null;
     }
 
     /// <summary>Notes the scene and the rows as being in step.</summary>

@@ -147,11 +147,8 @@ internal sealed partial class ChoreographySession
         startShown = Dragging ? row : null;
         if (found.Listed)
             Change(() => Rows.Set(row, started));
-        else if (!ReferenceEquals(started, found.Schedule.Actor))
-        {
-            Change(() => Rows.Place(row, started));
+        else if (!ReferenceEquals(started, found.Schedule.Actor) && Change(() => Rows.Place(row, started)) && opened)
             cast.TakeNow(row);
-        }
     }
 
     /// <summary>True when the selected start, or the selected move's mark, is held above the ground and can be put on it.</summary>
@@ -200,7 +197,8 @@ internal sealed partial class ChoreographySession
         var (added, index) = ActionEditing.Add(row.Schedule, action);
         if (index < 0)
             return;
-        Change(() => Rows.Set(row.Id, added, index));
+        if (!Change(() => Rows.Set(row.Id, added, index)))
+            return;
         ClearPoints();
         actor.Asked = true;
     }

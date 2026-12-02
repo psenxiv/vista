@@ -27,6 +27,9 @@ internal sealed partial class ChoreographySession
     private EmoteCatalogue? emotes;
     private bool panelOpen;
     private bool dragging;
+
+    // False until the panel first opens: before then no actor is taken and nothing is written into the scene.
+    private bool opened;
     private long lastMatch;
 
     private bool wasGposing;
@@ -77,6 +80,7 @@ internal sealed partial class ChoreographySession
         {
             // Opening it puts everyone where the timeline has them.
             moved |= value && !panelOpen;
+            opened |= value;
             panelOpen = value;
             Dragging &= value;
         }
@@ -95,10 +99,7 @@ internal sealed partial class ChoreographySession
             if (value)
                 history.Hold();
             else
-            {
-                history.Release();
-                startShown = null;
-            }
+                EndDrag();
         }
     }
 
@@ -296,7 +297,7 @@ internal sealed partial class ChoreographySession
         var scrubs = scrubbing && (!wasScrubbing || clock.Time != lastTime);
         var restart = began || wentBack || (moved && !scrubbing) || (wasScrubbing && !scrubbing);
         var asks = began || wentBack || moved || scrubs;
-        if (asks && game.State.Mode != CameraMode.Off && Plugin.ClientState.IsGPosing)
+        if (asks && opened && game.State.Mode != CameraMode.Off && Plugin.ClientState.IsGPosing)
             cast.AskAll();
         settled = true;
         moved = false;
@@ -305,7 +306,7 @@ internal sealed partial class ChoreographySession
         wasScrubbing = scrubbing;
         lastTime = clock.Time;
 
-        if (!Dragging)
+        if (!Dragging && opened)
             cast.TakeAsked();
         for (var i = 0; i < Rows.Rows.Count && !Stopped; i++)
             Place(Rows.Rows[i], scrubbing || Dragging, restart);
