@@ -14,7 +14,7 @@ internal sealed class RowActor
     {
         (Row, Casting) = (row, casting);
         this.who = who;
-        Name = who.Name.Length > 0 ? who.Name : $"Actor {who.Index}";
+        Name = who.Name.Length > 0 ? who.Name : $"Character {who.Index}";
         LastIndex = who.Index;
     }
 

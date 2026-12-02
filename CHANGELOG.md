@@ -4,7 +4,7 @@
 
 - Tracks and playlists no longer play slightly too slowly.
 - Only the last track in a playlist can loop now.
-- The Restart button is now Go to start, and a paused shot stays paused.
+- The Restart button is now Go to start, and it keeps a paused shot paused.
 
 ## 0.16.0.1
 
