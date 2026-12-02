@@ -19,7 +19,9 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
 
     private readonly List<RowActor> actors = [];
     private readonly List<SeenCharacter> seen = [];
-    private readonly HashSet<int> claimed = [];
+    private readonly List<RowActor> unmatched = [];
+    private readonly List<(ActorCharacter Who, int LastIndex)> sought = [];
+    private readonly List<ActorCandidate> candidates = [];
 
     /// <summary>The actor of a row, if there's such a row.</summary>
     public RowActor? Of(int row)
@@ -176,24 +178,23 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
         if (!actors.Exists(IsUnmatched))
             return;
         GposeCharacters.List(seen);
-        claimed.Clear();
-        // In the order they were in the table, so that two of one name aren't swapped.
-        foreach (var actor in actors.Where(IsUnmatched).OrderBy(a => a.LastIndex))
+        unmatched.Clear();
+        sought.Clear();
+        candidates.Clear();
+        foreach (var actor in actors)
         {
-            foreach (var candidate in seen)
-            {
-                if (
-                    !actor.Resembles(candidate.Actor)
-                    || IsTaken(candidate.Actor)
-                    || !claimed.Add(candidate.Actor.Index)
-                )
-                    continue;
-                // One whose model isn't drawn yet is theirs all the same, and waited for.
-                if (candidate.Drawn)
-                    Bind(actor, candidate.Actor);
-                break;
-            }
+            if (!IsUnmatched(actor))
+                continue;
+            unmatched.Add(actor);
+            sought.Add((actor.Who, actor.LastIndex));
         }
+
+        foreach (var candidate in seen)
+            candidates.Add(
+                new ActorCandidate(RowActor.WhoIs(candidate.Actor), candidate.Drawn, IsTaken(candidate.Actor))
+            );
+        foreach (var (actor, candidate) in ActorMatching.Pair(sought, candidates))
+            Bind(unmatched[actor], seen[candidate].Actor);
     }
 
     private void Bind(RowActor actor, GposeCharacter target)

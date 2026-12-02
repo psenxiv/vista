@@ -7,13 +7,10 @@ namespace Vista.Plugin.Choreography;
 /// <summary>One row's actor, as one character has it: what tells them, where they're found in this GPose, what holds them, and how long their emotes take.</summary>
 internal sealed class RowActor
 {
-    private readonly ActorCharacter who;
-
     /// <summary>The actor of row <paramref name="row"/> given to <paramref name="who"/>, who hasn't been found yet.</summary>
     public RowActor(int row, int casting, ActorCharacter who)
     {
-        (Row, Casting) = (row, casting);
-        this.who = who;
+        (Row, Casting, Who) = (row, casting, who);
         Name = who.Name.Length > 0 ? who.Name : $"Character {who.Index}";
         LastIndex = who.Index;
     }
@@ -24,11 +21,14 @@ internal sealed class RowActor
     /// <summary>The row's <see cref="ActorRow.Casting"/> that gave it to them.</summary>
     public int Casting { get; }
 
+    /// <summary>Who they are, as the row gave them.</summary>
+    public ActorCharacter Who { get; }
+
     /// <summary>The name shown for them.</summary>
     public string Name { get; }
 
     /// <summary>The territory their actions were made in.</summary>
-    public uint Territory => who.Territory;
+    public uint Territory => Who.Territory;
 
     /// <summary>Who they are in this GPose, or null while they haven't been found in it.</summary>
     public GposeCharacter? Target { get; private set; }
@@ -83,16 +83,12 @@ internal sealed class RowActor
     /// <summary>True when they aren't in this GPose.</summary>
     public bool IsMissing => Here && !Present;
 
-    /// <summary>True when <paramref name="actor"/> has their name, world and kind.</summary>
-    public bool Resembles(GposeCharacter actor) =>
-        actor.Name == who.Name && actor.WorldId == who.World && KindOf(actor) == who.Kind;
-
     /// <summary>True when <paramref name="character"/> is them: the same name, world, kind and territory.</summary>
     public bool Is(ActorCharacter character) =>
-        character.Name == who.Name
-        && character.World == who.World
-        && character.Kind == who.Kind
-        && character.Territory == who.Territory;
+        character.Name == Who.Name
+        && character.World == Who.World
+        && character.Kind == Who.Kind
+        && character.Territory == Who.Territory;
 
     /// <summary>Who <paramref name="actor"/> is, in the territory the player is in, with their race not known.</summary>
     public static ActorCharacter WhoIs(GposeCharacter actor) =>
