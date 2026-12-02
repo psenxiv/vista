@@ -1,14 +1,16 @@
 #if DEBUG
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
+using FFXIVClientStructs.Havok.Animation.Playback;
 using FFXIVClientStructs.Havok.Animation.Playback.Control.Default;
+using RenderSkeleton = FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton;
 
 namespace Vista.Plugin.Choreography;
 
 /// <summary>Puts the animation a character is playing at a moment, by moving the game's own animation on; no bone is posed.</summary>
 internal static unsafe class AnimationSeek
 {
-    /// <summary>How far, in seconds, a playing animation may be from its moment before it's moved. An animation takes a frame or two to load after it's started.</summary>
+    /// <summary>How far, in seconds, a playing animation may be from its moment before it's moved, so that the seek doesn't fight the game's own playing.</summary>
     private const float Slack = 0.1f;
 
     /// <summary>How close, in seconds, another part's animation must be in length to the body's to be the same one.</summary>
@@ -23,12 +25,13 @@ internal static unsafe class AnimationSeek
     /// <summary>The body's first animation that isn't on its way out and isn't one of <paramref name="old"/>, or null.</summary>
     public static nint? Body(Character* character, IReadOnlySet<nint>? old)
     {
-        if (Skeletons(character) is not { } skeleton)
+        if (SkeletonOf(character) is not { } skeleton)
             return null;
-        for (var index = 0; index < Count(skeleton, 0); index++)
+        var animated = Animated(skeleton, 0);
+        for (var index = 0; index < Count(animated); index++)
         {
             if (
-                Control(skeleton, 0, index) is { } control
+                Control(animated, index) is { } control
                 && Duration((hkaDefaultAnimationControl*)control) > 0f
                 && old?.Contains(control) != true
             )
@@ -41,11 +44,12 @@ internal static unsafe class AnimationSeek
     /// <summary>True while <paramref name="body"/> is one of the body's animations and isn't on its way out.</summary>
     public static bool Has(Character* character, nint body)
     {
-        if (Skeletons(character) is not { } skeleton)
+        if (SkeletonOf(character) is not { } skeleton)
             return false;
-        for (var index = 0; index < Count(skeleton, 0); index++)
+        var animated = Animated(skeleton, 0);
+        for (var index = 0; index < Count(animated); index++)
         {
-            if (Control(skeleton, 0, index) == body)
+            if (Control(animated, index) == body)
                 return true;
         }
 
@@ -55,28 +59,31 @@ internal static unsafe class AnimationSeek
     /// <summary>Puts <paramref name="body"/>, and each other part's animation as long as it, at <paramref name="seconds"/>, going round when <paramref name="loops"/> and otherwise stopping at the end; while it plays, only once it's far from there.</summary>
     public static void Set(Character* character, nint body, double seconds, bool loops, bool still)
     {
-        if (Skeletons(character) is not { } found)
+        if (SkeletonOf(character) is not { } found)
             return;
         var length = Length(body);
-        var skeleton = (FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton*)found;
+        var skeleton = (RenderSkeleton*)found;
         if (!still && !loops && seconds >= length)
             return;
 
         for (var part = 0; part < skeleton->PartialSkeletonCount; part++)
-        for (var index = 0; index < Count(found, part); index++)
         {
-            if (Control(found, part, index) is not { } at || (part == 0 && at != body))
-                continue;
-            var control = (hkaDefaultAnimationControl*)at;
-            var duration = Duration(control);
-            if (duration <= 0f || MathF.Abs(duration - length) > SameLength)
-                continue;
-            var moment = (float)(loops ? seconds % duration : Math.Min(seconds, duration - 0.001));
-            var off = MathF.Abs(control->hkaAnimationControl.LocalTime - moment);
-            if (loops)
-                off = MathF.Min(off, duration - off);
-            if (still || off > Slack)
-                control->hkaAnimationControl.LocalTime = moment;
+            var animated = Animated(found, part);
+            for (var index = 0; index < Count(animated); index++)
+            {
+                if (Control(animated, index) is not { } at || (part == 0 && at != body))
+                    continue;
+                var control = (hkaDefaultAnimationControl*)at;
+                var duration = Duration(control);
+                if (duration <= 0f || MathF.Abs(duration - length) > SameLength)
+                    continue;
+                var moment = (float)(loops ? seconds % duration : Math.Min(seconds, duration - 0.001));
+                var off = MathF.Abs(control->hkaAnimationControl.LocalTime - moment);
+                if (loops)
+                    off = MathF.Min(off, duration - off);
+                if (still || off > Slack)
+                    control->hkaAnimationControl.LocalTime = moment;
+            }
         }
     }
 
@@ -87,12 +94,10 @@ internal static unsafe class AnimationSeek
     public static HashSet<nint> Bodies(Character* character, HashSet<nint> found)
     {
         found.Clear();
-        if (Skeletons(character) is not { } skeleton)
+        if (SkeletonOf(character) is not { } skeleton)
             return found;
-        var animated = ((FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton*)skeleton)
-            ->PartialSkeletons[0]
-            .GetHavokAnimatedSkeleton(0);
-        for (var index = 0; index < Count(skeleton, 0); index++)
+        var animated = Animated(skeleton, 0);
+        for (var index = 0; index < Count(animated); index++)
         {
             if (animated->AnimationControls[index].Value is var control && control != null)
                 found.Add((nint)control);
@@ -101,7 +106,7 @@ internal static unsafe class AnimationSeek
         return found;
     }
 
-    private static nint? Skeletons(Character* character)
+    private static nint? SkeletonOf(Character* character)
     {
         var drawn = character->DrawObject;
         if (drawn == null || drawn->Object.GetObjectType() != ObjectType.CharacterBase)
@@ -112,22 +117,18 @@ internal static unsafe class AnimationSeek
             : (nint)skeleton;
     }
 
-    private static int Count(nint skeleton, int part)
-    {
-        var animated = ((FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton*)skeleton)
-            ->PartialSkeletons[part]
-            .GetHavokAnimatedSkeleton(0);
-        return animated == null || animated->AnimationControls.Data == null ? 0 : animated->AnimationControls.Length;
-    }
+    /// <summary>A part's animated skeleton, or null.</summary>
+    private static hkaAnimatedSkeleton* Animated(nint skeleton, int part) =>
+        ((RenderSkeleton*)skeleton)->PartialSkeletons[part].GetHavokAnimatedSkeleton(0);
+
+    private static int Count(hkaAnimatedSkeleton* animated) =>
+        animated == null || animated->AnimationControls.Data == null ? 0 : animated->AnimationControls.Length;
 
     /// <summary>A part's animation that isn't on its way out, or null.</summary>
-    private static nint? Control(nint skeleton, int part, int index)
+    private static nint? Control(hkaAnimatedSkeleton* animated, int index)
     {
-        if (index >= Count(skeleton, part))
+        if (index >= Count(animated))
             return null;
-        var animated = ((FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton*)skeleton)
-            ->PartialSkeletons[part]
-            .GetHavokAnimatedSkeleton(0);
         var control = animated->AnimationControls[index].Value;
         if (
             control == null
