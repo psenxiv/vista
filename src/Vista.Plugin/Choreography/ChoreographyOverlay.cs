@@ -32,12 +32,13 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     // A mark's badge is on it, and an emote's beside the mark it happens at and clear of a character there, or beside the emote before it, with its name under it.
     private const float BadgeRadius = 9.5f;
     private const float BadgeText = 14f;
-    private const float EmoteIcon = 11f;
-    private const float FirstEmote = 33f;
-    private const float EmoteEvery = 23f;
-    private const float NameText = 13f;
-    private const float NameGap = 11f;
-    private const float BetweenNames = 8f;
+    private const float EmoteRadius = 14.25f;
+    private const float EmoteIcon = 16.5f;
+    private const float FirstEmote = 38f;
+    private const float EmoteEvery = 34f;
+    private const float NameText = 19.5f;
+    private const float NameGap = 16.5f;
+    private const float BetweenNames = 12f;
     private const float ClearOfCharacter = 22f;
 
     // A character with no actions, and how strongly paths are drawn with no row selected, and the rings of characters that aren't.
@@ -132,6 +133,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
                     DrawBadge(
                         list,
                         centre,
+                        BadgeRadius,
                         ImGui.GetFont(),
                         BadgeText,
                         mark.ToString(CultureInfo.InvariantCulture),
@@ -194,7 +196,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         float thickness
     )
     {
-        DrawBadge(list, centre, UiBuilder.IconFont, EmoteIcon, EmoteGlyph, colour, thickness);
+        DrawBadge(list, centre, EmoteRadius, UiBuilder.IconFont, EmoteIcon, EmoteGlyph, colour, thickness);
         var at = new Vector2(MathF.Max(centre.X - (WidthOf(name) / 2f), left), centre.Y + Scaled(NameGap));
         list.AddText(ImGui.GetFont(), Scaled(NameText), at + Vector2.One, EditorColours.GuideShadow, name);
         list.AddText(ImGui.GetFont(), Scaled(NameText), at, colour, name);
@@ -208,6 +210,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     private static void DrawBadge(
         ImDrawListPtr list,
         Vector2 centre,
+        float radiusPixels,
         ImFontPtr font,
         float height,
         string text,
@@ -215,7 +218,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         float thickness
     )
     {
-        var radius = Scaled(BadgeRadius);
+        var radius = Scaled(radiusPixels);
         list.AddCircleFilled(centre, radius, EditorColours.Marker);
         list.AddCircle(centre, radius, colour, 0, thickness);
         var scaled = Scaled(height);
