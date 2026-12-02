@@ -181,7 +181,7 @@ internal sealed unsafe class ActorPuppet
     /// <summary>Puts the held actor back as it was and lets go of it. One that can't be written to now is tried again at the next call; one that's gone is forgotten.</summary>
     public void LetGo(string reason)
     {
-        if (actor is not { } target || this.memory is not { } memory)
+        if (actor is not { } target || memory is not { } was)
             return;
         if (!GposeCharacters.TryFind(target, out var character, out var refused, anyMode: true))
         {
@@ -203,12 +203,12 @@ internal sealed unsafe class ActorPuppet
         Clear();
         try
         {
-            PutBack(character, memory);
+            PutBack(character, was);
             if (wasOverridden)
             {
-                character->Position = memory.Position;
-                character->Rotation = memory.Rotation;
-                SetModel(target, character, memory.ModelPosition, memory.ModelRotation, wasThroughBrio);
+                character->Position = was.Position;
+                character->Rotation = was.Rotation;
+                SetModel(target, character, was.ModelPosition, was.ModelRotation, wasThroughBrio);
             }
         }
         finally
@@ -217,9 +217,9 @@ internal sealed unsafe class ActorPuppet
             // A slot at the overall speed goes to what that is now, which GPose's slow motion may have changed since.
             for (var slot = 0; slot < Slots; slot++)
             {
-                var remembered = memory.SlotSpeeds[slot];
+                var remembered = was.SlotSpeeds[slot];
                 var overall = character->Timeline.OverallSpeed;
-                var speed = remembered == memory.OverallSpeed ? overall : remembered;
+                var speed = remembered == was.OverallSpeed ? overall : remembered;
                 character->Timeline.TimelineSequencer.SetSlotSpeed((uint)slot, speed);
             }
         }

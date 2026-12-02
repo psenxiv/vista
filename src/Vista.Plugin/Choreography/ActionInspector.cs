@@ -2,7 +2,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Vista.Core.Choreography;
 using Vista.Core.Camera;
@@ -101,7 +100,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private void DrawChoice()
     {
         using var disabled = ImRaii.Disabled(choreography.Actors.Count == 0);
-        ImGui.SetNextItemWidth(CharacterWidth * ImGuiHelpers.GlobalScale);
+        ImGui.SetNextItemWidth(Layout.Scaled(CharacterWidth));
         using var combo = ImRaii.Combo("##actor", "Select a character");
         if (!combo)
             return;
@@ -130,7 +129,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         Ring(row.Id);
         using (ImRaii.Disabled(!AnyoneElse(row)))
         {
-            ImGui.SetNextItemWidth(CharacterWidth * ImGuiHelpers.GlobalScale);
+            ImGui.SetNextItemWidth(Layout.Scaled(CharacterWidth));
             var name = choreography.NameOf(row.Id) + (missing ? " (missing)" : string.Empty);
             using var combo = ImRaii.Combo("##character", name);
             if (combo)
@@ -366,9 +365,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private static void Ring(int row)
     {
         var at = ImGui.GetCursorScreenPos();
-        var left = TitleLeft * ImGuiHelpers.GlobalScale;
+        var left = Layout.Scaled(TitleLeft);
         var centre = at + new Vector2(left, ImGui.GetFrameHeight() / 2f);
-        var radius = TimelineRows.SwatchRadius * ImGuiHelpers.GlobalScale;
+        var radius = Layout.Scaled(TimelineRows.SwatchRadius);
         ImGui.GetWindowDrawList().AddCircleFilled(centre, radius, ImGui.GetColorU32(ActorColours.Of(row)));
         ImGui.SetCursorScreenPos(at with { X = at.X + (left * 2f) });
     }

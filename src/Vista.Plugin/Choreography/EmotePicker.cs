@@ -1,7 +1,6 @@
 #if DEBUG
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Vista.Core.Choreography;
 using Vista.Plugin.Ui.Widgets;
@@ -40,7 +39,7 @@ internal sealed class EmotePicker(ChoreographySession choreography)
     /// <summary>The search box and the emotes found, under it; Enter adds the first.</summary>
     private void DrawSearch()
     {
-        ImGui.SetNextItemWidth(SearchWidth * ImGuiHelpers.GlobalScale);
+        ImGui.SetNextItemWidth(Layout.Scaled(SearchWidth));
         using var combo = ImRaii.Combo("##all-emotes", "Search emotes", ImGuiComboFlags.HeightLarge);
         if (!combo)
             return;
