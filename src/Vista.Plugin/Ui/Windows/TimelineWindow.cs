@@ -16,8 +16,6 @@ namespace Vista.Plugin.Ui.Windows;
 /// <summary>The Timeline window: the toolbar, the timeline, the selected block's fields and the emotes. Closing it lets go of nobody.</summary>
 internal sealed class TimelineWindow : Window
 {
-    private const string MorePopup = "##timeline-more";
-
     private readonly GameSession game;
     private readonly ChoreographySession choreography;
     private readonly PointGizmo gizmo;
@@ -84,7 +82,7 @@ internal sealed class TimelineWindow : Window
         ImGui.SameLine();
         DrawGizmoMode();
         ImGui.SameLine();
-        using (ImRaii.Disabled(!choreography.CanEdit || choreography.Rows.SelectedAction is null))
+        using (ImRaii.Disabled(!choreography.CanDelete))
             if (
                 IconButton.Draw(
                     "timeline-delete",
@@ -94,8 +92,6 @@ internal sealed class TimelineWindow : Window
                 )
             )
                 choreography.DeleteSelected();
-        ImGui.SameLine();
-        DrawMore();
     }
 
     private void DrawTransport()
@@ -159,17 +155,5 @@ internal sealed class TimelineWindow : Window
 
     /// <summary>A button's tooltip, with its key while that works.</summary>
     private string Tip(string action, HotkeyEntry key) => choreography.CanEdit ? key.Hotkey.Tooltip(action) : action;
-
-    /// <summary>What's used rarely: putting everyone back.</summary>
-    private void DrawMore()
-    {
-        if (IconButton.Draw("timeline-more", FontAwesomeIcon.EllipsisH, "More"))
-            ImGui.OpenPopup(MorePopup);
-        using var popup = ImRaii.Popup(MorePopup);
-        if (!popup)
-            return;
-        if (Menu.Item("Put everyone back"))
-            choreography.Release();
-    }
 }
 #endif

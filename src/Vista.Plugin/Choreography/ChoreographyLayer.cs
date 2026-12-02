@@ -45,8 +45,7 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
         choreography is { PanelOpen: true, CanEdit: true }
             ? new TimelineKeys(
                 Open: true,
-                CanDelete: choreography.Rows.SelectedAction is not null
-                    || choreography.Rows.Selected is { Placed: true, Schedule.Actor.Actions.Count: 0 },
+                CanDelete: choreography.CanDelete,
                 GizmoShown: Shown
                     && choreography.Rows.Selected is { } row
                     && choreography.CanPlace(row)

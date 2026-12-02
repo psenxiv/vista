@@ -19,6 +19,11 @@ internal sealed partial class ChoreographySession
     /// <summary>True when a row's start can be moved: it's listed, or where its actor stands has been read.</summary>
     public bool CanPlace(ActorRow row) => row.Listed || cast.Of(row.Id) is { Lengths: not null };
 
+    /// <summary>True when Delete does something: an action is selected, or a placed row with none.</summary>
+    public bool CanDelete =>
+        CanEdit
+        && (Rows.SelectedAction is not null || Rows.Selected is { Placed: true, Schedule.Actor.Actions.Count: 0 });
+
     /// <summary>True when the selected row's actor can be given actions.</summary>
     public bool CanAdd => CanEdit && SelectedActor is not null;
 

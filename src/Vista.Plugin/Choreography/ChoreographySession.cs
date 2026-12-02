@@ -29,7 +29,6 @@ internal sealed partial class ChoreographySession
     private EmoteCatalogue? emotes;
     private bool panelOpen;
     private bool dragging;
-    private bool releaseRequested;
     private long lastMatch;
 
     private bool wasGposing;
@@ -132,9 +131,6 @@ internal sealed partial class ChoreographySession
     /// <summary>True when a row's actor isn't in this GPose.</summary>
     public bool IsMissing(int row) => cast.Of(row) is { IsMissing: true };
 
-    /// <summary>Lets go of every actor at the next framework update.</summary>
-    public void Release() => releaseRequested = true;
-
     /// <summary>Plays or pauses: Live where the timeline follows it, or the timeline alone outside it and past a finished playlist.</summary>
     public void TogglePlay()
     {
@@ -223,9 +219,6 @@ internal sealed partial class ChoreographySession
     public void Watch()
     {
         cast.Watch(LetGoReason());
-        if (releaseRequested && !FollowsLive(out _))
-            clock.Pause();
-        releaseRequested = false;
         Dragging &= !Stopped;
 
         var mode = game.State.Mode;
@@ -364,7 +357,6 @@ internal sealed partial class ChoreographySession
         !Plugin.ClientState.IsLoggedIn ? "logged out"
         : Stopped ? "Vista stopped"
         : game.State.Mode == CameraMode.Off ? "Off"
-        : releaseRequested ? "Release"
         : null;
 
     /// <summary>True in Live without the switchboard, where the timeline follows the playlist.</summary>
