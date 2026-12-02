@@ -1,6 +1,6 @@
 namespace Vista.Core.Scenes;
 
-/// <summary>Checks and suggests scene and preset names, which are also their file names, and track names.</summary>
+/// <summary>Checks and suggests scene and preset names, which are also their file names, and track, playlist and choreography names.</summary>
 public static class SceneNames
 {
     /// <summary>The longest name, in characters, after trimming.</summary>
@@ -58,6 +58,13 @@ public static class SceneNames
         if (trimmed.EndsWith('.') || Devices.Contains(trimmed))
             return Unusable;
         return trimmed.Contains("##", StringComparison.Ordinal) ? NoDoubleHash : null;
+    }
+
+    /// <summary>Why <paramref name="name"/> can't be one of <paramref name="names"/>, a scene's playlists' or choreographies', or null: <paramref name="taken"/> when another has it, though the one renamed may take any case of its <paramref name="own"/>.</summary>
+    public static string? ListRefusal(string name, IEnumerable<string> names, string? own, string taken)
+    {
+        var same = own is not null && string.Equals(name.Trim(), own, StringComparison.OrdinalIgnoreCase);
+        return LengthRefusal(name) ?? (!same && Taken(name, names) ? taken : null);
     }
 
     /// <summary>Why <paramref name="name"/> can't name a preset, or null, and whether it replaces one of <paramref name="presets"/>.</summary>

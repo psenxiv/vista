@@ -53,12 +53,13 @@ public static class PlaylistEditing
         playlist.Entries.Any(e => TrackEditing.CanPlay(SceneEditing.Get(scene, e.TrackId)));
 
     /// <summary>Why <paramref name="name"/> can't name a playlist, or null; playlist <paramref name="renaming"/> may take any case of its own name, as a scene may.</summary>
-    public static string? NameRefusal(Scene scene, string name, Guid? renaming = null)
-    {
-        var own = scene.Playlists.FirstOrDefault(p => p.Id == renaming)?.Name;
-        var same = own is not null && string.Equals(name.Trim(), own, StringComparison.OrdinalIgnoreCase);
-        return SceneNames.LengthRefusal(name) ?? (!same && SceneNames.Taken(name, Names(scene)) ? NameTaken : null);
-    }
+    public static string? NameRefusal(Scene scene, string name, Guid? renaming = null) =>
+        SceneNames.ListRefusal(
+            name,
+            Names(scene),
+            scene.Playlists.FirstOrDefault(p => p.Id == renaming)?.Name,
+            NameTaken
+        );
 
     /// <summary>The first "Playlist n" no playlist has.</summary>
     public static string NewSuggestion(Scene scene) => SceneNames.NextFree(Stem, Names(scene));

@@ -43,12 +43,13 @@ public static class ChoreographyEditing
     }
 
     /// <summary>Why <paramref name="name"/> can't name a choreography, or null; choreography <paramref name="renaming"/> may take any case of its own name.</summary>
-    public static string? NameRefusal(Scene scene, string name, Guid? renaming = null)
-    {
-        var own = scene.Choreographies.FirstOrDefault(c => c.Id == renaming)?.Name;
-        var same = own is not null && string.Equals(name.Trim(), own, StringComparison.OrdinalIgnoreCase);
-        return SceneNames.LengthRefusal(name) ?? (!same && SceneNames.Taken(name, Names(scene)) ? NameTaken : null);
-    }
+    public static string? NameRefusal(Scene scene, string name, Guid? renaming = null) =>
+        SceneNames.ListRefusal(
+            name,
+            Names(scene),
+            scene.Choreographies.FirstOrDefault(c => c.Id == renaming)?.Name,
+            NameTaken
+        );
 
     /// <summary>The first "Choreography n" no choreography has.</summary>
     public static string NewSuggestion(Scene scene) => SceneNames.NextFree(Stem, Names(scene));

@@ -79,7 +79,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 ### Names
 
-- `Scenes/SceneNames`: checking scene, preset, track and slot names, and suggesting the next free name or a copy's name.
+- `Scenes/SceneNames`: checking scene, preset, track, slot, playlist and choreography names, and suggesting the next free name or a copy's name.
 
 ### File listings
 
