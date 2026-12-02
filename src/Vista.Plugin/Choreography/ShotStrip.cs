@@ -31,7 +31,7 @@ internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
             ImGui.GetColorU32(now ? ActionColours.ShotNow : ActionColours.Shot),
             Rounding
         );
-        var colour = ImGui.GetColorU32(now ? ImGui.GetColorU32(ImGuiCol.Text) : ActionColours.ShotText);
+        var colour = now ? ImGui.GetColorU32(ImGuiCol.Text) : ImGui.GetColorU32(ActionColours.ShotText);
         var room = to - from - (2f * TextPadding) - (endless ? ImGui.CalcTextSize(Units.Endless).X + TextPadding : 0f);
         list.AddText(new Vector2(from + TextPadding, TextTop), colour, RowText.Fit(name, room));
         if (endless)
