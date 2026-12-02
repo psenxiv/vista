@@ -25,6 +25,9 @@ internal sealed unsafe class ActorPuppet
     private const ushort Walk = 13;
     private const ushort Run = 22;
 
+    /// <summary>How long, in seconds, a started animation is waited for before whatever the body plays is read and moved instead.</summary>
+    private const double LoadWait = 0.5;
+
     /// <summary>How long, in seconds, an animation is given to load before its length is read.</summary>
     private const double LoadedAfter = 0.5;
 
@@ -66,6 +69,9 @@ internal sealed unsafe class ActorPuppet
 
     // Where the ground was last looked for, and what was found.
     private (Vector3 At, float? Height)? ground;
+
+    /// <summary>The time now in seconds, as the length is read by.</summary>
+    private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
     /// <summary>The actor held, until it's been let go.</summary>
     public GposeCharacter? Target => actor;
@@ -320,7 +326,7 @@ internal sealed unsafe class ActorPuppet
     /// <summary>Starts the moment's animation at its first frame, interrupting whatever plays.</summary>
     private void Start(Character* character, ActorMoment moment, GameEmote? emote)
     {
-        reading.Restart();
+        reading.Restart(Now);
         outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
         body = null;
         switch (moment.Activity)
@@ -372,7 +378,7 @@ internal sealed unsafe class ActorPuppet
     {
         var into = moment.Into;
         var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
-        reading.See(playing);
+        reading.See(playing, Now);
         if (Watched(character) is not { } watched)
             return;
         switch (moment.Activity)
@@ -418,7 +424,7 @@ internal sealed unsafe class ActorPuppet
         {
             if (AnimationSeek.Body(character, before.Controls) is { } fresh)
                 (body, trusted, outgoing) = (fresh, true, null);
-            else if (Stopwatch.GetElapsedTime(before.At).TotalSeconds <= LoadedAfter)
+            else if (Stopwatch.GetElapsedTime(before.At).TotalSeconds <= LoadWait)
                 return null;
             else
                 (body, trusted, outgoing) = (AnimationSeek.Body(character), false, null);
@@ -447,7 +453,7 @@ internal sealed unsafe class ActorPuppet
     /// <summary>Reports how long the animation started last is, once that's believed.</summary>
     private void Measure(nint watched, GameEmote emote, bool opening, double after)
     {
-        if (reading.Read(trusted ? AnimationSeek.Length(watched) : null, after) is { } length)
+        if (reading.Read(trusted ? AnimationSeek.Length(watched) : null, after, Now) is { } length)
             Measured = new EmoteMeasure(emote.Id, opening, length);
     }
 
