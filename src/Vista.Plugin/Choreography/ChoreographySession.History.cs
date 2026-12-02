@@ -75,6 +75,9 @@ internal sealed partial class ChoreographySession
         Dragging = false;
         if (!CanEdit)
             return;
+        // Ended first, so that the steps a live edit of the scene re-expresses are taken as they now stand.
+        game.State.EndLiveEdit();
+        Follow();
         var before = Rows.Rows.Where(row => row.Listed).Select(row => (row.Id, row.Casting)).ToHashSet();
         if (!step())
             return;

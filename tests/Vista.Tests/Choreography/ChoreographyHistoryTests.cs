@@ -1,6 +1,7 @@
 using System.Numerics;
 using Vista.Core.Choreography;
 using Vista.Core.Session;
+using Vista.Core.Tracks;
 using Xunit;
 using static Vista.Tests.Choreography.ChoreographyFixtures;
 using static Vista.Tests.Fixtures;
@@ -580,5 +581,32 @@ public class ChoreographyHistoryTests
         Assert.True(Undo());
 
         StandsIn(row, new Vector3(10f, 0f, 0f));
+    }
+
+    [Fact]
+    public void UndoingDuringAnAnchorMoveWithoutCarryPutsTheActorBackWhereHeWasInTheWorld()
+    {
+        // The first point places the anchor at (10, 0, 0), yaw 0. Wol goes from world (0, 0, 0), local (-10, 0, 0), to
+        // world (1, 0, 0). The anchor is then dragged to (20, 0, 0) without carry, re-expressing him as (-19, 0, 0) so he
+        // stays at (1, 0, 0). Ending the drag re-expresses the step's (-10, 0, 0) as (0 - 20, 0, 0) = (-20, 0, 0), so the
+        // undo puts him at (20 - 20, 0, 0) = (0, 0, 0) in the world, and the redo back at (1, 0, 0).
+        state.Edit();
+        Assert.Null(state.AddToEnd(Point(10f)));
+        var row = Row();
+        history.Change(() => StandsAt(row, 1f));
+        WriteThrough();
+        state.Selection.SelectSceneAnchor();
+        state.BeginLiveEdit();
+        Assert.Null(state.PreviewAnchor(new Anchor(new Vector3(20f, 0f, 0f), 0f), carry: false));
+        Reload();
+        StandsIn(row, new Vector3(1f, 0f, 0f));
+
+        // As the Timeline's undo does, the live edit ends before the step is taken.
+        state.EndLiveEdit();
+        Assert.True(Undo());
+
+        StandsIn(row, Vector3.Zero);
+        Assert.True(Redo());
+        StandsIn(row, new Vector3(1f, 0f, 0f));
     }
 }
