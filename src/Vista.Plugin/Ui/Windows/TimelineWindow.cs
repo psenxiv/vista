@@ -2,7 +2,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Vista.Core.Choreography;
@@ -106,32 +105,18 @@ internal sealed class TimelineWindow : Window
     {
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         var room = ImGui.GetContentRegionAvail().X - buttonsWidth - (spacing * 2f);
-        var width = Math.Clamp(room, 1f, NameWidth * ImGuiHelpers.GlobalScale);
+        var width = Math.Clamp(room, 1f, Layout.Scaled(NameWidth));
         var name = ChoreographyEditing.Selected(game.State.Scene).Name;
-        using var padding = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-        if (
-            !ImGui.BeginChild(
-                "timeline-choreography",
-                new Vector2(width, ImGui.GetFrameHeight()),
-                false,
-                ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse
-            )
-        )
-        {
-            ImGui.EndChild();
-            return;
-        }
-
         if (
             NameStrip.Draw(
                 "timeline-choreography-name",
                 name,
                 ChoreographyPickerSource.OpenChoreography,
-                choreography.CanEdit
+                choreography.CanEdit,
+                width
             )
         )
             picker.Show(FilePickerKind.Choreography);
-        ImGui.EndChild();
     }
 
     private void DrawTransport()
