@@ -415,20 +415,25 @@ public class ActorScheduleTests
     {
         var schedule = Schedule([Walk(0f, 0f, 4f), Open()]);
 
-        // It counts only as its start, where the 2 s walk ends.
+        // It starts where the 2 s walk ends, and counts its first 1.5 s run: 2 + 1.5.
         Assert.True(schedule.Endless);
         Assert.Equal(2.0, schedule.Blocks[1].Start, Seconds);
         Assert.Equal(double.PositiveInfinity, schedule.Blocks[1].End);
-        Assert.Equal(2.0, schedule.End, Seconds);
+        Assert.Equal(3.5, schedule.End, Seconds);
         Shows(schedule, 1000.0, Activity.Emoting, 2.0);
         Assert.Equal(1, schedule.At(1000.0).ActionIndex);
         IsAt(schedule, 1000.0, 0f, 0f, 4f);
     }
 
     [Fact]
-    public void AnEndlessEmoteCountsItsTurn() =>
-        // The 2 s walk and the 0.25 s turn.
-        Assert.Equal(2.25, Schedule([Walk(0f, 0f, 4f), Open(QuarterTurn)]).End, Seconds);
+    public void AnEndlessEmoteCountsItsTurnAndFirstRun() =>
+        // The 2 s walk, the 0.25 s turn and the 1.5 s run.
+        Assert.Equal(3.75, Schedule([Walk(0f, 0f, 4f), Open(QuarterTurn)]).End, Seconds);
+
+    [Fact]
+    public void AnOpenEmoteAfterAnotherCountsItsFirstRun() =>
+        // The first runs 0 to 1.5, where the second starts; its first 1.5 s run ends at 3.
+        Assert.Equal(3.0, Schedule([Open(start: 0.0), Open(start: 1.5)]).End, Seconds);
 
     [Fact]
     public void AnOpenEmoteLastsUntilTheNextAction()

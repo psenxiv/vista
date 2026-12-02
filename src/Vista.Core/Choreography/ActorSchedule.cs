@@ -44,7 +44,7 @@ public sealed class ActorSchedule
                 var next = i + 1 < actor.Actions.Count ? actor.Actions[i + 1] : null;
                 var until = EndOf(emote, layout.Time, next);
                 Endless = double.IsPositiveInfinity(until);
-                End = Endless ? layout.Time : until;
+                End = Endless ? layout.Time + RunOf(emote).EndOf(ActionEditing.MinTimes) : until;
                 layout.Emote(i, emote, until, SkipOf(emote));
             }
             else
@@ -69,7 +69,7 @@ public sealed class ActorSchedule
     /// <summary>One block per action, in their order.</summary>
     public IReadOnlyList<ActionSpan> Blocks { get; }
 
-    /// <summary>The latest end of any block that has one, in seconds; an endless emote counts as its start and turn.</summary>
+    /// <summary>The latest end of any block that has one, in seconds; an endless emote counts as its turn and first run.</summary>
     public double End { get; }
 
     /// <summary>True when the last action is an open emote.</summary>

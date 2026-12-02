@@ -315,8 +315,8 @@ public class ActorRowsTests
         rows.Add(Someone, Empty());
         rows.Add(Someone, Schedule([Open(start: 4.0)]));
 
-        // Two emotes of 3 s, and one endless from 4.
-        Assert.Equal([(6.0, false), (4.0, true)], rows.Ends);
+        // Two emotes of 3 s, and one endless from 4 whose first run is 1.5 s.
+        Assert.Equal([(6.0, false), (5.5, true)], rows.Ends);
     }
 
     /// <summary>The runs a row is laid out with when it's brought back, which no test of a kept row may ask for.</summary>
