@@ -33,7 +33,7 @@ public readonly record struct TimelineRow(TimingView View, float Left, float Wid
     /// <summary>Where a playhead dragged to <paramref name="x"/> goes on a timeline ending at <paramref name="end"/>: held to the view, and exactly the end at the right of a view that reaches it.</summary>
     public double HeadAt(float x, double end)
     {
-        if (x >= Right && View.To >= end * (1.0 - PlaylistScrub.EndSlack))
+        if (x >= Right && View.Reaches(end))
             return end;
         return Math.Clamp(Time(x), View.From, View.To);
     }

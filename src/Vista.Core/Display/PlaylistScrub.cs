@@ -9,13 +9,10 @@ namespace Vista.Core.Display;
 /// <summary>The scrub bar over the whole shot of the track or playlist with id <paramref name="playing"/>, or the stretch of it <paramref name="view"/> zooms to: where times fall along it, its pass ticks, and its entries' labels.</summary>
 public sealed class PlaylistScrub(PlaylistTimeline timeline, Scene scene, Guid playing, TimingView? view = null)
 {
-    /// <summary>How far short of the playlist's end, as a share of it, a view still reaches it: the view's floats can round that far off.</summary>
-    internal const double EndSlack = 1e-6;
-
     private readonly TimingView shown = view ?? TimingView.Whole((float)timeline.Total);
 
     /// <summary>The time at the bar's far end, the playlist's own when the view reaches it.</summary>
-    private double End => shown.To >= timeline.Total * (1.0 - EndSlack) ? timeline.Total : shown.To;
+    private double End => shown.Reaches(timeline.Total) ? timeline.Total : shown.To;
 
     /// <summary>How far along the bar <paramref name="time"/> falls, from 0 to 1, held at the ends outside the view; 0 when the view has no length.</summary>
     public float FractionOf(double time) =>

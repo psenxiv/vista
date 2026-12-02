@@ -81,6 +81,14 @@ public class TimingViewTests
         Assert.Equal(new TimingView(2f, 4f), new TimingView(2f, 4f).UnlessWhole(10f));
     }
 
+    [Theory]
+    [InlineData(10f, 10.0, true)] // Exactly the end.
+    [InlineData(33.3f, 33.3, true)] // 33.2999992 as a float, above 33.3 × (1 − 1e-6) = 33.2999667.
+    [InlineData(9.9999f, 10.0, false)] // 9.9998999 as a float, below 10 × (1 − 1e-6) = 9.99999.
+    [InlineData(4f, 10.0, false)] // A zoomed view, well short.
+    public void AViewReachesAnEndItsFloatsRoundShortOf(float to, double end, bool reaches) =>
+        Assert.Equal(reaches, new TimingView(0f, to).Reaches(end));
+
     // Whole seconds are exact in float, so the views compare exactly.
 
     [Fact]

@@ -14,6 +14,9 @@ public readonly record struct TimingView(float From, float To)
     /// <summary>Yalms the curve must cover across the view for it to count as moving.</summary>
     private const float FlatDistance = 1e-3f;
 
+    /// <summary>How far short of an end, as a share of it, a view still reaches it: the view's floats can round that far off.</summary>
+    private const double EndSlack = 1e-6;
+
     public float Span => To - From;
 
     /// <summary>The time <paramref name="along"/> of the way across, 0 at From and 1 at To.</summary>
@@ -22,6 +25,9 @@ public readonly record struct TimingView(float From, float To)
     public static TimingView Whole(float duration) => new(0f, MathF.Max(duration, 0f));
 
     public bool IsWhole(float duration) => From <= 0f && To >= duration;
+
+    /// <summary>Whether the view reaches <paramref name="end"/>, allowing for its floats' rounding.</summary>
+    public bool Reaches(double end) => To >= end * (1.0 - EndSlack);
 
     /// <summary>This view, or null when it shows the whole shot.</summary>
     public TimingView? UnlessWhole(float duration) => IsWhole(duration) ? null : this;
