@@ -59,6 +59,24 @@ internal static unsafe class AnimationSeek
         }
     }
 
+    /// <summary>Every animation the body has, including those on their way out.</summary>
+    public static HashSet<nint> Bodies(Character* character)
+    {
+        var found = new HashSet<nint>();
+        if (Skeletons(character) is not { } skeleton)
+            return found;
+        var animated = ((FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton*)skeleton)
+            ->PartialSkeletons[0]
+            .GetHavokAnimatedSkeleton(0);
+        for (var index = 0; index < Count(skeleton, 0); index++)
+        {
+            if (animated->AnimationControls[index].Value is var control && control != null)
+                found.Add((nint)control);
+        }
+
+        return found;
+    }
+
     private static nint? Skeletons(Character* character)
     {
         var drawn = character->DrawObject;

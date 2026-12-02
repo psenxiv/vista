@@ -53,8 +53,8 @@ internal sealed unsafe class ActorPuppet
 
     private readonly LengthReading reading = new();
 
-    // The body's animation when one was last started, which the game shows for a frame or more until the new one loads.
-    private (nint? Control, long At)? outgoing;
+    // The body's animations when one was last started, which the game shows for a frame or more until the new one loads.
+    private (HashSet<nint> Controls, long At)? outgoing;
     private ActorObserver observer = new(0);
     private bool overridden;
     private bool throughBrio;
@@ -347,7 +347,7 @@ internal sealed unsafe class ActorPuppet
     private void Start(Character* character, ActorMoment moment, GameEmote? emote)
     {
         reading.Restart();
-        outgoing = (AnimationSeek.Body(character), Stopwatch.GetTimestamp());
+        outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
         switch (moment.Activity)
         {
             case Activity.TurningLeft:
@@ -423,15 +423,14 @@ internal sealed unsafe class ActorPuppet
         }
     }
 
-    /// <summary>True once the animation started last has replaced the one before it, or it's had long enough to: until then the body shows the old one, which mustn't be moved.</summary>
+    /// <summary>True once the body shows an animation it didn't have when the last was started, or that's had long enough to load: until then it shows an old one, which mustn't be moved.</summary>
     private bool Loaded(Character* character)
     {
         if (outgoing is not { } before)
             return true;
-        if (
-            AnimationSeek.Body(character) == before.Control
-            && Stopwatch.GetElapsedTime(before.At).TotalSeconds <= LoadedAfter
-        )
+        var body = AnimationSeek.Body(character);
+        var fresh = body is { } control && !before.Controls.Contains(control);
+        if (!fresh && Stopwatch.GetElapsedTime(before.At).TotalSeconds <= LoadedAfter)
             return false;
         outgoing = null;
         return true;
