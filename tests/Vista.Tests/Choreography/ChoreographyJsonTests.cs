@@ -144,7 +144,7 @@ public class ChoreographyJsonTests
     public void AChoreographyOfNobodyIsReadBack() => Assert.Empty(Read(SceneJson.Write(SceneWith([]))));
 
     /// <summary>A new scene whose one choreography has <paramref name="actors"/>.</summary>
-    private static Scene SceneWith(IReadOnlyList<ActorEntry> actors) => WithActors(SceneEditing.New(), actors);
+    private static Scene SceneWith(IReadOnlyList<ActorEntry> actors) => WithLocalActors(SceneEditing.New(), actors);
 
     private static IReadOnlyList<ActorEntry> Read(string json) => SceneJson.Read(json).Choreographies[0].Actors;
 

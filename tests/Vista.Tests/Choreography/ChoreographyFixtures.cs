@@ -33,7 +33,7 @@ internal static class ChoreographyFixtures
         new(1, Someone, new Actor(at, rotation, actions));
 
     /// <summary><paramref name="scene"/> with its selected choreography holding <paramref name="actors"/> as written, relative to the anchor.</summary>
-    internal static Scene WithActors(Scene scene, params IReadOnlyList<ActorEntry> actors) =>
+    internal static Scene WithLocalActors(Scene scene, params IReadOnlyList<ActorEntry> actors) =>
         scene with
         {
             Choreographies = scene
@@ -247,6 +247,14 @@ internal static class ChoreographyFixtures
 
         /// <summary>Writes changed rows into the scene, or says how they must be read from it.</summary>
         internal FollowOutcome Follow(bool opened = true) => follower.Follow(State, Rows, opened);
+
+        /// <summary>Adds Wol and gives him one emote that starts at <paramref name="start"/>, as the Timeline does.</summary>
+        internal int AddRow(double start = 0.0)
+        {
+            var row = Rows.Add(Someone, Schedule([]));
+            Rows.Set(row, new Actor(Vector3.Zero, 0f, [Emote(start: start)]));
+            return row;
+        }
 
         /// <summary>Puts <paramref name="snapshot"/>, or the scene's selected choreography's actors in the world, into the rows, as the Timeline does when told to.</summary>
         internal void Reload(ChoreographySnapshot? snapshot = null)

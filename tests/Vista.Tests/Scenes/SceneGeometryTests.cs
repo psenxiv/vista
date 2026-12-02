@@ -304,7 +304,7 @@ public class SceneGeometryTests
         // The anchor goes from (100, 2, 50) to (105, 2, 50), yaw 1 both times. Turning (1, 0, 2) by yaw 1 gives
         // (1 cos 1 + 2 sin 1, 0, 2 cos 1 - 1 sin 1) = (2.223244, 0, 0.239134), so the actor is at (107.223244, 2, 50.239134).
         // Its rotation 0.5 plus the yaw 1 is 1.5.
-        var scene = WithActors(Anchored(), Wol(new Vector3(1f, 0f, 2f), 0.5f));
+        var scene = WithLocalActors(Anchored(), Wol(new Vector3(1f, 0f, 2f), 0.5f));
         var to = new Anchor(new Vector3(105f, 2f, 50f), 1f);
 
         var moved = SceneGeometry.MoveSceneAnchor(scene, to, carry: true);
@@ -318,7 +318,7 @@ public class SceneGeometryTests
     public void MovingItAloneLeavesTheActorsInTheWorld()
     {
         // Anchor (10, 0, 0) yaw 0 puts local (1, 0, 2) at (11, 0, 2). From an anchor at the origin turned by pi/2 that is (-2, 0, 11), since turning by -pi/2 maps (x, y, z) to (-z, y, x); rotation 0.5 becomes 0.5 - pi/2.
-        var scene = WithActors(
+        var scene = WithLocalActors(
             SceneEditing.New() with
             {
                 Anchor = new Anchor(new Vector3(10f, 0f, 0f), 0f),
@@ -339,7 +339,7 @@ public class SceneGeometryTests
     public void PlacingTheSceneAnchorLeavesPlacedActorsWhereTheyAre()
     {
         // Unplaced, the anchor is the origin, so the actor is in the world at (1, 0, 2). Placed at (10, 0, 5) yaw 0 it is local (-9, 0, -3).
-        var scene = WithActors(SceneEditing.New(), Wol(new Vector3(1f, 0f, 2f), 0.5f));
+        var scene = WithLocalActors(SceneEditing.New(), Wol(new Vector3(1f, 0f, 2f), 0.5f));
 
         var placed = SceneGeometry.PlaceScene(scene, new Vector3(10f, 0f, 5f));
 

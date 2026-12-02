@@ -27,21 +27,13 @@ public class ChoreographyFollowerTests
     /// <summary>The selected choreography's actors as the scene holds them, relative to its anchor.</summary>
     private IReadOnlyList<ActorEntry> InScene => ChoreographyEditing.Selected(state.Scene).Actors;
 
-    /// <summary>Adds Wol at the world origin and gives him an emote, as the Timeline does.</summary>
-    private int Wol()
-    {
-        var row = rows.Add(Someone, Schedule([]));
-        rows.Set(row, new Actor(Vector3.Zero, 0f, [Emote(start: 0.0)]));
-        return row;
-    }
-
     private void StandsAt(int row, Vector3 world) =>
         rows.Set(row, rows.Find(row)!.Schedule.Actor with { Position = world });
 
     [Fact]
     public void ChangesMadeOutsideAnEditAreWrittenAndTheNextEditIsKept()
     {
-        var row = Wol();
+        var row = timeline.AddRow();
         Assert.Equal(FollowOutcome.InStep, Follow());
         Assert.Single(InScene);
 
@@ -58,7 +50,7 @@ public class ChoreographyFollowerTests
     [Fact]
     public void AWriteIsNotTheSceneChangingUnderTheRows()
     {
-        Wol();
+        timeline.AddRow();
         Assert.Equal(FollowOutcome.InStep, Follow());
         var written = state.Scene.Choreographies;
 
@@ -69,7 +61,7 @@ public class ChoreographyFollowerTests
     [Fact]
     public void ALoadedSceneIsReadWithNothingWrittenIntoIt()
     {
-        Wol();
+        timeline.AddRow();
         Assert.Null(state.LoadScene(EmptyPlaylistScene()));
 
         Assert.Equal(FollowOutcome.Load, Follow());
@@ -83,7 +75,7 @@ public class ChoreographyFollowerTests
     [Fact]
     public void AnotherChoreographySelectedIsReadWithNothingWrittenIntoIt()
     {
-        Wol();
+        timeline.AddRow();
         Assert.Null(state.NewChoreography("Second"));
 
         Assert.Equal(FollowOutcome.Switch, Follow());
@@ -113,7 +105,7 @@ public class ChoreographyFollowerTests
         Assert.Null(state.AddToEnd(Point(10f)));
         Assert.Equal(FollowOutcome.Reload, Follow());
         Reload();
-        var row = Wol();
+        var row = timeline.AddRow();
         Assert.Equal(FollowOutcome.InStep, Follow());
         Near(new Vector3(-10f, 0f, 0f), InScene[0].Actor.Position, 1e-5f);
 
@@ -128,7 +120,7 @@ public class ChoreographyFollowerTests
     [Fact]
     public void NothingIsWrittenBeforeTheTimelineOpens()
     {
-        Wol();
+        timeline.AddRow();
 
         Assert.Equal(FollowOutcome.InStep, Follow(opened: false));
         Assert.Empty(InScene);
@@ -142,7 +134,7 @@ public class ChoreographyFollowerTests
         state.Edit();
         Assert.Equal(FollowOutcome.InStep, Follow());
         state.BeginLiveEdit();
-        Wol();
+        timeline.AddRow();
 
         Assert.Equal(FollowOutcome.InStep, Follow());
         Assert.Empty(InScene);
@@ -155,7 +147,7 @@ public class ChoreographyFollowerTests
     public void NothingIsWrittenOff()
     {
         state.Release(CameraMode.Off);
-        Wol();
+        timeline.AddRow();
 
         Assert.Equal(FollowOutcome.InStep, Follow());
         Assert.Empty(InScene);
@@ -167,7 +159,7 @@ public class ChoreographyFollowerTests
         state.Edit();
         LiveTwoPoints(state);
         Reload();
-        Wol();
+        timeline.AddRow();
 
         Assert.Equal(FollowOutcome.InStep, Follow());
         Assert.Empty(InScene);

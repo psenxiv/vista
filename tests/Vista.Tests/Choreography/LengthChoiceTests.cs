@@ -7,9 +7,10 @@ namespace Vista.Tests.Choreography;
 public class LengthChoiceTests
 {
     // Sit opens with 0.5 s and each run then takes 2 s, so n runs last 0.5 + 2n.
-    private static EmoteAction Sitting(EmoteLength length, float? rotation = null) => new(1.0, Sit, length, rotation);
+    private static EmoteAction Sitting(EmoteLength length, float? rotation = null) =>
+        new(1.0, Sit, length, rotation) { TurnSpeed = Turn };
 
-    private static int RunsOf(ActorSchedule schedule) =>
+    private static int TimesOf(ActorSchedule schedule) =>
         Assert.IsType<EmoteLength.Times>(LengthChoice.As(schedule, 0, EmoteLengthKind.Times)).Count;
 
     private static double SecondsOf(ActorSchedule schedule) =>
@@ -29,7 +30,7 @@ public class LengthChoiceTests
     [InlineData(5.5, 3)] // 2.5 runs: the more of the two.
     [InlineData(0.2, 1)] // Not even its opening.
     public void SecondsBecomeTheNearestRuns(double seconds, int runs) =>
-        Assert.Equal(runs, RunsOf(Schedule([Sitting(new EmoteLength.Seconds(seconds))])));
+        Assert.Equal(runs, TimesOf(Schedule([Sitting(new EmoteLength.Seconds(seconds))])));
 
     [Fact]
     public void TimesBecomeTheSecondsTheyLast() =>
@@ -48,7 +49,7 @@ public class LengthChoiceTests
         var schedule = Schedule([Sitting(new EmoteLength.Open()), Waves(1, start: 8.0)]);
 
         Assert.Equal(7.0, SecondsOf(schedule), 1e-6);
-        Assert.Equal(3, RunsOf(schedule));
+        Assert.Equal(3, TimesOf(schedule));
     }
 
     [Fact]
@@ -58,7 +59,7 @@ public class LengthChoiceTests
 
         // 0.5 + 1 * 2.
         Assert.Equal(2.5, SecondsOf(schedule), 1e-6);
-        Assert.Equal(1, RunsOf(schedule));
+        Assert.Equal(1, TimesOf(schedule));
     }
 
     [Fact]

@@ -49,7 +49,7 @@ public class ChoreographyEditingTests
     {
         var scene = SceneEditing.New();
         var id = scene.SelectedChoreographyId;
-        var withActor = WithActors(scene, Entry(1));
+        var withActor = WithLocalActors(scene, Entry(1));
         var renamed = ChoreographyEditing.Rename(withActor, id, " Opening ");
         var after = ChoreographyEditing.Get(renamed, id);
         Assert.Equal("Opening", after.Name);
@@ -90,7 +90,7 @@ public class ChoreographyEditingTests
     }
 
     [Fact]
-    public void DeletingTheSelectedOneSelectsTheNeighboursPlaylist()
+    public void DeletingTheSelectedOneSelectsTheOneLeftsPlaylist()
     {
         var scene = PlaylistEditing.New(SceneEditing.New(), "Playlist 2");
         var (first, second) = (scene.Playlists[0].Id, scene.Playlists[1].Id);

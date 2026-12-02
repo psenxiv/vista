@@ -51,14 +51,6 @@ public class ChoreographyHistoryTests
         });
     }
 
-    /// <summary>Adds a row and gives it one emote that starts at <paramref name="start"/>, as the Timeline does.</summary>
-    private int Row(double start = 0.0)
-    {
-        var row = rows.Add(Someone, Schedule([]));
-        StartsAt(row, start);
-        return row;
-    }
-
     private void StartsAt(int row, double start) => rows.Set(row, new Actor(Vector3.Zero, 0f, [Emote(start: start)]));
 
     private void StartIs(int row, double start) =>
@@ -86,7 +78,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void AChangeIsOneStep()
     {
-        var row = Row();
+        var row = timeline.AddRow();
 
         history.Change(() =>
         {
@@ -108,7 +100,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void SelectingAndSayingWhoTheyAreAreNotSteps()
     {
-        var row = Row();
+        var row = timeline.AddRow();
 
         history.Change(() =>
         {
@@ -123,7 +115,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void RedoingDuringAHoldThatChangedNothingEndsIt()
     {
-        var row = Row();
+        var row = timeline.AddRow();
         history.Change(() => StartsAt(row, 1.0));
         Undo();
         history.Hold();
@@ -139,7 +131,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void ReassigningIsAStepEvenToOneJustTheSame()
     {
-        var row = Row();
+        var row = timeline.AddRow();
 
         history.Change(() => rows.Reassign(row, Someone, _ => default));
 
@@ -159,7 +151,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void AChangeBackToTheSameValuesIsNotAStep()
     {
-        var row = Row(1.0);
+        var row = timeline.AddRow(1.0);
 
         history.Change(() => StartsAt(row, 1.0));
 
@@ -180,7 +172,7 @@ public class ChoreographyHistoryTests
     [MemberData(nameof(Changes))]
     public void AChangeOfAnythingAboutAnActorIsAStep(Vector3 position, float rotation, ActorAction[] actions)
     {
-        Row();
+        timeline.AddRow();
         var before = Assert.Single(rows.Snapshot().Actors);
 
         history.Change(() => rows.Set(before.Id, new Actor(position, rotation, actions)));
@@ -192,7 +184,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void AChangeOfTheRowsOrderOrTheirIdsIsAStep()
     {
-        var (first, second) = (Row(), Row());
+        var (first, second) = (timeline.AddRow(), timeline.AddRow());
         var entries = rows.Snapshot().Actors;
 
         history.Change(() => rows.Restore(new ChoreographySnapshot([entries[1], entries[0]], null, null), RunsOf));
@@ -205,7 +197,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void AHoldWithThreeChangesIsOneStep()
     {
-        var row = Row();
+        var row = timeline.AddRow();
 
         history.Hold();
         history.Change(() => StartsAt(row, 1.0));
@@ -223,7 +215,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void AHoldWithNoChangeOrOneThatWentBackIsNoStep()
     {
-        var row = Row();
+        var row = timeline.AddRow();
 
         history.Hold();
         history.Release();
@@ -238,7 +230,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void HoldingAgainDuringAHoldKeepsWhereItBegan()
     {
-        var row = Row();
+        var row = timeline.AddRow();
 
         history.Hold();
         history.Change(() => StartsAt(row, 1.0));
@@ -255,7 +247,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void AChangeWithinAChangeIsPartOfIt()
     {
-        var row = Row();
+        var row = timeline.AddRow();
 
         history.Change(() =>
         {
@@ -271,7 +263,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void AChangeThatFailsPartWayIsStillAStep()
     {
-        var row = Row();
+        var row = timeline.AddRow();
 
         Assert.Throws<InvalidOperationException>(() =>
             history.Change(() =>
@@ -289,7 +281,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void AHoldThatChangedSomethingIsLaterThanAnyStepAndLeavesNothingToRedo()
     {
-        var row = Row();
+        var row = timeline.AddRow();
         history.Change(() => StartsAt(row, 1.0));
         history.Change(() => StartsAt(row, 2.0));
         Undo();
@@ -306,7 +298,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void UndoingDuringAHoldTakesBackTheHold()
     {
-        var row = Row();
+        var row = timeline.AddRow();
         history.Change(() => StartsAt(row, 1.0));
         history.Hold();
         history.Change(() => StartsAt(row, 2.0));
@@ -324,7 +316,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void RedoingDuringAHoldEndsItFirst()
     {
-        var row = Row();
+        var row = timeline.AddRow();
         history.Change(() => StartsAt(row, 1.0));
         Undo();
         history.Hold();
@@ -340,7 +332,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void DeletingARowsLastActionKeepsTheRowAndUndoingItBringsTheActionBack()
     {
-        var (first, second) = (Row(), Row(2.0));
+        var (first, second) = (timeline.AddRow(), timeline.AddRow(2.0));
         rows.SelectAction(first, 0);
         history.Change(() => rows.Set(first, ActionEditing.Delete(rows.Find(first)!.Schedule, 0), action: -1));
         Assert.Equal([true, true], rows.Rows.Select(r => r.Listed));
@@ -375,7 +367,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void AnEditElsewhereLeavesNothingToRedo()
     {
-        var row = Row();
+        var row = timeline.AddRow();
         history.Change(() => StartsAt(row, 1.0));
         Undo();
 
@@ -389,7 +381,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void NewRenameDuplicateAndDeleteAreSteps()
     {
-        var row = Row();
+        var row = timeline.AddRow();
         var first = state.Scene.SelectedChoreographyId;
 
         // New selects an empty one, so Wol's row goes; undoing it brings him back with the first selected.
@@ -440,12 +432,12 @@ public class ChoreographyHistoryTests
     public void UndoingTheSelectedChoreographysDeleteBringsBackItAndItsActors()
     {
         // Wol's row is the first choreography's; a second, new one is given a row whose emote starts at 2 s.
-        var wol = Row();
+        var wol = timeline.AddRow();
         var first = state.Scene.SelectedChoreographyId;
         Operate(() => state.NewChoreography("Timeline 2"));
         var second = state.Scene.SelectedChoreographyId;
         var dancer = 0;
-        history.Change(() => dancer = Row(2.0));
+        history.Change(() => dancer = timeline.AddRow(2.0));
 
         // Deleting it selects the one left, the first, and its row comes back.
         Operate(() => state.DeleteChoreography(second));
@@ -473,7 +465,7 @@ public class ChoreographyHistoryTests
         Assert.Null(state.NewPlaylist("Playlist 2"));
         var second = state.Scene.SelectedPlaylistId;
         Assert.Null(state.SelectPlaylist(first));
-        var row = Row();
+        var row = timeline.AddRow();
         history.Change(() => StartsAt(row, 1.0));
         WriteThrough();
 
@@ -488,7 +480,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void ClearForgetsEveryStep()
     {
-        var row = Row();
+        var row = timeline.AddRow();
         history.Change(() => StartsAt(row, 1.0));
         history.Change(() => StartsAt(row, 2.0));
         Undo();
@@ -504,7 +496,7 @@ public class ChoreographyHistoryTests
     [Fact]
     public void ClearingDuringAHoldBeginsItAgain()
     {
-        var row = Row();
+        var row = timeline.AddRow();
         history.Hold();
         history.Change(() => StartsAt(row, 1.0));
 
@@ -524,7 +516,7 @@ public class ChoreographyHistoryTests
         // In View, Wol goes from world (0, 0, 0) to (1, 0, 0), relative to the unplaced anchor at the origin. The first
         // point in Edit places the anchor at (10, 0, 0), yaw 0, re-expressing the step's (0, 0, 0) as (-10, 0, 0). Undone
         // in View, he's at (10 - 10, 0, 0) = (0, 0, 0) in the world, and redone at (1, 0, 0).
-        var row = Row();
+        var row = timeline.AddRow();
         history.Change(() => StandsAt(row, 1f));
         WriteThrough();
         state.Edit();
@@ -542,7 +534,7 @@ public class ChoreographyHistoryTests
     public void AHoldAcrossTheAnchorsPlacingIsReanchoredToo()
     {
         // As above, with the anchor placed during the hold: undone, Wol is at (10 - 10, 0, 0) = (0, 0, 0) in the world.
-        var row = Row();
+        var row = timeline.AddRow();
         history.Hold();
         history.Change(() => StandsAt(row, 1f));
         WriteThrough();
@@ -565,7 +557,7 @@ public class ChoreographyHistoryTests
         Assert.Null(state.AddToEnd(Point(10f)));
         // The anchor moved, so the Timeline reads the rows again.
         Reload();
-        var row = Row();
+        var row = timeline.AddRow();
         history.Change(() => StandsAt(row, 1f));
         WriteThrough();
         state.Selection.SelectSceneAnchor();
@@ -589,7 +581,7 @@ public class ChoreographyHistoryTests
         Assert.Null(state.AddToEnd(Point(10f)));
         // The anchor moved, so the Timeline reads the rows again.
         Reload();
-        var row = Row();
+        var row = timeline.AddRow();
         history.Change(() => StandsAt(row, 1f));
         WriteThrough();
         state.Selection.SelectSceneAnchor();

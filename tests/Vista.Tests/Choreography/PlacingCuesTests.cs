@@ -74,7 +74,7 @@ public class PlacingCuesTests
     }
 
     [Fact]
-    public void AScrubEndingIntoPlayingRestartsAndAsks()
+    public void AScrubEndingIntoPlayingRestartsWithoutAsking()
     {
         var cues = new PlacingCues();
         // A scrub of a playing clock: playing isn't seen to go on while it's scrubbed.

@@ -88,7 +88,7 @@ public class ChoreographyPlacesTests
     {
         var scene = SceneEditing.New() with { Anchor = Turned, AnchorPlaced = true };
         var local = Wol(new Vector3(0f, 0f, 1f));
-        scene = WithActors(scene, local);
+        scene = WithLocalActors(scene, local);
 
         var entries = ChoreographyPlaces.Entries(scene);
         Near(new Vector3(11f, 0f, 0f), entries[0].Actor.Position, 1e-5f);
@@ -122,7 +122,7 @@ public class ChoreographyPlacesTests
     {
         // Current: anchor at the origin, Wol at local (1, 0, 0), so world (1, 0, 0). Restored: the anchor turned at
         // (10, 0, 0). World minus the anchor is (-9, 0, 0); turning by -pi/2 maps (x, y, z) to (-z, y, x), so (0, 0, -9).
-        var current = WithActors(SceneEditing.New(), Wol(Vector3.UnitX));
+        var current = WithLocalActors(SceneEditing.New(), Wol(Vector3.UnitX));
         var restored = current with { Anchor = Turned, AnchorPlaced = true };
 
         var kept = ChoreographyPlaces.WithCurrent(restored, current, reanchored: true);

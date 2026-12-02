@@ -12,7 +12,7 @@ public class SeenPlaceTests
     // 0.06 y aside is past the 0.05 y an actor is left from where it's put: the model was moved.
     [InlineData(0.06f, 0f, true)]
     [InlineData(0f, -0.06f, true)]
-    // 0.04 y is within it, and so is any height alone.
+    // 0.04 y and 0.03 y aside are within it.
     [InlineData(0.04f, 0f, false)]
     [InlineData(0f, 0.03f, false)]
     public void AModelMovedPastHeldIsWhereTheyAreSeen(float x, float z, bool model)
