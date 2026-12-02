@@ -295,7 +295,8 @@ public class ChoreographyHistoryTests
         rows.SelectAction(first, 0);
         history.Change(() => rows.Set(first, ActionEditing.Delete(rows.Find(first)!.Schedule, 0), action: -1));
         Assert.Equal([true, true], rows.Rows.Select(r => r.Listed));
-        Assert.Equal((first, (int?)null), (rows.Selected?.Id, rows.SelectedAction));
+        Assert.Equal(first, rows.Selected?.Id);
+        Assert.Null(rows.SelectedAction);
 
         Assert.True(Undo());
         Assert.Single(rows.Find(first)!.Schedule.Actor.Actions);
