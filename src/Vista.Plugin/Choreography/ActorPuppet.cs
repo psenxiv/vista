@@ -372,11 +372,20 @@ internal sealed unsafe class ActorPuppet
                     observer.Started(emote.Main, emote.Intro);
                 break;
             default:
+                var endedItself = EndedItself(character);
                 StandNormally(character, 0);
-                StartIdle(character);
+                if (!endedItself)
+                    StartIdle(character);
                 break;
         }
     }
+
+    /// <summary>True when the game has ended the emote shown last and gone back to standing by itself, so starting the idle again would restart it.</summary>
+    private bool EndedItself(Character* character) =>
+        shown is { Activity: Activity.Emoting }
+        && character->Mode == CharacterModes.Normal
+        && character->EmoteController.EmoteId == 0
+        && character->Timeline.BaseOverride == 0;
 
     /// <summary>Puts the animation as far through as the moment is into it, when the game plays what was started. An emote that begins with a movement of its own is only known past that once the movement has been seen.</summary>
     private void Seek(Character* character, ActorMoment moment, GameEmote? emote, bool still)
