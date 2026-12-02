@@ -98,7 +98,7 @@ internal sealed partial class ChoreographySession
         if (!CanReassign(row, target))
             return;
         var lengths = EmoteLengths.For(target, Emotes);
-        if (!Change(() => Rows.Reassign(row, RowActor.WhoIs(target) with { Race = lengths.Race }, lengths.Runs())))
+        if (!Change(() => Rows.Reassign(row, target.Who() with { Race = lengths.Race }, lengths.Runs())))
             return;
         var actor = cast.Add(row, Rows.Find(row)!.Casting, target);
         (actor.Lengths, actor.Asked) = (lengths, true);
@@ -243,7 +243,7 @@ internal sealed partial class ChoreographySession
     /// <summary>Adds a row with no actions for <paramref name="actor"/>.</summary>
     private int AddRow(GposeCharacter actor)
     {
-        var id = Rows.Add(RowActor.WhoIs(actor), new ActorSchedule(new Actor(Vector3.Zero, 0f, []), _ => default));
+        var id = Rows.Add(actor.Who(), new ActorSchedule(new Actor(Vector3.Zero, 0f, []), _ => default));
         cast.Add(id, 0, actor);
         return id;
     }

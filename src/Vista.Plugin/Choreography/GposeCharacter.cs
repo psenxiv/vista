@@ -1,5 +1,6 @@
 #if DEBUG
 using Dalamud.Game.ClientState.Objects.Enums;
+using Vista.Core.Choreography;
 
 namespace Vista.Plugin.Choreography;
 
@@ -11,6 +12,9 @@ internal sealed record GposeCharacter(int Index, string Name, ObjectKind Kind, u
 
     /// <summary>A player's home world, or 0.</summary>
     public required ushort WorldId { get; init; }
+
+    /// <summary>Who they are, in the territory the player is in, with their race not known.</summary>
+    public ActorCharacter Who() => new(Name, WorldId, KindOf(Kind), 0, Index, Plugin.ClientState.TerritoryType);
 
     /// <summary>True for the same character at the same index, with the name compared as text.</summary>
     public bool Equals(GposeCharacter? other) =>
@@ -24,5 +28,13 @@ internal sealed record GposeCharacter(int Index, string Name, ObjectKind Kind, u
 
     /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(Index, Kind, Id, BaseId, WorldId);
+
+    private static CharacterKind KindOf(ObjectKind kind) =>
+        kind switch
+        {
+            ObjectKind.Pc => CharacterKind.Player,
+            ObjectKind.BattleNpc => CharacterKind.BattleNpc,
+            _ => CharacterKind.EventNpc,
+        };
 }
 #endif

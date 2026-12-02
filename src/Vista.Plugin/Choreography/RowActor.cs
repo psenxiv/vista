@@ -1,5 +1,4 @@
 #if DEBUG
-using Dalamud.Game.ClientState.Objects.Enums;
 using Vista.Core.Choreography;
 
 namespace Vista.Plugin.Choreography;
@@ -90,10 +89,6 @@ internal sealed class RowActor
         && character.Kind == Who.Kind
         && character.Territory == Who.Territory;
 
-    /// <summary>Who <paramref name="actor"/> is, in the territory the player is in, with their race not known.</summary>
-    public static ActorCharacter WhoIs(GposeCharacter actor) =>
-        new(actor.Name, actor.WorldId, KindOf(actor), 0, actor.Index, Plugin.ClientState.TerritoryType);
-
     /// <summary>Takes <paramref name="actor"/> to be them until GPose ends.</summary>
     public void Bind(GposeCharacter actor)
     {
@@ -125,14 +120,6 @@ internal sealed class RowActor
             Plugin.Log.Information("[actors] didn't take hold of index {Index}: {Why:l}", LastIndex, now.Why);
         Refusal = why;
     }
-
-    private static CharacterKind KindOf(GposeCharacter actor) =>
-        actor.Kind switch
-        {
-            ObjectKind.Pc => CharacterKind.Player,
-            ObjectKind.BattleNpc => CharacterKind.BattleNpc,
-            _ => CharacterKind.EventNpc,
-        };
 
     /// <summary>Why they must be let go of whatever the rest of the choreography does, or null.</summary>
     public string? LetGoReason() =>

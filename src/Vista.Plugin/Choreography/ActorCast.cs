@@ -45,7 +45,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
     /// <summary>Gives a row new, or given to another character, its actor, who has been found.</summary>
     public RowActor Add(int row, int casting, GposeCharacter target)
     {
-        var actor = Ensure(row, casting, RowActor.WhoIs(target));
+        var actor = Ensure(row, casting, target.Who());
         actor.Bind(target);
         return actor;
     }
@@ -206,9 +206,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
         }
 
         foreach (var candidate in seen)
-            candidates.Add(
-                new ActorCandidate(RowActor.WhoIs(candidate.Actor), candidate.Drawn, IsTaken(candidate.Actor))
-            );
+            candidates.Add(new ActorCandidate(candidate.Actor.Who(), candidate.Drawn, IsTaken(candidate.Actor)));
         foreach (var (actor, candidate) in ActorMatching.Pair(sought, candidates))
             Bind(unmatched[actor], seen[candidate].Actor);
     }
