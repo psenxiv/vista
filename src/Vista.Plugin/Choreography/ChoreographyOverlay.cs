@@ -68,7 +68,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
 
     /// <summary>What's under <paramref name="cursor"/>, as last drawn.</summary>
     public ActorTarget? Nearest(Vector2 cursor) =>
-        ActorMarkerHitTest.Nearest(markers, choreography.Rows.Selected?.Id, cursor) is { } index
+        ActorMarkerHitTest.Nearest(markers, choreography.Rows.Selected?.Id, cursor, EditorLayer.HitRadius) is { } index
             ? targets[index]
             : null;
 

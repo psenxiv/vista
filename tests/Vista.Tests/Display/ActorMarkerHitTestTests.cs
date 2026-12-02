@@ -8,16 +8,17 @@ public class ActorMarkerHitTestTests
 {
     private const int Selected = 1;
     private const int Other = 2;
+    private const float CharacterReach = 24f;
 
     private static ActorMarker Character(float x, int? row = null) => new(new Vector2(x, 0f), row, null, true);
 
     private static ActorMarker Action(float x, int row) => new(new Vector2(x, 0f), row, 0, false);
 
     private static int? Hit(params ActorMarker[] markers) =>
-        ActorMarkerHitTest.Nearest(markers, Selected, Vector2.Zero);
+        ActorMarkerHitTest.Nearest(markers, Selected, Vector2.Zero, CharacterReach);
 
     [Theory]
-    // 24 px for a character and 13 for anything else.
+    // The reach given for a character, 24 px, and 13 for anything else.
     [InlineData(24f, true)]
     [InlineData(24.1f, false)]
     public void ACharacterIsReachedFromFurther(float x, bool hit) => Assert.Equal(hit ? 0 : null, Hit(Character(x)));
@@ -56,7 +57,8 @@ public class ActorMarkerHitTestTests
             ActorMarkerHitTest.Nearest(
                 [Character(4f, Other), new(Vector2.Zero, Other, null, false)],
                 null,
-                Vector2.Zero
+                Vector2.Zero,
+                CharacterReach
             )
         );
 
