@@ -4,6 +4,7 @@ using Vista.Core.Session;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Playback;
 using Xunit;
+using static Vista.Tests.Choreography.ChoreographyFixtures;
 using static Vista.Tests.Fixtures;
 using static Vista.Tests.Session.SessionFixtures;
 
@@ -50,32 +51,32 @@ public class SessionLiveTakeTests
     public void ATakeFromCueToItsEnd()
     {
         var state = CuedWithSlate(() => BothOn);
-        AssertTake(new LiveTake(true, false, true, false, false, 0.0), state);
+        AssertTake(Start, state);
 
         // Held by the slate, for its 1 s count-in and 0.1 s flash.
         state.Play();
-        AssertTake(new LiveTake(true, true, true, false, false, 0.0), state);
+        AssertTake(Holding, state);
         state.LiveFrame(0f);
         state.LiveFrame(1f);
-        AssertTake(new LiveTake(true, true, true, false, false, 0.0), state);
+        AssertTake(Holding, state);
         state.LiveFrame(0.1f);
-        AssertTake(new LiveTake(true, false, false, false, false, 0.0), state);
+        AssertTake(Started, state);
 
         state.LiveFrame(0.5f);
-        AssertTake(new LiveTake(false, false, false, false, false, 0.5), state);
+        AssertTake(Moving with { Head = 0.5 }, state);
         state.Stop();
-        AssertTake(new LiveTake(false, false, true, false, false, 0.5), state);
+        AssertTake(Paused with { Head = 0.5 }, state);
 
         state.LivePlaylist!.BeginScrub();
         state.LivePlaylist.ScrubTo(1.5);
-        AssertTake(new LiveTake(false, false, true, false, true, 1.5), state);
+        AssertTake(Scrubbing with { Head = 1.5 }, state);
         state.LivePlaylist.EndScrub();
 
         // The end flash showing isn't the slate holding the playlist.
         state.Play();
         state.LiveFrame(1f);
         Assert.Equal(SlatePhase.EndFlash, state.Slate.Phase);
-        AssertTake(new LiveTake(false, false, false, true, false, 2.0), state);
+        AssertTake(Finished with { Head = 2.0 }, state);
     }
 
     [Fact]
@@ -87,7 +88,7 @@ public class SessionLiveTakeTests
 
         state.SeekLive(1.5);
 
-        AssertTake(new LiveTake(false, false, true, false, false, 1.5), state);
+        AssertTake(Paused with { Head = 1.5 }, state);
         // x = 5t: 7.5 at 1.5 s, and it stays there.
         Assert.Equal(7.5f, state.LiveFrame(0.5f)!.Value.Position.X, 1e-3f);
         Assert.Equal(1.5, Head(state), Tolerance);
@@ -107,7 +108,7 @@ public class SessionLiveTakeTests
         state.SeekLive(1.0);
 
         Assert.Equal(SlatePhase.None, state.Slate.Phase);
-        AssertTake(new LiveTake(false, false, true, false, false, 1.0), state);
+        AssertTake(Paused with { Head = 1.0 }, state);
     }
 
     [Fact]
@@ -121,7 +122,7 @@ public class SessionLiveTakeTests
         state.SeekLive(1.0);
 
         Assert.Equal(SlatePhase.None, state.Slate.Phase);
-        AssertTake(new LiveTake(false, false, true, false, false, 1.0), state);
+        AssertTake(Paused with { Head = 1.0 }, state);
     }
 
     [Fact]
@@ -131,7 +132,7 @@ public class SessionLiveTakeTests
 
         state.SeekLive(5.0);
 
-        AssertTake(new LiveTake(false, false, true, true, false, 2.0), state);
+        AssertTake(FinishedPaused with { Head = 2.0 }, state);
         // Finished already, so the next frame doesn't begin the end flash.
         Assert.Equal(10f, state.LiveFrame(0.5f)!.Value.Position.X, 1e-3f);
         Assert.Equal(SlatePhase.None, state.Slate.Phase);
@@ -147,7 +148,7 @@ public class SessionLiveTakeTests
         // Two rounds of 2 s and 1 s more.
         state.SeekLive(5.0);
 
-        AssertTake(new LiveTake(false, false, true, false, false, 1.0), state);
+        AssertTake(Paused with { Head = 1.0 }, state);
     }
 
     [Fact]
@@ -159,7 +160,7 @@ public class SessionLiveTakeTests
 
         state.SeekLive(0.0);
 
-        AssertTake(new LiveTake(true, false, true, false, false, 0.0), state);
+        AssertTake(Start, state);
     }
 
     [Fact]
@@ -173,7 +174,7 @@ public class SessionLiveTakeTests
         state.SeekLive(1.0);
         state.LivePlaylist.EndScrub();
 
-        AssertTake(new LiveTake(false, false, true, false, false, 1.0), state);
+        AssertTake(Paused with { Head = 1.0 }, state);
     }
 
     [Theory]
@@ -187,7 +188,7 @@ public class SessionLiveTakeTests
 
         state.SeekLive(time);
 
-        AssertTake(new LiveTake(false, false, false, false, false, 0.5), state);
+        AssertTake(Moving with { Head = 0.5 }, state);
     }
 
     [Fact]
@@ -199,7 +200,7 @@ public class SessionLiveTakeTests
 
         Assert.Equal(CameraMode.Editing, state.Mode);
         state.Cue();
-        AssertTake(new LiveTake(true, false, true, false, false, 0.0), state);
+        AssertTake(Start, state);
     }
 
     [Fact]
@@ -225,10 +226,10 @@ public class SessionLiveTakeTests
         state.Cue();
 
         state.SeekLive(5.0);
-        AssertTake(new LiveTake(false, false, true, !loops, false, 0.0), state);
+        AssertTake(Paused with { Finished = !loops, Head = 0.0 }, state);
 
         state.SeekLive(0.0);
-        AssertTake(new LiveTake(true, false, true, false, false, 0.0), state);
+        AssertTake(Start, state);
     }
 
     [Fact]
@@ -242,7 +243,7 @@ public class SessionLiveTakeTests
 
         state.SeekLive(0.0);
 
-        AssertTake(new LiveTake(true, false, true, false, false, 0.0), state);
+        AssertTake(Start, state);
         Assert.Equal(0, state.LivePlaylist!.EntryIndex);
     }
 
@@ -255,7 +256,7 @@ public class SessionLiveTakeTests
         state.SeekLive(1.0);
 
         state.Cue();
-        AssertTake(new LiveTake(true, false, true, false, false, 0.0), state);
+        AssertTake(Start, state);
     }
 
     [Fact]

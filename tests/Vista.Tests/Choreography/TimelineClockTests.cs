@@ -1,5 +1,6 @@
 using Vista.Core.Choreography;
 using Xunit;
+using static Vista.Tests.Choreography.ChoreographyFixtures;
 
 namespace Vista.Tests.Choreography;
 
@@ -10,23 +11,6 @@ public class TimelineClockTests
 
     private static readonly TimelineEnd Ends = new(30.0, false);
     private static readonly TimelineEnd Endless = new(30.0, true);
-
-    /// <summary>Cued on the first frame, or left there.</summary>
-    private static readonly LiveTake Start = new(true, false, true, false, false, 0.0);
-
-    /// <summary>Played from the first frame, not moved from it yet.</summary>
-    private static readonly LiveTake Started = Start with { Paused = false };
-
-    /// <summary>Held on the first frame by the slate.</summary>
-    private static readonly LiveTake Holding = Start with { Holding = true };
-
-    private static readonly LiveTake Moving = new(false, false, false, false, false, 4.0);
-    private static readonly LiveTake Paused = Moving with { Paused = true };
-    private static readonly LiveTake Scrubbing = Paused with { Scrubbing = true, Head = 7.0 };
-    private static readonly LiveTake Finished = Moving with { Finished = true, Head = 12.0 };
-
-    /// <summary>Finished by a seek, which pauses.</summary>
-    private static readonly LiveTake FinishedPaused = Finished with { Paused = true };
 
     /// <summary>One frame of 0.5 s in which the take doesn't change.</summary>
     private static void Frame(TimelineClock clock, LiveTake take, TimelineEnd? end = null) =>

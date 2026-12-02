@@ -65,6 +65,25 @@ internal static class ChoreographyFixtures
     internal static EmoteAction Open(float? rotation = null, double? start = null) =>
         new(start, Wave, new EmoteLength.Open(), rotation);
 
+    /// <summary>A Live take cued on the first frame, or left there.</summary>
+    internal static readonly LiveTake Start = new(true, false, true, false, false, 0.0);
+
+    /// <summary>Played from the first frame, not moved from it yet.</summary>
+    internal static readonly LiveTake Started = Start with { Paused = false };
+
+    /// <summary>Held on the first frame by the slate.</summary>
+    internal static readonly LiveTake Holding = Start with { Holding = true };
+
+    /// <summary>Playing, 4 s in.</summary>
+    internal static readonly LiveTake Moving = new(false, false, false, false, false, 4.0);
+
+    internal static readonly LiveTake Paused = Moving with { Paused = true };
+    internal static readonly LiveTake Scrubbing = Paused with { Scrubbing = true, Head = 7.0 };
+    internal static readonly LiveTake Finished = Moving with { Finished = true, Head = 12.0 };
+
+    /// <summary>Finished by a seek, which pauses.</summary>
+    internal static readonly LiveTake FinishedPaused = Finished with { Paused = true };
+
     /// <summary>Asserts when block <paramref name="action"/> starts and ends, within a millisecond.</summary>
     internal static void BlockIs(ActorSchedule schedule, int action, double start, double end)
     {
