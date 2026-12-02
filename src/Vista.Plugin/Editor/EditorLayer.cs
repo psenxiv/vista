@@ -268,7 +268,7 @@ internal sealed class EditorLayer
         var click = RowPicking.FromKeys(PhysicalKeys.IsDown(HotkeyKeys.Shift), PhysicalKeys.IsDown(HotkeyKeys.Ctrl));
         switch (outcome.Kind)
         {
-            case ClickKind.Select when outcome.Index < markers.Count:
+            case ClickKind.Select when outcome.Index >= 0 && outcome.Index < markers.Count:
                 Report(session.Selection.ClickMarker(markers[outcome.Index], click));
                 break;
             case ClickKind.Deselect:
