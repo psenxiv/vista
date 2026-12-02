@@ -12,6 +12,7 @@ public static class HotkeyResolver
         HotkeyTable.Play,
         HotkeyTable.Restart,
         HotkeyTable.PlayTogether,
+        HotkeyTable.RestartTogether,
         HotkeyTable.AddToEnd,
         HotkeyTable.AddAfterSelected,
         HotkeyTable.OverwriteSelected,
@@ -65,7 +66,9 @@ public static class HotkeyResolver
                 ? new(entry, true, true, true)
             : owned ? new(entry, true, true)
             : null,
-            _ when entry == HotkeyTable.PlayTogether => editing && timeline ? new(entry, true, true, true) : null,
+            _ when entry == HotkeyTable.PlayTogether || entry == HotkeyTable.RestartTogether => editing && timeline
+                ? new(entry, true, true, true)
+                : null,
             _ when entry == HotkeyTable.GizmoToggle => editing && context.GizmoTarget
                 ? new(entry, !context.CleanFeed, true)
             : (editing || viewing) && timeline && context.Timeline.GizmoShown ? new(entry, true, true, true)

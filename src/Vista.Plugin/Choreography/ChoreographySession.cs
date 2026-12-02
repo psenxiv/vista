@@ -164,6 +164,18 @@ internal sealed partial class ChoreographySession
             clock.Play(End);
     }
 
+    /// <summary>In Edit, plays the timeline from its start with the camera following it on the edited track.</summary>
+    public void RestartTogether()
+    {
+        if (!CanPlayTogether)
+            return;
+        game.PlayAlong(() => clock.Time);
+        if (!game.State.Transport.Following)
+            return;
+        clock.Restart();
+        moved = true;
+    }
+
     /// <summary>Plays from the start: Live where the timeline follows it, or the timeline alone.</summary>
     public void Restart()
     {

@@ -362,19 +362,19 @@ public class HotkeyResolverTests
     }
 
     // One cell per entry in HotkeyResolver.Presses order: Acts then Hidden as T or F, or "-" when the press isn't Vista's.
-    // Read from the resolver's rules before the timeline: Play and Restart need Edit or Live; Alt+Space needs the timeline; the three add keys, Alt+R,
+    // Read from the resolver's rules before the timeline: Play and Restart need Edit or Live; Alt+Space and Ctrl+Alt+Space need the timeline; the three add keys, Alt+R,
     // Undo and Redo need Edit; R needs Edit; G needs the overlay; Alt+C needs a mode; Delete needs Edit and points; Escape needs Live.
     public static TheoryData<CameraMode, bool, string> TimelineDefaultTable =>
         new()
         {
-            { CameraMode.Off, false, "- - - - - - - - TF - - - - -" },
-            { CameraMode.View, false, "- - - - - - - - TF TT - - - -" },
-            { CameraMode.Editing, false, "TT TT - TT TT TT TT FT TT TT - TT TT -" },
-            { CameraMode.Live, false, "TT TT - - - - - - TF TT - - - TF" },
-            { CameraMode.Off, true, "- - - - - - - - TF - - - - -" },
-            { CameraMode.View, true, "- - - - - - - - TF TT - - - -" },
-            { CameraMode.Editing, true, "TT TT - TT TT TT TT TT TT TT TT TT TT -" },
-            { CameraMode.Live, true, "TT TT - - - - - - TF TT - - - TF" },
+            { CameraMode.Off, false, "- - - - - - - - - TF - - - - -" },
+            { CameraMode.View, false, "- - - - - - - - - TF TT - - - -" },
+            { CameraMode.Editing, false, "TT TT - - TT TT TT TT FT TT TT - TT TT -" },
+            { CameraMode.Live, false, "TT TT - - - - - - - TF TT - - - TF" },
+            { CameraMode.Off, true, "- - - - - - - - - TF - - - - -" },
+            { CameraMode.View, true, "- - - - - - - - - TF TT - - - -" },
+            { CameraMode.Editing, true, "TT TT - - TT TT TT TT TT TT TT TT TT TT -" },
+            { CameraMode.Live, true, "TT TT - - - - - - - TF TT - - - TF" },
         };
 
     [Theory]
@@ -444,6 +444,17 @@ public class HotkeyResolverTests
             HotkeyResolver.Resolve(key, modifiers, Edit),
             HotkeyResolver.Resolve(key, modifiers, Edit with { Timeline = open })
         );
+    }
+
+    [Fact]
+    public void CtrlAltSpaceRestartsTogetherOnlyInEditWithThePanelOpen()
+    {
+        Assert.Equal(
+            new HotkeyPress(HotkeyTable.RestartTogether, Acts: true, Hidden: true, ForTimeline: true),
+            HotkeyResolver.Resolve(Key.Space, Modifiers.Ctrl | Modifiers.Alt, Edit with { Timeline = Panel })
+        );
+        foreach (var context in new[] { View with { Timeline = Panel }, Live with { Timeline = Panel }, Edit })
+            Assert.Null(HotkeyResolver.Resolve(Key.Space, Modifiers.Ctrl | Modifiers.Alt, context));
     }
 
     [Fact]

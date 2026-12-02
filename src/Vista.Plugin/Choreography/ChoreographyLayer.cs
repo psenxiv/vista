@@ -71,6 +71,8 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
             choreography.Restart();
         else if (entry == HotkeyTable.PlayTogether)
             choreography.PlayTogether();
+        else if (entry == HotkeyTable.RestartTogether)
+            choreography.RestartTogether();
         else if (entry == HotkeyTable.GizmoToggle)
             points.Toggle();
         else if (entry == HotkeyTable.DeleteSelectedPoints)

@@ -19,6 +19,13 @@ public static class HotkeyTable
     {
         InGuide = false,
     };
+    public static readonly HotkeyEntry RestartTogether = new(
+        nameof(RestartTogether),
+        new Hotkey(Key.Space, Modifiers.Ctrl | Modifiers.Alt)
+    )
+    {
+        InGuide = false,
+    };
     public static readonly HotkeyEntry AddToEnd = new(nameof(AddToEnd), new Hotkey(Key.Backtick));
     public static readonly HotkeyEntry AddAfterSelected = new(
         nameof(AddAfterSelected),
@@ -57,6 +64,7 @@ public static class HotkeyTable
         Play,
         Restart,
         PlayTogether,
+        RestartTogether,
         AddToEnd,
         AddAfterSelected,
         OverwriteSelected,
