@@ -54,6 +54,9 @@ internal sealed class RowActor
     /// <summary>True while their row is gone, or another character's.</summary>
     public bool Leaving { get; set; }
 
+    /// <summary>True once another choreography or scene without them took the rows, so that no row is theirs again.</summary>
+    public bool Dropped { get; set; }
+
     /// <summary>True once a fault with them was recorded.</summary>
     public bool Faulted { get; set; }
 
@@ -83,6 +86,13 @@ internal sealed class RowActor
     /// <summary>True when <paramref name="actor"/> has their name, world and kind.</summary>
     public bool Resembles(GposeCharacter actor) =>
         actor.Name == who.Name && actor.WorldId == who.World && KindOf(actor) == who.Kind;
+
+    /// <summary>True when <paramref name="character"/> is them: the same name, world, kind and territory.</summary>
+    public bool Is(ActorCharacter character) =>
+        character.Name == who.Name
+        && character.World == who.World
+        && character.Kind == who.Kind
+        && character.Territory == who.Territory;
 
     /// <summary>Who <paramref name="actor"/> is, in the territory the player is in, with their race not known.</summary>
     public static ActorCharacter WhoIs(GposeCharacter actor) =>

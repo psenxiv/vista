@@ -50,7 +50,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
     /// <summary>The actor of a row as <paramref name="casting"/> gave it, made for <paramref name="who"/> when there's none.</summary>
     public RowActor Ensure(int row, int casting, ActorCharacter who)
     {
-        if (actors.Find(a => a.Row == row && a.Casting == casting) is { } known)
+        if (actors.Find(a => !a.Dropped && a.Row == row && a.Casting == casting) is { } known)
             return known;
         var actor = new RowActor(row, casting, who);
         actors.Add(actor);
@@ -87,8 +87,19 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
 
             if (!actor.Puppet.Busy && (actor.Target is not { } target || !HeldByAnother(actor, target)))
                 actor.PutBackDone();
-            if (actor is { Leaving: true, MayReturn: false, Puppet.Busy: false })
+            if (actor is { Leaving: true, Puppet.Busy: false } && (!actor.MayReturn || actor.Dropped))
                 actors.RemoveAt(i);
+        }
+    }
+
+    /// <summary>Lets go of every actor no entry of <paramref name="next"/> has by its id, casting and character, so that rows of another choreography or scene are given their own.</summary>
+    public void Recast(IReadOnlyList<ActorEntry> next)
+    {
+        foreach (var actor in actors)
+        {
+            if (actor.Dropped || next.Any(e => e.Id == actor.Row && e.Casting == actor.Casting && actor.Is(e.Who)))
+                continue;
+            (actor.Dropped, actor.Leaving, actor.Asked) = (true, true, false);
         }
     }
 
@@ -228,6 +239,6 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
 
     /// <summary>The row an actor has, unless it's gone or another character's.</summary>
     private ActorRow? RowOf(RowActor actor) =>
-        rows.Find(actor.Row) is { } row && row.Casting == actor.Casting ? row : null;
+        !actor.Dropped && rows.Find(actor.Row) is { } row && row.Casting == actor.Casting ? row : null;
 }
 #endif

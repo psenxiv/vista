@@ -98,7 +98,8 @@ internal sealed partial class ChoreographySession
         if (!CanReassign(row, target))
             return;
         var lengths = EmoteLengths.For(target, Emotes);
-        Change(() => Rows.Reassign(row, RowActor.WhoIs(target) with { Race = lengths.Race }, lengths.Runs()));
+        if (!Change(() => Rows.Reassign(row, RowActor.WhoIs(target) with { Race = lengths.Race }, lengths.Runs())))
+            return;
         var actor = cast.Add(row, Rows.Find(row)!.Casting, target);
         (actor.Lengths, actor.Asked) = (lengths, true);
     }

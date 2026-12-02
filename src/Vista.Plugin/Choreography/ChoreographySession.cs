@@ -21,7 +21,6 @@ internal sealed partial class ChoreographySession
     private readonly TimelineClock clock = new();
     private readonly ActorCast cast;
     private readonly ChoreographyHistory history;
-    private readonly ChoreographyStore store;
     private readonly List<SeenCharacter> seen = [];
     private List<(GposeCharacter Actor, Vector3 Feet)> shown = [];
     private List<(GposeCharacter Actor, Vector3 Feet)> spare = [];
@@ -59,7 +58,6 @@ internal sealed partial class ChoreographySession
             game.State.EditOrder
         );
         game.State.ChoreographiesReanchored += (_, e) => history.Reanchor(e.From, e.To);
-        store = new ChoreographyStore(Rows);
     }
 
     /// <summary>The actors' rows and which is selected.</summary>
@@ -77,8 +75,6 @@ internal sealed partial class ChoreographySession
         get => panelOpen;
         set
         {
-            if (value)
-                LoadOnce();
             // Opening it puts everyone where the timeline has them.
             moved |= value && !panelOpen;
             panelOpen = value;
@@ -94,6 +90,7 @@ internal sealed partial class ChoreographySession
         {
             if (value == dragging)
                 return;
+            Follow();
             dragging = value;
             if (value)
                 history.Hold();
@@ -222,9 +219,10 @@ internal sealed partial class ChoreographySession
         scrubbed = true;
     }
 
-    /// <summary>Lets go of the actors that must be, and notices the mode and GPose changing. Runs each framework update before anything else of the choreography's, and again before placing them.</summary>
+    /// <summary>Keeps the rows and the scene in step, lets go of the actors that must be, and notices the mode and GPose changing. Runs each framework update before anything else of the choreography's, and again before placing them.</summary>
     public void Watch()
     {
+        Follow();
         cast.Watch(LetGoReason());
         Dragging &= !Stopped;
 
@@ -251,12 +249,12 @@ internal sealed partial class ChoreographySession
         cast.LetGo(reason);
     }
 
-    /// <summary>Lets go of every actor for the last time, forgetting those that can't be put back now.</summary>
+    /// <summary>Lets go of every actor for the last time, forgetting those that can't be put back now, and writes the rows into the scene before it's saved.</summary>
     public void Unload()
     {
         LetGo("plugin unload");
         cast.Forget("it couldn't be put back before unloading");
-        Faults.Attempt("saving the choreography", store.Save);
+        Faults.Attempt("writing the choreography into the scene", () => Follow());
     }
 
     /// <summary>Puts the actors where the timeline has them. Runs each framework update, after the keys.</summary>
@@ -265,8 +263,6 @@ internal sealed partial class ChoreographySession
         Watch();
         ReadActors();
         FollowGait();
-        if (!dragging)
-            store.Tick();
         if (Stopped)
             return;
         ReadEnd();

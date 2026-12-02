@@ -1,14 +1,20 @@
 #if DEBUG
 using Vista.Core.Choreography;
 using Vista.Core.Session;
+using Vista.Core.Tracks;
 using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>Undoing and redoing edits of the actions, and keeping them in their file.</summary>
+/// <summary>Undoing and redoing edits of the actions, the scene's choreographies, and keeping the rows in step with the selected one.</summary>
 internal sealed partial class ChoreographySession
 {
-    private bool loaded;
+    // The scene's choreographies, selection, anchor and loads, and the rows' version, as the rows were last written into the scene or read from it.
+    private IReadOnlyList<SceneChoreography>? followed;
+    private Guid followedSelected;
+    private Anchor followedAnchor;
+    private int followedLoads;
+    private int writtenVersion;
 
     /// <summary>True when the last thing done that can be undone here is an edit of the actions, rather than of the scene.</summary>
     public bool UndoesFirst => EditOrder.GoesFirst(history.UndoStamp, game.State.UndoStamp);
@@ -31,16 +37,53 @@ internal sealed partial class ChoreographySession
     /// <summary>Redoes the last edit of the actions that was undone, ending a drag.</summary>
     public void Redo() => Step(history.Redo);
 
+    /// <summary>Selects choreography <paramref name="id"/> and puts its actors into the rows. Not a step to undo. Returns why it was refused, or null.</summary>
+    public string? SelectChoreography(Guid id)
+    {
+        Dragging = false;
+        Follow();
+        var refusal = game.State.SelectChoreography(id);
+        Follow();
+        return refusal;
+    }
+
+    /// <summary>Adds an empty choreography named <paramref name="name"/> and selects it. Returns why it was refused, or null.</summary>
+    public string? NewChoreography(string name) => Operate(() => game.State.NewChoreography(name));
+
+    /// <summary>Renames choreography <paramref name="id"/>. Returns why it was refused, or null.</summary>
+    public string? RenameChoreography(Guid id, string name) => Operate(() => game.State.RenameChoreography(id, name));
+
+    /// <summary>Copies choreography <paramref name="id"/> under <paramref name="name"/> and selects the copy. Returns why it was refused, or null.</summary>
+    public string? DuplicateChoreography(Guid id, string name) =>
+        Operate(() => game.State.DuplicateChoreography(id, name));
+
+    /// <summary>Deletes choreography <paramref name="id"/>, refusing the last. Returns why it was refused, or null.</summary>
+    public string? DeleteChoreography(Guid id) => Operate(() => game.State.DeleteChoreography(id));
+
+    /// <summary>Runs a choreography operation as one step to undo, with the rows written into the scene before it and read from it after.</summary>
+    private string? Operate(Func<string?> operation)
+    {
+        Dragging = false;
+        Follow();
+        string? refusal = null;
+        history.Change(() =>
+        {
+            refusal = operation();
+            Follow();
+        });
+        return refusal;
+    }
+
     /// <summary>Takes a step back or forward, taking hold of the actors whose rows come back.</summary>
     private void Step(Func<bool> step)
     {
+        Follow();
         Dragging = false;
         if (!CanEdit)
             return;
         var before = Rows.Rows.Where(row => row.Listed).Select(row => (row.Id, row.Casting)).ToHashSet();
         if (!step())
             return;
-        store.Changed();
         foreach (var row in Rows.Rows)
             if (row.Listed && !before.Contains((row.Id, row.Casting)))
                 cast.Ensure(row.Id, row.Casting, row.Who).Asked = true;
@@ -55,26 +98,83 @@ internal sealed partial class ChoreographySession
             return;
         }
 
-        Rows.Restore(step.RowsIn(game.State.Scene), RunsOf);
+        Reload(step.RowsIn(game.State.Scene));
     }
 
-    /// <summary>Runs an edit of the actions as one step to undo.</summary>
-    private void Change(Action edit)
+    /// <summary>Runs an edit of the actions as one step to undo and writes the rows into the scene; refused when the scene moved under the rows it was made against. True when it ran.</summary>
+    private bool Change(Action edit)
     {
+        if (Follow())
+            return false;
         history.Change(edit);
-        store.Changed();
+        WriteThrough();
+        return true;
     }
 
-    /// <summary>Reads the file the actions are kept in, the first time only.</summary>
-    private void LoadOnce()
+    /// <summary>Reads the rows from the scene when it was loaded, or its anchor, selected choreography or choreographies moved since they were last written or read; otherwise writes changed rows into it. True when they were read.</summary>
+    private bool Follow()
     {
-        if (loaded || Rows.Rows.Any(row => row.Listed))
+        var state = game.State;
+        var scene = state.Scene;
+        if (state.SceneLoads != followedLoads)
+        {
+            Reload(InScene(null, null));
+            history.Clear();
+            return true;
+        }
+
+        var same = scene.SelectedChoreographyId == followedSelected;
+        // Rows changed against an anchor that's gone would undo its move if written, so the scene wins.
+        if (!same || scene.Anchor != followedAnchor)
+        {
+            Reload(same ? InScene(Rows.Selected?.Id, Rows.SelectedAction) : InScene(null, null));
+            return true;
+        }
+
+        WriteThrough();
+        if (ReferenceEquals(scene.Choreographies, followed))
+            return false;
+        Reload(InScene(Rows.Selected?.Id, Rows.SelectedAction));
+        return true;
+    }
+
+    /// <summary>Writes the rows into the scene's selected choreography when they changed since, unless a live edit of the scene is open, which would lose them.</summary>
+    private void WriteThrough()
+    {
+        if (Rows.Version == writtenVersion || game.State.LiveEditing)
             return;
-        var entries = store.Load();
-        if (entries.Count > 0)
-            Rows.Restore(new ChoreographySnapshot(entries, null, null), RunsOf);
-        // One that couldn't be opened is tried again the next time, unless there's something new by then.
-        loaded = store.Readable;
+        if (game.State.SetChoreographyActors(Rows.Snapshot().Actors) is null)
+            Followed();
+    }
+
+    /// <summary>The scene's selected choreography's actors in the world, with <paramref name="row"/> and <paramref name="action"/> selected.</summary>
+    private ChoreographySnapshot InScene(int? row, int? action) =>
+        new(ChoreographyPlaces.Entries(game.State.Scene), row, action);
+
+    /// <summary>Puts <paramref name="rows"/>, read from the scene, into the rows; another choreography or scene lets go of the actors not in it and puts everyone at their places.</summary>
+    private void Reload(ChoreographySnapshot rows)
+    {
+        if (game.State.Scene.SelectedChoreographyId != followedSelected || game.State.SceneLoads != followedLoads)
+        {
+            // Emptied first, so that no row of the last one is kept for one of the same id.
+            Rows.Restore(new ChoreographySnapshot([], null, null), RunsOf);
+            cast.Recast(rows.Actors);
+            moved = true;
+        }
+
+        Rows.Restore(rows, RunsOf);
+        Followed();
+    }
+
+    /// <summary>Notes the scene and the rows as being in step.</summary>
+    private void Followed()
+    {
+        var scene = game.State.Scene;
+        followed = scene.Choreographies;
+        followedSelected = scene.SelectedChoreographyId;
+        followedAnchor = scene.Anchor;
+        followedLoads = game.State.SceneLoads;
+        writtenVersion = Rows.Version;
     }
 
     /// <summary>How long a row's emotes take, as its actor was seen to take them, or their race's from the game's files.</summary>
