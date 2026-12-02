@@ -13,17 +13,17 @@ public static class TimelineLength
 
     /// <summary>The end from each actor's schedule's end and whether it's endless, and the playlist, null when there's no row; a playlist or last entry that loops counts one round.</summary>
     public static TimelineEnd Of(
-        IEnumerable<(double End, bool Endless)> actions,
+        IReadOnlyList<(double End, bool Endless)> actions,
         PlaylistTimeline? playlist,
         bool playlistLoops
     )
     {
         var seconds = Math.Max(MinSeconds, playlist?.Total ?? 0.0);
         var endless = playlist is not null && (playlistLoops || playlist.Segments[^1].LoopsForever);
-        foreach (var actor in actions)
+        for (var i = 0; i < actions.Count; i++)
         {
-            seconds = Math.Max(seconds, actor.End);
-            endless |= actor.Endless;
+            seconds = Math.Max(seconds, actions[i].End);
+            endless |= actions[i].Endless;
         }
 
         return new TimelineEnd(seconds, endless);

@@ -23,8 +23,8 @@ internal sealed partial class ChoreographySession
     private readonly ChoreographyHistory history;
     private readonly PlacingCues cues = new();
     private readonly List<SeenCharacter> seen = [];
-    private List<(GposeCharacter Actor, Vector3 Feet)> shown = [];
-    private List<(GposeCharacter Actor, Vector3 Feet)> spare = [];
+    private readonly List<(GposeCharacter Actor, Vector3 Feet)> shown = [];
+    private readonly Func<uint, WeaponChange> weaponOf;
     private EmoteCatalogue? emotes;
     private bool panelOpen;
     private bool dragging;
@@ -51,6 +51,7 @@ internal sealed partial class ChoreographySession
         this.game = game;
         this.faults = faults;
         cast = new ActorCast(Rows, faults);
+        weaponOf = id => Emotes.Find(id)?.Weapon ?? WeaponChange.None;
         history = new ChoreographyHistory(
             () => ChoreographyStep.Of(game.State.Scene, Rows.Snapshot()),
             RestoreStep,
@@ -317,7 +318,7 @@ internal sealed partial class ChoreographySession
             var time = row.Id == startShown ? 0.0 : clock.Time;
             var moment = row.Schedule.At(time);
             var emote = moment.Emote is { } action ? Emotes.Find(action.Emote) : null;
-            var weapon = Weapon.At(row.Schedule, time, id => Emotes.Find(id)?.Weapon ?? WeaponChange.None);
+            var weapon = Weapon.At(row.Schedule, time, weaponOf);
             actor.Puppet.Place(moment, emote, weapon, still: dragging || !clock.Playing, dragging, restart);
             // One who's gone joins in again when they're back.
             actor.Asked |= !actor.Puppet.Busy;
@@ -342,15 +343,13 @@ internal sealed partial class ChoreographySession
             cast.Match();
         }
 
-        // Filled apart, so that whoever still has the last one sees no change in it.
-        spare.Clear();
+        shown.Clear();
         seen.Clear();
         if (panelOpen)
             GposeCharacters.List(seen);
         foreach (var actor in seen)
             if (actor.Drawn)
-                spare.Add((actor.Actor, actor.Feet));
-        (shown, spare) = (spare, shown);
+                shown.Add((actor.Actor, actor.Feet));
     }
 
     /// <summary>Why every held actor must be let go of now, or null.</summary>

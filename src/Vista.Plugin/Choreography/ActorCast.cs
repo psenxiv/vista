@@ -147,7 +147,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
     public void TakeAsked()
     {
         var now = Environment.TickCount64;
-        if (!actors.Exists(actor => actor.Asked && now >= actor.TriesAt))
+        if (!AnyDue(now))
             return;
         Match();
         foreach (var actor in actors)
@@ -159,6 +159,15 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
                 Take(actor);
             actor.Asked = actor is { Leaving: false, Puppet.Holds: false, Here: true };
         }
+    }
+
+    /// <summary>True when an actor is asked for and taking hold of them is due.</summary>
+    private bool AnyDue(long now)
+    {
+        foreach (var actor in actors)
+            if (actor.Asked && now >= actor.TriesAt)
+                return true;
+        return false;
     }
 
     /// <summary>Finds the rows' actors that haven't been in this GPose, or have gone from it and aren't held: in table order, each character for one row, by name, world and kind.</summary>

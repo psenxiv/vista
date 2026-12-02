@@ -11,6 +11,8 @@ public sealed class ActorRows
     // The actions Ctrl added to the selection, besides the selected one.
     private readonly List<(int Row, int Action)> picked = [];
 
+    private readonly List<(double End, bool Endless)> ends = [];
+
     /// <summary>Every row in the order they were added, those with no actions too.</summary>
     public IReadOnlyList<ActorRow> Rows => rows;
 
@@ -27,9 +29,18 @@ public sealed class ActorRows
     public IReadOnlyList<(int Row, int Action)> Picked =>
         selected is { } row && SelectedAction is { } action ? [.. picked, (row, action)] : picked;
 
-    /// <summary>When each listed row ends, and whether it's endless.</summary>
-    public IEnumerable<(double End, bool Endless)> Ends =>
-        rows.Where(r => r.Listed).Select(r => (r.Schedule.End, r.Schedule.Endless));
+    /// <summary>When each listed row ends, and whether it's endless, in a list filled afresh at each call.</summary>
+    public IReadOnlyList<(double End, bool Endless)> Ends
+    {
+        get
+        {
+            ends.Clear();
+            foreach (var row in rows)
+                if (row.Listed)
+                    ends.Add((row.Schedule.End, row.Schedule.Endless));
+            return ends;
+        }
+    }
 
     /// <summary>The row with <paramref name="id"/>, if there is one.</summary>
     public ActorRow? Find(int id) => IndexOf(id) is var index and >= 0 ? rows[index] : null;
