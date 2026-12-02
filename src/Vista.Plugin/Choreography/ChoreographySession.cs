@@ -53,7 +53,12 @@ internal sealed partial class ChoreographySession
         this.game = game;
         this.faults = faults;
         cast = new ActorCast(Rows, faults);
-        history = new ChoreographyHistory(Rows, game.State.EditOrder);
+        history = new ChoreographyHistory(
+            () => ChoreographyStep.Of(game.State.Scene, Rows.Snapshot()),
+            RestoreStep,
+            game.State.EditOrder
+        );
+        game.State.ChoreographiesReanchored += (_, e) => history.Reanchor(e.From, e.To);
         store = new ChoreographyStore(Rows);
     }
 

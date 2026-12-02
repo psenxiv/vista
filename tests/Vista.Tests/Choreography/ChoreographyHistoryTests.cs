@@ -3,16 +3,49 @@ using Vista.Core.Choreography;
 using Vista.Core.Session;
 using Xunit;
 using static Vista.Tests.Choreography.ChoreographyFixtures;
+using static Vista.Tests.Fixtures;
 
 namespace Vista.Tests.Choreography;
 
 public class ChoreographyHistoryTests
 {
+    private readonly SessionState state = EmptyPlaylistSession();
     private readonly ActorRows rows = new();
-    private readonly EditOrder order = new();
     private readonly ChoreographyHistory history;
 
-    public ChoreographyHistoryTests() => history = new ChoreographyHistory(rows, order);
+    // In View, with the rows read into a step and restored from one as the Timeline does.
+    public ChoreographyHistoryTests()
+    {
+        state.Release(CameraMode.View);
+        history = new ChoreographyHistory(
+            () => ChoreographyStep.Of(state.Scene, rows.Snapshot()),
+            Restore,
+            state.EditOrder
+        );
+        state.ChoreographiesReanchored += (_, e) => history.Reanchor(e.From, e.To);
+    }
+
+    private void Restore(ChoreographyStep step)
+    {
+        Assert.Null(state.RestoreChoreographies(step.Choreographies, step.Selected));
+        rows.Restore(step.RowsIn(state.Scene), TheirRuns);
+    }
+
+    /// <summary>Writes the rows to the scene's selected choreography, as the Timeline does after each change.</summary>
+    private void WriteThrough() => Assert.Null(state.SetChoreographyActors(rows.Snapshot().Actors));
+
+    /// <summary>Puts the scene's selected choreography into the rows, as the Timeline does when it changes.</summary>
+    private void Reload() =>
+        rows.Restore(new ChoreographySnapshot(ChoreographyPlaces.Entries(state.Scene), null, null), TheirRuns);
+
+    /// <summary>Runs a choreography operation as one step, writing the rows through before it and reading them back after.</summary>
+    private void Operate(Func<string?> operation) =>
+        history.Change(() =>
+        {
+            WriteThrough();
+            Assert.Null(operation());
+            Reload();
+        });
 
     private static Func<uint, EmoteRun> TheirRuns(ActorEntry entry) => Runs;
 
@@ -24,9 +57,18 @@ public class ChoreographyHistoryTests
     private void StartIs(int row, double start) =>
         Assert.Equal(start, rows.Find(row)!.Schedule.Actor.Actions[0].Start!.Value, 1e-9);
 
-    private bool Undo() => history.Undo(TheirRuns);
+    private void StandsAt(int row, float x) =>
+        rows.Set(row, rows.Find(row)!.Schedule.Actor with { Position = new Vector3(x, 0f, 0f) });
 
-    private bool Redo() => history.Redo(TheirRuns);
+    private void StandsIn(int row, Vector3 world) => Near(world, rows.Find(row)!.Schedule.Actor.Position, 1e-5f);
+
+    private IEnumerable<string> Names => state.Scene.Choreographies.Select(c => c.Name);
+
+    private string SelectedName => ChoreographyEditing.Selected(state.Scene).Name;
+
+    private bool Undo() => history.Undo();
+
+    private bool Redo() => history.Redo();
 
     private void StampsAre(long? undo, long? redo)
     {
@@ -68,7 +110,7 @@ public class ChoreographyHistoryTests
         });
 
         StampsAre(undo: null, redo: null);
-        Assert.Equal(0, order.LastEdit);
+        Assert.Equal(0, state.EditOrder.LastEdit);
     }
 
     [Fact]
@@ -131,13 +173,13 @@ public class ChoreographyHistoryTests
     [MemberData(nameof(Changes))]
     public void AChangeOfAnythingAboutAnActorIsAStep(Vector3 position, float rotation, ActorAction[] actions)
     {
-        var row = Row();
-        var before = rows.Find(row)!.Schedule.Actor;
+        Row();
+        var before = Assert.Single(rows.Snapshot().Actors);
 
-        history.Change(() => rows.Set(row, new Actor(position, rotation, actions)));
+        history.Change(() => rows.Set(before.Id, new Actor(position, rotation, actions)));
 
         Assert.True(Undo());
-        Assert.Same(before, rows.Find(row)!.Schedule.Actor);
+        Assert.True(before.SameActions(Assert.Single(rows.Snapshot().Actors)));
     }
 
     [Fact]
@@ -162,7 +204,7 @@ public class ChoreographyHistoryTests
         history.Change(() => StartsAt(row, 1.0));
         history.Change(() => StartsAt(row, 2.0));
         history.Change(() => StartsAt(row, 3.0));
-        Assert.Equal(0, order.LastEdit);
+        Assert.Equal(0, state.EditOrder.LastEdit);
         history.Release();
 
         StampsAre(undo: 1, redo: null);
@@ -198,7 +240,7 @@ public class ChoreographyHistoryTests
         history.Release();
         history.Release();
 
-        Assert.Equal(1, order.LastEdit);
+        Assert.Equal(1, state.EditOrder.LastEdit);
         Undo();
         StartIs(row, 0.0);
     }
@@ -214,7 +256,7 @@ public class ChoreographyHistoryTests
             history.Change(() => StartsAt(row, 2.0));
         });
 
-        Assert.Equal(1, order.LastEdit);
+        Assert.Equal(1, state.EditOrder.LastEdit);
         Undo();
         StartIs(row, 0.0);
     }
@@ -343,10 +385,164 @@ public class ChoreographyHistoryTests
         history.Change(() => StartsAt(row, 1.0));
         Undo();
 
-        new History<string>(order).Record("elsewhere");
+        new History<string>(state.EditOrder).Record("elsewhere");
 
         Assert.Null(history.RedoStamp);
         Assert.False(Redo());
         StartIs(row, 0.0);
+    }
+
+    [Fact]
+    public void NewRenameDuplicateAndDeleteAreSteps()
+    {
+        var row = Row();
+        var first = state.Scene.SelectedChoreographyId;
+
+        // New selects an empty one, so Wol's row goes; undoing it brings him back with the first selected.
+        Operate(() => state.NewChoreography("Choreography 2"));
+        Assert.Equal(["Choreography 1", "Choreography 2"], Names);
+        Assert.Empty(rows.Snapshot().Actors);
+        Assert.True(Undo());
+        Assert.Equal(["Choreography 1"], Names);
+        Assert.Equal(first, state.Scene.SelectedChoreographyId);
+        Assert.Equal(row, Assert.Single(rows.Snapshot().Actors).Id);
+        Assert.True(Redo());
+        Assert.Equal("Choreography 2", SelectedName);
+        Assert.Empty(rows.Snapshot().Actors);
+
+        var second = state.Scene.SelectedChoreographyId;
+        Operate(() => state.RenameChoreography(second, "Duel"));
+        Assert.True(Undo());
+        Assert.Equal("Choreography 2", SelectedName);
+        Assert.True(Redo());
+        Assert.Equal("Duel", SelectedName);
+
+        // Selecting isn't a step, so it's made outside one.
+        WriteThrough();
+        Assert.Null(state.SelectChoreography(first));
+        Reload();
+        Operate(() => state.DuplicateChoreography(first, "Choreography 3"));
+        Assert.Equal("Choreography 3", SelectedName);
+        Assert.Single(rows.Snapshot().Actors);
+        Assert.True(Undo());
+        Assert.Equal(["Choreography 1", "Duel"], Names);
+        Assert.Equal(first, state.Scene.SelectedChoreographyId);
+
+        Operate(() => state.DeleteChoreography(second));
+        Assert.Equal(["Choreography 1"], Names);
+        Assert.True(Undo());
+        Assert.Equal(["Choreography 1", "Duel"], Names);
+        Assert.Equal(first, state.Scene.SelectedChoreographyId);
+    }
+
+    [Fact]
+    public void UndoingAnActorEditKeepsTheNewerPlaylistReference()
+    {
+        state.Edit();
+        var first = state.Scene.SelectedPlaylistId;
+        Assert.Null(state.NewPlaylist("Playlist 2"));
+        var second = state.Scene.SelectedPlaylistId;
+        Assert.Null(state.SelectPlaylist(first));
+        var row = Row();
+        history.Change(() => StartsAt(row, 1.0));
+        WriteThrough();
+
+        Assert.Null(state.SelectPlaylist(second));
+        Assert.True(Undo());
+
+        StartIs(row, 0.0);
+        Assert.Equal(second, ChoreographyEditing.Selected(state.Scene).PlaylistId);
+        Assert.Equal(second, state.Scene.SelectedPlaylistId);
+    }
+
+    [Fact]
+    public void ClearForgetsEveryStep()
+    {
+        var row = Row();
+        history.Change(() => StartsAt(row, 1.0));
+        history.Change(() => StartsAt(row, 2.0));
+        Undo();
+
+        history.Clear();
+
+        StampsAre(undo: null, redo: null);
+        Assert.False(Undo());
+        Assert.False(Redo());
+        StartIs(row, 1.0);
+    }
+
+    [Fact]
+    public void ClearingDuringAHoldBeginsItAgain()
+    {
+        var row = Row();
+        history.Hold();
+        history.Change(() => StartsAt(row, 1.0));
+
+        history.Clear();
+        StampsAre(undo: null, redo: null);
+        history.Change(() => StartsAt(row, 2.0));
+        history.Release();
+
+        Assert.True(Undo());
+        StartIs(row, 1.0);
+        Assert.False(Undo());
+    }
+
+    [Fact]
+    public void UndoingAnActorEditAfterTheAnchorWasPlacedLeavesTheActorWhereItWas()
+    {
+        // In View, Wol goes from world (0, 0, 0) to (1, 0, 0), relative to the unplaced anchor at the origin. The first
+        // point in Edit places the anchor at (10, 0, 0), yaw 0, re-expressing the step's (0, 0, 0) as (-10, 0, 0). Undone
+        // in View, he's at (10 - 10, 0, 0) = (0, 0, 0) in the world, and redone at (1, 0, 0).
+        var row = Row();
+        history.Change(() => StandsAt(row, 1f));
+        WriteThrough();
+        state.Edit();
+        Assert.Null(state.AddToEnd(Point(10f)));
+        Assert.Equal(new Vector3(10f, 0f, 0f), state.Scene.Anchor.Position);
+        state.Release(CameraMode.View);
+
+        Assert.True(Undo());
+        StandsIn(row, Vector3.Zero);
+        Assert.True(Redo());
+        StandsIn(row, new Vector3(1f, 0f, 0f));
+    }
+
+    [Fact]
+    public void AHoldAcrossTheAnchorsPlacingIsReanchoredToo()
+    {
+        // As above, with the anchor placed during the hold: undone, Wol is at (10 - 10, 0, 0) = (0, 0, 0) in the world.
+        var row = Row();
+        history.Hold();
+        history.Change(() => StandsAt(row, 1f));
+        WriteThrough();
+        state.Edit();
+        Assert.Null(state.AddToEnd(Point(10f)));
+        state.Release(CameraMode.View);
+        history.Release();
+
+        Assert.True(Undo());
+        StandsIn(row, Vector3.Zero);
+    }
+
+    [Fact]
+    public void UndoingAnActorEditAfterACarryMoveKeepsTheCarry()
+    {
+        // The first point places the anchor at (10, 0, 0), yaw 0, before Wol, at the world origin, is local (-10, 0, 0).
+        // He's moved to world (1, 0, 0), local (-9, 0, 0), and the anchor carried to (20, 0, 0), taking him to (11, 0, 0).
+        // Undone, he's at his local (-10, 0, 0) from the carried anchor: (10, 0, 0) in the world.
+        state.Edit();
+        Assert.Null(state.AddToEnd(Point(10f)));
+        var row = Row();
+        history.Change(() => StandsAt(row, 1f));
+        WriteThrough();
+        state.Selection.SelectSceneAnchor();
+        Assert.Null(state.MoveAnchorTo(new Vector3(20f, 0f, 0f), carry: true));
+        Reload();
+        StandsIn(row, new Vector3(11f, 0f, 0f));
+
+        Assert.True(Undo());
+
+        StandsIn(row, new Vector3(10f, 0f, 0f));
     }
 }

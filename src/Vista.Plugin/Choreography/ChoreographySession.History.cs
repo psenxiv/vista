@@ -31,18 +31,25 @@ internal sealed partial class ChoreographySession
     public void Redo() => Step(history.Redo);
 
     /// <summary>Takes a step back or forward, taking hold of the actors whose rows come back.</summary>
-    private void Step(Func<Func<ActorEntry, Func<uint, EmoteRun>>, bool> step)
+    private void Step(Func<bool> step)
     {
         Dragging = false;
         if (!CanEdit)
             return;
         var before = Rows.Rows.Where(row => row.Listed).Select(row => (row.Id, row.Casting)).ToHashSet();
-        if (!step(RunsOf))
+        if (!step())
             return;
         store.Changed();
         foreach (var row in Rows.Rows)
             if (row.Listed && !before.Contains((row.Id, row.Casting)))
                 cast.Ensure(row.Id, row.Casting, row.Who).Asked = true;
+    }
+
+    /// <summary>Puts back the scene's choreographies as <paramref name="step"/> has them, and the selected one's actors into the rows.</summary>
+    private void RestoreStep(ChoreographyStep step)
+    {
+        _ = game.State.RestoreChoreographies(step.Choreographies, step.Selected);
+        Rows.Restore(step.RowsIn(game.State.Scene), RunsOf);
     }
 
     /// <summary>Runs an edit of the actions as one step to undo.</summary>

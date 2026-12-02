@@ -28,6 +28,17 @@ public sealed class History<T>(EditOrder order)
         redo.Clear();
     }
 
+    /// <summary>Replaces every kept state with what <paramref name="change"/> makes of it, each keeping its stamp.</summary>
+    public void Map(Func<T, T> change)
+    {
+        for (var node = undo.First; node is not null; node = node.Next)
+            node.Value = (change(node.Value.State), node.Value.Stamp);
+        var redone = redo.ToArray();
+        redo.Clear();
+        for (var i = redone.Length - 1; i >= 0; i--)
+            redo.Push((change(redone[i].State), redone[i].Stamp));
+    }
+
     /// <summary>Records the state before a change and clears redo.</summary>
     public void Record(T before)
     {

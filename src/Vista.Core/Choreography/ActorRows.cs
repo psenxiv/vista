@@ -17,6 +17,9 @@ public sealed class ActorRows
     /// <summary>The selected row, if any.</summary>
     public ActorRow? Selected => selected is { } id ? Find(id) : null;
 
+    /// <summary>One more each time a row's who, actor, placing or listing changes; not when it's laid out again or selected.</summary>
+    public int Version { get; private set; }
+
     /// <summary>The selected action of the selected row, if any.</summary>
     public int? SelectedAction { get; private set; }
 
@@ -41,15 +44,19 @@ public sealed class ActorRows
     /// <summary>Sets who a row's actor is.</summary>
     public void SetWho(int id, ActorCharacter who)
     {
-        if (Find(id) is { } row)
-            Replace(row with { Who = who });
+        if (Find(id) is not { } row)
+            return;
+        Replace(row with { Who = who });
+        Version++;
     }
 
     /// <summary>Gives a row's actor to another character, whose emotes take as long as <paramref name="runs"/> says.</summary>
     public void Reassign(int id, ActorCharacter who, Func<uint, EmoteRun> runs)
     {
-        if (Find(id) is { } row)
-            Replace(row with { Who = who, Casting = ++lastCasting, Schedule = row.Schedule.With(runs) });
+        if (Find(id) is not { } row)
+            return;
+        Replace(row with { Who = who, Casting = ++lastCasting, Schedule = row.Schedule.With(runs) });
+        Version++;
     }
 
     /// <summary>The listed rows as they are, and what's selected.</summary>
@@ -86,6 +93,7 @@ public sealed class ActorRows
         lastId = Math.Max(lastId, rows.Select(r => r.Id).DefaultIfEmpty().Max());
         selected = null;
         SelectedAction = null;
+        Version++;
         if (snapshot.Row is { } id)
             SelectAction(id, snapshot.ActionIndex ?? -1);
     }
@@ -146,7 +154,7 @@ public sealed class ActorRows
         selected = id is { } wanted ? Find(wanted)?.Id : null;
         SelectedAction = null;
         if (left is { Listed: false } && left.Id != selected)
-            Remove(left.Id);
+            Drop(left.Id);
     }
 
     /// <summary>Selects a row and an action of it, or only the row when it has no such action.</summary>
@@ -173,6 +181,7 @@ public sealed class ActorRows
                     Schedule = row.Schedule.With(actor),
                 }
             );
+            Version++;
         }
 
         if ((action ?? KeptAction(id)) is { } wanted)
@@ -182,8 +191,10 @@ public sealed class ActorRows
     /// <summary>Gives a row another actor and marks it placed, so that it's listed with no actions.</summary>
     public void Place(int id, Actor actor)
     {
-        if (Find(id) is { } row)
-            Replace(row with { Placed = true, Schedule = row.Schedule.With(actor) });
+        if (Find(id) is not { } row)
+            return;
+        Replace(row with { Placed = true, Schedule = row.Schedule.With(actor) });
+        Version++;
     }
 
     /// <summary>Lays a row's actor out again with other lengths for their emotes' runs.</summary>
@@ -195,6 +206,13 @@ public sealed class ActorRows
 
     /// <summary>Removes a row, deselecting it.</summary>
     public void Remove(int id)
+    {
+        Drop(id);
+        Version++;
+    }
+
+    /// <summary>Removes a row, deselecting it, leaving the version.</summary>
+    private void Drop(int id)
     {
         rows.RemoveAll(r => r.Id == id);
         picked.RemoveAll(p => p.Row == id);

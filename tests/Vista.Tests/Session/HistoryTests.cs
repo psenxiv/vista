@@ -51,6 +51,26 @@ public class HistoryTests
     }
 
     [Fact]
+    public void MappingChangesEveryKeptStateAndKeepsItsStamp()
+    {
+        // "a" and "b" recorded at 1 and 2, "b" undone from "c" at 3: undo keeps "a" and redo "c".
+        var (history, _) = Two();
+        history.Record("a");
+        history.Record("b");
+        history.TryUndo("c", out _);
+
+        history.Map(state => state + "!");
+
+        StampsAre(history, undo: 1, redo: 3);
+        Assert.True(history.TryRedo("d", out var redone));
+        Assert.Equal("c!", redone);
+        Assert.True(history.TryUndo("e", out var undone));
+        Assert.Equal("d", undone);
+        Assert.True(history.TryUndo("f", out var first));
+        Assert.Equal("a!", first);
+    }
+
+    [Fact]
     public void RecordingClearsRedo()
     {
         var history = Empty();

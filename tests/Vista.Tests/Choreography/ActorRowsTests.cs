@@ -700,4 +700,36 @@ public class ActorRowsTests
         Assert.Empty(rows.Find(second)!.Schedule.Actor.Actions);
         SelectedIs(rows, second);
     }
+
+    [Fact]
+    public void VersionMovesOnActorChangesOnly()
+    {
+        var rows = new ActorRows();
+        var row = rows.Add(Someone, Two());
+        var spare = rows.Add(Someone, Empty());
+        rows.SelectAction(row, 0);
+        rows.Set(row, rows.Find(row)!.Schedule.Actor, action: 1);
+        rows.Relay(row, _ => new EmoteRun(1.0, 2.0));
+        // Selecting the row with no actions, then another, lets it go.
+        rows.Select(spare);
+        rows.Select(row);
+        Assert.Null(rows.Find(spare));
+        Assert.Equal(0, rows.Version);
+
+        rows.Set(row, rows.Find(row)!.Schedule.Actor with { Rotation = 1f });
+        Assert.Equal(1, rows.Version);
+        rows.Place(row, rows.Find(row)!.Schedule.Actor);
+        Assert.Equal(2, rows.Version);
+        rows.SetWho(row, Someone with { Index = 240 });
+        Assert.Equal(3, rows.Version);
+        rows.Reassign(row, Someone, Runs);
+        Assert.Equal(4, rows.Version);
+        rows.Restore(rows.Snapshot(), Unasked);
+        Assert.Equal(5, rows.Version);
+        rows.SelectAction(row, 0);
+        rows.DeletePicked();
+        Assert.Equal(6, rows.Version);
+        rows.Remove(row);
+        Assert.Equal(7, rows.Version);
+    }
 }
