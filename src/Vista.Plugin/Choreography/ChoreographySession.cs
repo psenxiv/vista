@@ -21,6 +21,7 @@ internal sealed partial class ChoreographySession
     private readonly TimelineClock clock = new();
     private readonly ActorCast cast;
     private readonly ChoreographyHistory history;
+    private readonly PlacingCues cues = new();
     private readonly List<SeenCharacter> seen = [];
     private List<(GposeCharacter Actor, Vector3 Feet)> shown = [];
     private List<(GposeCharacter Actor, Vector3 Feet)> spare = [];
@@ -42,13 +43,8 @@ internal sealed partial class ChoreographySession
     private bool moved;
     private bool scrubbed;
 
-    // As of the last frame placed, to see playing begin, time go back and a scrub end.
-    private bool wasPlaying;
-
     // The row whose start is being dragged, if any.
     private int? startShown;
-    private bool wasScrubbing;
-    private double lastTime;
 
     public ChoreographySession(GameSession game, Faults faults)
     {
@@ -290,21 +286,19 @@ internal sealed partial class ChoreographySession
         if (game.State.CurrentTake is { } take)
             clock.Follow(take, take, 0.0, End);
 
-        var scrubbing = scrubbed || game.State.CurrentTake is { Scrubbing: true };
-        var plays = settled && !scrubbing && clock.Playing;
-        var began = plays && !wasPlaying;
-        var wentBack = plays && clock.Time < lastTime;
-        var scrubs = scrubbing && (!wasScrubbing || clock.Time != lastTime);
-        var restart = began || wentBack || (moved && !scrubbing) || (wasScrubbing && !scrubbing);
-        var asks = began || wentBack || moved || scrubs;
+        var (restart, asks, scrubbing) = cues.Next(
+            settled,
+            scrubbed,
+            liveScrubbing: game.State.CurrentTake is { Scrubbing: true },
+            clock.Playing,
+            clock.Time,
+            moved
+        );
         if (asks && opened && game.State.Mode != CameraMode.Off && Plugin.ClientState.IsGPosing)
             cast.AskAll();
         settled = true;
         moved = false;
         scrubbed = false;
-        wasPlaying = clock.Playing;
-        wasScrubbing = scrubbing;
-        lastTime = clock.Time;
 
         if (!Dragging && opened)
             cast.TakeAsked();
