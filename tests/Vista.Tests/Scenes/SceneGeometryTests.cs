@@ -1,4 +1,5 @@
 using System.Numerics;
+using Vista.Core.Choreography;
 using Vista.Core.Scenes;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
@@ -294,5 +295,62 @@ public class SceneGeometryTests
         );
 
         Assert.Equal(track.Points, moved.Tracks[0].Points);
+    }
+
+    private static Scene WithActorAt(Scene scene, Vector3 local, float rotation)
+    {
+        var entry = new ActorEntry(1, Choreography.ChoreographyFixtures.Someone, new Actor(local, rotation, []));
+        return scene with { Choreographies = [ChoreographyEditing.Selected(scene) with { Actors = [entry] }] };
+    }
+
+    [Fact]
+    public void MovingTheSceneAnchorWithCarryTakesTheActorsAlong()
+    {
+        // Same yaw, anchor 5 yalms along +X: the world position of the actor at local (1, 0, 2) goes from (101, ...) by exactly that much.
+        var scene = WithActorAt(Anchored(), new Vector3(1f, 0f, 2f), 0.5f);
+        var to = new Anchor(scene.Anchor.Position + new Vector3(5f, 0f, 0f), scene.Anchor.Yaw);
+
+        var moved = SceneGeometry.MoveSceneAnchor(scene, to, carry: true);
+
+        var before = ChoreographyPlaces.Entries(scene)[0].Actor;
+        var after = ChoreographyPlaces.Entries(moved)[0].Actor;
+        Near(before.Position + new Vector3(5f, 0f, 0f), after.Position, 1e-4f);
+        Assert.Equal(before.Rotation, after.Rotation, 1e-5f);
+    }
+
+    [Fact]
+    public void MovingItAloneLeavesTheActorsInTheWorld()
+    {
+        // Anchor (10, 0, 0) yaw 0 puts local (1, 0, 2) at (11, 0, 2). From an anchor at the origin turned by pi/2 that is (-2, 0, 11), since turning by -pi/2 maps (x, y, z) to (-z, y, x); rotation 0.5 becomes 0.5 - pi/2.
+        var scene = WithActorAt(
+            SceneEditing.New() with
+            {
+                Anchor = new Anchor(new Vector3(10f, 0f, 0f), 0f),
+                AnchorPlaced = true,
+            },
+            new Vector3(1f, 0f, 2f),
+            0.5f
+        );
+
+        var moved = SceneGeometry.MoveSceneAnchor(scene, new Anchor(Vector3.Zero, MathF.PI / 2f), carry: false);
+
+        var local = ChoreographyEditing.Selected(moved).Actors[0].Actor;
+        Near(new Vector3(-2f, 0f, 11f), local.Position, 1e-4f);
+        Assert.Equal(0.5f - (MathF.PI / 2f), local.Rotation, 1e-5f);
+        Near(new Vector3(11f, 0f, 2f), ChoreographyPlaces.Entries(moved)[0].Actor.Position, 1e-4f);
+    }
+
+    [Fact]
+    public void PlacingTheSceneAnchorLeavesPlacedActorsWhereTheyAre()
+    {
+        // Unplaced, the anchor is the origin, so the actor is in the world at (1, 0, 2). Placed at (10, 0, 5) yaw 0 it is local (-9, 0, -3).
+        var scene = WithActorAt(SceneEditing.New(), new Vector3(1f, 0f, 2f), 0.5f);
+
+        var placed = SceneGeometry.PlaceScene(scene, new Vector3(10f, 0f, 5f));
+
+        var local = ChoreographyEditing.Selected(placed).Actors[0].Actor;
+        Near(new Vector3(-9f, 0f, -3f), local.Position, 1e-5f);
+        Assert.Equal(0.5f, local.Rotation, 1e-5f);
+        Near(new Vector3(1f, 0f, 2f), ChoreographyPlaces.Entries(placed)[0].Actor.Position, 1e-5f);
     }
 }

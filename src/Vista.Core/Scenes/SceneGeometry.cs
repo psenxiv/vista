@@ -1,4 +1,5 @@
 using System.Numerics;
+using Vista.Core.Choreography;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
 
@@ -47,17 +48,19 @@ public static class SceneGeometry
         var placed = scene with { Anchor = new Anchor(ground, 0f), AnchorPlaced = true };
         return placed with
         {
+            Choreographies = ChoreographyPlaces.Reanchor(scene.Choreographies, scene.Anchor, placed.Anchor),
             Tracks = scene.Tracks.Select(t => KeepLookAt(t, WorldAnchor(scene, t), WorldAnchor(placed, t))).ToArray(),
         };
     }
 
-    /// <summary>Moves the scene anchor to <paramref name="to"/>, carrying every track, or alone so every point stays where it is.</summary>
+    /// <summary>Moves the scene anchor to <paramref name="to"/>, carrying every track and actor, or alone so every point and actor stays where it is.</summary>
     public static Scene MoveSceneAnchor(Scene scene, Anchor to, bool carry)
     {
         if (carry)
             return scene with { Anchor = to, AnchorPlaced = true };
+        var choreographies = ChoreographyPlaces.Reanchor(scene.Choreographies, scene.Anchor, to);
         var tracks = scene.Tracks.Select(t => t with { Anchor = to.ToLocal(scene.Anchor.ToWorld(t.Anchor)) }).ToArray();
-        return scene with { Tracks = tracks, Anchor = to, AnchorPlaced = true };
+        return scene with { Tracks = tracks, Choreographies = choreographies, Anchor = to, AnchorPlaced = true };
     }
 
     /// <summary>Moves a track's anchor to <paramref name="toWorld"/>, carrying its points and Look At point, or alone so they stay where they are; a Follow Target track's point is an offset from its character and stays as it is.</summary>
