@@ -22,11 +22,9 @@ internal static class CharacterTable
         {
             if (!IsCharacter(obj))
                 continue;
-#if DEBUG
             // In GPose the originals stay in the table, under the same names as the copies.
             if (Plugin.ClientState.IsGPosing && !InGposeRange(obj))
                 continue;
-#endif
             var name = obj.Name.TextValue;
             if (string.IsNullOrEmpty(name))
                 continue;
