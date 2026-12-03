@@ -46,6 +46,11 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private const string ReorderHint = "Alt + drag to reorder";
     private const string TargetRowName = "Target";
 
+    // The playlist row while the scene uses its switchboard, which Live plays in its place.
+    private const string BoardRowName = "Switchboard";
+    private const string BoardNote = "In use: Live doesn't follow a playlist";
+    private const float BoardNoteInset = 8f;
+
     // How much the rows are veiled while they can't be changed, a little less where the Timeline still plays.
     private const float LockedVeil = 0.88f;
     private const float PlayingVeil = 0.75f;
@@ -189,23 +194,42 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         }
     }
 
-    /// <summary>The selected playlist's row, unless the scene uses its switchboard: a shot for each entry that plays, named by its track, whose cuts run down to the bottom.</summary>
+    /// <summary>The selected playlist's row: a shot for each entry that plays, named by its track, whose cuts run down to the bottom; while the scene uses its switchboard, a note that Live doesn't follow a playlist.</summary>
     private void DrawPlaylist(TimelineRow row, float left)
     {
         cuts.Clear();
-        if (game.State.UsesBoard)
-            return;
         var scene = game.State.Scene;
         var playlist = PlaylistEditing.Selected(scene);
+        var board = game.State.UsesBoard;
         using var id = ImRaii.PushId("playlist");
         ImGui.SetCursorScreenPos(ImGui.GetCursorScreenPos() with { X = left });
         ImGui.InvisibleButton("name", new Vector2(row.Left - left, Layout.Scaled(ShotsHeight)));
         var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         max.Y = min.Y + Layout.Scaled(ShotHeight);
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Muted()))
-            RowText.Draw(playlist.Id, playlist.Name, min, max, row.Left - left);
+            RowText.Draw(
+                board ? BoardRowName : playlist.Id,
+                board ? BoardRowName : playlist.Name,
+                min,
+                max,
+                row.Left - left
+            );
         ImGui.SameLine(0f, 0f);
         ImGui.InvisibleButton("shots", new Vector2(row.Width, Layout.Scaled(ShotsHeight)));
+
+        if (board)
+        {
+            var note = ImGui.GetItemRectMin();
+            var top = note.Y + ((Layout.Scaled(ShotHeight) - ImGui.GetTextLineHeight()) / 2f);
+            ImGui
+                .GetWindowDrawList()
+                .AddText(
+                    new Vector2(row.Left + Layout.Scaled(BoardNoteInset), top),
+                    ImGui.GetColorU32(UiColours.Dim()),
+                    BoardNote
+                );
+            return;
+        }
 
         if (game.State.SelectedPlaylistRow is not var (timeline, loops))
             return;

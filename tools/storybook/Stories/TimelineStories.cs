@@ -337,6 +337,18 @@ internal sealed class TimelineWithAnEmptyPlaylist : TimelineWithActors
     public override string Name => "Timeline/An empty playlist";
 }
 
+internal sealed class TimelineWithTheSwitchboard : TimelineWithActors
+{
+    public TimelineWithTheSwitchboard()
+    {
+        FakeGame.Enter(Game, CameraMode.Editing);
+        Game.State.SetUseSwitchboard(true);
+        FakeGame.Enter(Game, CameraMode.View);
+    }
+
+    public override string Name => "Timeline/The switchboard in use";
+}
+
 internal sealed class TimelineInLive : TimelineWithActors
 {
     public TimelineInLive() => FakeGame.Enter(Game, CameraMode.Live);

@@ -12,7 +12,7 @@ The timeline's name on the window's toolbar (**Open timeline**) chooses a timeli
 
 ## The window
 
-The top row shows the selected [playlist](playlist.md), one shot for each entry, so you can time actions to your cuts. Under it, each actor has a row in their own colour, with a block for each action. Moving the playhead puts every actor where they are at that moment.
+The top row shows the selected [playlist](playlist.md), one shot for each entry, so you can time actions to your cuts. While the scene uses the [switchboard](switchboard.md), Live doesn't follow a playlist, and the row says so. Under it, each actor has a row in their own colour, with a block for each action. Moving the playhead puts every actor where they are at that moment.
 
 The Inspector, on the right, holds the tools that add actions and the settings of the selected actor or action.
 
