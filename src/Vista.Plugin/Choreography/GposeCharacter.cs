@@ -6,6 +6,8 @@ namespace Vista.Plugin.Choreography;
 /// <summary>What tells one of GPose's characters from another: its table index, name, a player's world, kind, game object id and base id.</summary>
 internal sealed record GposeCharacter(int Index, string Name, ObjectKind Kind, ulong Id, uint BaseId)
 {
+    private ActorCharacter? who;
+
     /// <summary>The name as the game holds it, compared in the place of the text so that finding the actor makes no string.</summary>
     public required byte[] NameBytes { get; init; }
 
@@ -13,7 +15,7 @@ internal sealed record GposeCharacter(int Index, string Name, ObjectKind Kind, u
     public required ushort WorldId { get; init; }
 
     /// <summary>Who they are, with their race not known.</summary>
-    public ActorCharacter Who() => new(Name, WorldId, KindOf(Kind), 0, Index);
+    public ActorCharacter Who() => who ??= new(Name, WorldId, KindOf(Kind), 0, Index);
 
     /// <summary>True for the same character at the same index, with the name compared as text.</summary>
     public bool Equals(GposeCharacter? other) =>

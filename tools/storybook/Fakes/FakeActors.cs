@@ -66,7 +66,17 @@ internal sealed class ActorPuppet
         return null;
     }
 
-    public void Place(ActorMoment moment, GameEmote? emote, bool? weapon, bool still, bool dragging, bool restart)
+    public void Place(
+        ActorMoment moment,
+        GameEmote? emote,
+        bool aimed,
+        GazeOrder? gaze,
+        ulong? aimAt,
+        bool? weapon,
+        bool still,
+        bool dragging,
+        bool restart
+    )
     {
         if (Target is { } target)
             GposeCharacters.Places[target.Index] = (moment.Position, moment.Rotation);

@@ -18,6 +18,7 @@ internal sealed partial class ChoreographySession
     private readonly ChoreographyFollower follower = new();
     private readonly List<SeenCharacter> seen = [];
     private readonly List<(GposeCharacter Actor, Vector3 Feet)> shown = [];
+    private readonly List<(ActorCharacter Who, Vector3 Feet)> drawn = [];
     private readonly Func<uint, WeaponChange> weaponOf;
     private EmoteCatalogue? emotes;
     private bool panelOpen;
@@ -320,7 +321,20 @@ internal sealed partial class ChoreographySession
             var moment = row.Schedule.At(time);
             var emote = moment.Emote is { } action ? Emotes.Find(action.Emote) : null;
             var weapon = Weapon.At(row.Schedule, time, weaponOf);
-            actor.Puppet.Place(moment, emote, weapon, still: dragging || !clock.Playing, dragging, restart);
+            var gaze = GazeOf(row.Schedule.TargetAt(time));
+            var aim = moment.ActionIndex is { } index ? row.Schedule.AimOf(index) : null;
+            var aimAt = aim is null ? null : GazeOf(aim)?.Character;
+            actor.Puppet.Place(
+                moment,
+                emote,
+                aimed: aim is not null,
+                gaze,
+                aimAt,
+                weapon,
+                still: dragging || !clock.Playing,
+                dragging,
+                restart
+            );
             // One who's gone joins in again when they're back.
             actor.Asked |= !actor.Puppet.Busy;
             if (actor.Puppet.Measured is { } measure)
@@ -334,16 +348,47 @@ internal sealed partial class ChoreographySession
         }
     }
 
-    /// <summary>Reads who's in GPose while the panel is open, and looks there for rows' actors that aren't found.</summary>
+    /// <summary>Where <paramref name="target"/> is for an actor to look at: a row's actor or a character by game object id, or the camera's position; nobody when they aren't there, and null for no target.</summary>
+    private GazeOrder? GazeOf(ActorTarget? target) =>
+        target switch
+        {
+            null => null,
+            TargetRow { Row: var id } => new GazeOrder(
+                cast.Of(id) is { Target: { } bound, IsMissing: false } ? bound.Id : null,
+                null
+            ),
+            TargetCharacter { Who: var who } => new GazeOrder(IdOf(who), null),
+            TargetCamera => new GazeOrder(null, CameraAccess.ReadState()?.Position),
+            _ => new GazeOrder(null, null),
+        };
+
+    /// <summary>The game object id of the first drawn character in GPose who resembles <paramref name="who"/>, or null.</summary>
+    private ulong? IdOf(ActorCharacter who)
+    {
+        foreach (var character in seen)
+            if (character.Drawn && character.Actor.Who().Resembles(who))
+                return character.Actor.Id;
+        return null;
+    }
+
+    /// <summary>Reads who's in GPose while the panel is open or a row targets a character, tells the rows where they stand, and looks there for rows' actors that aren't found.</summary>
     private void ReadActors()
     {
         shown.Clear();
         seen.Clear();
-        if (panelOpen)
+        drawn.Clear();
+        if (panelOpen || Rows.SeesCharacters)
             GposeCharacters.List(seen);
         foreach (var actor in seen)
-            if (actor.Drawn)
+        {
+            if (!actor.Drawn)
+                continue;
+            if (panelOpen)
                 shown.Add((actor.Actor, actor.Feet));
+            drawn.Add((actor.Actor.Who(), actor.Feet));
+        }
+
+        Rows.Seen(drawn);
         if (panelOpen && Plugin.ClientState.IsGPosing)
             cast.Look(seen);
     }

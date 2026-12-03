@@ -21,6 +21,9 @@ internal sealed record ActorMemory(
     bool WeaponDrawn
 )
 {
+    /// <summary>The targets and look-at before the first write to any of them, or null while none was made.</summary>
+    public GazeMemory? Gaze { get; init; }
+
     /// <summary>Reads <paramref name="character"/>, with the speeds of its first <paramref name="slots"/> slots.</summary>
     public static unsafe ActorMemory Of(Character* character, int slots) =>
         new(

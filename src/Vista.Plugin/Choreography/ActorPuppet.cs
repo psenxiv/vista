@@ -66,6 +66,21 @@ internal sealed unsafe class ActorPuppet
     private int? shownAction;
     private ActorRefusal? refusal;
 
+    // The character the hard and soft target were last set to, and when they became that.
+    private (ulong Id, long Since)? aiming;
+
+    // True while the head and eyes are pointed at a point.
+    private bool lookingAtPoint;
+
+    // The gaze last written, as logged: the character targeted and whether a point is looked at.
+    private (ulong? Character, bool Point)? gazeShown;
+
+    // True while an aimed emote waits for its target to take before it's started.
+    private bool startWaits;
+
+    // Whether the emote started last plays its aimed version.
+    private bool aimedPlayed;
+
     // Where the ground was last looked for, and what was found.
     private (Vector3 At, float? Height)? ground;
 
@@ -114,8 +129,18 @@ internal sealed unsafe class ActorPuppet
         return null;
     }
 
-    /// <summary>Puts the held actor where <paramref name="moment"/> has it, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action changes.</summary>
-    public void Place(ActorMoment moment, GameEmote? emote, bool? weapon, bool still, bool dragging, bool restart)
+    /// <summary>Puts the held actor where <paramref name="moment"/> has it, looking as <paramref name="gaze"/> says, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action changes. An <paramref name="aimed"/> emote plays at <paramref name="aimAt"/> once the target has taken.</summary>
+    public void Place(
+        ActorMoment moment,
+        GameEmote? emote,
+        bool aimed,
+        GazeOrder? gaze,
+        ulong? aimAt,
+        bool? weapon,
+        bool still,
+        bool dragging,
+        bool restart
+    )
     {
         Measured = null;
         if (!Holds || actor is not { } target)
@@ -146,12 +171,23 @@ internal sealed unsafe class ActorPuppet
         Move(character, position, moment.Rotation, position, moment.Rotation);
         Insist(target, character, position, moment.Rotation);
         observer.Wrote(position);
+        Look(target, character, gaze);
 
         var now = (moment.Activity, moment.Emote, moment.Began);
         var changed = dragging ? moment.ActionIndex != shownAction : shown != now;
-        if (restart || shown is null || changed)
+        if (restart || startWaits || shown is null || changed)
         {
-            Start(character, moment, emote);
+            if (WaitsForAim(moment, emote, aimed, gaze, aimAt))
+            {
+                if (!startWaits)
+                    Plugin.Log.Information("[actors] index {Index}'s aimed emote waits for its target", target.Index);
+                startWaits = true;
+                SetSpeeds(character, moment, still: true);
+                return;
+            }
+
+            startWaits = false;
+            Start(character, moment, emote, aimed, aimAt);
             shown = now;
         }
 
@@ -162,6 +198,75 @@ internal sealed unsafe class ActorPuppet
         Seek(character, moment, emote, still || ends);
         HoldWeapon(character, moment, weapon ?? memory?.WeaponDrawn, still);
     }
+
+    /// <summary>Points the actor's targets and look-at where <paramref name="gaze"/> says, saving them as they were before the first write; with none, puts back whatever was written.</summary>
+    private void Look(GposeCharacter target, Character* character, GazeOrder? gaze)
+    {
+        if (memory is not { } was)
+            return;
+        if (gaze is not { } order)
+        {
+            if (gazeShown is not null && was.Gaze is { } before)
+                PutBackGaze(target, character, before);
+            return;
+        }
+
+        var saved = was.Gaze;
+        if (saved is null)
+        {
+            saved = ActorGaze.Read(character);
+            memory = was with { Gaze = saved };
+        }
+
+        if (order.Point is null && lookingAtPoint)
+        {
+            ActorGaze.LookAsBefore(character, saved);
+            lookingAtPoint = false;
+        }
+
+        var retargeted = ActorGaze.Target(character, order.Character ?? GposeCharacters.NoEntity);
+        aiming =
+            order.Character is not { } who ? null
+            : retargeted || aiming?.Id != who ? (who, Stopwatch.GetTimestamp())
+            : aiming;
+        if (order.Point is { } point)
+        {
+            ActorGaze.Look(character, point);
+            lookingAtPoint = true;
+        }
+
+        var kind = (order.Character, order.Point is not null);
+        if (kind == gazeShown)
+            return;
+        gazeShown = kind;
+        if (order.Character is { } id)
+            Plugin.Log.Information("[actors] index {Index} targets object {Id:X}", target.Index, id);
+        else if (order.Point is not null)
+            Plugin.Log.Information("[actors] index {Index} looks at the camera", target.Index);
+        else
+            Plugin.Log.Information("[actors] index {Index}'s targets cleared", target.Index);
+    }
+
+    /// <summary>Puts the targets and look-at back as they were before the first write.</summary>
+    private void PutBackGaze(GposeCharacter target, Character* character, GazeMemory was)
+    {
+        ActorGaze.PutBack(character, was);
+        (aiming, lookingAtPoint, gazeShown) = (null, false, null);
+        Plugin.Log.Information("[actors] index {Index}'s targets and look-at put back", target.Index);
+    }
+
+    /// <summary>True when an aimed emote is to start at the character targeted now, which hasn't been for <see cref="ActorSchedule.TargetLead"/> yet.</summary>
+    private bool WaitsForAim(ActorMoment moment, GameEmote? emote, bool aimed, GazeOrder? gaze, ulong? aimAt) =>
+        moment.Activity == Activity.Emoting
+        && emote is not null
+        && aimed
+        && aimAt is { } id
+        && gaze?.Character == id
+        && !(
+            aiming is { } held
+            && held.Id == id
+            && Stopwatch.GetElapsedTime(held.Since).TotalSeconds >= ActorSchedule.TargetLead
+        );
 
     /// <summary>Draws or sheathes the weapon when it isn't as it should be, standing and playing as the game does it, and otherwise at once.</summary>
     private void HoldWeapon(Character* character, ActorMoment moment, bool? drawn, bool still)
@@ -202,6 +307,8 @@ internal sealed unsafe class ActorPuppet
         Clear();
         try
         {
+            if (was.Gaze is { } gaze)
+                PutBackGaze(target, character, gaze);
             PutBack(character, was);
             if (wasOverridden)
             {
@@ -247,6 +354,11 @@ internal sealed unsafe class ActorPuppet
         throughBrio = false;
         refusal = null;
         Measured = null;
+        aiming = null;
+        lookingAtPoint = false;
+        gazeShown = null;
+        startWaits = false;
+        aimedPlayed = false;
     }
 
     /// <summary>Keeps why nothing is written, logging it as it changes.</summary>
@@ -322,8 +434,8 @@ internal sealed unsafe class ActorPuppet
         character->DrawObject->Object.Rotation = rotation;
     }
 
-    /// <summary>Starts the moment's animation at its first frame, interrupting whatever plays.</summary>
-    private void Start(Character* character, ActorMoment moment, GameEmote? emote)
+    /// <summary>Starts the moment's animation at its first frame, interrupting whatever plays; an emote in its <paramref name="aimed"/> version, at <paramref name="aimAt"/>.</summary>
+    private void Start(Character* character, ActorMoment moment, GameEmote? emote, bool aimed, ulong? aimAt)
     {
         reading.Restart(Now);
         outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
@@ -343,18 +455,21 @@ internal sealed unsafe class ActorPuppet
                 StartBase(character, Run);
                 break;
             case Activity.Emoting when emote is not null && moment.Emote is { Repeats: true } && !emote.Loops:
-                StartBase(character, emote.Main);
+                aimedPlayed = aimed;
+                StartBase(character, emote.Version(aimed).Main);
                 break;
             case Activity.Emoting when emote is not null:
+                aimedPlayed = aimed;
+                var (row, main) = emote.Version(aimed);
                 StandNormally(character, 0);
                 var earlier = character->EmoteController.EmoteId;
-                var played = PlayEmote(character, emote.Plays);
+                var played = PlayEmote(character, row, aimAt);
                 var now = character->EmoteController.EmoteId;
                 // The game may play another in its place, but one refused leaves what was there.
                 if (now == 0 || (!played && now == earlier))
                     StartIdle(character);
                 else
-                    observer.Started(emote.Main, emote.Intro);
+                    observer.Started(main, emote.Intro);
                 break;
             default:
                 var endedItself = EndedItself(character);
@@ -394,7 +509,7 @@ internal sealed unsafe class ActorPuppet
                 Measure(watched, emote, opening: true, OpeningLoadedAfter);
                 AnimationSeek.Set(character, watched, into, loops: false, still);
                 break;
-            case Activity.Emoting when emote is not null && moment.Emote is { } action && playing == emote.Main:
+            case Activity.Emoting when emote is not null && moment.Emote is { } action && playing == MainOf(emote):
                 Measure(watched, emote, opening: false, LoadedAfter);
                 var intro = IntroOf(emote);
                 if (!float.IsNaN(intro))
@@ -440,7 +555,7 @@ internal sealed unsafe class ActorPuppet
         if (
             moment is not { Activity: Activity.Emoting, Emote.Repeats: false }
             || emote is not { Loops: false } played
-            || character->Timeline.TimelineSequencer.TimelineIds[0] != played.Main
+            || character->Timeline.TimelineSequencer.TimelineIds[0] != MainOf(played)
             || Watched(character) is not { } watched
         )
             return false;
@@ -449,6 +564,9 @@ internal sealed unsafe class ActorPuppet
         return !float.IsNaN(intro) && moment.Into - intro >= length - EndHeld;
     }
 
+    /// <summary>The main timeline of the version of <paramref name="emote"/> started last.</summary>
+    private ushort MainOf(GameEmote emote) => emote.Version(aimedPlayed).Main;
+
     /// <summary>How long an emote's opening movement was seen to be: 0 when it has none, and NaN until it's been seen.</summary>
     private float IntroOf(GameEmote emote) => emote.Intro == 0 ? 0f : intros.GetValueOrDefault(emote.Id, float.NaN);
 
@@ -456,7 +574,7 @@ internal sealed unsafe class ActorPuppet
     private void Measure(nint watched, GameEmote emote, bool opening, double after)
     {
         if (reading.Read(trusted ? AnimationSeek.Length(watched) : null, after, Now) is { } length)
-            Measured = new EmoteMeasure(emote.Id, Aimed: false, opening, length);
+            Measured = new EmoteMeasure(emote.Id, aimedPlayed, opening, length);
     }
 
     /// <summary>Plays the idle timeline, also interrupting the ending emote that leaving a looping emote's mode plays.</summary>
@@ -485,8 +603,8 @@ internal sealed unsafe class ActorPuppet
         character->Timeline.BaseOverride = baseOverride;
     }
 
-    /// <summary>Plays an emote with no log message and no target. True when the game took it; its own return value doesn't say.</summary>
-    private static bool PlayEmote(Character* character, uint emote)
+    /// <summary>Plays an emote with no log message, at the object with <paramref name="target"/> or at none. True when the game took it; its own return value doesn't say.</summary>
+    private static bool PlayEmote(Character* character, uint emote, ulong? target = null)
     {
         // Targeting 0 sets a soft target, and other flags turn the character or log a message.
         var table = EmoteController.PlayEmoteOption.StaticVirtualTablePointer;
@@ -499,16 +617,17 @@ internal sealed unsafe class ActorPuppet
         var options = new EmoteController.PlayEmoteOption
         {
             VirtualTable = table,
-            TargetId = GposeCharacters.NoEntity,
+            TargetId = target ?? GposeCharacters.NoEntity,
             Flags = 1,
         };
         character->EmoteController.PlayEmote(emote, &options);
         var now = character->EmoteController.EmoteId;
         Plugin.Log.Information(
             now == emote
-                ? "[actors] emote {Emote} played: emote now {Now}, mode {Mode}"
-                : "[actors] emote {Emote} refused: emote now {Now}, mode {Mode}",
+                ? "[actors] emote {Emote} played at {Target:X}: emote now {Now}, mode {Mode}"
+                : "[actors] emote {Emote} refused at {Target:X}: emote now {Now}, mode {Mode}",
             emote,
+            target ?? GposeCharacters.NoEntity,
             now,
             character->Mode
         );
