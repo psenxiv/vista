@@ -126,6 +126,34 @@ public class EffectMotionTests
         Assert.Equal(fullShift.Z / 2f, halfShift.Z, 1e-5f);
     }
 
+    [Fact]
+    public void TheSwayTurnsWithTheCamera()
+    {
+        var track = TrackEditing.SetEffects(OnePoint(), 0, new CameraEffects(0f, 1f));
+        var evaluator = new TrackEvaluator(track);
+        var turn = Quaternion.CreateFromYawPitchRoll(0.9f, -0.4f, 0.3f);
+        var frame = CameraState.FromAngles(new Vector3(3f, 1f, -2f), 0.7f, 0.3f, 0f, 1f);
+        var turned = new CameraState(
+            frame.Position,
+            frame.Position + Vector3.Transform(frame.LookAt - frame.Position, turn),
+            Vector3.Transform(frame.Up, turn),
+            frame.Fov
+        );
+
+        var swayed = EffectMotion.Apply(frame, track, evaluator, 0.0, 4.37);
+        var turnedSwayed = EffectMotion.Apply(turned, track, evaluator, 0.0, 4.37);
+
+        // The turned frame's rotation is Q·R. Swayed in the camera's own frame, it becomes Q·R·L where the
+        // original became R·L, so its move along its own right, up and forward is Q times the original's,
+        // and its forward and up are Q times the original swayed frame's. Swayed about world axes,
+        // it would become W·Q·R against W·R, and its move would be the original's untouched.
+        var shift = swayed.Position - frame.Position;
+        Assert.True(shift.Length() > 0.01f, $"the camera moved only {shift.Length()} yalms");
+        Near(Vector3.Transform(shift, turn), turnedSwayed.Position - turned.Position, 1e-5f);
+        Near(Vector3.Transform(swayed.Forward, turn), turnedSwayed.Forward, 1e-5f);
+        Near(Vector3.Transform(swayed.Up, turn), turnedSwayed.Up, 1e-5f);
+    }
+
     /// <summary>Points at x = 0, 10 and 20, arriving at 0 s, 2 s and 2 + <paramref name="secondLeg"/> s.</summary>
     private static Track ThreePoints(float secondLeg = 2f)
     {

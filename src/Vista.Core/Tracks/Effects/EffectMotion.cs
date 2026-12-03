@@ -80,13 +80,17 @@ public static class EffectMotion
         var after = track.Timing[point].Effects;
         if (point == 0)
             return after;
+        var before = track.Timing[point - 1].Effects;
+        if (before == after)
+            return after;
 
         var arrive = evaluator.PointSeconds(point);
         var blend = (float)EffectBlend;
         if (point + 1 < count)
             blend = MathF.Min(blend, evaluator.PointSeconds(point + 1) - arrive);
         var share = Hermite.Smoothstep(Fraction.Between(time, arrive, arrive + blend, 1f));
-        var before = track.Timing[point - 1].Effects;
+        if (share >= 1f)
+            return after;
         return new CameraEffects(
             float.Lerp(before.Handheld, after.Handheld, share),
             float.Lerp(before.Shake, after.Shake, share)
