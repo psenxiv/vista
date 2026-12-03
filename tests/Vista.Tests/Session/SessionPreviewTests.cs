@@ -460,6 +460,24 @@ public class SessionPreviewTests
         Assert.Equal(state.World.FrameAt(1.0), state.LiveSteadyFrame);
     }
 
+    [Fact]
+    public void LiveHandsTheFreeCamTheSwitchboardsSteadyFrame()
+    {
+        var state = Shaking(EditingThreePoints());
+        state.AddToPlaylist([state.EditedTrackId]);
+        CutLive(state);
+
+        var shown = state.LiveFrame(1f);
+
+        // 1 s into the Program shot, whose one entry is the edited track: shot time 1.
+        Assert.Equal(1.0, state.Board!.Head, 1e-9);
+        Assert.NotEqual(state.World.FrameAt(1.0), shown);
+        Assert.Equal(state.World.FrameAt(1.0), state.LiveSteadyFrame);
+
+        Assert.Equal(EditOutcome.FromLive, state.Edit());
+        Assert.Null(state.LiveSteadyFrame);
+    }
+
     /// <summary><paramref name="state"/> with full Shake on every point of the edited track.</summary>
     private static SessionState Shaking(SessionState state)
     {
