@@ -78,6 +78,12 @@ internal sealed unsafe class ActorPuppet
     // The gaze last written since the last put-back, as logged: the character targeted and whether a point is looked at; null when none was.
     private (ulong? Character, bool Point)? gazeShown;
 
+    // How many frames in a row the targets had to be set again, so a game that never keeps them is logged once.
+    private int retargets;
+
+    /// <summary>After this many frames in a row of setting the targets again, the log says what they read back as.</summary>
+    private const int RetargetsLogged = 30;
+
     // True while an aimed emote waits for its target to take before it's started, and when it began to.
     private bool startWaits;
     private long waitingSince;
@@ -230,6 +236,14 @@ internal sealed unsafe class ActorPuppet
         }
 
         var retargeted = ActorGaze.Target(character, order.Character ?? GposeCharacters.NoEntity);
+        retargets = retargeted ? retargets + 1 : 0;
+        if (retargets == RetargetsLogged)
+            Plugin.Log.Warning(
+                "[actors] index {Index}'s targets keep reading back as {Hard:X} and {Soft:X}",
+                target.Index,
+                character->TargetId.Id,
+                character->SoftTargetId.Id
+            );
         aiming =
             order.Character is not { } who ? null
             : retargeted || aiming?.Id != who ? (who, Stopwatch.GetTimestamp())
@@ -368,6 +382,7 @@ internal sealed unsafe class ActorPuppet
         aiming = null;
         lookingAtPoint = false;
         gazeShown = null;
+        retargets = 0;
         startWaits = false;
         aimedPlayed = false;
     }

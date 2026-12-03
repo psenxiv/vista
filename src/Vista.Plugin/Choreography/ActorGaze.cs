@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
+using FFXIVClientStructs.FFXIV.Client.Game.Object;
 
 namespace Vista.Plugin.Choreography;
 
@@ -60,13 +61,13 @@ internal static unsafe class ActorGaze
     private static bool Target(Character* character, ulong hard, ulong soft)
     {
         var changed = false;
-        if (character->TargetId.Id != hard)
+        if (!Holds(character->TargetId, hard))
         {
             character->SetTargetId(hard);
             changed = true;
         }
 
-        if (character->SoftTargetId.Id != soft)
+        if (!Holds(character->SoftTargetId, soft))
         {
             character->SetSoftTargetId(soft);
             changed = true;
@@ -74,6 +75,10 @@ internal static unsafe class ActorGaze
 
         return changed;
     }
+
+    /// <summary>True when <paramref name="now"/> already is <paramref name="wanted"/>; no target is read back as its entity id or as 0, with whatever type, so setting it again each frame doesn't reset the head's look-at.</summary>
+    private static bool Holds(GameObjectId now, ulong wanted) =>
+        now.Id == wanted || (wanted == GposeCharacters.NoEntity && now.ObjectId is GposeCharacters.NoEntity or 0);
 
     private static void PutBack(Character* character, GazeMemory was, int from)
     {
