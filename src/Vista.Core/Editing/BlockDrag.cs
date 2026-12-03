@@ -8,7 +8,7 @@ namespace Vista.Core.Editing;
 public static class BlockDrag
 {
     /// <summary>How far, in pixels, the mouse moves before a press is a drag.</summary>
-    private const float BeginsAfter = 4f;
+    public const float BeginsAfter = 4f;
 
     /// <summary>How near, in pixels, a block snaps to the end of a run.</summary>
     private const float SnapReach = 8f;

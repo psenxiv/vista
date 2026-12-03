@@ -310,4 +310,19 @@ public class TimelineRowTests
     [InlineData(3, true, true)]
     public void ASlotMovesABlockAnywhereButItsOwnPlace(int block, bool after, bool moves) =>
         Assert.Equal(moves, new TimelineSlot(block, after).Moves(2));
+
+    [Fact]
+    public void FlagAtIsTheNearestWithinReach()
+    {
+        // 0 to 10 s over 100 px from x 0: 10 px a second, so flags at 1.0 and 1.5 s are at x 10 and 15.
+        var row = new TimelineRow(new TimingView(0f, 10f), 0f, 100f);
+        double[] times = [1.0, 1.5];
+
+        // From 13, 15 is 2 px off and 10 is 3 px.
+        Assert.Equal(1, row.FlagAt(times, 13f, 4f));
+        // From 12.5 both are 2.5 px off: the later wins.
+        Assert.Equal(1, row.FlagAt(times, 12.5f, 4f));
+        // From 30 the nearest, 15, is 15 px off.
+        Assert.Null(row.FlagAt(times, 30f, 4f));
+    }
 }

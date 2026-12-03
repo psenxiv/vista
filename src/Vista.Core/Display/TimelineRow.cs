@@ -1,3 +1,4 @@
+using System.Numerics;
 using Vista.Core.Choreography;
 
 namespace Vista.Core.Display;
@@ -82,6 +83,19 @@ public readonly record struct TimelineRow(TimingView View, float Left, float Wid
         var right = block.Resizable && !IsPastView(block.End) && x >= to - reach;
         var left = block.Resizable && !right && block.Start >= View.From && x <= from + reach;
         return new TimelineHit(index, right, left);
+    }
+
+    /// <summary>The flag at <paramref name="times"/> whose x is nearest <paramref name="x"/> within <paramref name="reach"/> pixels, the later on a tie, or null.</summary>
+    public int? FlagAt(IReadOnlyList<double> times, float x, float reach)
+    {
+        var row = this;
+        return MarkerHitTest.Nearest(
+            times,
+            t => new Vector2(row.X(t), 0f),
+            new Vector2(x, 0f),
+            reach,
+            laterWinsTie: true
+        );
     }
 
     /// <summary>Where block <paramref name="held"/> would go if let go of at <paramref name="x"/>: before or after whichever other block drawn is nearest, by the side of its middle; null with no other in view.</summary>

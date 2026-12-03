@@ -14,8 +14,8 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     private const float TallestBlock = 24f;
     private const float BlockGap = 4f;
     private const float Rounding = 4f;
-    private const float OutlineGap = 1.5f;
-    private const float OutlineThickness = 1.5f;
+    internal const float OutlineGap = 1.5f;
+    internal const float OutlineThickness = 1.5f;
 
     private const float MarkRadius = 8.5f;
     private const float MarkThickness = 1.75f;
@@ -50,8 +50,8 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     private const float FadeLength = 140f;
 
     /// <summary>Opacities of what isn't the selected actor's, and of the line they stand on.</summary>
-    private const float TintAlpha = 0.28f;
-    private const float QuietAlpha = 0.75f;
+    internal const float TintAlpha = 0.28f;
+    internal const float QuietAlpha = 0.75f;
     private const float StandingAlpha = 0.16f;
 
     private float Middle => MathF.Round((top + bottom) / 2f);

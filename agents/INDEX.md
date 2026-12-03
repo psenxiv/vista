@@ -30,7 +30,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 
 ### Plugin
 
-- `Choreography`: GPose's actors and the one check before anything is written to one, holding each row's actor and letting go of them, their emotes and how long those take, selecting actors, changing their actions and reassigning them, undoing and redoing that, the keys they take, drawing and clicking them in the world, and what the Timeline window is made of: its timeline, the drags on it, and the selected block's and emotes' fields.
+- `Choreography`: GPose's actors and the one check before anything is written to one, holding each row's actor and letting go of them, their emotes and how long those take, selecting actors, changing their actions and reassigning them, undoing and redoing that, the keys they take, drawing and clicking them in the world, and what the Timeline window is made of: its timeline, the drags on it, a row of flags under an actor's actions (`ChangeRow`), and the selected block's and emotes' fields.
 - `Editor`: what's drawn over the game: in Edit and View the overlay and the point and anchor gizmos, in View, Edit and Live the framing guides, and in Live the slate; editor keys and colours.
 - `Game`: reading and writing the game: the camera and its hook, the frame time, the free-cam, input blocking, movement lock, the UI toggle, the slate's chimes, ground and nearby characters, and faults.
 - `SelfTest`: running `/vista selftest` in the game.
@@ -107,7 +107,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 - `Display/MarkerHitTest`: the item nearest a click within a radius, with ties to the earlier or the later; `TrackMarkerHitTest` ranks the kinds of track marker on it.
 - `Display/ActorMarkerHitTest`: the actors' marker nearest a click, scored on its own: characters reach further, and a marker must be a step nearer to win over one ranked before it.
-- `Display/TimelineRow`: where a row of blocks (`DrawnBlock`) is on screen, where a dragged playhead goes on it, which block and which edge a click is on, where a block carried along it would go (`TimelineSlot`), and where each run of an emote ends.
+- `Display/TimelineRow`: where a row of blocks (`DrawnBlock`) is on screen, where a dragged playhead goes on it, which block and which edge a click is on, which flag a click is on, where a block carried along it would go (`TimelineSlot`), and where each run of an emote ends.
 
 ### Views
 

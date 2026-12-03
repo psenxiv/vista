@@ -12,11 +12,15 @@ internal sealed partial class ChoreographySession
     /// <summary>True when a row's start can be moved: it's listed, or where its actor stands has been read.</summary>
     public bool CanPlace(ActorRow row) => row.Listed || cast.Of(row.Id) is { Lengths: not null };
 
-    /// <summary>True when Delete does something: an action is selected, or a placed row with none.</summary>
+    /// <summary>True when Delete does something: a target flag or an action is selected, or a placed row with none.</summary>
     public bool CanDelete =>
         Rows.Selected is { } row
         && CanEdit
-        && (Rows.SelectedAction is not null || row is { Placed: true, Schedule.Actor.Actions.Count: 0 });
+        && (
+            Rows.SelectedFlag is not null
+            || Rows.SelectedAction is not null
+            || row is { Placed: true, Schedule.Actor.Actions.Count: 0 }
+        );
 
     /// <summary>True when the selected row's actor can be given actions.</summary>
     public bool CanAdd => CanEdit && SelectedActor is not null;
@@ -103,13 +107,15 @@ internal sealed partial class ChoreographySession
         (actor.Lengths, actor.Asked) = (lengths, true);
     }
 
-    /// <summary>Deletes the selected action, leaving none selected.</summary>
+    /// <summary>Deletes the selected target flag, or else the selected actions, leaving none selected.</summary>
     public void DeleteSelected()
     {
         Dragging = false;
         if (!CanEdit || Rows.Selected is not { } row)
             return;
-        if (Rows.Picked.Count > 1)
+        if (Rows.SelectedFlag is { } flag)
+            Change(() => Rows.Set(row.Id, TargetEditing.Delete(row.Schedule.Actor, flag), flag: -1));
+        else if (Rows.Picked.Count > 1)
             Change(() => Rows.DeletePicked());
         else if (Rows.SelectedAction is { } action)
             Change(() => Rows.Set(row.Id, ActionEditing.Delete(row.Schedule, action), action: -1));
