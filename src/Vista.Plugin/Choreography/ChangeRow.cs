@@ -172,19 +172,19 @@ internal sealed class ChangeRow(
             if (labels[i].Length > 0)
                 list.AddText(new Vector2(x + width + Layout.Scaled(LabelGap), textTop), line, labels[i]);
             if (i == chosen)
-                Outline(list, x, top, bottom, width);
+                Outline(list, x, top, bottom, MathF.Max(extents[i].To, x + width));
         }
 
         list.PopClipRect();
     }
 
-    /// <summary>The selected flag's outline, as the selected block's.</summary>
-    private static void Outline(ImDrawListPtr list, float x, float top, float bottom, float width)
+    /// <summary>The selected flag's outline around its pole, pennant and label, as the selected block's, ending at <paramref name="right"/>.</summary>
+    private static void Outline(ImDrawListPtr list, float x, float top, float bottom, float right)
     {
         var gap = new Vector2(ActionStrip.OutlineGap);
         list.AddRect(
             new Vector2(x - PoleThickness, top) - gap,
-            new Vector2(x + width, bottom) + gap,
+            new Vector2(right, bottom) + gap,
             Shown(ActionColours.Outline),
             ActionStrip.OutlineGap,
             ImDrawFlags.None,
