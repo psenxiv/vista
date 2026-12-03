@@ -26,10 +26,13 @@ public sealed class Configuration : IPluginConfiguration
     public IDictionary<string, int> Versions { get; set; } = new Dictionary<string, int>(StringComparer.Ordinal);
 
     /// <summary>The Hierarchy panel's width, in pixels.</summary>
-    public float HierarchyWidth { get; set; } = PanelWidth.Default;
+    public float HierarchyWidth { get; set; } = PanelWidth.Sides.Default;
 
     /// <summary>The Playlist panel's width, in pixels.</summary>
-    public float PlaylistWidth { get; set; } = PanelWidth.Default;
+    public float PlaylistWidth { get; set; } = PanelWidth.Sides.Default;
+
+    /// <summary>The Timeline window's Inspector panel's width, in pixels.</summary>
+    public float InspectorWidth { get; set; } = PanelWidth.Inspector.Default;
 
     /// <summary>The setting <see cref="WhenLive"/> replaced, kept only so an older config file's choice carries over.</summary>
     public bool HideUiInLive { get; set; }

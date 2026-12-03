@@ -1,6 +1,7 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Vista.Core.Choreography;
@@ -13,13 +14,21 @@ using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Ui.Windows;
 
-/// <summary>The Timeline window: the toolbar, the timeline, the selected block's fields and the emotes. Closing it lets go of nobody.</summary>
+/// <summary>The Timeline window: the toolbar, the timeline, and the Inspector beside it with the add tools and the selection's fields. Closing it lets go of nobody.</summary>
 internal sealed class TimelineWindow : Window
 {
     /// <summary>The widest the timeline's name gets on the toolbar, unscaled; a longer name is cut.</summary>
     private const float NameWidth = 240f;
 
+    /// <summary>The least width beside the Inspector, which the toolbar needs, unscaled.</summary>
+    private const float MinWidth = 560f;
+    private const float MinHeight = 320f;
+
+    /// <summary>The size the window opens at the first time, unscaled, besides the Inspector.</summary>
+    private static readonly Vector2 OpenSize = new(980f, 460f);
+
     private readonly GameSession game;
+    private readonly Configuration config;
     private readonly ChoreographySession choreography;
     private readonly PointGizmo gizmo;
     private readonly FilePickerWindow picker;
@@ -27,9 +36,12 @@ internal sealed class TimelineWindow : Window
     private readonly TimelineRows timeline;
     private readonly ActionInspector inspector;
     private readonly EmotePicker emotes;
+    private readonly Compartments compartments;
+    private bool showInspector = true;
 
     public TimelineWindow(
         GameSession game,
+        Configuration config,
         ChoreographySession choreography,
         PointGizmo gizmo,
         FilePickerWindow picker,
@@ -38,6 +50,9 @@ internal sealed class TimelineWindow : Window
         : base("Timeline###vista-actors")
     {
         this.game = game;
+        this.config = config;
+        config.InspectorWidth = PanelWidth.Inspector.Clamp(config.InspectorWidth);
+        compartments = new Compartments(config);
         this.choreography = choreography;
         this.gizmo = gizmo;
         this.picker = picker;
@@ -48,9 +63,28 @@ internal sealed class TimelineWindow : Window
         RespectCloseHotkey = false;
         // The wheel zooms and scrolls the timeline; it must never scroll the window as well.
         Flags = ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
-        Size = new Vector2(980f, 460f);
         SizeCondition = ImGuiCond.FirstUseEver;
-        SizeConstraints = Layout.AtLeast(new Vector2(820f, 320f));
+    }
+
+    /// <summary>Widens the minimum size and the first size by the Inspector while it's shown.</summary>
+    public override void PreDraw()
+    {
+        // Dalamud multiplies the size and constraints by the global scale, and the Inspector's width is on screen.
+        var beside = Compartments.Room(showInspector, config.InspectorWidth) / ImGuiHelpers.GlobalScale;
+        SizeConstraints = Layout.AtLeast(new Vector2(MinWidth + beside, MinHeight));
+        Size = OpenSize with { X = OpenSize.X + beside };
+    }
+
+    /// <summary>Shows or hides the Inspector, growing or shrinking the window by its width so the timeline keeps its size.</summary>
+    public void ShowInspector(bool shown)
+    {
+        if (shown == showInspector)
+            return;
+        showInspector = shown;
+        // A field it held is never let go once it's undrawn.
+        if (!shown)
+            inspector.Close();
+        compartments.Shown(shown, config.InspectorWidth);
     }
 
     public override void OnOpen() => choreography.PanelOpen = true;
@@ -69,14 +103,31 @@ internal sealed class TimelineWindow : Window
         using var disabled = ImRaii.Disabled(game.SelfTestRunning);
 #endif
         DrawToolbar();
-        var below = ActionInspector.Height + EmotePicker.Height + (ImGui.GetStyle().ItemSpacing.Y * 3f) + 1f;
-        timeline.Draw(MathF.Max(ImGui.GetContentRegionAvail().Y - below, TimelineRows.LeastHeight));
-        ImGui.Separator();
-        inspector.Draw();
-        emotes.Draw();
+        var room = ImGui.GetContentRegionAvail();
+        var height = MathF.Max(room.Y, TimelineRows.LeastHeight);
+        var width = MathF.Floor(room.X - Compartments.Room(showInspector, config.InspectorWidth));
+        timeline.Draw(new Vector2(MathF.Max(1f, width), height));
+        if (showInspector)
+            DrawInspector(height);
+        compartments.Resize();
     }
 
-    /// <summary>Playing at the left, the time, and at the right undo, the gizmo, deleting and the Timeline's guide page.</summary>
+    /// <summary>The Inspector at the right, past the edge that drags its width: the add tools, then the selection's fields.</summary>
+    private void DrawInspector(float height)
+    {
+        ImGui.SameLine(0f, 0f);
+        if (compartments.DrawEdge("inspector-edge", config.InspectorWidth, -1f, PanelWidth.Inspector) is { } width)
+            config.InspectorWidth = width;
+        ImGui.SameLine(0f, 0f);
+        using var child = ImRaii.Child("inspector", new Vector2(config.InspectorWidth, height), true);
+        if (!child)
+            return;
+        emotes.Draw();
+        ImGui.Separator();
+        inspector.Draw();
+    }
+
+    /// <summary>Playing at the left, the time, and at the right undo, the gizmo, deleting, the Inspector's toggle and the Timeline's guide page.</summary>
     private void DrawToolbar()
     {
         DrawTransport();
@@ -89,6 +140,7 @@ internal sealed class TimelineWindow : Window
             FontAwesomeIcon.ArrowsAlt,
             FontAwesomeIcon.SyncAlt,
             FontAwesomeIcon.Trash,
+            FontAwesomeIcon.SlidersH,
             FontAwesomeIcon.Question
         );
         DrawChoreographyName(buttons);
@@ -108,6 +160,9 @@ internal sealed class TimelineWindow : Window
                 )
             )
                 choreography.DeleteSelected();
+        ImGui.SameLine();
+        if (Compartments.Toggle("timeline-inspector", FontAwesomeIcon.SlidersH, "inspector", showInspector))
+            ShowInspector(!showInspector);
         ImGui.SameLine();
         if (IconButton.Draw("timeline-guide", FontAwesomeIcon.Question, "Open Timeline help"))
             guide.Show(GuideWindow.TimelinePage);

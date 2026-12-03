@@ -79,11 +79,11 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         scrubbing = false;
     }
 
-    /// <summary>Draws the timeline <paramref name="height"/> pixels high, across the window.</summary>
-    public void Draw(float height)
+    /// <summary>Draws the timeline <paramref name="area"/> big.</summary>
+    public void Draw(Vector2 area)
     {
         const ImGuiWindowFlags Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
-        using var child = ImRaii.Child("timeline", new Vector2(0f, height), false, Flags);
+        using var child = ImRaii.Child("timeline", area, false, Flags);
         if (!child)
             return;
         using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);

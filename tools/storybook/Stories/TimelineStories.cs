@@ -4,6 +4,7 @@ using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Interface.ManagedFontAtlas;
 using Storybook.Fakes;
 using Vista.Core.Choreography;
+using Vista.Core.Display;
 using Vista.Core.Scenes;
 using Vista.Core.Session;
 using Vista.Plugin;
@@ -58,7 +59,7 @@ internal abstract class TimelineStory : Story
         picker = new FilePickerWindow(Game, new SceneFiles(new Configuration(), Game));
         picker.AddChoreographies(new ChoreographyPickerSource(Game.State, Session));
         var guide = new GuideWindow(Fake.Of<IFontAtlas>(("NewDelegateFontHandle", _ => Fake.Of<IFontHandle>())));
-        window = new TimelineWindow(Game, Session, gizmo, picker, guide);
+        window = new TimelineWindow(Game, Config, Session, gizmo, picker, guide);
         Set = new World(Session, gizmo) { Edge = this.staging.Edge, Stage = this.staging.Stage };
 
         var entries = Enumerable.Range(0, characters).Select(i => Entry(i, actions(this, i)));
@@ -70,6 +71,9 @@ internal abstract class TimelineStory : Story
     }
 
     protected GameSession Game { get; }
+
+    /// <summary>The settings the Timeline keeps its Inspector's width in.</summary>
+    protected Configuration Config { get; } = new();
 
     protected World Set { get; }
 
@@ -96,14 +100,13 @@ internal abstract class TimelineStory : Story
         var at = origin + new Vector2(20f, size.Y - height - 30f);
         if (PanelDrop is { } drop)
             ImGui.SetNextWindowPos(at + new Vector2(0f, drop * (height + 40f)));
-        ShowWindow(
-            window,
-            Vector2.Max(at, origin + new Vector2(20f)),
-            new Vector2(MathF.Min(size.X - 40f, 980f), height)
-        );
+        ShowWindow(window, Vector2.Max(at, origin + new Vector2(20f)), new Vector2(size.X - 40f, height));
         if (picker.IsOpen)
             ShowWindow(picker, origin + new Vector2(MathF.Max(20f, size.X - 520f), 20f), picker.Size ?? Vector2.Zero);
     }
+
+    /// <summary>Hides the Timeline's Inspector, as its toggle does.</summary>
+    protected void HideInspector() => window.ShowInspector(false);
 
     /// <summary>Opens the picker of the scene's choreographies.</summary>
     protected void ShowChoreographies() => picker.Show(FilePickerKind.Choreography);
@@ -221,6 +224,28 @@ internal sealed class TimelineWithAMoveSelected : TimelineWithActors
     public TimelineWithAMoveSelected() => Session.SelectAction(2, 2);
 
     public override string Name => "Timeline/A move selected";
+}
+
+internal sealed class TimelineWithTheInspectorHidden : TimelineWithActors
+{
+    public TimelineWithTheInspectorHidden()
+    {
+        Session.SelectAction(2, 2);
+        HideInspector();
+    }
+
+    public override string Name => "Timeline/Inspector hidden";
+}
+
+internal sealed class TimelineWithTheInspectorNarrowest : TimelineWithActors
+{
+    public TimelineWithTheInspectorNarrowest()
+    {
+        Config.InspectorWidth = PanelWidth.Inspector.Min;
+        Session.SelectAction(2, 2);
+    }
+
+    public override string Name => "Timeline/Inspector narrowest";
 }
 
 internal sealed class TimelineWithAnActorSelected : TimelineWithActors

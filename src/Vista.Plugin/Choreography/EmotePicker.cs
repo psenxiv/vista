@@ -1,4 +1,3 @@
-using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Vista.Core.Choreography;
@@ -9,21 +8,13 @@ namespace Vista.Plugin.Choreography;
 /// <summary>Adding to the selected actor: how the next move on the ground goes, and emotes, by a search over all of them.</summary>
 internal sealed class EmotePicker(ChoreographySession choreography)
 {
-    private const float SearchWidth = 150f;
-
     private static readonly string[] Gaits = [nameof(Gait.Walk), nameof(Gait.Run)];
 
     private string search = string.Empty;
 
-    /// <summary>The height it's always drawn at.</summary>
-    public static float Height => ImGui.GetFrameHeight();
-
-    /// <summary>Draws the choice of walk or run, and the search.</summary>
+    /// <summary>Draws the choice of walk or run, and the search filling the rest of the line.</summary>
     public void Draw()
     {
-        using var child = ImRaii.Child("add", new Vector2(0f, Height));
-        if (!child)
-            return;
         using (ImRaii.Disabled(!choreography.CanEdit))
         {
             if (Segments.Draw("gait", (int)choreography.NextGait, Gaits) is { } gait)
@@ -38,7 +29,7 @@ internal sealed class EmotePicker(ChoreographySession choreography)
     /// <summary>The search box and the emotes found, under it; Enter adds the first.</summary>
     private void DrawSearch()
     {
-        ImGui.SetNextItemWidth(Layout.Scaled(SearchWidth));
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         using var combo = ImRaii.Combo("##all-emotes", "Search emotes", ImGuiComboFlags.HeightLarge);
         if (!combo)
             return;
