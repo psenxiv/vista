@@ -86,8 +86,7 @@ internal sealed class TrackEditorWindow : Window
     private readonly ViewZoom<(CameraMode Mode, Guid Shown)> scrubZoom = new();
     private bool showHierarchy = true;
     private bool showPlaylist = true;
-    private float pendingWidth;
-    private float? edgeGrabbed;
+    private readonly Compartments compartments;
 
     // Where last frame's track row put its buttons, in screen X, so the top bar can line up with them.
     private float? aimX;
@@ -117,8 +116,9 @@ internal sealed class TrackEditorWindow : Window
         this.camera = camera;
         this.switchboard = switchboard;
         this.config = config;
-        config.HierarchyWidth = PanelWidth.Clamp(config.HierarchyWidth);
-        config.PlaylistWidth = PanelWidth.Clamp(config.PlaylistWidth);
+        config.HierarchyWidth = PanelWidth.Sides.Clamp(config.HierarchyWidth);
+        config.PlaylistWidth = PanelWidth.Sides.Clamp(config.PlaylistWidth);
+        compartments = new Compartments(config);
         config.TrackNameScale = TrackNameSize.Clamp(config.TrackNameScale);
         config.Aspect = ActiveFrame.Known(config.Aspect);
         config.FrameRatio = ActiveFrame.ClampRatio(config.FrameRatio);
@@ -169,8 +169,7 @@ internal sealed class TrackEditorWindow : Window
 
     /// <summary>The width the open compartments beside the track editor take, with their gap.</summary>
     private float CompartmentsWidth() =>
-        (showHierarchy ? config.HierarchyWidth + Layout.Spacing.X : 0f)
-        + (showPlaylist ? config.PlaylistWidth + Layout.Spacing.X : 0f);
+        Compartments.Room(showHierarchy, config.HierarchyWidth) + Compartments.Room(showPlaylist, config.PlaylistWidth);
 
     /// <summary>Applies an unfinished field edit and ends a scrub of the edited track or of Live's playlist, since a closed window never reports either finishing.</summary>
     public override void OnClose()
@@ -199,7 +198,7 @@ internal sealed class TrackEditorWindow : Window
                 hierarchy.Draw(editing);
             ImGui.EndChild();
             ImGui.SameLine(0f, 0f);
-            if (DrawEdge("hierarchy-edge", config.HierarchyWidth, 1f) is { } width)
+            if (compartments.DrawEdge("hierarchy-edge", config.HierarchyWidth, 1f, PanelWidth.Sides) is { } width)
                 config.HierarchyWidth = width;
             ImGui.SameLine(0f, 0f);
         }
@@ -244,7 +243,7 @@ internal sealed class TrackEditorWindow : Window
         if (showPlaylist)
         {
             ImGui.SameLine(0f, 0f);
-            if (DrawEdge("playlist-edge", config.PlaylistWidth, -1f) is { } width)
+            if (compartments.DrawEdge("playlist-edge", config.PlaylistWidth, -1f, PanelWidth.Sides) is { } width)
                 config.PlaylistWidth = width;
             ImGui.SameLine(0f, 0f);
             if (ImGui.BeginChild("playlist", new Vector2(config.PlaylistWidth, 0f), true))
@@ -253,26 +252,7 @@ internal sealed class TrackEditorWindow : Window
         }
 
         // Showing or hiding a compartment grows or shrinks the window by its width, so the track editor keeps its size.
-        if (pendingWidth != 0f)
-        {
-            ImGui.SetWindowSize(ImGui.GetWindowSize() + new Vector2(pendingWidth, 0f));
-            pendingWidth = 0f;
-        }
-    }
-
-    /// <summary>The gap beside a panel as a handle that drags its width, <paramref name="sign"/> 1 for a panel on the left and -1 on the right; the new width while dragged, saved when let go.</summary>
-    private float? DrawEdge(string id, float width, float sign)
-    {
-        ImGui.InvisibleButton(id, new Vector2(Layout.Spacing.X, MathF.Max(1f, ImGui.GetContentRegionAvail().Y)));
-        if (ImGui.IsItemHovered() || ImGui.IsItemActive())
-            ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
-        if (ImGui.IsItemActivated())
-            edgeGrabbed = width;
-        if (ImGui.IsItemDeactivated())
-            config.Save();
-        if (!ImGui.IsItemActive() || edgeGrabbed is not { } grabbed)
-            return null;
-        return PanelWidth.Clamp(grabbed + (sign * ImGui.GetMouseDragDelta(ImGuiMouseButton.Left, 0f).X));
+        compartments.Resize();
     }
 
     /// <summary>The menu bar; showing or hiding a panel grows or shrinks the window by its width.</summary>
@@ -281,42 +261,25 @@ internal sealed class TrackEditorWindow : Window
         var (hierarchyShown, playlistShown) = (showHierarchy, showPlaylist);
         menu.Draw(ref showHierarchy, ref showPlaylist);
         if (showHierarchy != hierarchyShown)
-            PanelShown(showHierarchy, config.HierarchyWidth);
+            compartments.Shown(showHierarchy, config.HierarchyWidth);
         if (showPlaylist != playlistShown)
-            PanelShown(showPlaylist, config.PlaylistWidth);
+            compartments.Shown(showPlaylist, config.PlaylistWidth);
     }
-
-    /// <summary>Grows the window by a panel <paramref name="width"/> wide as it shows, or shrinks it as it hides.</summary>
-    private void PanelShown(bool shown, float width) => pendingWidth += (shown ? 1f : -1f) * (width + Layout.Spacing.X);
 
     /// <summary>The Hierarchy and Playlist toggles, at the start of the top row.</summary>
     private void DrawPanelToggles()
     {
-        if (
-            IconButton.Toggle(
-                "hierarchy",
-                FontAwesomeIcon.Sitemap,
-                showHierarchy,
-                showHierarchy ? "Hide hierarchy" : "Show hierarchy"
-            )
-        )
+        if (Compartments.Toggle("hierarchy", FontAwesomeIcon.Sitemap, "hierarchy", showHierarchy))
         {
             showHierarchy = !showHierarchy;
-            PanelShown(showHierarchy, config.HierarchyWidth);
+            compartments.Shown(showHierarchy, config.HierarchyWidth);
         }
 
         ImGui.SameLine();
-        if (
-            IconButton.Toggle(
-                "playlist",
-                FontAwesomeIcon.ListOl,
-                showPlaylist,
-                showPlaylist ? "Hide playlist" : "Show playlist"
-            )
-        )
+        if (Compartments.Toggle("playlist", FontAwesomeIcon.ListOl, "playlist", showPlaylist))
         {
             showPlaylist = !showPlaylist;
-            PanelShown(showPlaylist, config.PlaylistWidth);
+            compartments.Shown(showPlaylist, config.PlaylistWidth);
         }
     }
 
