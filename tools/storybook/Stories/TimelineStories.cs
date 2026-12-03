@@ -1,6 +1,7 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.Enums;
+using Dalamud.Interface.ManagedFontAtlas;
 using Storybook.Fakes;
 using Vista.Core.Choreography;
 using Vista.Core.Scenes;
@@ -56,7 +57,8 @@ internal abstract class TimelineStory : Story
         Session = new ChoreographySession(Game, new Faults(() => Game.State.Mode));
         picker = new FilePickerWindow(Game, new SceneFiles(new Configuration(), Game));
         picker.AddChoreographies(new ChoreographyPickerSource(Game.State, Session));
-        window = new TimelineWindow(Game, Session, gizmo, picker);
+        var guide = new GuideWindow(Fake.Of<IFontAtlas>(("NewDelegateFontHandle", _ => Fake.Of<IFontHandle>())));
+        window = new TimelineWindow(Game, Session, gizmo, picker, guide);
         Set = new World(Session, gizmo) { Edge = this.staging.Edge, Stage = this.staging.Stage };
 
         var entries = Enumerable.Range(0, characters).Select(i => Entry(i, actions(this, i)));

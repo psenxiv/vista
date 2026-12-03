@@ -58,6 +58,9 @@ internal sealed class GuideWindow : Window, IDisposable
     /// <summary>The page listing Vista's keys.</summary>
     public const string HotkeysPage = "hotkeys.md";
 
+    /// <summary>The Timeline's page.</summary>
+    public const string TimelinePage = "timeline.md";
+
     /// <summary>Opens the guide in front at page <paramref name="file"/>.</summary>
     public void Show(string file)
     {

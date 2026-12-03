@@ -175,7 +175,7 @@ public sealed class Plugin : IDalamudPlugin
 
         choreography = new ChoreographySession(game, faults);
         filePickerWindow.AddChoreographies(new ChoreographyPickerSource(game.State, choreography));
-        timelineWindow = new TimelineWindow(game, choreography, pointGizmo, filePickerWindow);
+        timelineWindow = new TimelineWindow(game, choreography, pointGizmo, filePickerWindow, guideWindow);
         choreographyLayer = new ChoreographyLayer(game, choreography, pointGizmo);
         editorLayer.Actors = choreographyLayer;
         windows.AddWindow(timelineWindow);

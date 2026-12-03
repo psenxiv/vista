@@ -23,17 +23,25 @@ internal sealed class TimelineWindow : Window
     private readonly ChoreographySession choreography;
     private readonly PointGizmo gizmo;
     private readonly FilePickerWindow picker;
+    private readonly GuideWindow guide;
     private readonly TimelineRows timeline;
     private readonly ActionInspector inspector;
     private readonly EmotePicker emotes;
 
-    public TimelineWindow(GameSession game, ChoreographySession choreography, PointGizmo gizmo, FilePickerWindow picker)
+    public TimelineWindow(
+        GameSession game,
+        ChoreographySession choreography,
+        PointGizmo gizmo,
+        FilePickerWindow picker,
+        GuideWindow guide
+    )
         : base("Timeline###vista-actors")
     {
         this.game = game;
         this.choreography = choreography;
         this.gizmo = gizmo;
         this.picker = picker;
+        this.guide = guide;
         timeline = new TimelineRows(game, choreography);
         inspector = new ActionInspector(choreography);
         emotes = new EmotePicker(choreography);
@@ -68,7 +76,7 @@ internal sealed class TimelineWindow : Window
         emotes.Draw();
     }
 
-    /// <summary>Playing at the left, the time, and at the right undo, the gizmo and deleting.</summary>
+    /// <summary>Playing at the left, the time, and at the right undo, the gizmo, deleting and the Timeline's guide page.</summary>
     private void DrawToolbar()
     {
         DrawTransport();
@@ -80,7 +88,8 @@ internal sealed class TimelineWindow : Window
             FontAwesomeIcon.Redo,
             FontAwesomeIcon.ArrowsAlt,
             FontAwesomeIcon.SyncAlt,
-            FontAwesomeIcon.Trash
+            FontAwesomeIcon.Trash,
+            FontAwesomeIcon.Question
         );
         DrawChoreographyName(buttons);
         ImGui.SameLine();
@@ -99,6 +108,9 @@ internal sealed class TimelineWindow : Window
                 )
             )
                 choreography.DeleteSelected();
+        ImGui.SameLine();
+        if (IconButton.Draw("timeline-guide", FontAwesomeIcon.Question, "Open Timeline help"))
+            guide.Show(GuideWindow.TimelinePage);
     }
 
     /// <summary>The selected choreography's name in a strip between the time and the buttons; clicking it opens the list.</summary>

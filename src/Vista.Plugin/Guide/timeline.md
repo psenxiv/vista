@@ -24,6 +24,7 @@ The top row shows the selected [playlist](playlist.md), one shot for each entry,
 | {icon:ArrowsAlt} | **Move** | Sets the gizmo to move a mark or an actor's start. |
 | {icon:SyncAlt} | **Rotate** | Sets the gizmo to turn the way an actor faces. |
 | {icon:Trash} | **Delete action** | Deletes the selected actions, or a selected actor who has none. |
+| {icon:Question} | **Open Timeline help** | Opens this page of the User Guide. |
 
 Undo and redo go back through your camera and Timeline changes in the order you made them.
 
