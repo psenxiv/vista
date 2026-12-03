@@ -560,7 +560,7 @@ public class SessionStateTests
         Assert.False(state.IsPlaying);
     }
 
-    // CanStart is the edited track's points in Edit, a playlist that can play in Off, View and Live; CanRestart adds that Off and View can't.
+    // CanStart is the edited track's points in Edit, a playlist that can play in Off, View and Live; CanGoToStart adds that Off and View can't.
 
     [Fact]
     public void CanStartNeedsPointsInEditAndAPlaylistThatCanPlayOutsideIt()
@@ -593,15 +593,15 @@ public class SessionStateTests
     public void CanRestartIsFalseWhileTheGameHasTheCamera()
     {
         var state = EditingTwoPoints();
-        Assert.True(state.CanRestart);
+        Assert.True(state.CanGoToStart);
 
         state.Release();
-        Assert.False(state.CanRestart);
+        Assert.False(state.CanGoToStart);
 
         state.Release(CameraMode.View);
-        Assert.False(state.CanRestart);
+        Assert.False(state.CanGoToStart);
 
-        Assert.True(LiveTwoPoints().CanRestart);
+        Assert.True(LiveTwoPoints().CanGoToStart);
     }
 
     [Fact]

@@ -14,10 +14,10 @@ public static class HotkeyTable
     public static readonly HotkeyEntry LevelRoll = new(nameof(LevelRoll), new Hotkey(Key.R, Modifiers.Alt));
     public static readonly HotkeyEntry FlyFaster = new(nameof(FlyFaster), new Hotkey(Key.Shift));
     public static readonly HotkeyEntry Play = new(nameof(Play), new Hotkey(Key.Space));
-    public static readonly HotkeyEntry Restart = new(nameof(Restart), new Hotkey(Key.Space, Modifiers.Ctrl));
+    public static readonly HotkeyEntry GoToStart = new(nameof(GoToStart), new Hotkey(Key.Space, Modifiers.Ctrl));
     public static readonly HotkeyEntry PlayTogether = new(nameof(PlayTogether), new Hotkey(Key.Space, Modifiers.Alt));
-    public static readonly HotkeyEntry RestartTogether = new(
-        nameof(RestartTogether),
+    public static readonly HotkeyEntry GoToStartTogether = new(
+        nameof(GoToStartTogether),
         new Hotkey(Key.Space, Modifiers.Ctrl | Modifiers.Alt)
     );
     public static readonly HotkeyEntry AddToEnd = new(nameof(AddToEnd), new Hotkey(Key.Backtick));
@@ -56,9 +56,9 @@ public static class HotkeyTable
         LevelRoll,
         FlyFaster,
         Play,
-        Restart,
+        GoToStart,
         PlayTogether,
-        RestartTogether,
+        GoToStartTogether,
         AddToEnd,
         AddAfterSelected,
         OverwriteSelected,

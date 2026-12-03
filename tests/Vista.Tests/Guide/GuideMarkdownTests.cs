@@ -144,8 +144,8 @@ public class GuideMarkdownTests
     public void AKeyTagBecomesAKeyRunNamedByTheTableEntrysDisplayName()
     {
         Assert.Equal(
-            [P("Press "), K("Ctrl"), P(" + "), K("Space"), P(" to restart.")],
-            GuideMarkdown.Inline("Press {key:Restart} to restart.")
+            [P("Press "), K("Ctrl"), P(" + "), K("Space"), P(" to go to the start.")],
+            GuideMarkdown.Inline("Press {key:GoToStart} to go to the start.")
         );
     }
 

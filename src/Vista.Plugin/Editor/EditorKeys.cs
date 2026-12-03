@@ -68,8 +68,8 @@ internal sealed class EditorKeys
 
         if (entry == HotkeyTable.Play)
             game.TogglePlay();
-        else if (entry == HotkeyTable.Restart)
-            game.RestartPlay();
+        else if (entry == HotkeyTable.GoToStart)
+            game.GoToStart();
         else if (entry == HotkeyTable.AddToEnd)
             Report(game.AddToEnd());
         else if (entry == HotkeyTable.AddAfterSelected)

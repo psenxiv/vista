@@ -104,7 +104,7 @@ internal sealed partial class ChoreographySession
     /// <summary>True while time moves on, or Live's playlist is held by the slate.</summary>
     public bool Playing => FollowsLive(out var take) && !take.Finished ? game.State.IsPlaying : clock.Playing;
 
-    /// <summary>True when the panel's Play, Restart and playhead do something.</summary>
+    /// <summary>True when the panel's Play, Go to start and playhead do something.</summary>
     public bool CanPlay => game.State.Mode != CameraMode.Off && !Blocked;
 
     private bool Stopped => game.State.Stopped || faults.Any;
@@ -159,45 +159,51 @@ internal sealed partial class ChoreographySession
             clock.Play(End);
     }
 
-    /// <summary>In Edit, plays the timeline from its start with the camera following it on the edited track.</summary>
-    public void RestartTogether()
+    /// <summary>In Edit, plays the timeline from its start with the camera following it on the edited track while either plays, otherwise puts both at their start and stays paused.</summary>
+    public void GoToStartTogether()
     {
         if (!CanPlayTogether)
             return;
-        game.PlayAlong(() => clock.Time);
-        if (!game.State.Transport.Following)
-            return;
-        clock.Restart();
-        moved = true;
-    }
-
-    /// <summary>Plays from the start: Live where the timeline follows it, or the timeline alone.</summary>
-    public void Restart()
-    {
-        if (!CanPlay)
-            return;
-        if (FollowsLive(out _))
-            game.RestartPlay();
-        else
+        if (game.State.IsPlaying || clock.Playing)
+        {
+            game.PlayAlong(() => clock.Time);
+            if (!game.State.Transport.Following)
+                return;
             clock.Restart();
+        }
+        else
+        {
+            if (!game.State.CanGoToStart)
+                return;
+            game.GoToStart();
+            clock.Seek(0.0);
+        }
+
         moved = true;
     }
 
     /// <summary>Plays from the start while playing, otherwise goes to it and stays paused: Live where the timeline follows it, or the timeline alone.</summary>
     public void GoToStart()
     {
-        if (Playing)
-        {
-            Restart();
-            return;
-        }
-
         if (!CanPlay)
             return;
+        var playing = Playing;
         if (FollowsLive(out _))
-            game.GoToStart();
+        {
+            if (playing)
+                game.RestartPlay();
+            else
+                game.GoToStart();
+        }
+        else if (playing)
+        {
+            clock.Restart();
+        }
         else
+        {
             clock.Seek(0.0);
+        }
+
         moved = true;
     }
 

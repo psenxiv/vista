@@ -284,8 +284,8 @@ public sealed class SessionState
             _ => CanGoLive,
         };
 
-    /// <summary>True when Restart and Go to start have something to act on, which Off and View never do.</summary>
-    public bool CanRestart => !Released && CanStart;
+    /// <summary>True when Go to start has something to act on, which Off and View never do.</summary>
+    public bool CanGoToStart => !Released && CanStart;
 
     /// <summary>True in Edit while no preview is on the game camera: none plays, or the edited track's plays on the ghost. The overlay takes clicks and shows the gizmo.</summary>
     public bool OverlayEditable =>
@@ -392,7 +392,7 @@ public sealed class SessionState
     /// <summary>Restarts what plays; otherwise leaves Live's shot paused on its first frame, or in Edit scrubs to the edited track's start. Refused outside Edit and Live, or with nothing to play. Also returns a frame for the free-cam to fly on from, or null.</summary>
     public (PlayOutcome Outcome, CameraState? FlyFrom) GoToStart()
     {
-        if (!CanRestart)
+        if (!CanGoToStart)
             return (PlayOutcome.Refused, null);
         if (IsPlaying)
             return (Restart(), null);

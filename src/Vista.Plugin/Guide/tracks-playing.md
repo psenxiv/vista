@@ -5,14 +5,13 @@ Play a track to watch its shot. In Edit, playing shows only the track you are ed
 | Key | Button | Does |
 |---|---|---|
 | {key:Play} | {icon:Play} **Play** / {icon:Pause} **Pause** | Plays from the scrub bar, or stops. |
-| | {icon:StepBackward} **Go to start** | Goes to the start of the track, and carries on if it was playing. |
-| {key:Restart} | **Restart** in the **Preview** menu | Plays the track from the start. |
+| {key:GoToStart} | {icon:StepBackward} **Go to start** | Goes to the start of the track, and carries on if it was playing. |
 
 Flying or changing the track stops playback, and you fly on from that frame.
 
 The scrub bar beside the buttons moves through the track.
 
-While the **Timeline** window is open in GPose, {key:Play} and {key:Restart} play the actors instead. See [Playing the Timeline](timeline-playing.md).
+While the **Timeline** window is open in GPose, {key:Play} and {key:GoToStart} act on the actors instead. See [Playing the Timeline](timeline-playing.md).
 
 ## Ghost camera
 

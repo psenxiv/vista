@@ -6,7 +6,7 @@ The slate marks the start and end of a take in Live, so you can find them in you
 
 Turn on **Start slate** to count in before the [playlist](playlist.md) plays from its first frame. The camera waits there while the numbers count down. Then the whole screen flashes, and the playlist plays.
 
-Press {key:Play} during the count-in to cancel it. Press {key:Restart} to count in again from the top.
+Press {key:Play} during the count-in to cancel it. Press {key:GoToStart} to count in again from the top.
 
 | Setting | Does |
 |---|---|

@@ -70,7 +70,7 @@ Use these to make a page easy to scan. Anything not listed here shows as plain t
 | a pipe table with a `---` row under the header | a table | controls and what they do, keys, options |
 | `---` alone on a line | a faint divider | separating parts of a page that has no `##` between them |
 | `**Name**` | the accent colour | a control's name, exactly as on screen |
-| `{key:Restart}` | the hotkey's keycaps, from Vista's hotkey table | any key Vista binds, named by its entry in `src/Vista.Core/Input/HotkeyTable.cs`, so the Guide changes when the key does |
+| `{key:GoToStart}` | the hotkey's keycaps, from Vista's hotkey table | any key Vista binds, named by its entry in `src/Vista.Core/Input/HotkeyTable.cs`, so the Guide changes when the key does |
 | `` `Enter` `` | a keycap | a key Vista doesn't bind, or a bare modifier in a gesture (`` `Ctrl` `` + click); `` `Ctrl + Space` `` shows two caps joined by + |
 | `` `/vista` `` | muted text, no keycap | a chat command, anything starting with `/` |
 | `{icon:Camera}` | the icon itself | an icon-only button, next to or instead of its name |

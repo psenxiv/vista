@@ -50,7 +50,7 @@ The menu bar along the top of the **Vista** window holds the actions and setting
 | Item | Does |
 |---|---|
 | **Play / Pause** | Plays or pauses the edited track, or what Live is playing ({key:Play}). |
-| **Restart** | Plays it from the beginning ({key:Restart}). |
+| **Go to start** | Goes to the start, and carries on if it was playing ({key:GoToStart}). |
 | **Ghost camera** | Plays the track on a camera outline in the world while you keep your own view. See [Playing a track](tracks-playing.md). |
 | **Playback speed** | Sets how fast the track plays in Edit. See [Playing a track](tracks-playing.md). |
 

@@ -10,9 +10,9 @@ public static class HotkeyResolver
     public static readonly IReadOnlyList<HotkeyEntry> Presses =
     [
         HotkeyTable.Play,
-        HotkeyTable.Restart,
+        HotkeyTable.GoToStart,
         HotkeyTable.PlayTogether,
-        HotkeyTable.RestartTogether,
+        HotkeyTable.GoToStartTogether,
         HotkeyTable.AddToEnd,
         HotkeyTable.AddAfterSelected,
         HotkeyTable.OverwriteSelected,
@@ -63,11 +63,11 @@ public static class HotkeyResolver
         var owned = editing || context.Mode == CameraMode.Live;
         return entry switch
         {
-            _ when entry == HotkeyTable.Play || entry == HotkeyTable.Restart => timelineKeys
+            _ when entry == HotkeyTable.Play || entry == HotkeyTable.GoToStart => timelineKeys
                 ? new(entry, true, true, true)
             : owned ? new(entry, true, true)
             : null,
-            _ when entry == HotkeyTable.PlayTogether || entry == HotkeyTable.RestartTogether => editing && timeline
+            _ when entry == HotkeyTable.PlayTogether || entry == HotkeyTable.GoToStartTogether => editing && timeline
                 ? new(entry, true, true, true)
                 : null,
             _ when entry == HotkeyTable.GizmoToggle => editing && context.GizmoTarget

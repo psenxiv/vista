@@ -139,10 +139,16 @@ internal sealed class TimelineWindow : Window
             var (icon, tooltip) = choreography.Playing
                 ? (FontAwesomeIcon.Pause, "Pause")
                 : (FontAwesomeIcon.Play, "Play");
-            if (IconButton.Draw("timeline-play", icon, tooltip))
+            if (IconButton.Draw("timeline-play", icon, Tip(tooltip, HotkeyTable.Play)))
                 choreography.TogglePlay();
             ImGui.SameLine();
-            if (IconButton.Draw("timeline-go-to-start", FontAwesomeIcon.StepBackward, "Go to start"))
+            if (
+                IconButton.Draw(
+                    "timeline-go-to-start",
+                    FontAwesomeIcon.StepBackward,
+                    Tip("Go to start", HotkeyTable.GoToStart)
+                )
+            )
                 choreography.GoToStart();
         }
 
@@ -150,7 +156,8 @@ internal sealed class TimelineWindow : Window
         using (ImRaii.Disabled(!choreography.CanPlayTogether))
         {
             var playing = choreography.Playing || game.State.IsPlaying;
-            if (IconButton.Draw("timeline-with-camera", FontAwesomeIcon.Video, playing ? "Pause" : "Play with camera"))
+            var tooltip = Tip(playing ? "Pause" : "Play with camera", HotkeyTable.PlayTogether);
+            if (IconButton.Draw("timeline-with-camera", FontAwesomeIcon.Video, tooltip))
                 choreography.PlayTogether();
         }
     }

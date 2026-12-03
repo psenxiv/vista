@@ -20,7 +20,7 @@ public class HotkeyTableTests
         Assert.Equal("Alt + R", HotkeyTable.LevelRoll.Hotkey.DisplayName);
         Assert.Equal("Shift", HotkeyTable.FlyFaster.Hotkey.DisplayName);
         Assert.Equal("Space", HotkeyTable.Play.Hotkey.DisplayName);
-        Assert.Equal("Ctrl + Space", HotkeyTable.Restart.Hotkey.DisplayName);
+        Assert.Equal("Ctrl + Space", HotkeyTable.GoToStart.Hotkey.DisplayName);
         Assert.Equal("Backtick", HotkeyTable.AddToEnd.Hotkey.DisplayName);
         Assert.Equal("Alt + Backtick", HotkeyTable.AddAfterSelected.Hotkey.DisplayName);
         Assert.Equal("Ctrl + Backtick", HotkeyTable.OverwriteSelected.Hotkey.DisplayName);
@@ -53,13 +53,13 @@ public class HotkeyTableTests
     public void TheTooltipHelperNamesTheActionThenTheKeyInParentheses()
     {
         Assert.Equal("Play (Space)", HotkeyTable.Play.Hotkey.Tooltip("Play"));
-        Assert.Equal("Restart (Ctrl + Space)", HotkeyTable.Restart.Hotkey.Tooltip("Restart"));
+        Assert.Equal("Go to start (Ctrl + Space)", HotkeyTable.GoToStart.Hotkey.Tooltip("Go to start"));
     }
 
     [Fact]
     public void EveryEntryIsFindableByItsName()
     {
-        Assert.Equal(HotkeyTable.Restart, HotkeyTable.Find("Restart"));
+        Assert.Equal(HotkeyTable.GoToStart, HotkeyTable.Find("GoToStart"));
         Assert.Null(HotkeyTable.Find("Nope"));
     }
 

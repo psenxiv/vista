@@ -490,8 +490,14 @@ internal sealed class TrackEditorWindow : Window
         ImGui.EndDisabled();
 
         ImGui.SameLine();
-        ImGui.BeginDisabled(!session.CanRestart);
-        if (IconButton.Draw("go-to-start", FontAwesomeIcon.StepBackward, "Go to start"))
+        ImGui.BeginDisabled(!session.CanGoToStart);
+        if (
+            IconButton.Draw(
+                "go-to-start",
+                FontAwesomeIcon.StepBackward,
+                HotkeyTable.GoToStart.Hotkey.Tooltip("Go to start")
+            )
+        )
             commands.GoToStart();
         ImGui.EndDisabled();
         ImGui.SameLine();

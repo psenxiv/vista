@@ -268,7 +268,7 @@ internal sealed class MainMenu
         DrawPlaybackSpeed(transport, editing);
     }
 
-    /// <summary>Play / Pause and Restart.</summary>
+    /// <summary>Play / Pause and Go to start.</summary>
     private void DrawTransport()
     {
 #if DEBUG
@@ -276,8 +276,8 @@ internal sealed class MainMenu
 #endif
         if (Menu.Item("Play / Pause", session.CanStart, HotkeyTable.Play.Hotkey.DisplayName))
             commands.TogglePlay();
-        if (Menu.Item("Restart", session.CanRestart, HotkeyTable.Restart.Hotkey.DisplayName))
-            commands.Restart();
+        if (Menu.Item("Go to start", session.CanGoToStart, HotkeyTable.GoToStart.Hotkey.DisplayName))
+            commands.GoToStart();
     }
 
     /// <summary>The Edit preview's speed: a drag moves in steps, a typed value is taken as it is.</summary>

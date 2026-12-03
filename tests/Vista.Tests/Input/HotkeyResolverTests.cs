@@ -59,7 +59,7 @@ public class HotkeyResolverTests
     {
         Assert.Equal(HotkeyTable.Play, HotkeyResolver.Resolve(Key.Space, Modifiers.Shift, Edit)?.Entry);
         Assert.Equal(
-            HotkeyTable.Restart,
+            HotkeyTable.GoToStart,
             HotkeyResolver.Resolve(Key.Space, Modifiers.Ctrl | Modifiers.Shift, Edit)?.Entry
         );
         Assert.Equal(HotkeyTable.AddToEnd, HotkeyResolver.Resolve(Key.Backtick, Modifiers.Shift, Edit)?.Entry);
@@ -83,7 +83,7 @@ public class HotkeyResolverTests
     [Fact]
     public void AMissingCtrlMatchesNothingOrTheBareKey()
     {
-        // Z alone and Y alone are in no row; Space alone is Play, not Restart.
+        // Z alone and Y alone are in no row; Space alone is Play, not Go to start.
         Assert.Null(HotkeyResolver.Resolve(Key.Z, Modifiers.None, Edit));
         Assert.Null(HotkeyResolver.Resolve(Key.Y, Modifiers.None, Edit));
         Assert.Equal(HotkeyTable.Play, HotkeyResolver.Resolve(Key.Space, Modifiers.None, Edit)?.Entry);
@@ -254,14 +254,14 @@ public class HotkeyResolverTests
     }
 
     [Fact]
-    public void CtrlSpaceRestartsInEditAndLiveOnly()
+    public void CtrlSpaceGoesToStartInEditAndLiveOnly()
     {
         Assert.Equal(
-            new HotkeyPress(HotkeyTable.Restart, Acts: true, Hidden: true),
+            new HotkeyPress(HotkeyTable.GoToStart, Acts: true, Hidden: true),
             HotkeyResolver.Resolve(Key.Space, Modifiers.Ctrl, Edit)
         );
         Assert.Equal(
-            new HotkeyPress(HotkeyTable.Restart, Acts: true, Hidden: true),
+            new HotkeyPress(HotkeyTable.GoToStart, Acts: true, Hidden: true),
             HotkeyResolver.Resolve(Key.Space, Modifiers.Ctrl, Live)
         );
         Assert.Null(HotkeyResolver.Resolve(Key.Space, Modifiers.Ctrl, Off));
@@ -362,7 +362,7 @@ public class HotkeyResolverTests
     }
 
     // One cell per entry in HotkeyResolver.Presses order: Acts then Hidden as T or F, or "-" when the press isn't Vista's.
-    // Read from the resolver's rules before the timeline: Play and Restart need Edit or Live; Alt+Space and Ctrl+Alt+Space need the timeline; the three add keys, Alt+R,
+    // Read from the resolver's rules before the timeline: Play and Go to start need Edit or Live; Alt+Space and Ctrl+Alt+Space need the timeline; the three add keys, Alt+R,
     // Undo and Redo need Edit; R needs Edit; G needs the overlay; Alt+C needs a mode; Delete needs Edit and points; Escape needs Live.
     public static TheoryData<CameraMode, bool, string> TimelineDefaultTable =>
         new()
@@ -401,7 +401,7 @@ public class HotkeyResolverTests
     [InlineData(Key.Space, Modifiers.Ctrl)]
     [InlineData(Key.Z, Modifiers.Ctrl)]
     [InlineData(Key.Y, Modifiers.Ctrl)]
-    public void WithThePanelOpenViewPlaysRestartsUndoesAndRedoesTheTimeline(Key key, Modifiers modifiers)
+    public void WithThePanelOpenViewPlaysGoesToStartUndoesAndRedoesTheTimeline(Key key, Modifiers modifiers)
     {
         var press = HotkeyResolver.Resolve(key, modifiers, View with { Timeline = Panel });
         Assert.True(press?.ForTimeline);
@@ -420,7 +420,7 @@ public class HotkeyResolverTests
                 HotkeyResolver.Resolve(Key.Space, Modifiers.None, context)
             );
             Assert.Equal(
-                new HotkeyPress(HotkeyTable.Restart, Acts: true, Hidden: true),
+                new HotkeyPress(HotkeyTable.GoToStart, Acts: true, Hidden: true),
                 HotkeyResolver.Resolve(Key.Space, Modifiers.Ctrl, context)
             );
             Assert.Null(HotkeyResolver.Resolve(Key.Z, Modifiers.Ctrl, context));
@@ -431,7 +431,7 @@ public class HotkeyResolverTests
     [Theory]
     [InlineData(Key.Space, Modifiers.None)]
     [InlineData(Key.Space, Modifiers.Ctrl)]
-    public void WithThePanelOpenEditPlaysAndRestartsTheTimeline(Key key, Modifiers modifiers)
+    public void WithThePanelOpenEditPlaysAndGoesToStartOnTheTimeline(Key key, Modifiers modifiers)
     {
         var press = HotkeyResolver.Resolve(key, modifiers, Edit with { Timeline = Panel });
         Assert.True(press?.ForTimeline);
@@ -453,10 +453,10 @@ public class HotkeyResolverTests
     }
 
     [Fact]
-    public void CtrlAltSpaceRestartsTogetherOnlyInEditWithThePanelOpen()
+    public void CtrlAltSpaceGoesToStartTogetherOnlyInEditWithThePanelOpen()
     {
         Assert.Equal(
-            new HotkeyPress(HotkeyTable.RestartTogether, Acts: true, Hidden: true, ForTimeline: true),
+            new HotkeyPress(HotkeyTable.GoToStartTogether, Acts: true, Hidden: true, ForTimeline: true),
             HotkeyResolver.Resolve(Key.Space, Modifiers.Ctrl | Modifiers.Alt, Edit with { Timeline = Panel })
         );
         foreach (var context in new[] { View with { Timeline = Panel }, Live with { Timeline = Panel }, Edit })

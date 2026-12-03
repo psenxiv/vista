@@ -2,13 +2,12 @@
 
 Play the Timeline to watch the actors perform. In View and Edit the camera stays yours, so you can watch from any angle.
 
-While the **Timeline** window is open in GPose, in View or Edit, {key:Play} and {key:Restart} play the actors.
+While the **Timeline** window is open in GPose, in View or Edit, {key:Play} and {key:GoToStart} act on the actors.
 
 | Key | Button | Does |
 |---|---|---|
 | {key:Play} | {icon:Play} **Play** / {icon:Pause} **Pause** | Plays or pauses the actors. |
-| | {icon:StepBackward} **Go to start** | Goes to the start, and carries on if it was playing. |
-| {key:Restart} | | Plays the actors from the start. |
+| {key:GoToStart} | {icon:StepBackward} **Go to start** | Goes to the start, and carries on if it was playing. |
 
 ## With the camera
 
@@ -17,7 +16,7 @@ In Edit, the actors can play with the camera flying the track you are editing. T
 | Key | Button | Does |
 |---|---|---|
 | {key:PlayTogether} | {icon:Video} **Play with camera** | Plays or pauses the actors and the camera together. |
-| {key:RestartTogether} | | Plays the actors and the camera from the start. |
+| {key:GoToStartTogether} | | Takes the actors and the camera to the start, and carries on if they were playing. |
 
 ## In Live
 

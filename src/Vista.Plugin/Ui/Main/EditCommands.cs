@@ -6,7 +6,7 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace Vista.Plugin.Ui.Main;
 
-/// <summary>Undo, Redo, Play/Pause, Restart and Go to start as the toolbar and menus run them, applying the held field edit first.</summary>
+/// <summary>Undo, Redo, Play/Pause and Go to start as the toolbar and menus run them, applying the held field edit first.</summary>
 internal sealed class EditCommands(GameSession game, PendingEdit<float> fields)
 {
     public void Undo()
@@ -25,12 +25,6 @@ internal sealed class EditCommands(GameSession game, PendingEdit<float> fields)
     {
         fields.Commit();
         game.TogglePlay();
-    }
-
-    public void Restart()
-    {
-        fields.Commit();
-        game.RestartPlay();
     }
 
     public void GoToStart()

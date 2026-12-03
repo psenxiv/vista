@@ -778,7 +778,7 @@ public class SwitchboardPlayerTests
         Live(state);
 
         Assert.False(state.CanStart);
-        Assert.False(state.CanRestart);
+        Assert.False(state.CanGoToStart);
         Assert.Equal(PlayOutcome.Refused, state.Play());
         Assert.Equal(PlayOutcome.Refused, state.Restart());
         Assert.False(state.Stop());

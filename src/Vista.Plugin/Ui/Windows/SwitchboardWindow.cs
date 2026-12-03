@@ -438,7 +438,7 @@ internal sealed class SwitchboardWindow : Window, IDisposable
             Report(session.AssignSlot(slot, target));
     }
 
-    /// <summary>Play/Pause and Go to start for the Program shot; in Live they're the same as the Vista window's, so Play/Pause shows its key.</summary>
+    /// <summary>Play/Pause and Go to start for the Program shot; in Live they're the same as the Vista window's, so they show their keys.</summary>
     private void DrawTransport()
     {
 #if DEBUG
@@ -463,7 +463,7 @@ internal sealed class SwitchboardWindow : Window, IDisposable
                 IconButton.Draw(
                     "board-go-to-start",
                     FontAwesomeIcon.StepBackward,
-                    live ? "Go to start" : "Go to start of cut"
+                    live ? HotkeyTable.GoToStart.Hotkey.Tooltip("Go to start") : "Go to start of cut"
                 )
             )
                 game.GoToStartBoard();
