@@ -19,6 +19,8 @@ internal sealed class FilePickerWindow : Window
     private const float MinWidth = 460f;
     private const float MinHeight = 300f;
     private const float FooterButtonWidth = 90f;
+
+    // The New button's least width; a longer label widens it.
     private const float NewButtonWidth = 110f;
     private const float TracksColumnWidth = 70f;
     private const float ModifiedColumnWidth = 150f;
@@ -280,7 +282,8 @@ internal sealed class FilePickerWindow : Window
         if (source.Creates)
         {
             ImGui.BeginDisabled(!source.NewAllowed(mode));
-            if (ImGui.Button(NewHeading(source), new Vector2(NewButtonWidth, 0f)))
+            var label = NewHeading(source);
+            if (ImGui.Button(label, new Vector2(MathF.Max(NewButtonWidth, Layout.Holding(label)), 0f)))
                 StartNew(source);
             ImGui.EndDisabled();
             ImGui.SameLine();

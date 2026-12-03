@@ -6,6 +6,7 @@
 - Only the last track in a playlist can loop now.
 - Restart is now Go to start, on its button and on Ctrl+Space, and it keeps a paused shot paused.
 - The new Timeline window directs characters in GPose to walk, run and emote in step with your shots.
+- The New button in the scene and playlist lists no longer cuts off its name.
 
 ## 0.16.0.1
 
