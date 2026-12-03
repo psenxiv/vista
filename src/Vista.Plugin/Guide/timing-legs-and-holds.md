@@ -27,7 +27,7 @@ Set **Hold (s)** to make the camera wait there. A hold makes everything after it
 
 ## Effects
 
-Effects move the camera a little on top of its track, from a point until the next. Click a point's {icon:Magic} **Effects** to set them.
+Effects move the camera a little on top of its track, from a point until the next. Each point's {icon:Magic} **Effects** sets its own.
 
 | Effect | Does |
 |---|---|
