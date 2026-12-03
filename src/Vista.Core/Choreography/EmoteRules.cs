@@ -12,6 +12,9 @@ public static partial class EmoteRules
     /// <summary>The timeline of the emote that puts the weapon away, which the game's emote data doesn't otherwise mark.</summary>
     private const string SheatheKey = "event/event_bt_deactive";
 
+    /// <summary>The end of the timeline key of an emote's version for when there's no target, which the game plays in its place then.</summary>
+    private const string NoTarget = "_no_target";
+
     /// <summary>What the standing idle poses, which have no name of their own, are called, with their number after it.</summary>
     private const string IdlePoseName = "Idle Pose";
 
@@ -45,6 +48,10 @@ public static partial class EmoteRules
             : WeaponChange.None;
         return new GameEmote(id, shown, main, intro, loops, weapon);
     }
+
+    /// <summary><paramref name="emote"/>, whose main timeline's key is <paramref name="key"/>, as played with no target: the row and main timeline <paramref name="find"/> gives for its version for no target, when it has one.</summary>
+    public static GameEmote WithoutTarget(GameEmote emote, string key, Func<string, (uint Row, ushort Main)?> find) =>
+        find(key + NoTarget) is { } untargeted ? emote with { Plays = untargeted.Row, Main = untargeted.Main } : emote;
 
     /// <summary>The timeline of a standing idle pose, with its number.</summary>
     [GeneratedRegex(@"^emote/pose0*(\d+)_loop$")]

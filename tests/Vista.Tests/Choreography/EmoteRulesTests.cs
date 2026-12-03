@@ -68,6 +68,35 @@ public class EmoteRulesTests
             EmoteRules.Read(1, "Some", key, 600, 0, modeAllowed: true, loopsMode: false, drawsWeapon: draws)?.Weapon
         );
 
+    [Fact]
+    public void AnEmoteWithAVersionForNoTargetPlaysThatVersion()
+    {
+        // The game's All Saints' Charm: row 267 plays emote_sp/sp53 (timeline 8104) at a target, and row 268
+        // plays emote_sp/sp53_no_target (timeline 8105) with none.
+        var charm = new GameEmote(267, "All Saints' Charm", 8104, 0, false);
+        string? asked = null;
+        var played = EmoteRules.WithoutTarget(
+            charm,
+            "emote_sp/sp53",
+            key =>
+            {
+                asked = key;
+                return (268, 8105);
+            }
+        );
+        Assert.Equal("emote_sp/sp53_no_target", asked);
+        Assert.Equal(new GameEmote(267, "All Saints' Charm", 8105, 0, false) { Plays = 268 }, played);
+    }
+
+    [Fact]
+    public void AnEmoteWithNoVersionForNoTargetPlaysItself()
+    {
+        var wave = new GameEmote(16, "Wave", 600, 0, false);
+        var played = EmoteRules.WithoutTarget(wave, "emote/hello", _ => null);
+        Assert.Same(wave, played);
+        Assert.Equal(16u, played.Plays);
+    }
+
     private static GameEmote? Read(string name, string key, ushort intro, bool loopsMode) =>
         EmoteRules.Read(1, name, key, 600, intro, modeAllowed: true, loopsMode, drawsWeapon: false);
 }

@@ -8,4 +8,8 @@ public sealed record GameEmote(
     ushort Intro,
     bool Loops,
     WeaponChange Weapon = WeaponChange.None
-);
+)
+{
+    /// <summary>The emote row the game is asked to play, which for an emote with a version for no target is that version's.</summary>
+    public uint Plays { get; init; } = Id;
+}

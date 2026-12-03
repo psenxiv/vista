@@ -15,11 +15,13 @@ internal sealed class EmoteCatalogue
     /// <summary>Reads the game's emotes.</summary>
     public EmoteCatalogue()
     {
+        var rows = Plugin.Data.GetExcelSheet<Emote>().OrderBy(row => row.RowId).ToArray();
+        var byKey = new Dictionary<string, (uint Row, ushort Main)>(StringComparer.Ordinal);
+        foreach (var row in rows)
+            if (KeyOf(row) is { } key)
+                byKey.TryAdd(key, (row.RowId, (ushort)row.ActionTimeline[0].RowId));
         var names = new HashSet<string>(StringComparer.Ordinal);
-        byId = Plugin
-            .Data.GetExcelSheet<Emote>()
-            .OrderBy(row => row.RowId)
-            .Select(Read)
+        byId = rows.Select(row => Read(row, byKey))
             .OfType<GameEmote>()
             .Where(emote => names.Add(emote.Name))
             .ToDictionary(emote => emote.Id);
@@ -39,22 +41,28 @@ internal sealed class EmoteCatalogue
     /// <summary>The emote with <paramref name="id"/>, if there is one.</summary>
     public GameEmote? Find(uint id) => byId.GetValueOrDefault(id);
 
-    /// <summary>A row as an emote, or null for one with no main timeline or one <see cref="EmoteRules"/> doesn't offer.</summary>
-    private static GameEmote? Read(Emote row)
+    /// <summary>A row's main timeline's key, or null for a row with none.</summary>
+    private static string? KeyOf(Emote row) =>
+        row.ActionTimeline[0] is { RowId: not 0, ValueNullable: { } timeline } ? timeline.Key.ExtractText() : null;
+
+    /// <summary>A row as an emote played with no target, or null for one with no main timeline or one <see cref="EmoteRules"/> doesn't offer.</summary>
+    private static GameEmote? Read(Emote row, Dictionary<string, (uint Row, ushort Main)> byKey)
     {
-        var main = row.ActionTimeline[0];
-        if (main.RowId == 0 || main.ValueNullable is not { } timeline)
+        if (KeyOf(row) is not { } key)
             return null;
         var mode = (CharacterModes)(row.EmoteMode.ValueNullable?.ConditionMode ?? 0);
-        return EmoteRules.Read(
+        var emote = EmoteRules.Read(
             row.RowId,
             row.Name.ExtractText(),
-            timeline.Key.ExtractText(),
-            (ushort)main.RowId,
+            key,
+            (ushort)row.ActionTimeline[0].RowId,
             (ushort)row.ActionTimeline[1].RowId,
             modeAllowed: mode == default || GposeCharacters.Allowed(mode),
             loopsMode: mode is CharacterModes.EmoteLoop or CharacterModes.InPositionLoop,
             row.DrawsWeapon
         );
+        return emote is null
+            ? null
+            : EmoteRules.WithoutTarget(emote, key, k => byKey.TryGetValue(k, out var found) ? found : null);
     }
 }

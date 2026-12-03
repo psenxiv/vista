@@ -348,7 +348,7 @@ internal sealed unsafe class ActorPuppet
             case Activity.Emoting when emote is not null:
                 StandNormally(character, 0);
                 var earlier = character->EmoteController.EmoteId;
-                var played = PlayEmote(character, emote.Id);
+                var played = PlayEmote(character, emote.Plays);
                 var now = character->EmoteController.EmoteId;
                 // The game may play another in its place, but one refused leaves what was there.
                 if (now == 0 || (!played && now == earlier))
