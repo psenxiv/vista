@@ -47,7 +47,7 @@ internal sealed class TimelineWindow : Window
         FilePickerWindow picker,
         GuideWindow guide
     )
-        : base("Timeline###vista-actors")
+        : base("Timeline (beta)###vista-actors")
     {
         this.game = game;
         this.config = config;

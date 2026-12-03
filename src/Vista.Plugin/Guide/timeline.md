@@ -1,6 +1,6 @@
 # The Timeline
 
-The Timeline directs characters in GPose, so they walk, run and emote in step with your shots. Each character you direct is an actor, and each thing an actor does is an action: a move to a spot on the ground, or an emote.
+The Timeline directs characters in GPose, so they walk, run and emote in step with your shots. Each character you direct is an actor, and each thing an actor does is an action: a move to a spot on the ground, or an emote. The Timeline is in beta: it works, and it may change as we hear how people use it.
 
 {icon:Stream} **Timeline** on the top row opens the **Timeline** window, and so do **Timeline** in the **View** menu and `/vista timeline` in chat. You direct the actors in GPose, in View or Edit, and Live plays them.
 

@@ -6,6 +6,8 @@ An actor is a character in GPose that you give actions to. Each actor has a row 
 
 A ring at each character's feet shows who you can direct. Select someone's ring in the world, or choose them from **Select a character** in the **Timeline** window's Inspector. Their row appears once you give them an action or move their start.
 
+Vista directs the characters already in GPose. To add more, spawn them with a plugin such as Brio or Ktisis.
+
 ## Where they start
 
 A flag marks where an actor starts. Vista takes it from where the character stands when you first select them. With the actor selected, and none of their actions, the gizmo sits on their start, so you can move and turn it.
@@ -15,6 +17,16 @@ A flag marks where an actor starts. Vista takes it from where the character stan
 | The character's name | Gives the actor's actions to another character. |
 | **Place on ground** | Drops a start held above the ground onto it. |
 | **Move start to camera** | In Edit, puts the start on the ground under the camera, facing the way it looks. |
+
+## Targets
+
+A target is who an actor looks at and aims their emotes at. Under an actor's actions, a row of flags sets who they target from that moment on: another actor, any character in GPose, the camera, or no one.
+
+Their head and eyes follow the target. An emote that starts while they target a character turns them to face that character and plays at them, like a thrown snowball. The camera only draws their gaze.
+
+With the actor selected, **Target** in the Inspector sets their target from the playhead on. Selecting a flag shows its target there to change.
+
+When Vista lets go of an actor, their gaze and targets go back as they were.
 
 ## Next time
 
