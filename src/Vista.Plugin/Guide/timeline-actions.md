@@ -1,0 +1,36 @@
+# Actions
+
+An action is something an actor does: a move or an emote. Each new action goes after the actor's last one, as a block on their row. You can move a block to change when its action happens, or put blocks in another order.
+
+In the world, a numbered ring marks where each move ends, and a face badge shows each emote. Selecting either selects its action.
+
+## Moves
+
+A move sends the actor walking or running to a mark on the ground. With an actor selected, double-click the ground where they should go. **Walk** and **Run** at the bottom of the window choose how the next move goes, and change the selected one.
+
+The gizmo on the selected move moves its mark.
+
+| Control | Does |
+|---|---|
+| **Speed** | Sets how fast the actor goes, in yalms per second. |
+| **Start turn** | Sets how fast the actor turns to face their way as they set off. |
+| **End rotation** | Sets which way the actor faces once they arrive. |
+| **End turn** | Sets how fast the actor turns to their end rotation. |
+| **Place on ground** | Drops a mark held above the ground onto it. |
+
+## Emotes
+
+**Search emotes** finds an emote and gives it to the selected actor.
+
+| Control | Does |
+|---|---|
+| **Times** | Plays the emote a number of times. |
+| **Seconds** | Plays the emote for a number of seconds. |
+| ∞ | Plays the emote until the actor's next action, or until you stop playing when it's their last. |
+| **Start at** | Starts the emote that many seconds in. |
+| **Rotation** | Sets which way the actor turns to face before the emote. |
+| **Turn speed** | Sets how fast the actor turns to that rotation. |
+
+## Both
+
+{icon:History} beside a field resets it. {icon:Times} **Clear rotation** takes the rotation away, so the actor doesn't turn.

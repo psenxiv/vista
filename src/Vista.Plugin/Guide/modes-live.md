@@ -26,6 +26,10 @@ Choosing Live opens the **Switchboard** window and brings back the Program shot 
 
 {key:Play} and {key:Restart} act on the Program shot. So do {icon:Play} **Play** / {icon:Pause} **Pause** and {icon:StepBackward} **Go to start** in the **Switchboard** window.
 
+## Actors
+
+In GPose, Live plays the actors of the selected timeline with the playlist. See [Playing the Timeline](timeline-playing.md).
+
 ## Hiding the UI
 
 {icon:Eye} **When Live** chooses what hides when you play, and its icon shows the choice. Press {key:RestoreGameUi} to bring it back.

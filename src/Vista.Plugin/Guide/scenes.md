@@ -1,12 +1,12 @@
 # Scenes and anchors
 
-A scene is everything you are working on: your tracks, playlists and switchboard. It stays put when you change zone, and saves itself as you work. See [Saving and scenes](scenes-saving.md).
+A scene is everything you are working on: your tracks, playlists, switchboard and [timelines](timeline.md). It stays put when you change zone, and saves itself as you work. See [Saving and scenes](scenes-saving.md).
 
 An anchor is a marker on the ground that other things hang off. Move or turn an anchor and everything attached moves with it.
 
 | Anchor | Looks like | Carries |
 |---|---|---|
-| Scene anchor | A diamond with an arrow | Every track in the scene. |
+| Scene anchor | A diamond with an arrow | Every track and actor in the scene. |
 | Track anchor | A ring with an arrow and the track's name | That track's points and Look At point. |
 
 Anchors appear on the ground under the first point you add, so you never place them yourself.

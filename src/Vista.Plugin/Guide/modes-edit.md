@@ -35,6 +35,7 @@ The row under the menu bar holds the controls you use most. Everything else is i
 | {icon:RulerHorizontal} | **Level camera roll** | Levels the camera's roll ({key:LevelRoll}). |
 | {icon:Camera} | **Camera** | Opens the **Camera** window. See [The Camera window](camera-window.md). |
 | {icon:ThLarge} | **Switchboard** | Opens the **Switchboard** window. See [Switchboard](switchboard.md). |
+| {icon:Stream} | **Timeline** | Opens the **Timeline** window. See [The Timeline](timeline.md). |
 | | **Fly speed** | Sets how fast you fly. |
 | {icon:Eye} | **When Live** | Chooses what hides when you play in Live. See [Live](modes-live.md). |
 | {icon:Comment} | **Give feedback** | Opens a short feedback form in your browser. |

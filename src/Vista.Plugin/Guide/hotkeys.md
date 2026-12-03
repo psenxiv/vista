@@ -9,6 +9,8 @@
 | {key:FlyFaster} | Fly faster while held |
 | {key:Play} | Play / pause |
 | {key:Restart} | Restart from the beginning |
+| {key:PlayTogether} | Play / pause the Timeline's actors with the camera, in Edit |
+| {key:RestartTogether} | Restart the Timeline's actors and the camera from the beginning, in Edit |
 | {key:RestoreGameUi} | Bring back the game UI Vista hid |
 | Mouse wheel | Change fly speed |
 | Mouse | Look in any direction |
@@ -22,5 +24,5 @@
 | `Ctrl` while dragging a timing key | Move every later key with it, lengthening or shortening the track |
 | `Ctrl` + click | Add to the selection, or remove from it |
 | `Shift` + click | Add everything from the last click to this one |
-| {key:DeleteSelectedPoints} | Delete the selected points |
+| {key:DeleteSelectedPoints} | Delete the selected points, or the Timeline's selected actions |
 | {key:Undo} / {key:Redo} | Undo / redo |

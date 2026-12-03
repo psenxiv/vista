@@ -21,5 +21,6 @@ Choose Off to give the camera back to the game.
 - [Tracks and points](tracks.md) covers building shots.
 - [Playlist](playlist.md) covers playing tracks one after another.
 - [Switchboard](switchboard.md) covers cutting between shots in Live.
+- [The Timeline](timeline.md) covers directing characters in GPose in step with your shots.
 - [Hotkeys](hotkeys.md) lists every key.
 - [Saving and scenes](scenes-saving.md) covers the demo scene, a finished scene set in Limsa Lominsa.

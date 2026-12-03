@@ -50,9 +50,7 @@ public partial class GuideHotkeysTests
     {
         var hotkeysPage = File.ReadAllText(Path.Combine(GuideFolder(), "hotkeys.md"));
 
-        // The Timeline's keys are in debug builds only, with no Guide page yet.
-        HotkeyEntry[] timeline = [HotkeyTable.PlayTogether, HotkeyTable.RestartTogether];
-        foreach (var entry in HotkeyTable.All.Except(timeline))
+        foreach (var entry in HotkeyTable.All)
             Assert.Contains($"{{key:{entry.Name}}}", hotkeysPage);
     }
 

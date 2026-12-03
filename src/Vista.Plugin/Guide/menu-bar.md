@@ -39,6 +39,7 @@ The menu bar along the top of the **Vista** window holds the actions and setting
 | **Timing** | Opens or closes the **Timing** window, with the [timing graph](timing-graph.md). |
 | **Camera** | Opens or closes [the Camera window](camera-window.md). |
 | **Switchboard** | Opens or closes the **Switchboard** window. See [Switchboard](switchboard.md). |
+| **Timeline** | Opens or closes the **Timeline** window. See [The Timeline](timeline.md). |
 | **Track names** | Shows or hides the names above track anchors. See [Scenes and anchors](scenes.md). |
 | **Track name size** | Makes those names bigger or smaller. |
 | **Colour path by turn speed** | Colours the path by how fast the camera turns ({key:ColourByTurnSpeed}). See [Aim](aim.md). |

@@ -10,6 +10,8 @@ Play a track to watch its shot. In Edit, playing shows only the track you are ed
 
 Flying or changing the track stops playback, and you fly on from that frame.
 
+While the **Timeline** window is open in GPose, {key:Play} and {key:Restart} play the actors instead. See [Playing the Timeline](timeline-playing.md).
+
 The scrub bar beside the buttons moves through the track.
 
 ## Ghost camera
