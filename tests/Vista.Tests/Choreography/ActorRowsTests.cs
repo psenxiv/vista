@@ -60,6 +60,132 @@ public class ActorRowsTests
         SelectedIs(rows, null);
     }
 
+    private static Actor Flagged(int flags) =>
+        new(Vector3.Zero, 0f, [])
+        {
+            Targets = new ChangePoints<ActorTarget>(
+                Enumerable.Range(0, flags).Select(i => new ChangePoint<ActorTarget>(i + 1.0, new TargetRow(i + 1)))
+            ),
+        };
+
+    [Fact]
+    public void ARowWithOnlyFlagsIsListed()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Empty());
+        Assert.False(rows.Find(id)!.Listed);
+
+        rows.Set(id, Flagged(1));
+
+        Assert.True(rows.Find(id)!.Listed);
+    }
+
+    [Fact]
+    public void SelectingAFlagClearsTheAction()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Two());
+        rows.Set(id, Two().Actor with { Targets = Flagged(2).Targets });
+        rows.SelectAction(id, 1);
+
+        rows.SelectFlag(id, 1);
+
+        SelectedIs(rows, id);
+        Assert.Equal(1, rows.SelectedFlag);
+    }
+
+    [Fact]
+    public void SelectingAnActionClearsTheFlag()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Two());
+        rows.Set(id, Two().Actor with { Targets = Flagged(2).Targets });
+        rows.SelectFlag(id, 1);
+
+        rows.SelectAction(id, 0);
+
+        SelectedIs(rows, id, 0);
+        Assert.Null(rows.SelectedFlag);
+    }
+
+    [Fact]
+    public void SelectingARowOrAFlagThatIsNotThereSelectsNoFlag()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Empty());
+        rows.Set(id, Flagged(1));
+        rows.SelectFlag(id, 0);
+
+        rows.SelectFlag(id, 1);
+        Assert.Null(rows.SelectedFlag);
+
+        rows.SelectFlag(id, 0);
+        rows.Select(id);
+        Assert.Null(rows.SelectedFlag);
+    }
+
+    [Fact]
+    public void SettingTheActorWithAFlagSelectsIt()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Empty());
+
+        rows.Set(id, Flagged(2), flag: 1);
+
+        Assert.Equal(1, rows.SelectedFlag);
+    }
+
+    [Fact]
+    public void SettingTheActorDeselectsAFlagItNoLongerHas()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Empty());
+        rows.Set(id, Flagged(2), flag: 1);
+
+        rows.Set(id, Flagged(1));
+
+        Assert.Null(rows.SelectedFlag);
+        Assert.Equal(id, rows.Selected?.Id);
+    }
+
+    [Fact]
+    public void RestoringDeselectsAFlagThatsGone()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Empty());
+        rows.Set(id, Flagged(1));
+        var before = rows.Snapshot() with { Row = id };
+        rows.Set(id, Flagged(2), flag: 1);
+
+        rows.Restore(before, RunsOf);
+
+        Assert.Null(rows.SelectedFlag);
+        Assert.Equal(id, rows.Selected?.Id);
+    }
+
+    [Fact]
+    public void RestoringKeepsAFlagTheRowStillHas()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Empty());
+        rows.Set(id, Flagged(2), flag: 0);
+        var before = rows.Snapshot();
+
+        rows.Restore(before, RunsOf);
+
+        Assert.Equal(0, rows.SelectedFlag);
+    }
+
+    [Fact]
+    public void EntriesThatOnlyDifferInFlagsAreNotTheSame()
+    {
+        var one = new ActorEntry(1, Someone, Flagged(1));
+        var two = one with { Actor = Flagged(2) };
+
+        Assert.True(one.SameActions(one with { }));
+        Assert.False(one.SameActions(two));
+    }
+
     [Fact]
     public void SelectingARowThatIsNotThereSelectsNone()
     {

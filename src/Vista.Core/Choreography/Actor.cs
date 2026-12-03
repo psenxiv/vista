@@ -8,6 +8,9 @@ public sealed record Actor(Vector3 Position, float Rotation, IReadOnlyList<Actor
     /// <summary>True when the start is held at its height rather than stood on the ground under it.</summary>
     public bool Floats { get; init; }
 
+    /// <summary>Who the actor looks at, changing at points in time.</summary>
+    public ChangePoints<ActorTarget> Targets { get; init; } = ChangePoints<ActorTarget>.None;
+
     /// <summary>The mark a move goes to, counting the actor's from 1, or for an emote the last one before it.</summary>
     public int MarkOf(int action)
     {

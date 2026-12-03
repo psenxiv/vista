@@ -150,6 +150,64 @@ public class ChoreographyJsonTests
         Assert.DoesNotContain("territory", SceneJson.Write(SceneWith(read)), StringComparison.Ordinal);
     }
 
+    private static Actor WithFlags(params ChangePoint<ActorTarget>[] flags) =>
+        new(Vector3.Zero, 0f, [Emote(start: 0.0)]) { Targets = new ChangePoints<ActorTarget>(flags) };
+
+    [Fact]
+    public void TargetsRoundTrip()
+    {
+        var actor = WithFlags(
+            new ChangePoint<ActorTarget>(0.0, ActorTarget.Nobody),
+            new ChangePoint<ActorTarget>(1.5, new TargetRow(2)),
+            new ChangePoint<ActorTarget>(
+                3.0,
+                new TargetCharacter(new ActorCharacter("Aster Vale", 74, CharacterKind.Player, 0, 0))
+            ),
+            new ChangePoint<ActorTarget>(4.25, ActorTarget.Camera)
+        );
+        var entries = new[] { new ActorEntry(1, Someone, actor) };
+
+        var read = Read(SceneJson.Write(SceneWith(entries)));
+
+        Assert.Equal(actor.Targets, read[0].Actor.Targets);
+    }
+
+    [Fact]
+    public void NoTargetsWritesNoField()
+    {
+        var written = JsonNode.Parse(SceneJson.Write(SceneWith(Actors)))!["choreographies"]![0]!["actors"]!.AsArray();
+
+        Assert.All(written, actor => Assert.False(actor!.AsObject().ContainsKey("targets")));
+    }
+
+    [Fact]
+    public void AnOlderFileFormatThreeReadsNoTargets() =>
+        Assert.All(Read(File), entry => Assert.Equal(0, entry.Actor.Targets.Count));
+
+    [Theory]
+    [InlineData("""{ "time": -1, "kind": "camera" }""")]
+    [InlineData("""{ "time": 1, "kind": "actor", "row": 0 }""")]
+    [InlineData("""{ "time": 1, "kind": "actor" }""")]
+    [InlineData("""{ "time": 1, "kind": "character", "world": 74, "character": "Player" }""")]
+    public void ATargetOutOfRangeOrMissingWhatItNeedsIsRefused(string flag)
+    {
+        var root = JsonNode.Parse(File)!;
+        root["choreographies"]![0]!["actors"]![0]!["targets"] = new JsonArray(JsonNode.Parse(flag));
+
+        Refused(root.ToJsonString());
+    }
+
+    [Fact]
+    public void AnActorWithOnlyFlagsAndNotPlacedIsRead()
+    {
+        var root = JsonNode.Parse(File)!;
+        var actor = root["choreographies"]![0]!["actors"]![0]!;
+        actor["actions"] = new JsonArray();
+        actor["targets"] = new JsonArray(JsonNode.Parse("""{ "time": 1, "kind": "camera" }"""));
+
+        Assert.Equal(1, Read(root.ToJsonString())[0].Actor.Targets.Count);
+    }
+
     [Fact]
     public void AChoreographyOfNobodyIsReadBack() => Assert.Empty(Read(SceneJson.Write(SceneWith([]))));
 

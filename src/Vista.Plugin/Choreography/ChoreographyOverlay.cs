@@ -43,7 +43,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     private static readonly string EmoteGlyph = FontAwesomeIcon.Smile.ToIconString();
 
     private readonly List<ActorMarker> markers = [];
-    private readonly List<ActorTarget> targets = [];
+    private readonly List<ActorHit> targets = [];
 
     /// <summary>Draws every listed row, the selected one over the rest, and every character's marker.</summary>
     public void Draw(EditorView view)
@@ -61,7 +61,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     }
 
     /// <summary>What's under <paramref name="cursor"/>, as last drawn.</summary>
-    public ActorTarget? Nearest(Vector2 cursor) =>
+    public ActorHit? Nearest(Vector2 cursor) =>
         ActorMarkerHitTest.Nearest(markers, choreography.Rows.Selected?.Id, cursor, EditorLayer.HitRadius) is { } index
             ? targets[index]
             : null;
@@ -72,7 +72,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         foreach (var (actor, feet) in choreography.Actors)
         {
             var at = view.ToScreenBeyondNear(feet);
-            var target = new ActorTarget(actor, null, null);
+            var target = new ActorHit(actor, null, null);
             Add(new ActorMarker(at, choreography.RowOf(actor), null, IsCharacter: true), target);
             if (at is not { } centre)
                 continue;
@@ -106,7 +106,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         var emotes = 0f;
         for (var i = 0; i < actions.Count; i++)
         {
-            var target = new ActorTarget(null, row.Id, i);
+            var target = new ActorHit(null, row.Id, i);
             var markColour = i == selected ? EditorColours.Selected : colour;
             if (actions[i] is MoveAction move)
             {
@@ -167,7 +167,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     /// <summary>A flag where a row starts, with a ring on the ground at its foot, which can be clicked at its foot or on the flag.</summary>
     private void DrawStart(ImDrawListPtr list, EditorView view, ActorRow row, Vector3 at, bool selected, uint colour)
     {
-        var target = new ActorTarget(null, row.Id, null);
+        var target = new ActorHit(null, row.Id, null);
         var shown = selected ? EditorColours.Selected : colour;
         if (
             view.ToScreenBeyondNear(at) is not { } foot
@@ -222,7 +222,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         list.AddText(font, scaled, centre - (size / 2f), colour, text);
     }
 
-    private void Add(ActorMarker marker, ActorTarget target)
+    private void Add(ActorMarker marker, ActorHit target)
     {
         markers.Add(marker);
         targets.Add(target);

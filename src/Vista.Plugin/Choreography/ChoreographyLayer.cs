@@ -19,7 +19,7 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
     private readonly ChoreographyOverlay overlay = new(choreography);
     private readonly ActionGizmo gizmo = new(choreography, points);
     private readonly DoubleClick ground = new();
-    private ActorTarget? aimed;
+    private ActorHit? aimed;
 
     // The game's own window that was under the mouse as the button went down.
     private string? pressedOn;

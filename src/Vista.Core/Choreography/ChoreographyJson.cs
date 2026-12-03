@@ -22,6 +22,22 @@ public static class ChoreographyJson
         Emote,
     }
 
+    /// <summary>The kinds of target, as a file names them.</summary>
+    internal enum TargetKind
+    {
+        [JsonStringEnumMemberName("none")]
+        None,
+
+        [JsonStringEnumMemberName("actor")]
+        Actor,
+
+        [JsonStringEnumMemberName("character")]
+        Character,
+
+        [JsonStringEnumMemberName("camera")]
+        Camera,
+    }
+
     /// <summary>The kinds of length, as a file names them.</summary>
     internal enum LengthKind
     {
@@ -76,14 +92,19 @@ public static class ChoreographyJson
             entry.Actor.Rotation,
             entry.Actor.Actions.Select(FromAction).ToList(),
             entry.Placed,
-            entry.Actor.Floats
+            entry.Actor.Floats,
+            entry.Actor.Targets.Count == 0 ? null : entry.Actor.Targets.Points.Select(FromTarget).ToList()
         );
 
     private static ActorEntry ToEntry(ActorDto actor) =>
         new(
             actor.Id,
             new ActorCharacter(actor.Name, actor.World, actor.Kind, actor.Race, actor.Index),
-            new Actor(ToVector(actor.Position), actor.Rotation, Each(actor.Actions, ToAction)) { Floats = actor.Floats }
+            new Actor(ToVector(actor.Position), actor.Rotation, Each(actor.Actions, ToAction))
+            {
+                Floats = actor.Floats,
+                Targets = ToTargets(actor.Targets),
+            }
         )
         {
             Placed = actor.Placed,
@@ -142,6 +163,49 @@ public static class ChoreographyJson
             _ => throw new InvalidDataException("An action is missing what its kind needs."),
         };
 
+    private static TargetDto FromTarget(ChangePoint<ActorTarget> flag) =>
+        flag.Value switch
+        {
+            TargetRow row => new TargetDto(flag.Time, TargetKind.Actor, Row: row.Row),
+            TargetCharacter character => new TargetDto(
+                flag.Time,
+                TargetKind.Character,
+                Name: character.Who.Name,
+                World: character.Who.World,
+                Character: character.Who.Kind
+            ),
+            TargetCamera => new TargetDto(flag.Time, TargetKind.Camera),
+            _ => new TargetDto(flag.Time, TargetKind.None),
+        };
+
+    /// <summary>The flags in <paramref name="dtos"/>; throws InvalidDataException when one has a time or value out of range or is missing what its kind needs.</summary>
+    private static ChangePoints<ActorTarget> ToTargets(IReadOnlyList<TargetDto?>? dtos) =>
+        dtos is null
+            ? ChangePoints<ActorTarget>.None
+            : new ChangePoints<ActorTarget>(
+                Each(dtos, flag => new ChangePoint<ActorTarget>(flag.Time, ToTarget(flag)))
+            );
+
+    private static ActorTarget ToTarget(TargetDto flag)
+    {
+        if (!double.IsFinite(flag.Time) || flag.Time is < 0.0 or > ActionEditing.MaxStart)
+            throw new InvalidDataException("A target has a time out of range.");
+        return flag switch
+        {
+            { Kind: TargetKind.None } => ActorTarget.Nobody,
+            { Kind: TargetKind.Camera } => ActorTarget.Camera,
+            { Kind: TargetKind.Actor, Row: { } row } => row is < 1 or > MaxId
+                ? throw new InvalidDataException("A target has a row out of range.")
+                : new TargetRow(row),
+            { Kind: TargetKind.Character, Name: { } name, World: { } world, Character: { } kind } => Enum.IsDefined(
+                kind
+            )
+                ? new TargetCharacter(new ActorCharacter(name, world, kind, 0, 0))
+                : throw new InvalidDataException("A target has a character kind out of range."),
+            _ => throw new InvalidDataException("A target is missing what its kind needs."),
+        };
+    }
+
     private static LengthDto FromLength(EmoteLength length) =>
         length switch
         {
@@ -167,9 +231,12 @@ public static class ChoreographyJson
             throw new InvalidDataException("An actor has a value out of range.");
         if (!ActionEditing.InReach(position) || !float.IsFinite(rotation) || !actions.All(ActionEditing.InLimits))
             throw new InvalidDataException("An actor's start or one of their actions is out of range.");
-        if ((actions.Count == 0 && !entry.Placed) || !ActionEditing.StartsAllowed(actions))
+        if (
+            (actions.Count == 0 && !entry.Placed && entry.Actor.Targets.Count == 0)
+            || !ActionEditing.StartsAllowed(actions)
+        )
             throw new InvalidDataException(
-                "An actor has no actions and wasn't placed, or one is missing a start of its own."
+                "An actor has no actions or targets and wasn't placed, or one is missing a start of its own."
             );
         return entry;
     }
@@ -189,7 +256,19 @@ public static class ChoreographyJson
         float Rotation,
         IReadOnlyList<ActionDto?> Actions,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Placed = false,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Floats = false
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Floats = false,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            IReadOnlyList<TargetDto?>? Targets = null
+    );
+
+    /// <summary>A flag where an actor's target changes, as a file holds it.</summary>
+    internal sealed record TargetDto(
+        double Time,
+        TargetKind Kind,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Row = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Name = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ushort? World = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CharacterKind? Character = null
     );
 
     internal sealed record ActionDto(

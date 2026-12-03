@@ -25,6 +25,9 @@ public sealed class ActorRows
     /// <summary>The selected action of the selected row, if any.</summary>
     public int? SelectedAction { get; private set; }
 
+    /// <summary>The selected target flag of the selected row, if any.</summary>
+    public int? SelectedFlag { get; private set; }
+
     /// <summary>Every selected action, by row and index: those Ctrl added, then the selected one.</summary>
     public IReadOnlyList<(int Row, int Action)> Picked =>
         selected is { } row && SelectedAction is { } action ? [.. picked, (row, action)] : picked;
@@ -102,11 +105,18 @@ public sealed class ActorRows
         rows.AddRange(restored);
         picked.Clear();
         lastId = Math.Max(lastId, rows.Select(r => r.Id).DefaultIfEmpty().Max());
+        var flag = SelectedFlag;
+        var was = selected;
         selected = null;
         SelectedAction = null;
+        SelectedFlag = null;
         Version++;
         if (snapshot.Row is { } id)
+        {
             SelectAction(id, snapshot.ActionIndex ?? -1);
+            if (id == was && SelectedAction is null && flag is { } held && Selected is { } row && HasFlag(row, held))
+                SelectedFlag = held;
+        }
     }
 
     /// <summary>Adds an action to the selection, as Ctrl+click does, or takes it out when it's in; the one added becomes the selected one, and taking out the selected one selects the last added.</summary>
@@ -164,6 +174,7 @@ public sealed class ActorRows
         var left = Selected;
         selected = id is { } wanted ? Find(wanted)?.Id : null;
         SelectedAction = null;
+        SelectedFlag = null;
         if (left is { Listed: false } && left.Id != selected)
             Drop(left.Id);
     }
@@ -177,8 +188,17 @@ public sealed class ActorRows
         SelectedAction = HasAction(row, action) ? action : null;
     }
 
-    /// <summary>Gives a row another actor, and selects <paramref name="action"/> when given, or keeps the selected one while there is one; a listed row left with no actions is placed, so it stays listed.</summary>
-    public void Set(int id, Actor actor, int? action = null)
+    /// <summary>Selects a row and a target flag of it, or only the row when it has no such flag.</summary>
+    public void SelectFlag(int id, int flag)
+    {
+        if (Find(id) is not { } row)
+            return;
+        Select(id);
+        SelectedFlag = HasFlag(row, flag) ? flag : null;
+    }
+
+    /// <summary>Gives a row another actor, and selects <paramref name="flag"/> or <paramref name="action"/> when given, or keeps the selected one while there is one; a listed row left with no actions is placed, so it stays listed.</summary>
+    public void Set(int id, Actor actor, int? action = null, int? flag = null)
     {
         if (Find(id) is not { } row)
             return;
@@ -195,8 +215,16 @@ public sealed class ActorRows
             Version++;
         }
 
+        if (flag is { } flagged)
+        {
+            SelectFlag(id, flagged);
+            return;
+        }
+
         if ((action ?? KeptAction(id)) is { } wanted)
             SelectAction(id, wanted);
+        else if (id == selected && SelectedFlag is { } held && !HasFlag(Find(id)!, held))
+            SelectedFlag = null;
     }
 
     /// <summary>Gives a row another actor and marks it placed, so that it's listed with no actions.</summary>
@@ -231,6 +259,7 @@ public sealed class ActorRows
             return;
         selected = null;
         SelectedAction = null;
+        SelectedFlag = null;
     }
 
     // A plain loop, since this is asked several times a row each frame.
@@ -263,6 +292,8 @@ public sealed class ActorRows
     }
 
     private void Replace(ActorRow row) => rows[IndexOf(row.Id)] = row;
+
+    private static bool HasFlag(ActorRow row, int flag) => flag >= 0 && flag < row.Schedule.Actor.Targets.Count;
 
     private static bool HasAction(ActorRow row, int action) => action >= 0 && action < row.Schedule.Blocks.Count;
 }

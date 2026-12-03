@@ -98,6 +98,26 @@ public class ChoreographyHistoryTests
     }
 
     [Fact]
+    public void UndoingAFlagTakesItAway()
+    {
+        var row = timeline.AddRow();
+        history.Change(() => StartsAt(row, 1.0));
+
+        history.Change(() =>
+            rows.Set(row, TargetEditing.Add(rows.Find(row)!.Schedule.Actor, 2.0, ActorTarget.Camera).Actor)
+        );
+
+        Assert.Equal(1, rows.Find(row)!.Schedule.Actor.Targets.Count);
+        Assert.True(Undo());
+        Assert.Equal(0, rows.Find(row)!.Schedule.Actor.Targets.Count);
+        Assert.True(Redo());
+        Assert.Equal(
+            [new ChangePoint<ActorTarget>(2.0, ActorTarget.Camera)],
+            rows.Find(row)!.Schedule.Actor.Targets.Points
+        );
+    }
+
+    [Fact]
     public void SelectingAndSayingWhoTheyAreAreNotSteps()
     {
         var row = timeline.AddRow();
