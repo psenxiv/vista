@@ -35,11 +35,8 @@ public static class FrameGuides
     public static float ClampOpacity(float opacity) =>
         SettingRange.Hold(opacity, MinOpacity, MaxOpacity, DefaultOpacity);
 
-    /// <summary><paramref name="opacity"/> as a percentage, as the opacity field shows it.</summary>
-    public static float Percent(float opacity) => opacity * 100f;
-
     /// <summary>The opacity <paramref name="percent"/> gives, clamped as <see cref="ClampOpacity"/> does.</summary>
-    public static float FromPercent(float percent) => ClampOpacity(percent / 100f);
+    public static float FromPercent(float percent) => ClampOpacity(Units.FromPercent(percent));
 
     /// <summary>Every line drawn over <paramref name="frame"/>: its border unless <paramref name="choice"/> is None, then the guides turned on.</summary>
     public static IReadOnlyList<FrameLine> Lines(

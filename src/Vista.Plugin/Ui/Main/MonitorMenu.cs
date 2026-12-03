@@ -98,11 +98,11 @@ internal sealed class MonitorMenu(GameSession game, Configuration config)
         using var menu = ImRaii.Menu("Guide style");
         if (!menu)
             return;
-        var opacity = FrameGuides.Percent(config.MaskOpacity);
+        var opacity = Units.ToPercent(config.MaskOpacity);
         var changed = Menu.Field(
             "Mask opacity",
             ref opacity,
-            new(0.5f, FrameGuides.Percent(FrameGuides.MinOpacity), FrameGuides.Percent(FrameGuides.MaxOpacity)),
+            new(0.5f, Units.ToPercent(FrameGuides.MinOpacity), Units.ToPercent(FrameGuides.MaxOpacity)),
             Units.PercentField
         );
         if (changed)

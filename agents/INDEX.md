@@ -100,7 +100,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 ### Formatting
 
-- `Display/Units`: how seconds, yalms, speeds, degrees and percentages are shown, as ImGui field formats and as text, always with a full stop.
+- `Display/Units`: how seconds, yalms, speeds, degrees and percentages are shown, as ImGui field formats and as text, always with a full stop; a fraction of 1 to a percentage and back.
 - `Display/Ticks`: tick spacing and the label format for it, on both axes of the timing graph.
 - `Display/RowFit`: cutting a row's name to fit with an ellipsis, and scrolling it while hovered.
 

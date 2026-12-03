@@ -14,8 +14,8 @@ public static class TrackNameSize
     public static float Clamp(float size) => SettingRange.Hold(size, Min, Max, Default);
 
     /// <summary><paramref name="size"/> as a percentage of <see cref="Default"/>, as the size slider shows it.</summary>
-    public static float Percent(float size) => size / Default * 100f;
+    public static float Percent(float size) => Units.ToPercent(size / Default);
 
     /// <summary>The size <paramref name="percent"/> of <see cref="Default"/> gives, clamped as <see cref="Clamp"/> does.</summary>
-    public static float FromPercent(float percent) => Clamp(percent / 100f * Default);
+    public static float FromPercent(float percent) => Clamp(Units.FromPercent(percent) * Default);
 }

@@ -26,12 +26,4 @@ public class EffectsTextTests
         // 0.333 is 33.3%, shown as 33%; 0.006 is 0.6%, shown as 1%.
         Assert.Equal("Handheld 33%, Shake 1%", EffectsText.Summary(new CameraEffects(0.333f, 0.006f)));
     }
-
-    [Fact]
-    public void AnAmountIsAHundredthOfItsPercentage()
-    {
-        // 0.25 of the full amount is 25%, and back.
-        Assert.Equal(25f, EffectsText.Percent(0.25f), 0.0001f);
-        Assert.Equal(0.25f, EffectsText.FromPercent(25f), 0.000001f);
-    }
 }

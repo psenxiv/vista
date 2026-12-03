@@ -66,6 +66,12 @@ public static class Units
     /// <summary><paramref name="percent"/> as text with a percent sign, to <see cref="PercentField"/>'s precision.</summary>
     public static string Percent(float percent) => Invariant($"{percent:0}%");
 
+    /// <summary>A fraction of 1 as a percentage.</summary>
+    public static float ToPercent(float fraction) => fraction * 100f;
+
+    /// <summary>A percentage as a fraction of 1.</summary>
+    public static float FromPercent(float percent) => percent / 100f;
+
     /// <summary><paramref name="degreesPerSecond"/> as text with its unit, to <see cref="TurnSpeedField"/>'s precision.</summary>
     public static string TurnSpeed(float degreesPerSecond) => Invariant($"{degreesPerSecond:0}°/s");
 }

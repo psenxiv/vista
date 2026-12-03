@@ -112,13 +112,6 @@ public class FrameGuidesTests
 
     [Theory]
     [InlineData(0f, 0f)]
-    [InlineData(0.25f, 25f)]
-    [InlineData(1f, 100f)]
-    public void TheFieldShowsTheOpacityAsAPercentage(float opacity, float expected) =>
-        Assert.Equal(expected, FrameGuides.Percent(opacity), 1e-4f);
-
-    [Theory]
-    [InlineData(0f, 0f)]
     [InlineData(25f, 0.25f)]
     [InlineData(100f, 1f)]
     [InlineData(-10f, 0f)]

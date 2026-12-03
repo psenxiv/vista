@@ -14,12 +14,6 @@ public static class EffectsText
     /// <summary>The Shake effect's name.</summary>
     public const string Shake = "Shake";
 
-    /// <summary>An amount of 0 to 1 as a percentage.</summary>
-    public static float Percent(float amount) => amount * 100f;
-
-    /// <summary>A percentage as an amount of 0 to 1.</summary>
-    public static float FromPercent(float percent) => percent / 100f;
-
     /// <summary>The effects that are set, as "Handheld 40%, Shake 20%", or <see cref="Title"/> when none are.</summary>
     public static string Summary(CameraEffects effects) =>
         (effects.Handheld > 0f, effects.Shake > 0f) switch
@@ -30,5 +24,5 @@ public static class EffectsText
             _ => Title,
         };
 
-    private static string Amount(string name, float amount) => $"{name} {Units.Percent(Percent(amount))}";
+    private static string Amount(string name, float amount) => $"{name} {Units.Percent(Units.ToPercent(amount))}";
 }

@@ -537,6 +537,20 @@ public class PlaylistPlaybackTests
     }
 
     [Fact]
+    public void ACutCarriesTheLeftoverTimeIntoTheSway()
+    {
+        var track = Handheld(StraightTrack());
+        var playback = new PlaylistPlayback([Item(StraightTrack()), Item(track)]);
+
+        var frame = playback.Advance(10.5f);
+
+        // The first entry is 10 s, so the cut carries 0.5 s into the second: shot time 0.5, and the sway at 0.5, as a seek there gives.
+        Assert.Equal(1, playback.Index);
+        Assert.Equal(0.5, playback.ShotTime, 1e-9);
+        Assert.Equal(Swayed(track, new TrackEvaluator(track), 0.5, 0.5), frame);
+    }
+
+    [Fact]
     public void ASeekSwaysFromTheEntrysClock()
     {
         var track = Handheld(StraightTrack(direction: PlaybackDirection.Reverse));

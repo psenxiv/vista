@@ -22,6 +22,17 @@ public class UnitsTests
     }
 
     [Theory]
+    // A percentage is a hundred times its fraction of 1: 0.25 is 25%, 1 is 100%.
+    [InlineData(0f, 0f)]
+    [InlineData(0.25f, 25f)]
+    [InlineData(1f, 100f)]
+    public void AFractionIsAHundredthOfItsPercentage(float fraction, float percent)
+    {
+        Assert.Equal(percent, Units.ToPercent(fraction), 1e-4f);
+        Assert.Equal(fraction, Units.FromPercent(percent), 1e-6f);
+    }
+
+    [Theory]
     // Minutes, then seconds to two places, always: 192.9 s is 3 minutes and 12.90 s; 3600 s is 60 minutes.
     [InlineData(0.0, "0:00.00")]
     [InlineData(3.93, "0:03.93")]

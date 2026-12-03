@@ -128,7 +128,7 @@ public sealed class PlaylistPlayback
         if (cut)
         {
             aim.Reset();
-            effectClock = 0.0;
+            effectClock = clock;
         }
 
         return Frame(dt);

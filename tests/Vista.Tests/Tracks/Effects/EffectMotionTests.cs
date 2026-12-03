@@ -111,6 +111,61 @@ public class EffectMotionTests
     }
 
     [Fact]
+    public void ShakeStaysWithinItsBounds()
+    {
+        var track = TrackEditing.SetEffects(OnePoint(), 0, new CameraEffects(0f, 1f));
+        var evaluator = new TrackEvaluator(track);
+        var frame = evaluator.Evaluate(0.0)!.Value;
+        var widest = 0f;
+        var furthest = 0f;
+
+        // Every 0.005 s over 10 s: at least seven samples a cycle of the fastest sine, 14 Hz.
+        for (var step = 0; step <= 2000; step++)
+        {
+            var result = EffectMotion.Apply(frame, track, evaluator, 0.0, step * 0.005);
+            widest = MathF.Max(widest, Angles.Degrees(Vectors.AngleBetween(frame.Forward, result.Forward)));
+            furthest = MathF.Max(furthest, Vector3.Distance(frame.Position, result.Position));
+        }
+
+        // Yaw and pitch each at most 2.5° turn the view at most √(2.5² + 2.5²) = 3.5355°; roll leaves it be.
+        Assert.True(widest <= 3.5355f + 0.01f, $"the view turned {widest}°");
+        // Right, up and forward each at most 0.12 yalms: at most √3 × 0.12 = 0.20785 yalms.
+        Assert.True(furthest <= 0.20785f + 1e-5f, $"the camera moved {furthest} yalms");
+    }
+
+    [Theory]
+    // On a level frame the sway's roll is the picture's roll: at most 1° for Handheld, 1.5° for Shake.
+    [InlineData(1f, 0f, 1f)]
+    [InlineData(0f, 1f, 1.5f)]
+    public void TheRollStaysWithinItsBound(float handheld, float shake, float bound)
+    {
+        var track = TrackEditing.SetEffects(OnePoint(), 0, new CameraEffects(handheld, shake));
+        var evaluator = new TrackEvaluator(track);
+        var frame = CameraState.FromAngles(new Vector3(3f, 1f, -2f), 0.7f, 0f, 0f, 1f);
+        var widest = 0f;
+
+        for (var step = 0; step <= 2000; step++)
+        {
+            var result = EffectMotion.Apply(frame, track, evaluator, 0.0, step * 0.005);
+            widest = MathF.Max(widest, MathF.Abs(Angles.Degrees(result.Roll - frame.Roll)));
+        }
+
+        Assert.True(widest <= bound + 0.01f, $"the picture rolled {widest}°");
+    }
+
+    [Fact]
+    public void AHeldPointEasesInFromWhenTheCameraArrives()
+    {
+        var track = TrackEditing.SetEffects(TrackEditing.SetHold(ThreePoints(), 1, 2f), 1, new CameraEffects(0f, 1f));
+        var evaluator = new TrackEvaluator(track);
+
+        // Point 1 arrives at 2 s and holds to 4 s, so the blend runs 2 to 2.5 s within the hold:
+        // 0.25 s in is halfway, smoothstep(0.5) = 0.5, and by 2.5 s it's all Shake.
+        Assert.Equal(0.5f, EffectMotion.AmountsAt(track, evaluator, 2.25).Shake, 1e-6f);
+        Assert.Equal(1f, EffectMotion.AmountsAt(track, evaluator, 2.5).Shake, 1e-6f);
+    }
+
+    [Fact]
     public void HalfIsHalf()
     {
         var full = TrackEditing.SetEffects(OnePoint(), 0, new CameraEffects(0f, 1f));

@@ -444,7 +444,7 @@ internal sealed class PointList
         ImGui.SameLine(fieldX);
         fields.Draw(
             id,
-            EffectsText.Percent(amount),
+            Units.ToPercent(amount),
             (ref float value) =>
             {
                 ImGui.SetNextItemWidth(Layout.FieldWidth);
@@ -457,7 +457,7 @@ internal sealed class PointList
                     ImGuiSliderFlags.AlwaysClamp
                 );
             },
-            v => SetEffect(index, set, EffectsText.FromPercent(v))
+            v => SetEffect(index, set, Units.FromPercent(v))
         );
         ImGui.SameLine();
         if (IconButton.RowAction($"reset-{id}", FontAwesomeIcon.History, reset, amount > 0f))
