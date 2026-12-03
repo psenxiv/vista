@@ -6,7 +6,7 @@ In the world, a numbered ring marks where each move ends, and a face badge shows
 
 ## Moves
 
-A move sends the actor walking or running to a mark on the ground. With an actor selected, double-click the ground where they should go. **Walk** and **Run** at the bottom of the window choose how the next move goes, and change the selected one.
+A move sends the actor walking or running to a mark on the ground. With an actor selected, double-click the ground where they should go. **Walk** and **Run** in the Inspector choose how the next move goes, and change the selected one.
 
 The gizmo on the selected move moves its mark.
 
@@ -20,7 +20,7 @@ The gizmo on the selected move moves its mark.
 
 ## Emotes
 
-**Search emotes** finds an emote and gives it to the selected actor.
+**Search emotes** in the Inspector finds an emote and gives it to the selected actor.
 
 | | Control | Does |
 |---|---|---|
