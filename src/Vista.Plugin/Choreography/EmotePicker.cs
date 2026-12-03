@@ -30,7 +30,7 @@ internal sealed class EmotePicker(ChoreographySession choreography)
                 choreography.SetGait((Gait)gait);
         }
 
-        ActionInspector.Next();
+        ImGui.SameLine();
         using var disabled = ImRaii.Disabled(!choreography.CanAdd);
         DrawSearch();
     }

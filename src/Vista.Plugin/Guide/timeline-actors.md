@@ -13,8 +13,8 @@ A flag marks where an actor starts. Vista takes it from where the character stan
 | Control | Does |
 |---|---|
 | The character's name | Gives the actor's actions to another character. |
-| **Move start to camera** | In Edit, puts the start on the ground under the camera, facing the way it looks. |
 | **Place on ground** | Drops a start held above the ground onto it. |
+| **Move start to camera** | In Edit, puts the start on the ground under the camera, facing the way it looks. |
 
 ## Next time
 

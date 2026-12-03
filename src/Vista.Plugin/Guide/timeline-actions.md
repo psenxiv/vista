@@ -10,26 +10,26 @@ A move sends the actor walking or running to a mark on the ground. With an actor
 
 The gizmo on the selected move moves its mark.
 
-| Control | Does |
-|---|---|
-| **Speed** | Sets how fast the actor goes, in yalms per second. |
-| **Start turn** | Sets how fast the actor turns to face their mark as they set off. |
-| **End rotation** | Sets which way the actor faces once they arrive. |
-| **End turn** | Sets how fast the actor turns to their end rotation. |
-| **Place on ground** | Drops a mark held above the ground onto it. |
+| | Control | Does |
+|---|---|---|
+| | **Place on ground** | Drops a mark held above the ground onto it. |
+| {icon:TachometerAlt} | **Speed** | Sets how fast the actor goes, in yalms per second. |
+| {icon:RedoAlt} | **Start turn** | Sets how fast the actor turns to face their mark as they set off. |
+| {icon:Compass} | **End rotation** | Sets which way the actor faces once they arrive. |
+| {icon:RedoAlt} | **End turn** | Sets how fast the actor turns to their end rotation. |
 
 ## Emotes
 
 **Search emotes** finds an emote and gives it to the selected actor.
 
-| Control | Does |
-|---|---|
-| **Times** | Plays the emote a number of times. |
-| **Seconds** | Plays the emote for a number of seconds. |
-| **∞** | Plays the emote until the actor's next action, or until you stop playing when it's their last. |
-| **Start at** | Starts the emote that many seconds in. |
-| **Rotation** | Sets which way the actor turns to face before the emote. |
-| **Turn speed** | Sets how fast the actor turns before the emote. |
+| | Control | Does |
+|---|---|---|
+| | **Times** | Plays the emote a number of times. |
+| | **Seconds** | Plays the emote for a number of seconds. |
+| | **∞** | Plays the emote until the actor's next action, or until you stop playing when it's their last. |
+| {icon:HourglassStart} | **Start at** | Starts the emote that many seconds in. |
+| {icon:Compass} | **Rotation** | Sets which way the actor turns to face before the emote. |
+| {icon:RedoAlt} | **Turn speed** | Sets how fast the actor turns before the emote. |
 
 ## Both
 

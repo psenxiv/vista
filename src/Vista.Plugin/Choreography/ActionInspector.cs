@@ -7,15 +7,13 @@ using Vista.Core.Choreography;
 using Vista.Core.Display;
 using Vista.Core.Editing;
 using Vista.Plugin.Ui.Widgets;
+using static System.FormattableString;
 
 namespace Vista.Plugin.Choreography;
 
 /// <summary>The selected block's fields, or the selected actor's character and what can be done with them.</summary>
 internal sealed class ActionInspector(ChoreographySession choreography)
 {
-    // Wide enough for a negative angle with a decimal.
-    private const float FieldWidth = 82f;
-
     private const string TurnSpeedFormat = "%.0f°/s";
     private const string SpeedFormat = Units.YalmsPerSecondField + " y/s";
     private const string RotationField = "rotation";
@@ -47,6 +45,17 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     );
 
     private static readonly PendingField.Range SkipRange = new(0.02f, 0f, (float)ActionEditing.MaxSeconds);
+
+    // Each field holds the widest value it shows, with room either side.
+    private static float SpeedWidth => Layout.Holding(Units.YalmsPerSecond(ActionEditing.MaxSpeed));
+
+    private static float TurnSpeedWidth =>
+        Layout.Holding(Invariant($"{Angles.Degrees(ActionEditing.MaxTurnSpeed):0}°/s"));
+
+    private static float RotationWidth => Layout.Holding(Invariant($"{-Angles.Degrees(MathF.PI):0.0}°"));
+
+    /// <summary>Wide enough for seconds, so the fields after it stay put as the kind of length changes.</summary>
+    private static float LengthWidth => Layout.Holding(Units.Seconds(ActionEditing.MaxSeconds));
 
     private readonly PendingEdit<float> pending = new(() => choreography.CanEdit);
 
@@ -114,10 +123,12 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         var problem = choreography.ProblemOf(row.Id);
         var missing = choreography.IsMissing(row.Id);
         DrawCharacter(row, missing);
-        using (ImRaii.Disabled(!choreography.CanBringStartToCamera))
-            if (ImGui.Button("Move start to camera"))
-                choreography.BringStartToCamera();
+        ImGui.SameLine();
         DrawPlaceOnGround();
+        ImGui.SameLine();
+        using (ImRaii.Disabled(!choreography.CanBringStartToCamera))
+            if (TextButton("Move start to camera"))
+                choreography.BringStartToCamera();
         if (!missing)
             DrawProblem(problem);
     }
@@ -134,8 +145,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             if (combo)
                 DrawOthers(row);
         }
-
-        Next();
     }
 
     private bool AnyoneElse(ActorRow row)
@@ -158,34 +167,37 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         if (shown.Action is MoveAction move)
         {
             Title(shown.Row, $"{move.Gait} to mark {shown.Mark}");
-            DrawSpeed(shown, move);
-            Next();
-            DrawSetOff(shown, move);
             DrawPlaceOnGround();
+            ImGui.SameLine();
+            DrawSpeed(shown, move);
+            ImGui.SameLine();
+            DrawSetOff(shown, move);
         }
         else if (shown.Action is EmoteAction emote)
         {
             var name = choreography.Emotes.Find(emote.Emote)?.Name ?? "Emote";
             Title(shown.Row, RowText.Fit(name, Layout.Scaled(MostTitle)));
             DrawLength(shown, emote);
-            Next();
+            ImGui.SameLine();
             DrawSkip(shown, emote);
         }
 
-        Next();
+        ImGui.SameLine();
         DrawRotation(shown);
-        Next();
+        ImGui.SameLine();
         DrawTurnSpeed(shown);
         DrawProblem(choreography.ProblemOf(shown.Row));
     }
 
     private void DrawPlaceOnGround()
     {
-        Next();
         using (ImRaii.Disabled(!choreography.CanPlaceOnGround))
-            if (ImGui.Button("Place on ground"))
+            if (TextButton("Place on ground"))
                 choreography.PlaceOnGround();
     }
+
+    /// <summary>A button with more room either side of its label than ImGui gives one.</summary>
+    private static bool TextButton(string label) => ImGui.Button(label, new Vector2(Layout.Holding(label), 0f));
 
     private static void DrawProblem(string? problem)
     {
@@ -198,10 +210,10 @@ internal sealed class ActionInspector(ChoreographySession choreography)
 
     private void DrawSpeed(Shown shown, MoveAction move)
     {
-        Label("Speed");
         var speed = move.Speed ?? GaitSpeeds.Default.Of(move.Gait);
         Field(
             shown,
+            new FieldLabel(FontAwesomeIcon.TachometerAlt, "Speed", SpeedWidth),
             "speed",
             speed,
             SpeedFormat,
@@ -215,10 +227,10 @@ internal sealed class ActionInspector(ChoreographySession choreography)
 
     private void DrawSetOff(Shown shown, MoveAction move)
     {
-        Label("Start turn");
         var speed = Angles.Degrees(move.SetOffSpeed ?? ActorSchedule.SetOffSpeed);
         Field(
             shown,
+            new FieldLabel(FontAwesomeIcon.RedoAlt, "Start turn", TurnSpeedWidth),
             "set-off",
             speed,
             TurnSpeedFormat,
@@ -233,10 +245,10 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private void DrawTurnSpeed(Shown shown)
     {
         var move = shown.Action is MoveAction;
-        Label(move ? "End turn" : "Turn speed");
         var speed = Angles.Degrees(shown.Action.TurnSpeed ?? ActorSchedule.TurnSpeed);
         Field(
             shown,
+            new FieldLabel(FontAwesomeIcon.RedoAlt, move ? "End turn" : "Turn speed", TurnSpeedWidth),
             "turn",
             speed,
             TurnSpeedFormat,
@@ -251,7 +263,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>The action's rotation as a dial and a field, or dimmed, the way the actor faces without one.</summary>
     private void DrawRotation(Shown shown)
     {
-        Label(shown.Action is MoveAction ? "End rotation" : "Rotation");
+        var tooltip = shown.Action is MoveAction ? "End rotation" : "Rotation";
+        PendingField.Label(FontAwesomeIcon.Compass, tooltip);
         var rotation = shown.Action.Rotation;
         var facing = rotation ?? shown.Facing;
         // The dial follows the field while that holds a value.
@@ -259,6 +272,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         var held = pending.HeldBy == field;
         var pointing = held ? Angles.Radians(pending.ValueOr(field, 0f)) : facing;
         var dialled = RotationDial.Draw("dial", pointing, held || rotation is not null, ActorColours.Of(shown.Row));
+        Tooltip.OnHover(tooltip);
         Drag(shown, dialled, ImGui.IsItemActive());
         ImGui.SameLine();
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim(), rotation is null))
@@ -267,9 +281,11 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 RotationField,
                 EditLimits.AngleDegrees(facing),
                 Units.DegreesField,
+                RotationWidth,
                 RotationRange,
                 (s, value) => ActionEditing.SetRotation(s, shown.Index, Angles.Radians(value))
             );
+        Tooltip.OnHover(tooltip);
         ImGui.SameLine();
         if (IconButton.RowAction("clear-rotation", FontAwesomeIcon.Times, "Clear rotation", rotation is not null))
             Change(shown, s => ActionEditing.SetRotation(s, shown.Index, null));
@@ -307,9 +323,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>How far into the emote it begins.</summary>
     private void DrawSkip(Shown shown, EmoteAction emote)
     {
-        Label("Start at");
         Field(
             shown,
+            new FieldLabel(FontAwesomeIcon.HourglassStart, "Start at", LengthWidth),
             "skip",
             (float)shown.Schedule.SkipOf(emote),
             Units.SecondsField,
@@ -347,7 +363,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 v => new EmoteLength.Seconds(v)
             );
         else
-            ImGui.Dummy(new Vector2(FieldWidth, ImGui.GetFrameHeight()));
+            ImGui.Dummy(new Vector2(LengthWidth, ImGui.GetFrameHeight()));
     }
 
     /// <summary>The actor's ring and what's selected, in their colour.</summary>
@@ -358,7 +374,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         ImGui.AlignTextToFramePadding();
         using (ImRaii.PushColor(ImGuiCol.Text, colour))
             ImGui.TextUnformatted(text);
-        Next();
+        ImGui.SameLine();
     }
 
     private static void Ring(int row)
@@ -370,9 +386,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         ImGui.GetWindowDrawList().AddCircleFilled(centre, radius, ImGui.GetColorU32(ActorColours.Of(row)));
         ImGui.SetCursorScreenPos(at with { X = at.X + (left * 2f) });
     }
-
-    /// <summary>The gap between one thing that can be set and the next.</summary>
-    internal static void Next() => ImGui.SameLine(0f, ImGui.GetStyle().ItemSpacing.X * 2.5f);
 
     private void LengthField(
         Shown shown,
@@ -387,6 +400,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             name,
             current,
             format,
+            LengthWidth,
             range,
             (s, value) => ActionEditing.SetLength(s, shown.Index, length(value))
         );
@@ -396,6 +410,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         string name,
         float current,
         string format,
+        float width,
         PendingField.Range range,
         Func<ActorSchedule, float, Actor> change
     ) =>
@@ -403,7 +418,28 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             FieldId(shown, name),
             current,
             format,
-            FieldWidth,
+            width,
+            range,
+            value => Change(shown, s => change(s, value))
+        );
+
+    /// <summary>A field after its icon; both show the field's name as a tooltip.</summary>
+    private void Field(
+        Shown shown,
+        FieldLabel label,
+        string name,
+        float current,
+        string format,
+        PendingField.Range range,
+        Func<ActorSchedule, float, Actor> change
+    ) =>
+        pending.DrawLabelled(
+            label.Icon,
+            label.Tooltip,
+            FieldId(shown, name),
+            current,
+            format,
+            label.Width,
             range,
             value => Change(shown, s => change(s, value))
         );
@@ -420,17 +456,12 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             choreography.Edit(shown.Row, change(row.Schedule));
     }
 
-    private static void Label(string text)
-    {
-        ImGui.AlignTextToFramePadding();
-        using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Muted()))
-            ImGui.TextUnformatted(text);
-        ImGui.SameLine();
-    }
-
     /// <summary>A button back to a default, there only while it's not what's used.</summary>
     private static bool Reset(string id, string tooltip, bool changed) =>
         IconButton.RowAction(id, FontAwesomeIcon.History, tooltip, changed);
+
+    /// <summary>A field's icon, the name its tooltip gives, and its width.</summary>
+    private readonly record struct FieldLabel(FontAwesomeIcon Icon, string Tooltip, float Width);
 
     /// <summary>An action as it's shown, and the row it was found in.</summary>
     private readonly record struct Shown(int Row, int Index, ActorSchedule Schedule)
