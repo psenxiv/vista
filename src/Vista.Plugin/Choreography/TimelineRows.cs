@@ -170,13 +170,13 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         }
     }
 
-    /// <summary>The playlist's row, when there's a playlist to play: a shot for each entry, named by its track, whose cuts run down to the bottom.</summary>
+    /// <summary>The selected playlist's row, unless the scene uses its switchboard: a shot for each entry that plays, named by its track, whose cuts run down to the bottom.</summary>
     private void DrawPlaylist(TimelineRow row, float left)
     {
         cuts.Clear();
-        if (game.State.SelectedPlaylistRow is not var (timeline, loops))
-            return;
         var scene = game.State.Scene;
+        if (scene.Switchboard.Enabled)
+            return;
         var playlist = PlaylistEditing.Selected(scene);
         using var id = ImRaii.PushId("playlist");
         ImGui.SetCursorScreenPos(ImGui.GetCursorScreenPos() with { X = left });
@@ -188,6 +188,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         ImGui.SameLine(0f, 0f);
         ImGui.InvisibleButton("shots", new Vector2(row.Width, Layout.Scaled(ShotsHeight)));
 
+        if (game.State.SelectedPlaylistRow is not var (timeline, loops))
+            return;
         var strip = new ShotStrip(row, min.Y, min.Y + Layout.Scaled(ShotHeight));
         var now = choreography.Playhead;
         foreach (var segment in timeline.Segments)

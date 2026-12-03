@@ -253,6 +253,18 @@ internal sealed class TimelineWithChoreographies : TimelineWithActors
     public override string Name => "Timeline/Choreographies";
 }
 
+internal sealed class TimelineWithAnEmptyPlaylist : TimelineWithActors
+{
+    public TimelineWithAnEmptyPlaylist()
+    {
+        FakeGame.Enter(Game, CameraMode.Editing);
+        Game.State.NewPlaylist("Second unit");
+        FakeGame.Enter(Game, CameraMode.View);
+    }
+
+    public override string Name => "Timeline/An empty playlist";
+}
+
 internal sealed class TimelineInLive : TimelineWithActors
 {
     public TimelineInLive() => FakeGame.Enter(Game, CameraMode.Live);
