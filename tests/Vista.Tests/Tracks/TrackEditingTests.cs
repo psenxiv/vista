@@ -379,6 +379,33 @@ public class TrackEditingTests
         Assert.Equal(CameraEffects.None, track.Timing[2].Effects);
     }
 
+    [Fact]
+    public void ReorderCarriesEffectsWithThePoint()
+    {
+        var track = TrackEditing.SetEffects(Build3PointTrack(), 2, new CameraEffects(0f, 0.5f));
+
+        track = TrackEditing.Reorder(track, [2, 0, 1]);
+
+        Assert.Equal(new CameraEffects(0f, 0.5f), track.Timing[0].Effects);
+        Assert.Equal(CameraEffects.None, track.Timing[1].Effects);
+        Assert.Equal(CameraEffects.None, track.Timing[2].Effects);
+    }
+
+    [Fact]
+    public void OtherTimingEditsKeepAPointsEffects()
+    {
+        var track = TrackEditing.SetEffects(Build3PointTrack(), 1, new CameraEffects(0.2f, 0.8f));
+
+        track = TrackEditing.SetLegSpeed(track, 1, 3f);
+        Assert.Equal(new CameraEffects(0.2f, 0.8f), track.Timing[1].Effects);
+
+        track = TrackEditing.ResetLeg(track, 1);
+        Assert.Equal(new CameraEffects(0.2f, 0.8f), track.Timing[1].Effects);
+
+        track = TrackEditing.Delete(track, 0);
+        Assert.Equal(new CameraEffects(0.2f, 0.8f), track.Timing[0].Effects);
+    }
+
     // Leg and track speed
 
     [Fact]

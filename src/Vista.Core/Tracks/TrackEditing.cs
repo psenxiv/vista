@@ -245,7 +245,7 @@ public static class TrackEditing
     public static Track Delete(Track track, IReadOnlyCollection<int> indices) =>
         indices.Distinct().OrderDescending().Aggregate(track, Delete);
 
-    /// <summary>Puts the points in <paramref name="order"/> (old indices); holds travel with their point, leg speeds and easing stay in their slots.</summary>
+    /// <summary>Puts the points in <paramref name="order"/> (old indices); holds and effects travel with their point, leg speeds and easing stay in their slots.</summary>
     public static Track Reorder(Track track, IReadOnlyList<int> order)
     {
         var points = BlockMove.Apply(track.Points, order);
@@ -253,7 +253,14 @@ public static class TrackEditing
             return track;
 
         var timing = order
-            .Select((moved, slot) => track.Timing[slot] with { Hold = track.Timing[moved].Hold })
+            .Select(
+                (moved, slot) =>
+                    track.Timing[slot] with
+                    {
+                        Hold = track.Timing[moved].Hold,
+                        Effects = track.Timing[moved].Effects,
+                    }
+            )
             .ToList();
         timing[0] = timing[0] with { LegSpeed = null };
         return track with { Points = points, Timing = timing };
