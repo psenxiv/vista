@@ -8,23 +8,16 @@ public sealed class ChangePoints<T> : IEquatable<ChangePoints<T>>
 
     public ChangePoints(IEnumerable<ChangePoint<T>> points)
     {
-        var sorted = points
+        var clamped = points
             .Where(p => double.IsFinite(p.Time))
             .Select(p => p with { Time = Math.Clamp(p.Time, 0.0, ActionEditing.MaxStart) })
+            .ToList();
+        var kept = clamped
+            .Where(
+                (p, i) => !clamped.Skip(i + 1).Any(later => Math.Abs(later.Time - p.Time) < TimelineLength.SameSeconds)
+            )
             .OrderBy(p => p.Time)
             .ToList();
-        var kept = new List<ChangePoint<T>>();
-        foreach (var point in sorted)
-        {
-            if (kept.Count > 0 && point.Time - kept[^1].Time < TimelineLength.SameSeconds)
-            {
-                kept[^1] = point;
-            }
-            else
-            {
-                kept.Add(point);
-            }
-        }
 
         _points = [.. kept];
     }

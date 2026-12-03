@@ -107,6 +107,21 @@ public class ChangePointsTests
     }
 
     [Fact]
+    public void MoveToJustBeforeAnotherReplacesIt()
+    {
+        var (points, index) = Of((1.0, "a"), (3.0, "b")).Move(0, 2.9995);
+
+        AssertPoints(points, (2.9995, "a"));
+        Assert.Equal(0, index);
+    }
+
+    [Fact]
+    public void ConstructorKeepsTheLaterInTheInputEvenWithAnEarlierTime()
+    {
+        AssertPoints(Of((3.0005, "d"), (3.0, "c")), (3.0, "c"));
+    }
+
+    [Fact]
     public void SetAndDelete()
     {
         var points = Of((1.0, "a"), (3.0, "b"));
