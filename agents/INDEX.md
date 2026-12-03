@@ -24,7 +24,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 - `Session`: the mode, selection, undo history and the order edits of several histories were made in, what Live plays (the selected playlist, or the switchboard when the scene uses it), what playing in Live hides (`LiveUi` and its rules), the slate that holds Live's playlist for a count-in and flashes as it starts and finishes, with its settings' limits, the Edit previews (the edited track's and Edit's throwaway switchboard's) and scrub head, the switchboard player that cuts Live or Edit between slots and has the Director play the one on Program, and the scene's tracks in the world, with the anchors a scene moved between (`ReanchoredEventArgs`).
 - `Tracks`: the track and its control points and anchor, editing its points and timing, and evaluating it at a moment.
 - `Tracks/Aiming`: where the camera looks and which way is up: recorded aim (with roll and field of view, blended by distance along the path), direction of travel, Look At, watched and followed characters, and smoothing.
-- `Tracks/Effects`: the Handheld and Shake amounts a point applies onward, the amounts at a moment eased in after each point, and the sway they add to a camera frame (`EffectMotion`).
+- `Tracks/Effects`: the Handheld, Shake and Walk amounts and Walk's pace a point applies onward, the amounts at a moment eased in after each point, the steps walked so far, and the sway they add to a camera frame (`EffectMotion`).
 - `Tracks/Playback`: the Director, playing, pausing and scrubbing a track or a playlist frame by frame, what a scrub bar draws from (`IPlayingShot`), and the playlist laid end to end as Live's timeline.
 - `Tracks/Spline`: the Catmull-Rom path and its arc-length table.
 - `Tracks/Timing`: timing keys, compiling them from speeds and holds, the timing curve, and easing.
@@ -59,7 +59,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Scalars and curves
 
 - `Tracks/Fraction`: clamping to [0, 1], and how far a value lies along a span, with the answer for an empty span given by the caller.
-- `Tracks/Timing/Hermite`: the cubic Hermite basis on numbers and on points in space, its slope, smoothstep, the Fritsch–Carlson clamp that keeps a cubic monotone, the three-point slope weights through a point and at an end, and a key's slope for the aim channels: the three-point slope limited so it doesn't overshoot, or the end leg's own rate at an end (on numbers and on turns).
+- `Tracks/Timing/Hermite`: the cubic Hermite basis on numbers and on points in space, its slope, smoothstep and the area under it, the Fritsch–Carlson clamp that keeps a cubic monotone, the three-point slope weights through a point and at an end, and a key's slope for the aim channels: the three-point slope limited so it doesn't overshoot, or the end leg's own rate at an end (on numbers and on turns).
 - `Tracks/Aiming/AimSmoother`: the share of the way an eased value moves in a frame at a smoothing, and easing a position with it.
 - `Tracks/Search`: the binary search over an ascending array that curves and tables use to find their interval.
 - `Tracks/Spline/CatmullRom` and `ArcLengthTable`: the path through points, its derivative, and walking it by distance.
@@ -100,7 +100,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 ### Formatting
 
-- `Display/Units`: how seconds, yalms, speeds, degrees and percentages are shown, as ImGui field formats and as text, always with a full stop; a fraction of 1 to a percentage and back.
+- `Display/Units`: how seconds, yalms, speeds, degrees, percentages and paces are shown, as ImGui field formats and as text, always with a full stop; a fraction of 1 to a percentage and back.
 - `Display/Ticks`: tick spacing and the label format for it, on both axes of the timing graph.
 - `Display/RowFit`: cutting a row's name to fit with an ellipsis, and scrolling it while hovered.
 

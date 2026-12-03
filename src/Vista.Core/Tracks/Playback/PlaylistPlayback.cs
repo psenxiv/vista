@@ -141,7 +141,9 @@ public sealed class PlaylistPlayback
         var track = items[Index].Track;
         var time = ShotTime;
         SteadyFrame = aim.Frame(evaluator, track, time, Math.Max(dt, 0f));
-        return SteadyFrame is { } frame ? EffectMotion.Apply(frame, track, evaluator, time, effectClock) : null;
+        var segment = Timeline.Segments[Index];
+        var passes = segment.LoopsForever ? double.PositiveInfinity : segment.Passes;
+        return SteadyFrame is { } frame ? EffectMotion.Apply(frame, track, evaluator, time, effectClock, passes) : null;
     }
 
     /// <summary>Cuts to the entry and time at <paramref name="time"/> through the playlist; the very end holds the last frame until the clock moves on; with <paramref name="moved"/>, it isn't at the start even when it lands there. The smoothing starts afresh.</summary>

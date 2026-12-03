@@ -230,7 +230,9 @@ public static class SceneJson
                     k.OutTangent,
                     k.Broken,
                     k.Effects.Handheld > 0f ? k.Effects.Handheld : null,
-                    k.Effects.Shake > 0f ? k.Effects.Shake : null
+                    k.Effects.Shake > 0f ? k.Effects.Shake : null,
+                    k.Effects.Walk > 0f ? k.Effects.Walk : null,
+                    k.Effects.Pace != CameraEffects.DefaultPace ? k.Effects.Pace : null
                 ))
                 .ToList(),
             identity ? t.Id : null,
@@ -247,7 +249,12 @@ public static class SceneJson
             t.Timing,
             k => new PointTiming(k.LegSpeed, k.Hold, k.InMode, k.OutMode, k.InTangent, k.OutTangent, k.Broken)
             {
-                Effects = new CameraEffects(k.Handheld ?? 0f, k.Shake ?? 0f),
+                Effects = new CameraEffects(
+                    k.Handheld ?? 0f,
+                    k.Shake ?? 0f,
+                    k.Walk ?? 0f,
+                    k.Pace ?? CameraEffects.DefaultPace
+                ),
             }
         );
         if (points.Count != timing.Count)
@@ -315,6 +322,8 @@ public static class SceneJson
                 && float.IsFinite(k.OutTangent)
                 && In(k.Effects.Handheld, 0f, 1f)
                 && In(k.Effects.Shake, 0f, 1f)
+                && In(k.Effects.Walk, 0f, 1f)
+                && In(k.Effects.Pace, CameraEffects.MinPace, CameraEffects.MaxPace)
             );
         if (!fits)
             throw new InvalidDataException("A track has a value out of range.");
@@ -430,7 +439,9 @@ public static class SceneJson
         float OutTangent,
         bool Broken,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? Handheld = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? Shake = null
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? Shake = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? Walk = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? Pace = null
     );
 
     private sealed record EntryDto(Guid Id, Guid TrackId, int? Loops, Transition Transition);

@@ -7,7 +7,7 @@
 - Restart is now Go to start, and Ctrl+Space keeps a paused shot paused too.
 - The new Timeline window, in beta, directs characters in GPose to walk, run and emote, at each other or the camera, in step with your shots.
 - The New button in the scene and playlist lists no longer cuts off its name.
-- Tracks can now sway like a handheld camera or shake, set from any point.
+- Tracks can now sway like a handheld camera, bob like a walking one, or shake, set from any point.
 
 ## 0.16.0.1
 

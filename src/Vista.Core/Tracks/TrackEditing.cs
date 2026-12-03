@@ -290,13 +290,23 @@ public static class TrackEditing
         return WithTiming(track, index, track.Timing[index] with { Hold = clamped });
     }
 
-    /// <summary>Sets point <paramref name="index"/>'s effects, each amount clamped to 0 to 1. Unchanged when an amount is not finite.</summary>
+    /// <summary>Sets point <paramref name="index"/>'s effects, each amount clamped to 0 to 1 and the pace to its range. Unchanged when a value is not finite.</summary>
     public static Track SetEffects(Track track, int index, CameraEffects effects)
     {
         ValidatePointIndex(track, index, "Effects");
-        if (!float.IsFinite(effects.Handheld) || !float.IsFinite(effects.Shake))
+        if (
+            !float.IsFinite(effects.Handheld)
+            || !float.IsFinite(effects.Shake)
+            || !float.IsFinite(effects.Walk)
+            || !float.IsFinite(effects.Pace)
+        )
             return track;
-        var clamped = new CameraEffects(Math.Clamp(effects.Handheld, 0f, 1f), Math.Clamp(effects.Shake, 0f, 1f));
+        var clamped = new CameraEffects(
+            Math.Clamp(effects.Handheld, 0f, 1f),
+            Math.Clamp(effects.Shake, 0f, 1f),
+            Math.Clamp(effects.Walk, 0f, 1f),
+            Math.Clamp(effects.Pace, CameraEffects.MinPace, CameraEffects.MaxPace)
+        );
         return WithTiming(track, index, track.Timing[index] with { Effects = clamped });
     }
 

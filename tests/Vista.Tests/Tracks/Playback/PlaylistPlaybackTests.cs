@@ -565,6 +565,22 @@ public class PlaylistPlaybackTests
     }
 
     [Fact]
+    public void AnEntryPlayedTwiceStepsThroughBothPasses()
+    {
+        var track = Walking(StraightTrack());
+        var evaluator = new TrackEvaluator(track);
+        var playback = new PlaylistPlayback([Item(track, loops: 2)]);
+
+        var frame = playback.Advance(13.25f);
+
+        // Two 10 s passes: 13.25 s in is 3.25 s into the second at 1 step a second, not the end held for 3.25 s
+        // at 3 steps a second, which would be 6.5 steps further on.
+        Assert.Equal(3.25, playback.ShotTime, 1e-9);
+        Assert.Equal(Swayed(track, evaluator, 3.25, 13.25, 2.0), frame);
+        Assert.NotEqual(Swayed(track, evaluator, 3.25, 13.25), frame);
+    }
+
+    [Fact]
     public void ARestartedPlaylistSwaysAsItsFirstTake()
     {
         var playback = new PlaylistPlayback([Item(Handheld(StraightTrack())), Item(Handheld(Snap(50f, 1f)))]);

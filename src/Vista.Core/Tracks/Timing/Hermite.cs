@@ -51,6 +51,9 @@ internal static class Hermite
     /// <summary>0 to 1 over <paramref name="t"/> in [0, 1], starting and stopping gently: the curve between flat ends.</summary>
     public static float Smoothstep(float t) => t * t * (3f - (2f * t));
 
+    /// <summary>The area under <see cref="Smoothstep"/> from 0 to <paramref name="t"/> in [0, 1]: t³ − t⁴/2, a half by 1.</summary>
+    public static double SmoothstepArea(double t) => t * t * t * (1.0 - (t / 2.0));
+
     /// <summary><paramref name="ratio"/>, a tangent over its interval's secant, clamped to [0, 3] so the cubic stays monotone (Fritsch–Carlson); infinity clamps to 3.</summary>
     public static float MonotoneRatio(float ratio) => Math.Clamp(ratio, 0f, MonotoneBound);
 

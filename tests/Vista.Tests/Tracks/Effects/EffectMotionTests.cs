@@ -2,6 +2,7 @@ using System.Numerics;
 using Vista.Core.Camera;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Effects;
+using Vista.Core.Tracks.Playback;
 using Xunit;
 using static Vista.Tests.Fixtures;
 
@@ -134,12 +135,13 @@ public class EffectMotionTests
     }
 
     [Theory]
-    // On a level frame the sway's roll is the picture's roll: at most 1° for Handheld, 1.5° for Shake.
-    [InlineData(1f, 0f, 1f)]
-    [InlineData(0f, 1f, 1.5f)]
-    public void TheRollStaysWithinItsBound(float handheld, float shake, float bound)
+    // On a level frame the sway's roll is the picture's roll: at most 1° for Handheld, 1.5° for Shake, 0.6° for Walk.
+    [InlineData(1f, 0f, 0f, 1f)]
+    [InlineData(0f, 1f, 0f, 1.5f)]
+    [InlineData(0f, 0f, 1f, 0.6f)]
+    public void TheRollStaysWithinItsBound(float handheld, float shake, float walk, float bound)
     {
-        var track = TrackEditing.SetEffects(OnePoint(), 0, new CameraEffects(handheld, shake));
+        var track = TrackEditing.SetEffects(OnePoint(), 0, new CameraEffects(handheld, shake, walk));
         var evaluator = new TrackEvaluator(track);
         var frame = CameraState.FromAngles(new Vector3(3f, 1f, -2f), 0.7f, 0f, 0f, 1f);
         var widest = 0f;
@@ -207,6 +209,184 @@ public class EffectMotionTests
         Near(Vector3.Transform(shift, turn), turnedSwayed.Position - turned.Position, 1e-5f);
         Near(Vector3.Transform(swayed.Forward, turn), turnedSwayed.Forward, 1e-5f);
         Near(Vector3.Transform(swayed.Up, turn), turnedSwayed.Up, 1e-5f);
+    }
+
+    [Fact]
+    public void WalkBobsAtItsPace()
+    {
+        var track = TrackEditing.SetEffects(OnePoint(), 0, new CameraEffects(0f, 0f, 1f, 2f));
+        var evaluator = new TrackEvaluator(track);
+
+        // Two steps a second: the dip comes round every 0.5 s, the side sway every 1 s.
+        for (var step = 0; step <= 40; step++)
+        {
+            var clock = step * 0.0731;
+            var now = Moved(Level, EffectMotion.Apply(Level, track, evaluator, 0.0, clock));
+            var nextStep = Moved(Level, EffectMotion.Apply(Level, track, evaluator, 0.0, clock + 0.5));
+            var nextPair = Moved(Level, EffectMotion.Apply(Level, track, evaluator, 0.0, clock + 1.0));
+            Assert.Equal(now.Up, nextStep.Up, 1e-5f);
+            Assert.Equal(now.Right, nextPair.Right, 1e-5f);
+        }
+    }
+
+    [Fact]
+    public void WalkPeaksBetweenFootfalls()
+    {
+        var track = TrackEditing.SetEffects(OnePoint(), 0, new CameraEffects(0f, 0f, 1f, 2f));
+        var evaluator = new TrackEvaluator(track);
+
+        var between = EffectMotion.Apply(Level, track, evaluator, 0.0, 0.25);
+        var footfall = EffectMotion.Apply(Level, track, evaluator, 0.0, 0.5);
+
+        // At 2 steps a second, 0.25 s is half a step: the dip −0.03 × cos(π) = +0.03 y is at its top, the sway
+        // 0.015 × sin(π/2) = 0.015 y and its roll 0.6° are at their widest, and the nod −0.4° × cos(π) = +0.4° looks up.
+        var (right, up) = Moved(Level, between);
+        Assert.Equal(0.03f, up, 1e-5f);
+        Assert.Equal(0.015f, right, 1e-5f);
+        Assert.Equal(0.6f, Angles.Degrees(between.Roll), 1e-3f);
+        Assert.Equal(0.4f, Pitch(between), 1e-3f);
+        // 0.5 s is a footfall: the dip −0.03 × cos(2π) = −0.03 y at its lowest, the sway and roll back through 0
+        // (sin(π) = 0), and the nod −0.4° looking down.
+        (right, up) = Moved(Level, footfall);
+        Assert.Equal(-0.03f, up, 1e-5f);
+        Assert.Equal(0f, right, 1e-5f);
+        Assert.Equal(0f, Angles.Degrees(footfall.Roll), 1e-3f);
+        Assert.Equal(-0.4f, Pitch(footfall), 1e-3f);
+    }
+
+    [Fact]
+    public void APaceChangeDoesNotJump()
+    {
+        var track = Paced(1f, 3f, 3f);
+        var evaluator = new TrackEvaluator(track);
+
+        // Point 1 arrives at 2 s, and its pace eases in from 1 to 3 over the next 0.5 s.
+        Assert.True(
+            Gap(track, evaluator, 2.0, 0.001) < 1e-3f,
+            $"the camera moved {Gap(track, evaluator, 2.0, 0.001)} yalms"
+        );
+        // At up to 3 steps a second the dip moves at most 0.03 × 2π × 3 = 0.5655 y/s and the sway 0.015 × π × 3 = 0.1414 y/s,
+        // together at most 0.5829 y/s: under 0.6 mm in 1 ms anywhere in the blend, unless the stride skips.
+        for (var moment = 2.0; moment <= 2.5; moment += 0.05)
+            Assert.True(
+                Gap(track, evaluator, moment, 0.0005) < 1e-3f,
+                $"the camera moved {Gap(track, evaluator, moment, 0.0005)} yalms at {moment} s"
+            );
+
+        // Halfway through the blend the pace is halfway from 1 to 3: smoothstep(0.5) = 0.5.
+        Assert.Equal(2f, EffectMotion.AmountsAt(track, evaluator, 2.25).Pace, 1e-6f);
+    }
+
+    [Theory]
+    // The track's paces are 1, 3 and 2 steps a second at points arriving at 0, 2 and 4 s, so the steps taken by
+    // shot time t are S(t): 1 a second to 2 s; then the 0.5 s blend from 1 to 3, whose smoothstep has area
+    // 0.5 × (1 + (3 − 1) × ½) = 1; then 3 a second. S(1) = 1, S(2) = 2, S(3) = 2 + 1 + 1.5 = 4.5, S(4) = 7.5.
+    // Forward, once: 3 s in is S(3).
+    [InlineData(PlaybackDirection.Forward, 1.0, 3.0, 4.5)]
+    // Halfway through the blend: smoothstep 3u² − 2u³ has area u³ − u⁴/2 = 0.09375 by u = ½, so the 0.25 s
+    // since 2 s take 1 × 0.25 + (3 − 1) × 0.5 × 0.09375 = 0.34375 steps: S(2.25) = 2.34375.
+    [InlineData(PlaybackDirection.Forward, 1.0, 2.25, 2.34375)]
+    // Holding the end at 4 s, where point 1's pace of 3 still holds (point 2's eases in only after it's reached): S(4) + 2 × 3.
+    [InlineData(PlaybackDirection.Forward, 1.0, 6.0, 13.5)]
+    // Looping: one whole run, then S(1).
+    [InlineData(PlaybackDirection.Forward, double.PositiveInfinity, 5.0, 8.5)]
+    // Played twice, then held: 2 × S(4) + 2 × 3.
+    [InlineData(PlaybackDirection.Forward, 2.0, 10.0, 21.0)]
+    // Reverse: 1 s in is shot time 3, the last second at pace 3: S(4) − S(3).
+    [InlineData(PlaybackDirection.Reverse, 1.0, 1.0, 3.0)]
+    // Reverse ends at point 0 and holds there at its pace of 1: S(4) + 2 × 1.
+    [InlineData(PlaybackDirection.Reverse, 1.0, 6.0, 9.5)]
+    // Ping-pong, on the way back at shot time 3: S(4) out, then S(4) − S(3) back.
+    [InlineData(PlaybackDirection.PingPong, 1.0, 5.0, 10.5)]
+    // Ping-pong's 8 s cycle ends at point 0 and holds at pace 1: 2 × S(4) + 3 × 1.
+    [InlineData(PlaybackDirection.PingPong, 1.0, 11.0, 18.0)]
+    // Ping-pong looping: a whole cycle, then S(3) out again.
+    [InlineData(PlaybackDirection.PingPong, double.PositiveInfinity, 11.0, 19.5)]
+    public void TheStrideIsThePaceSoFar(PlaybackDirection direction, double passes, double clock, double steps)
+    {
+        var track = TrackEditing.SetDirection(Paced(1f, 3f, 2f), direction);
+
+        Assert.Equal(steps, EffectMotion.Steps(track, new TrackEvaluator(track), clock, passes), 1e-5);
+    }
+
+    [Fact]
+    public void AStillShotStepsAtItsPointsPace()
+    {
+        var track = TrackEditing.SetEffects(OnePoint(), 0, new CameraEffects(0f, 0f, 1f, 2.5f));
+
+        // A one-point shot has no length, so it holds from the start: 2.5 steps a second for 3 s.
+        Assert.Equal(7.5, EffectMotion.Steps(track, new TrackEvaluator(track), 3.0, 1.0), 1e-9);
+    }
+
+    [Fact]
+    public void WalkStaysWithinItsBounds()
+    {
+        var track = TrackEditing.SetEffects(OnePoint(), 0, new CameraEffects(0f, 0f, 1f));
+        var evaluator = new TrackEvaluator(track);
+        var widest = 0f;
+        var furthest = 0f;
+
+        for (var step = 0; step <= 2000; step++)
+        {
+            var result = EffectMotion.Apply(Level, track, evaluator, 0.0, step * 0.005);
+            widest = MathF.Max(widest, Angles.Degrees(Vectors.AngleBetween(Level.Forward, result.Forward)));
+            furthest = MathF.Max(furthest, Vector3.Distance(Level.Position, result.Position));
+        }
+
+        // Only the nod turns the view, at most 0.4°; the roll leaves it be.
+        Assert.True(widest <= 0.4f + 0.01f, $"the view turned {widest}°");
+        // The sway (at most 0.015 y) is widest as the dip tops out (0.03 y): at most √(0.015² + 0.03²) = 0.033541 y.
+        Assert.True(furthest <= 0.033541f + 1e-6f, $"the camera moved {furthest} yalms");
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(2.7f)]
+    public void NoWalkIsUnchanged(float pace)
+    {
+        var still = TrackEditing.SetEffects(ThreePoints(), 1, new CameraEffects(0f, 0f, 0f, pace));
+        var handheld = WithEffects(ThreePoints(), new CameraEffects(0.5f, 0.2f, 0f, pace));
+        var plain = WithEffects(ThreePoints(), new CameraEffects(0.5f, 0.2f));
+
+        foreach (var time in new[] { 0.0, 2.1, 2.25, 3.9, 6.0 })
+        {
+            Assert.Equal(Level, EffectMotion.Apply(Level, still, new TrackEvaluator(still), time, time + 7.0));
+            Assert.Equal(
+                EffectMotion.Apply(Level, plain, new TrackEvaluator(plain), time, time + 7.0),
+                EffectMotion.Apply(Level, handheld, new TrackEvaluator(handheld), time, time + 7.0)
+            );
+        }
+    }
+
+    /// <summary>How far the walk moves <see cref="Level"/> between <paramref name="half"/> seconds either side of <paramref name="moment"/>.</summary>
+    private static float Gap(Track track, TrackEvaluator evaluator, double moment, double half) =>
+        Vector3.Distance(
+            EffectMotion.Apply(Level, track, evaluator, moment - half, moment - half).Position,
+            EffectMotion.Apply(Level, track, evaluator, moment + half, moment + half).Position
+        );
+
+    /// <summary>A level camera turned 0.7 radians, so its axes aren't the world's.</summary>
+    private static readonly CameraState Level = CameraState.FromAngles(new Vector3(3f, 1f, -2f), 0.7f, 0f, 0f, 1f);
+
+    /// <summary>How far <paramref name="swayed"/> moved from <paramref name="frame"/> along its right and up.</summary>
+    private static (float Right, float Up) Moved(CameraState frame, CameraState swayed)
+    {
+        var shift = swayed.Position - frame.Position;
+        var up = Vector3.Normalize(frame.Up);
+        return (Vector3.Dot(shift, Vector3.Cross(frame.Forward, up)), Vector3.Dot(shift, up));
+    }
+
+    /// <summary>How far <paramref name="frame"/> looks up, in degrees.</summary>
+    private static float Pitch(CameraState frame) => Angles.Degrees(MathF.Asin(frame.Forward.Y));
+
+    /// <summary><see cref="ThreePoints"/> walking at full amount, at each point's own pace.</summary>
+    private static Track Paced(float first, float second, float third)
+    {
+        var track = ThreePoints();
+        var paces = new[] { first, second, third };
+        for (var i = 0; i < paces.Length; i++)
+            track = TrackEditing.SetEffects(track, i, new CameraEffects(0f, 0f, 1f, paces[i]));
+        return track;
     }
 
     /// <summary>Points at x = 0, 10 and 20, arriving at 0 s, 2 s and 2 + <paramref name="secondLeg"/> s.</summary>

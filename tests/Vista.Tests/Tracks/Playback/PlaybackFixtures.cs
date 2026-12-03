@@ -39,9 +39,22 @@ internal static class PlaybackFixtures
     /// <summary><paramref name="track"/> with full Handheld on every point.</summary>
     internal static Track Handheld(Track track) => WithEffects(track, new CameraEffects(1f, 0f));
 
-    /// <summary><paramref name="track"/>'s unsmoothed frame at <paramref name="shotTime"/>, swayed at <paramref name="clock"/>.</summary>
-    internal static CameraState Swayed(Track track, TrackEvaluator evaluator, double shotTime, double clock) =>
-        EffectMotion.Apply(evaluator.Evaluate(shotTime)!.Value, track, evaluator, shotTime, clock);
+    /// <summary><paramref name="track"/> walking at full amount, at 1 step a second from its first point and 3 from the rest.</summary>
+    internal static Track Walking(Track track) =>
+        TrackEditing.SetEffects(
+            WithEffects(track, new CameraEffects(0f, 0f, 1f, 3f)),
+            0,
+            new CameraEffects(0f, 0f, 1f, 1f)
+        );
+
+    /// <summary><paramref name="track"/>'s unsmoothed frame at <paramref name="shotTime"/>, swayed at <paramref name="clock"/> in a shot played <paramref name="passes"/> times.</summary>
+    internal static CameraState Swayed(
+        Track track,
+        TrackEvaluator evaluator,
+        double shotTime,
+        double clock,
+        double passes = 1.0
+    ) => EffectMotion.Apply(evaluator.Evaluate(shotTime)!.Value, track, evaluator, shotTime, clock, passes);
 
     /// <summary>A playlist item playing <paramref name="track"/> under a new entry id, <paramref name="loops"/> times or following the track.</summary>
     internal static PlaylistItem Item(Track track, int? loops = null) => new(Guid.NewGuid(), track, loops);

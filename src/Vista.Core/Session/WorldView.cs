@@ -72,7 +72,7 @@ public sealed class WorldView
     /// <summary><see cref="FrameAt"/> swayed by Handheld and Shake as at <paramref name="time"/>, for the game camera only.</summary>
     public CameraState? SwayedFrameAt(double time) =>
         FrameAt(time) is { } frame
-            ? EffectMotion.Apply(frame, WorldOf(session.StoredTrack), Evaluator, time, time)
+            ? EffectMotion.Apply(frame, WorldOf(session.StoredTrack), Evaluator, time, time, 1.0)
             : null;
 
     /// <summary>True when a track in the world watches or follows a named character who isn't found.</summary>

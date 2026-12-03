@@ -331,6 +331,32 @@ public class TrackEditingTests
         Assert.Equal(new CameraEffects(0.4f, 0.6f), track.Timing[0].Effects);
     }
 
+    [Fact]
+    public void SetEffectsClampsWalkToOneAndPaceToOneToThree()
+    {
+        var track = Build3PointTrack();
+
+        Assert.Equal(
+            new CameraEffects(0f, 0f, 1f, 3f),
+            TrackEditing.SetEffects(track, 1, new CameraEffects(0f, 0f, 1.4f, 3.5f)).Timing[1].Effects
+        );
+        Assert.Equal(
+            new CameraEffects(0f, 0f, 0f, 1f),
+            TrackEditing.SetEffects(track, 1, new CameraEffects(0f, 0f, -0.3f, 0.2f)).Timing[1].Effects
+        );
+        Assert.Equal(
+            new CameraEffects(0f, 0f, 0.4f, 2.6f),
+            TrackEditing.SetEffects(track, 1, new CameraEffects(0f, 0f, 0.4f, 2.6f)).Timing[1].Effects
+        );
+    }
+
+    [Fact]
+    public void AnEffectsPaceStartsAtOnePointEightStepsASecond()
+    {
+        Assert.Equal(1.8f, CameraEffects.None.Pace);
+        Assert.Equal(1.8f, new CameraEffects(0.5f, 0f).Pace);
+    }
+
     [Theory]
     [InlineData(float.NaN)]
     [InlineData(float.PositiveInfinity)]
@@ -340,6 +366,8 @@ public class TrackEditingTests
 
         Assert.Same(track, TrackEditing.SetEffects(track, 1, new CameraEffects(value, 0.5f)));
         Assert.Same(track, TrackEditing.SetEffects(track, 1, new CameraEffects(0.5f, value)));
+        Assert.Same(track, TrackEditing.SetEffects(track, 1, new CameraEffects(0.5f, 0f, value)));
+        Assert.Same(track, TrackEditing.SetEffects(track, 1, new CameraEffects(0.5f, 0f, 0.5f, value)));
     }
 
     [Fact]
@@ -356,6 +384,9 @@ public class TrackEditingTests
         Assert.False(CameraEffects.None.Any);
         Assert.True(new CameraEffects(0.1f, 0f).Any);
         Assert.True(new CameraEffects(0f, 0.1f).Any);
+        Assert.True(new CameraEffects(0f, 0f, 0.1f).Any);
+        // A pace alone sets nothing: it only matters while Walk is above 0.
+        Assert.False(new CameraEffects(0f, 0f, 0f, 2.5f).Any);
     }
 
     [Fact]

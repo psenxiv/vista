@@ -11,7 +11,7 @@ using Vista.Plugin.Ui.Main;
 
 namespace Storybook.Stories;
 
-/// <summary>The track editor's point table on the demo scene's first track, with effects on its first and third points.</summary>
+/// <summary>The track editor's point table on the demo scene's first track, with effects on its first, third and fourth points.</summary>
 internal sealed class PointsWithEffects : Story
 {
     private readonly PointList list;
@@ -21,6 +21,7 @@ internal sealed class PointsWithEffects : Story
         GameSession game = FakeGame.In(CameraMode.Editing);
         game.State.ChangeTrack(t => TrackEditing.SetEffects(t, 0, new CameraEffects(0.4f, 0f)));
         game.State.ChangeTrack(t => TrackEditing.SetEffects(t, 2, new CameraEffects(0.4f, 0.2f)));
+        game.State.ChangeTrack(t => TrackEditing.SetEffects(t, 3, new CameraEffects(0f, 0f, 0.6f, 2.4f)));
         list = new PointList(game, new PendingEdit<float>(() => true));
     }
 

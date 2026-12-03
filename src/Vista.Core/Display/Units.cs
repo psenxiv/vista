@@ -3,7 +3,7 @@ using static System.FormattableString;
 
 namespace Vista.Core.Display;
 
-/// <summary>How the editor shows seconds, yalms, speeds, degrees and percentages: one precision each, always with a full stop.</summary>
+/// <summary>How the editor shows seconds, yalms, speeds, degrees, percentages and paces: one precision each, always with a full stop.</summary>
 public static class Units
 {
     /// <summary>ImGui's format for seconds under a heading that names the unit: two decimals, fine enough for keys 0.05 s apart.</summary>
@@ -29,6 +29,9 @@ public static class Units
 
     /// <summary>ImGui's format for a percentage: whole percent.</summary>
     public const string PercentField = "%.0f%%";
+
+    /// <summary>ImGui's format for a pace in steps a second: one decimal.</summary>
+    public const string StepsPerSecondField = "%.1f steps/s";
 
     /// <summary>What goes on for ever, until it's stopped.</summary>
     public const string Endless = "∞";
@@ -65,6 +68,9 @@ public static class Units
 
     /// <summary><paramref name="percent"/> as text with a percent sign, to <see cref="PercentField"/>'s precision.</summary>
     public static string Percent(float percent) => Invariant($"{percent:0}%");
+
+    /// <summary><paramref name="pace"/> in steps a second as text with its unit, to <see cref="StepsPerSecondField"/>'s precision.</summary>
+    public static string StepsPerSecond(float pace) => Invariant($"{pace:0.0} steps/s");
 
     /// <summary>A fraction of 1 as a percentage.</summary>
     public static float ToPercent(float fraction) => fraction * 100f;

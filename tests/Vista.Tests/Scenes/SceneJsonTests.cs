@@ -28,7 +28,7 @@ public class SceneJsonTests
             [
                 new PointTiming(3.5f, 2f, TangentMode.Linear, TangentMode.Flat, 0.4f, -0.6f, true)
                 {
-                    Effects = new CameraEffects(0.25f, 0.75f),
+                    Effects = new CameraEffects(0.25f, 0.75f, 0.5f, 2.5f),
                 },
                 new PointTiming(null, 0.75f, TangentMode.Manual, TangentMode.Auto, -1.5f, 2.5f, false),
             ],
@@ -490,8 +490,28 @@ public class SceneJsonTests
         // FullTrack's first point has both amounts; its second and the plain track's none.
         Assert.Equal(0.25, timing[0]!["handheld"]!.GetValue<double>());
         Assert.Equal(0.75, timing[0]!["shake"]!.GetValue<double>());
+        Assert.Equal(0.5, timing[0]!["walk"]!.GetValue<double>());
+        Assert.Equal(2.5, timing[0]!["pace"]!.GetValue<double>());
         Assert.Null(timing[1]!["handheld"]);
         Assert.Null(timing[1]!["shake"]);
+        Assert.Null(timing[1]!["walk"]);
+        Assert.Null(timing[1]!["pace"]);
+    }
+
+    [Fact]
+    public void APaceAwayFromItsDefaultIsWrittenWithoutWalk()
+    {
+        var scene = FullScene();
+        var track = scene.Tracks[0];
+        track = track with
+        {
+            Timing = [track.Timing[0] with { Effects = new CameraEffects(0f, 0f, 0f, 2.5f) }, track.Timing[1]],
+        };
+        var json = JsonNode.Parse(SceneJson.Write(scene with { Tracks = [track, .. scene.Tracks.Skip(1)] }))!;
+        var timing = json["tracks"]![0]!["timing"]![0]!;
+
+        Assert.Null(timing["walk"]);
+        Assert.Equal(2.5, timing["pace"]!.GetValue<double>());
     }
 
     [Fact]
@@ -504,6 +524,8 @@ public class SceneJsonTests
                 var timing = n["tracks"]![0]!["timing"]![0]!.AsObject();
                 timing.Remove("handheld");
                 timing.Remove("shake");
+                timing.Remove("walk");
+                timing.Remove("pace");
             }
         );
 
@@ -513,7 +535,11 @@ public class SceneJsonTests
     [Theory]
     [InlineData("handheld", 2.0)]
     [InlineData("shake", -0.5)]
-    public void AnEffectAmountOutsideZeroToOneIsRefused(string name, double value)
+    [InlineData("walk", 1.5)]
+    // A pace runs from 1 to 3 steps a second.
+    [InlineData("pace", 0.5)]
+    [InlineData("pace", 3.5)]
+    public void AnEffectOutOfRangeIsRefused(string name, double value)
     {
         var json = Edited(FullScene(), n => n["tracks"]![0]!["timing"]![0]![name] = value);
 

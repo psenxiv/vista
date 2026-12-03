@@ -33,5 +33,6 @@ Effects move the camera a little on top of its track, from a point until the nex
 |---|---|
 | **Handheld** | A slow sway, as if the camera is held by hand. |
 | **Shake** | A fast jitter, for impacts and chaos. |
+| **Walk** | A rhythmic bob in step, as if the camera is carried by someone walking at the **Pace** you set. |
 
-Effects ease in after each point, so a change between points doesn't jump. Every take plays the same sway and shake.
+Effects ease in after each point, so a change between points doesn't jump. Every take plays the same sway, shake and steps.

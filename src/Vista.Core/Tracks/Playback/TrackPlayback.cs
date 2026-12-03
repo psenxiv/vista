@@ -95,7 +95,16 @@ public sealed class TrackPlayback
     {
         var time = ShotTime;
         SteadyFrame = aim.Frame(_evaluator, _track, time, dt);
-        return SteadyFrame is { } frame ? EffectMotion.Apply(frame, _track, _evaluator, time, effectClock) : null;
+        return SteadyFrame is { } frame
+            ? EffectMotion.Apply(
+                frame,
+                _track,
+                _evaluator,
+                time,
+                effectClock,
+                _track.Loop ? double.PositiveInfinity : 1.0
+            )
+            : null;
     }
 
     private double Cycle => PlaybackClock.CycleLength(_track.Direction, _evaluator.Duration);

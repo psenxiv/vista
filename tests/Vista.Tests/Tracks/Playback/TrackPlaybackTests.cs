@@ -466,6 +466,21 @@ public class TrackPlaybackTests
     }
 
     [Fact]
+    public void ALoopKeepsStepping()
+    {
+        var track = Walking(StraightTrack(loop: true));
+        var evaluator = new TrackEvaluator(track);
+        var playback = new TrackPlayback(track);
+
+        var frame = playback.Advance(11.25f);
+
+        // 11.25 s into a 10 s loop the stride has run the whole loop and 1.25 s of the next at 1 step a second,
+        // not held the end at 3 steps a second, which would be 2.5 steps further on.
+        Assert.Equal(Swayed(track, evaluator, 1.25, 11.25, double.PositiveInfinity), frame);
+        Assert.NotEqual(Swayed(track, evaluator, 1.25, 11.25), frame);
+    }
+
+    [Fact]
     public void ASeekSwaysFromTheShotTimeItLandsOn()
     {
         var track = Handheld(StraightTrack(direction: PlaybackDirection.Reverse));

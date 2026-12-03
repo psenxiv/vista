@@ -19,6 +19,8 @@ public class UnitsTests
         // Whole percent: 12.4 reads as 12%, 12.6 as 13%.
         Assert.Equal("12%", Units.Percent(12.4f));
         Assert.Equal("13%", Units.Percent(12.6f));
+        // One decimal for a pace: 1.84 reads as 1.8 steps a second.
+        Assert.Equal("1.8 steps/s", Units.StepsPerSecond(1.84f));
     }
 
     [Theory]

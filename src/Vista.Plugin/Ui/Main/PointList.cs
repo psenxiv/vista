@@ -36,6 +36,8 @@ internal sealed class PointList
     private const string EffectsMenu = "effects-menu";
     private const string HandheldId = "effects-handheld";
     private const string ShakeId = "effects-shake";
+    private const string WalkId = "effects-walk";
+    private const string PaceId = "effects-pace";
 
     private readonly GameSession game;
     private readonly SessionState session;
@@ -94,6 +96,8 @@ internal sealed class PointList
                 {
                     fields.Commit(HandheldId);
                     fields.Commit(ShakeId);
+                    fields.Commit(WalkId);
+                    fields.Commit(PaceId);
                 }
             }
 
@@ -401,12 +405,15 @@ internal sealed class PointList
         ImGui.PopID();
     }
 
-    /// <summary>The Effects menu: a slider for each effect, with a reset beside it while it's set.</summary>
+    /// <summary>The Effects menu: a slider for each effect and for Walk's pace, with a reset beside each while it's set.</summary>
     private void DrawEffectsMenu(int index, CameraEffects effects)
     {
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Muted()))
             ImGui.TextUnformatted(EffectsText.Title);
-        var labels = MathF.Max(ImGui.CalcTextSize(EffectsText.Handheld).X, ImGui.CalcTextSize(EffectsText.Shake).X);
+        var labels = MathF.Max(
+            MathF.Max(ImGui.CalcTextSize(EffectsText.Handheld).X, ImGui.CalcTextSize(EffectsText.Shake).X),
+            MathF.Max(ImGui.CalcTextSize(EffectsText.Walk).X, ImGui.CalcTextSize(EffectsText.Pace).X)
+        );
         var fieldX = ImGui.GetStyle().WindowPadding.X + labels + ImGui.GetStyle().ItemSpacing.X;
         DrawEffect(
             index,
@@ -426,6 +433,38 @@ internal sealed class PointList
             fieldX,
             (e, v) => e with { Shake = v }
         );
+        DrawEffect(index, EffectsText.Walk, WalkId, effects.Walk, "Reset walk", fieldX, (e, v) => e with { Walk = v });
+        DrawPace(index, effects, fieldX);
+    }
+
+    /// <summary>Walk's pace line: its name, its slider in steps a second at <paramref name="fieldX"/>, and its reset while it's away from the default; disabled while Walk is 0.</summary>
+    private void DrawPace(int index, CameraEffects effects, float fieldX)
+    {
+        using var disabled = ImRaii.Disabled(effects.Walk <= 0f);
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(EffectsText.Pace);
+        ImGui.SameLine(fieldX);
+        fields.Draw(
+            PaceId,
+            effects.Pace,
+            (ref float value) =>
+            {
+                ImGui.SetNextItemWidth(Layout.FieldWidth);
+                return ImGui.SliderFloat(
+                    $"##{PaceId}",
+                    ref value,
+                    CameraEffects.MinPace,
+                    CameraEffects.MaxPace,
+                    Units.StepsPerSecondField,
+                    ImGuiSliderFlags.AlwaysClamp
+                );
+            },
+            v => SetEffect(index, (e, p) => e with { Pace = p }, v)
+        );
+        ImGui.SameLine();
+        var away = effects.Pace != CameraEffects.DefaultPace;
+        if (IconButton.RowAction($"reset-{PaceId}", FontAwesomeIcon.History, "Reset pace", away))
+            SetEffect(index, (e, p) => e with { Pace = p }, CameraEffects.DefaultPace);
     }
 
     /// <summary>One effect's line: its name, its 0 to 100% slider at <paramref name="fieldX"/>, and its reset while it's above 0.</summary>
@@ -464,7 +503,7 @@ internal sealed class PointList
             SetEffect(index, set, 0f);
     }
 
-    /// <summary>Sets one of point <paramref name="index"/>'s effects to <paramref name="amount"/>, keeping the other, as one undo step.</summary>
+    /// <summary>Sets one of point <paramref name="index"/>'s effects to <paramref name="amount"/>, keeping the others, as one undo step.</summary>
     private void SetEffect(int index, Func<CameraEffects, float, CameraEffects> set, float amount) =>
         Report(session.ChangeTrack(t => TrackEditing.SetEffects(t, index, set(t.Timing[index].Effects, amount))));
 
