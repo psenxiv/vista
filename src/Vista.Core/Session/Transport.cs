@@ -78,6 +78,14 @@ public sealed class Transport
         : Previewing && !Ghost ? previewSteady
         : null;
 
+    /// <summary>What the Edit camera shows now, before Handheld and Shake: a cut's, a preview's or the scrub head's frame; null while it shows the free-cam or outside Edit.</summary>
+    internal CameraState? ShownSteady =>
+        session.Mode != CameraMode.Editing ? null
+        : cutShown ? cutSteady
+        : previewShown ? previewSteady
+        : Scrubbing && !Ghost ? session.World.FrameAt(ScrubHead)
+        : null;
+
     /// <summary>Turns the ghost camera on or off. Returns why it was refused, or null.</summary>
     public string? SetGhost(bool on)
     {

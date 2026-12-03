@@ -580,13 +580,14 @@ public sealed class SessionState
     /// <summary>Enters Live holding <paramref name="start"/>, paused: the selected playlist at its start, or the Program shot restored.</summary>
     private void EnterLive(CameraState? start)
     {
+        var steady = Transport.ShownSteady ?? start;
         Transport.StopPreview();
         Transport.CloseBoard();
         Transport.DropScrub();
         EndLiveEdit();
         Selection.DropGroup();
         heldFrame = start;
-        heldSteady = start;
+        heldSteady = steady;
         if (UsesBoard)
         {
             Mode = CameraMode.Live;

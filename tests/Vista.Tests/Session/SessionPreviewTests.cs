@@ -478,6 +478,61 @@ public class SessionPreviewTests
         Assert.Null(state.LiveSteadyFrame);
     }
 
+    [Fact]
+    public void LiveCuedFromAPreviewHandsTheFreeCamThePreviewsSteadyFrame()
+    {
+        var state = Shaking(EditingSwitchboard());
+        Assert.Equal(PlayOutcome.Previewed, state.Play());
+        var shown = state.Transport.EditingFrame(1f, flying: false).Shown;
+        // 1 s from the scrub head at 0: shot time 1.
+        var steady = state.World.FrameAt(1.0);
+        Assert.NotEqual(steady, shown);
+
+        // Live's Program is empty, so Live holds the Edit camera's last frame, the swayed one.
+        Assert.Equal(PlayOutcome.Cued, state.Cue(shown));
+
+        Assert.Equal(shown, state.LiveFrame(0.016f));
+        Assert.Equal(steady, state.LiveSteadyFrame);
+    }
+
+    [Fact]
+    public void LiveCuedFromAScrubHandsTheFreeCamTheScrubHeadsSteadyFrame()
+    {
+        var state = Shaking(EditingSwitchboard());
+        state.Transport.BeginScrub();
+        state.Transport.ScrubTo(6.0);
+        var shown = state.Transport.EditingFrame(0.016f, flying: false).Shown;
+
+        Assert.Equal(PlayOutcome.Cued, state.Cue(shown));
+
+        Assert.Equal(state.World.FrameAt(6.0), state.LiveSteadyFrame);
+    }
+
+    [Fact]
+    public void LiveCuedFromAnEditCutHandsTheFreeCamTheCutsSteadyFrame()
+    {
+        var state = Shaking(EditingSwitchboard());
+        CutTo(state.Board!, 0);
+        var shown = state.Transport.EditingFrame(1f, flying: false).Shown;
+        // 1 s of Track 1, the edited track: shot time 1.
+        var steady = state.World.FrameAt(1.0);
+
+        Assert.Equal(PlayOutcome.Cued, state.Cue(shown));
+
+        Assert.Equal(steady, state.LiveSteadyFrame);
+    }
+
+    [Fact]
+    public void LiveCuedFromTheFreeCamHoldsTheFrameItWasGiven()
+    {
+        var state = EditingSwitchboard();
+        var start = state.World.FrameAt(4.0);
+
+        Assert.Equal(PlayOutcome.Cued, state.Cue(start));
+
+        Assert.Equal(start, state.LiveSteadyFrame);
+    }
+
     /// <summary><paramref name="state"/> with full Shake on every point of the edited track.</summary>
     private static SessionState Shaking(SessionState state)
     {
