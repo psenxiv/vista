@@ -40,6 +40,9 @@ public sealed class PlaylistPlayback
     /// <summary>The Id of the entry playing.</summary>
     public Guid EntryId => items[Index].EntryId;
 
+    /// <summary>The last frame played, before Handheld and Shake swayed it.</summary>
+    public CameraState? SteadyFrame { get; private set; }
+
     /// <summary>True once the last entry has finished; its last frame holds.</summary>
     public bool IsFinished { get; private set; }
 
@@ -137,9 +140,8 @@ public sealed class PlaylistPlayback
         var evaluator = evaluators[Index];
         var track = items[Index].Track;
         var time = ShotTime;
-        return aim.Frame(evaluator, track, time, Math.Max(dt, 0f)) is { } frame
-            ? EffectMotion.Apply(frame, track, evaluator, time, effectClock)
-            : null;
+        SteadyFrame = aim.Frame(evaluator, track, time, Math.Max(dt, 0f));
+        return SteadyFrame is { } frame ? EffectMotion.Apply(frame, track, evaluator, time, effectClock) : null;
     }
 
     /// <summary>Cuts to the entry and time at <paramref name="time"/> through the playlist; the very end holds the last frame until the clock moves on; with <paramref name="moved"/>, it isn't at the start even when it lands there. The smoothing starts afresh.</summary>

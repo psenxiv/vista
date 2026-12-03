@@ -7,6 +7,7 @@ using Vista.Core.Scenes;
 using Vista.Core.Session;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
+using Vista.Core.Tracks.Effects;
 using Xunit;
 
 namespace Vista.Tests;
@@ -271,6 +272,14 @@ internal static class Fixtures
         var track = TrackEditing.SetSpeed(TrackEditing.Empty(aim), speed);
         foreach (var point in points)
             track = TrackEditing.Append(track, point);
+        return track;
+    }
+
+    /// <summary><paramref name="track"/> with <paramref name="effects"/> on every point.</summary>
+    internal static Track WithEffects(Track track, CameraEffects effects)
+    {
+        for (var i = 0; i < track.Points.Count; i++)
+            track = TrackEditing.SetEffects(track, i, effects);
         return track;
     }
 

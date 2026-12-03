@@ -23,14 +23,16 @@ public sealed class Transport
     private readonly NearbyCharacters? aimTargets;
     private TrackPlayback? preview;
     private (FollowedShot Shot, Func<double> Time)? following;
-    private CameraState? previewFrame;
+
+    // The preview's last frame before Handheld and Shake, for the ghost, new points and the free-cam.
+    private CameraState? previewSteady;
     private bool previewShown;
     private double scrubTime;
 
-    // Edit's throwaway switchboard, its place on it, and the last frame its preview showed on the Edit camera.
+    // Edit's throwaway switchboard, its place on it, and the last frame its preview showed on the Edit camera, before Handheld and Shake.
     private SwitchboardPlayer? board;
     private OnAir cuts = SwitchboardEditing.EmptyAir();
-    private CameraState? cutFrame;
+    private CameraState? cutSteady;
     private bool cutShown;
 
     internal Transport(SessionState session, NearbyCharacters? aimTargets)
@@ -65,15 +67,15 @@ public sealed class Transport
 
     /// <summary>Where the ghost camera is: the preview's frame while one plays, otherwise the scrub head's; null unless the ghost is on in Edit.</summary>
     public CameraState? GhostFrame =>
-        GhostShown ? (Previewing ? previewFrame : null) ?? session.World.FrameAt(ScrubHead) : null;
+        GhostShown ? (Previewing ? previewSteady : null) ?? session.World.FrameAt(ScrubHead) : null;
 
     /// <summary>Where the ghost's look-ahead is aimed, or null without a ghost or a look-ahead.</summary>
     public Vector3? GhostLookAhead => GhostShown ? session.World.Evaluator.LookAheadSpot(ScrubHead) : null;
 
     /// <summary>The frame new points come from while a preview plays on the game camera, or null when they come from the camera.</summary>
     public CameraState? FrameForNewPoints =>
-        cutShown ? cutFrame
-        : Previewing && !Ghost ? previewFrame
+        cutShown ? cutSteady
+        : Previewing && !Ghost ? previewSteady
         : null;
 
     /// <summary>Turns the ghost camera on or off. Returns why it was refused, or null.</summary>
@@ -108,7 +110,7 @@ public sealed class Transport
         var frame = following is var (shot, time)
             ? playback.At(shot.ClockAt(time()), dt)
             : playback.Advance(dt * PlaybackRate);
-        previewFrame = frame;
+        previewSteady = playback.SteadyFrame;
         if (playback.IsFinished)
             StopPreview();
         return frame;
@@ -121,11 +123,11 @@ public sealed class Transport
             StopCuts();
         if (board?.Tick(dt) is { } cut)
         {
-            (cutFrame, cutShown, previewShown) = (cut, true, false);
+            (cutSteady, cutShown, previewShown) = (board.SteadyFrame, true, false);
             return new EditFrame(cut, null);
         }
 
-        var handOff = cutShown ? cutFrame : null;
+        var handOff = cutShown ? cutSteady : null;
         cutShown = false;
         var step = TrackFrame(dt, flying);
         return step == default && handOff is { } last ? new EditFrame(null, last) : step;
@@ -148,13 +150,15 @@ public sealed class Transport
         if (previewShown && !Previewing)
         {
             previewShown = false;
-            return new EditFrame(null, previewFrame ?? session.World.FrameAt(ScrubHead));
+            return new EditFrame(null, previewSteady ?? session.World.FrameAt(ScrubHead));
         }
 
         previewShown = Previewing;
         if (frame is { } previewing)
             return new EditFrame(previewing, null);
-        return Scrubbing && session.World.FrameAt(ScrubHead) is { } scrubbed ? new EditFrame(scrubbed, null) : default;
+        return Scrubbing && session.World.SwayedFrameAt(ScrubHead) is { } scrubbed
+            ? new EditFrame(scrubbed, null)
+            : default;
     }
 
     /// <summary>Stops the edited track's preview and Edit's switchboard preview, as a track or scene edit, an undo, a scrub or flying does.</summary>
@@ -223,7 +227,7 @@ public sealed class Transport
                 playback.Restart();
         }
 
-        previewFrame = null;
+        previewSteady = null;
         preview = playback;
         following = null;
     }

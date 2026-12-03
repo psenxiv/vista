@@ -23,6 +23,7 @@ public sealed class SessionState
     private bool slateUnseen;
     private EditSnapshot? liveEditStart;
     private CameraState? heldFrame;
+    private CameraState? heldSteady;
     private Scene? playlistRowScene;
     private (PlaylistTimeline Timeline, bool Loops)? playlistRow;
     private Scene openScene = ChoreographyEditing.Follow(SceneEditing.New());
@@ -543,13 +544,16 @@ public sealed class SessionState
         return owned;
     }
 
+    /// <summary>Live's last frame before Handheld and Shake, for the free-cam to start from; null outside Live.</summary>
+    public CameraState? LiveSteadyFrame => Mode == CameraMode.Live ? heldSteady : null;
+
     /// <summary>Live's camera this frame, <paramref name="dt"/> seconds on: the frame of the playlist or the Program shot, or with nothing playing the last frame shown, first the frame Live began at. Null outside Live.</summary>
     public CameraState? LiveFrame(float dt)
     {
         if (Mode != CameraMode.Live)
             return null;
         if ((UsesBoard ? live.Tick(dt) : PlaylistFrame(dt)) is { } frame)
-            heldFrame = frame;
+            (heldFrame, heldSteady) = (frame, UsesBoard ? live.SteadyFrame : playlistDirector.SteadyFrame);
         return heldFrame;
     }
 
@@ -582,6 +586,7 @@ public sealed class SessionState
         EndLiveEdit();
         Selection.DropGroup();
         heldFrame = start;
+        heldSteady = start;
         if (UsesBoard)
         {
             Mode = CameraMode.Live;

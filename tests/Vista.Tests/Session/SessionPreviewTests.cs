@@ -1,6 +1,7 @@
 using System.Numerics;
 using Vista.Core.Session;
 using Vista.Core.Tracks;
+using Vista.Core.Tracks.Effects;
 using Vista.Core.Tracks.Playback;
 using Xunit;
 using static Vista.Tests.Fixtures;
@@ -390,5 +391,79 @@ public class SessionPreviewTests
         state.PlayAlong(() => 0.0);
 
         Assert.False(state.Transport.Scrubbing);
+    }
+
+    [Fact]
+    public void AStoppedPreviewHandsTheFreeCamItsSteadyFrame()
+    {
+        var state = Shaking(EditingThreePoints());
+        Assert.Equal(PlayOutcome.Previewed, state.Play());
+
+        var shown = state.Transport.EditingFrame(1f, flying: false).Shown;
+        // 1 s from the scrub head at 0: shot time 1, the camera swayed, new points taken steady.
+        var steady = state.World.FrameAt(1.0);
+        Assert.NotEqual(steady, shown);
+        Assert.Equal(steady, state.Transport.FrameForNewPoints);
+
+        var handOff = state.Transport.EditingFrame(0.016f, flying: true);
+
+        Assert.False(state.Transport.Previewing);
+        Assert.Equal(1.0, state.Transport.ScrubHead, 1e-9);
+        Assert.Null(handOff.Shown);
+        Assert.Equal(steady, handOff.FlyFrom);
+    }
+
+    [Fact]
+    public void AnEndedScrubHandsTheFreeCamItsSteadyFrame()
+    {
+        var state = Shaking(EditingThreePoints());
+        state.Transport.BeginScrub();
+        state.Transport.ScrubTo(6.0);
+
+        var shown = state.Transport.EditingFrame(0.016f, flying: false).Shown;
+
+        Assert.Equal(state.World.SwayedFrameAt(6.0), shown);
+        Assert.NotEqual(state.World.FrameAt(6.0), shown);
+        Assert.Equal(state.World.FrameAt(6.0), state.Transport.EndScrub());
+        Assert.Equal(state.World.FrameAt(state.World.Evaluator.PointSeconds(1)), state.JumpToPoint(1));
+    }
+
+    [Fact]
+    public void AStoppedCutHandsTheFreeCamItsSteadyFrame()
+    {
+        var state = Shaking(EditingSwitchboard());
+        CutTo(state.Board!, 0);
+
+        var shown = state.Transport.EditingFrame(1f, flying: false).Shown;
+        // 1 s of Track 1, the edited track: shot time 1.
+        var steady = state.World.FrameAt(1.0);
+        Assert.NotEqual(steady, shown);
+        Assert.Equal(steady, state.Transport.FrameForNewPoints);
+
+        var handOff = state.Transport.EditingFrame(1f, flying: true);
+
+        Assert.Null(handOff.Shown);
+        Assert.Equal(steady, handOff.FlyFrom);
+    }
+
+    [Fact]
+    public void LiveHandsTheFreeCamItsSteadyFrame()
+    {
+        var state = Shaking(EditingThreePoints());
+        state.AddToPlaylist([state.EditedTrackId]);
+        GoLive(state);
+
+        var shown = state.LiveFrame(1f);
+
+        Assert.Equal(1.0, Head(state), 1e-9);
+        Assert.NotEqual(state.World.FrameAt(1.0), shown);
+        Assert.Equal(state.World.FrameAt(1.0), state.LiveSteadyFrame);
+    }
+
+    /// <summary><paramref name="state"/> with full Shake on every point of the edited track.</summary>
+    private static SessionState Shaking(SessionState state)
+    {
+        Assert.Null(state.ChangeTrack(t => WithEffects(t, new CameraEffects(0f, 1f))));
+        return state;
     }
 }

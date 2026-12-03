@@ -21,6 +21,9 @@ public sealed class TrackPlayback
     /// <summary>The track's length in seconds.</summary>
     public double ShotLength => _evaluator.Duration;
 
+    /// <summary>The last frame played, before Handheld and Shake swayed it.</summary>
+    public CameraState? SteadyFrame { get; private set; }
+
     /// <summary>True once a track that doesn't loop has reached the end of its cycle; never true for one that loops.</summary>
     public bool IsFinished { get; private set; }
 
@@ -91,9 +94,8 @@ public sealed class TrackPlayback
     private CameraState? Frame(float dt)
     {
         var time = ShotTime;
-        return aim.Frame(_evaluator, _track, time, dt) is { } frame
-            ? EffectMotion.Apply(frame, _track, _evaluator, time, effectClock)
-            : null;
+        SteadyFrame = aim.Frame(_evaluator, _track, time, dt);
+        return SteadyFrame is { } frame ? EffectMotion.Apply(frame, _track, _evaluator, time, effectClock) : null;
     }
 
     private double Cycle => PlaybackClock.CycleLength(_track.Direction, _evaluator.Duration);

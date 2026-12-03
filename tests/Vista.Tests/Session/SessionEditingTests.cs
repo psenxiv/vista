@@ -322,19 +322,18 @@ public class SessionEditingTests
     }
 
     [Fact]
-    public void FrameAtSwaysAtTheTimeItShows()
+    public void OnlySwayedFrameAtSways()
     {
         var state = EditingThreePoints();
         Assert.Null(state.ChangeTrack(t => TrackEditing.SetEffects(t, 1, new CameraEffects(0.5f, 0.5f))));
         var world = state.World.WorldOf(state.StoredTrack);
         var evaluator = state.World.Evaluator;
 
-        var frame = state.World.FrameAt(6.0);
-
         // Point 1 arrives at 5 s, so by 6 s both effects have eased in, swaying at the scrubbed 6 s.
         var still = evaluator.Evaluate(6.0)!.Value;
-        Assert.NotEqual(still, frame);
-        Assert.Equal(EffectMotion.Apply(still, world, evaluator, 6.0, 6.0), frame);
+        Assert.Equal(still, state.World.FrameAt(6.0));
+        Assert.NotEqual(still, state.World.SwayedFrameAt(6.0));
+        Assert.Equal(EffectMotion.Apply(still, world, evaluator, 6.0, 6.0), state.World.SwayedFrameAt(6.0));
     }
 
     [Fact]

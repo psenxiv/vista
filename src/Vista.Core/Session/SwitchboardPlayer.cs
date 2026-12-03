@@ -44,6 +44,9 @@ public sealed class SwitchboardPlayer : IPlayingShot
     /// <summary>The slot whose shot is playing, or null when nothing is.</summary>
     public Slot? ProgramSlot => playing is { } p && OnProgram ? session.Scene.Switchboard.Slots[p.Slot] : null;
 
+    /// <summary>The frame the last <see cref="Tick"/> returned, before Handheld and Shake swayed it.</summary>
+    public CameraState? SteadyFrame { get; private set; }
+
     /// <summary>True while a shot is on Program.</summary>
     public bool HasProgram => OnProgram;
 
@@ -96,9 +99,10 @@ public sealed class SwitchboardPlayer : IPlayingShot
     {
         Sync();
         if (playing is null)
-            return null;
+            return SteadyFrame = null;
         var wasFinished = director.IsFinished;
         var frame = director.Tick(dt);
+        SteadyFrame = director.SteadyFrame;
         if (
             !wasFinished
             && director.IsFinished

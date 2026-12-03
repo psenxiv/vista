@@ -37,12 +37,7 @@ internal static class PlaybackFixtures
         TrackEditing.SetHold(TrackEditing.SetLoop(TrackEditing.Append(TrackEditing.Empty(), Point(x)), loop), 0, hold);
 
     /// <summary><paramref name="track"/> with full Handheld on every point.</summary>
-    internal static Track Handheld(Track track)
-    {
-        for (var i = 0; i < track.Points.Count; i++)
-            track = TrackEditing.SetEffects(track, i, new CameraEffects(1f, 0f));
-        return track;
-    }
+    internal static Track Handheld(Track track) => WithEffects(track, new CameraEffects(1f, 0f));
 
     /// <summary><paramref name="track"/>'s unsmoothed frame at <paramref name="shotTime"/>, swayed at <paramref name="clock"/>.</summary>
     internal static CameraState Swayed(Track track, TrackEvaluator evaluator, double shotTime, double clock) =>

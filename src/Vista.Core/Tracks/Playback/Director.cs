@@ -31,6 +31,9 @@ public sealed class Director : IPlayingShot
     /// <summary>True while the current shot is on the first entry's first frame and hasn't moved from it.</summary>
     public bool AtStart => _playback?.AtStart ?? false;
 
+    /// <summary>The last frame played, before Handheld and Shake swayed it; null before going live.</summary>
+    public CameraState? SteadyFrame => _playback?.SteadyFrame;
+
     /// <summary>The playlist being played, or null before going live.</summary>
     public PlaylistPlayback? Playlist => _playback;
 

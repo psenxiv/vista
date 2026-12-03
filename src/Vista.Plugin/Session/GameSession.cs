@@ -176,7 +176,10 @@ internal sealed class GameSession
         if (state.Mode == CameraMode.Editing)
             return;
 
-        var start = state.Mode == CameraMode.Live ? lastFrame ?? CameraAccess.ReadState() : CameraAccess.ReadState();
+        var start =
+            state.Mode == CameraMode.Live
+                ? state.LiveSteadyFrame ?? lastFrame ?? CameraAccess.ReadState()
+                : CameraAccess.ReadState();
         if (start is null)
         {
             Plugin.Log.Error("cannot read camera state.");
