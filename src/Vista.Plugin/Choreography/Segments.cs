@@ -25,7 +25,7 @@ internal static class Segments
                 .Push(ImGuiCol.ButtonHovered, UiColours.Accent, on)
                 .Push(ImGuiCol.ButtonActive, UiColours.Accent, on)
                 .Push(ImGuiCol.Text, ActionColours.Text, on);
-            if (ImGui.Button(labels[i], new Vector2(Layout.Holding(labels[i]), 0f)))
+            if (Layout.TextButton(labels[i]))
                 pressed = i;
         }
 

@@ -590,7 +590,7 @@ public class SessionStateTests
     }
 
     [Fact]
-    public void CanRestartIsFalseWhileTheGameHasTheCamera()
+    public void CanGoToStartIsFalseWhileTheGameHasTheCamera()
     {
         var state = EditingTwoPoints();
         Assert.True(state.CanGoToStart);

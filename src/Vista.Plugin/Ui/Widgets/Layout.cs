@@ -21,6 +21,10 @@ internal static class Layout
     /// <summary>The width of an item that holds <paramref name="text"/> with twice the frame padding either side.</summary>
     public static float Holding(string text) => ImGui.CalcTextSize(text).X + (ImGui.GetStyle().FramePadding.X * 4f);
 
+    /// <summary>A button wide enough for <paramref name="label"/> with padding, and at least <paramref name="least"/> wide; true when pressed.</summary>
+    public static bool TextButton(string label, float least = 0f) =>
+        ImGui.Button(label, new Vector2(MathF.Max(least, Holding(label)), 0f));
+
     /// <summary><paramref name="pixels"/> at Dalamud's scale.</summary>
     public static float Scaled(float pixels) => pixels * ImGuiHelpers.GlobalScale;
 

@@ -133,7 +133,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 - `Ui/Widgets/Feedback`: the feedback form's link and label, and opening it.
 - `Ui/Widgets/IconButton`: frameless icon buttons with tooltips, toggles, window toggles, row actions, row hover, icons drawn as text, the not-found warning, and icon and row widths.
-- `Ui/Widgets/Layout`: the spacing and field and dialog widths the windows share, a size at Dalamud's scale, right-aligning, `CentreRemaining` to centre content in the space left in a window, `CentredText` to draw a line centred there, centring a window as it appears, `PadLikeWindowTop` to match the window's top padding, and minimum window sizes.
+- `Ui/Widgets/Layout`: the spacing and field and dialog widths the windows share, a size at Dalamud's scale, right-aligning, `CentreRemaining` to centre content in the space left in a window, `CentredText` to draw a line centred there, `Holding` for the width of a text with padding and `TextButton` for a button that wide, centring a window as it appears, `PadLikeWindowTop` to match the window's top padding, and minimum window sizes.
 - `Ui/Widgets/WindowStyle`: a window's spacing, popup style and selected-row colours, or the popup style alone, and dimming what's drawn inside.
 - `Ui/Widgets/ScrubBar`: what the scrub bars share: their smaller grab and zooming with the wheel.
 - `Ui/Widgets/PlaylistBar`: the scrub bar over a playing shot, drawn by the Switchboard window for its Program shot and by the Vista window for Live's playlist.
@@ -141,7 +141,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Ui/Widgets/LiveUiMenu`: the choice of what playing in Live hides: its three icons and its menu, shared by the top row's button and the View menu.
 - `Ui/Main/AddPointItems`: the three ways to add a point at the camera as menu items, shared by the Edit menu and the track row's add menu.
 - `Ui/Widgets/PoseGrid`: the Point and Camera windows' shared layout and fields.
-- `Ui/Widgets/BorderedField`, `PendingField`, `LiveDrag` and `TextEdit`: a bordered number field, a field drawn for a `PendingEdit`, a field previewed live as one undo step, and text edited in place; with `FieldDraw`, `PendingField` and `LiveDrag` run a field the caller draws.
+- `Ui/Widgets/BorderedField`, `PendingField`, `LiveDrag` and `TextEdit`: a bordered number field, a field drawn for a `PendingEdit` (with `DrawLabelled` and `FieldLabel` for an icon-labelled field), a field previewed live as one undo step, and text edited in place; with `FieldDraw`, `PendingField` and `LiveDrag` run a field the caller draws.
 - `Ui/Widgets/NameStrip`: the band under a side panel's heading that names its open scene or selected playlist, and opens the list to choose another when clicked.
 - `Ui/Widgets/DragRows` and `RowText`: dragging list rows, their drag source, the space under a list and reading a row's click, and a row's fitted name, inside the item just drawn or an explicit rectangle; text cut with an ellipsis to its room, and text's size at a height in a font.
 - `Ui/Widgets/SearchBox`: the search at the top of a drop-down's list, emptied and focused as it opens, and the line saying it found nothing.

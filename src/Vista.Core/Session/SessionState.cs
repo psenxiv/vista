@@ -55,7 +55,7 @@ public sealed class SessionState
     public CameraMode Mode { get; private set; }
 
     /// <summary>True while the scene uses its switchboard, so Live plays Program rather than the selected playlist.</summary>
-    private bool UsesBoard => Scene.Switchboard.Enabled;
+    public bool UsesBoard => Scene.Switchboard.Enabled;
 
     /// <summary>The switchboard player for the mode: Live's in Live, Edit's throwaway one in Edit, otherwise null; always null while the scene doesn't use its switchboard.</summary>
     public SwitchboardPlayer? Board =>

@@ -24,6 +24,9 @@ public static class Units
     /// <summary>ImGui's format for an angle in degrees: one decimal.</summary>
     public const string DegreesField = "%.1f°";
 
+    /// <summary>ImGui's format for a turn speed in degrees per second: whole degrees.</summary>
+    public const string TurnSpeedField = "%.0f°/s";
+
     /// <summary>What goes on for ever, until it's stopped.</summary>
     public const string Endless = "∞";
 
@@ -53,4 +56,10 @@ public static class Units
 
     /// <summary><paramref name="speed"/> in yalms per second as text with its unit, to <see cref="YalmsPerSecondField"/>'s precision.</summary>
     public static string YalmsPerSecond(float speed) => Invariant($"{speed:0.00} y/s");
+
+    /// <summary><paramref name="degrees"/> as text with its unit, to <see cref="DegreesField"/>'s precision.</summary>
+    public static string Degrees(float degrees) => Invariant($"{degrees:0.0}°");
+
+    /// <summary><paramref name="degreesPerSecond"/> as text with its unit, to <see cref="TurnSpeedField"/>'s precision.</summary>
+    public static string TurnSpeed(float degreesPerSecond) => Invariant($"{degreesPerSecond:0}°/s");
 }

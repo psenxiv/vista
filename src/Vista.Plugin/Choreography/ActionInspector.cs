@@ -7,14 +7,12 @@ using Vista.Core.Choreography;
 using Vista.Core.Display;
 using Vista.Core.Editing;
 using Vista.Plugin.Ui.Widgets;
-using static System.FormattableString;
 
 namespace Vista.Plugin.Choreography;
 
 /// <summary>The selected block's fields, or the selected actor's character and what can be done with them.</summary>
 internal sealed class ActionInspector(ChoreographySession choreography)
 {
-    private const string TurnSpeedFormat = "%.0f°/s";
     private const string SpeedFormat = Units.YalmsPerSecondField + " y/s";
     private const string RotationField = "rotation";
     private const string TimesFormat = "%.0f x";
@@ -49,10 +47,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     // Each field holds the widest value it shows, with room either side.
     private static float SpeedWidth => Layout.Holding(Units.YalmsPerSecond(ActionEditing.MaxSpeed));
 
-    private static float TurnSpeedWidth =>
-        Layout.Holding(Invariant($"{Angles.Degrees(ActionEditing.MaxTurnSpeed):0}°/s"));
+    private static float TurnSpeedWidth => Layout.Holding(Units.TurnSpeed(Angles.Degrees(ActionEditing.MaxTurnSpeed)));
 
-    private static float RotationWidth => Layout.Holding(Invariant($"{-Angles.Degrees(MathF.PI):0.0}°"));
+    private static float RotationWidth => Layout.Holding(Units.Degrees(-Angles.Degrees(MathF.PI)));
 
     /// <summary>Wide enough for seconds, so the fields after it stay put as the kind of length changes.</summary>
     private static float LengthWidth => Layout.Holding(Units.Seconds(ActionEditing.MaxSeconds));
@@ -127,7 +124,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         DrawPlaceOnGround();
         ImGui.SameLine();
         using (ImRaii.Disabled(!choreography.CanBringStartToCamera))
-            if (TextButton("Move start to camera"))
+            if (Layout.TextButton("Move start to camera"))
                 choreography.BringStartToCamera();
         if (!missing)
             DrawProblem(problem);
@@ -192,13 +189,11 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private void DrawPlaceOnGround()
     {
         using (ImRaii.Disabled(!choreography.CanPlaceOnGround))
-            if (TextButton("Place on ground"))
+            if (Layout.TextButton("Place on ground"))
                 choreography.PlaceOnGround();
     }
 
     /// <summary>A button with more room either side of its label than ImGui gives one.</summary>
-    private static bool TextButton(string label) => ImGui.Button(label, new Vector2(Layout.Holding(label), 0f));
-
     private static void DrawProblem(string? problem)
     {
         if (problem is null)
@@ -233,7 +228,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             new FieldLabel(FontAwesomeIcon.RedoAlt, "Start turn", TurnSpeedWidth),
             "set-off",
             speed,
-            TurnSpeedFormat,
+            Units.TurnSpeedField,
             TurnSpeedRange,
             (s, value) => ActionEditing.SetSetOffSpeed(s, shown.Index, Angles.Radians(value))
         );
@@ -251,7 +246,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             new FieldLabel(FontAwesomeIcon.RedoAlt, move ? "End turn" : "Turn speed", TurnSpeedWidth),
             "turn",
             speed,
-            TurnSpeedFormat,
+            Units.TurnSpeedField,
             TurnSpeedRange,
             (s, value) => ActionEditing.SetTurnSpeed(s, shown.Index, Angles.Radians(value))
         );

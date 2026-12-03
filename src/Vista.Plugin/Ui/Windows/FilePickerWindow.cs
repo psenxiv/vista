@@ -283,7 +283,7 @@ internal sealed class FilePickerWindow : Window
         {
             ImGui.BeginDisabled(!source.NewAllowed(mode));
             var label = NewHeading(source);
-            if (ImGui.Button(label, new Vector2(MathF.Max(NewButtonWidth, Layout.Holding(label)), 0f)))
+            if (Layout.TextButton(label, NewButtonWidth))
                 StartNew(source);
             ImGui.EndDisabled();
             ImGui.SameLine();

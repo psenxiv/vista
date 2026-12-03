@@ -174,9 +174,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private void DrawPlaylist(TimelineRow row, float left)
     {
         cuts.Clear();
-        var scene = game.State.Scene;
-        if (scene.Switchboard.Enabled)
+        if (game.State.UsesBoard)
             return;
+        var scene = game.State.Scene;
         var playlist = PlaylistEditing.Selected(scene);
         using var id = ImRaii.PushId("playlist");
         ImGui.SetCursorScreenPos(ImGui.GetCursorScreenPos() with { X = left });
