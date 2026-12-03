@@ -1,6 +1,7 @@
 using System.Numerics;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
+using Vista.Core.Tracks.Effects;
 using Vista.Core.Tracks.Playback;
 using Vista.Core.Tracks.Timing;
 using Xunit;
@@ -311,6 +312,71 @@ public class TrackEditingTests
         Assert.Same(track, TrackEditing.SetLegSpeed(track, 1, value));
         Assert.Same(track, TrackEditing.SetLegDuration(track, 1, value));
         Assert.Same(track, TrackEditing.SetHold(track, 1, value));
+    }
+
+    [Fact]
+    public void SetEffectsClampsToOne()
+    {
+        var track = TrackEditing.SetEffects(Build3PointTrack(), 1, new CameraEffects(1.5f, -0.2f));
+
+        Assert.Equal(new CameraEffects(1f, 0f), track.Timing[1].Effects);
+        Assert.Equal(CameraEffects.None, track.Timing[0].Effects);
+    }
+
+    [Fact]
+    public void SetEffectsKeepsAnAmountInRange()
+    {
+        var track = TrackEditing.SetEffects(Build3PointTrack(), 0, new CameraEffects(0.4f, 0.6f));
+
+        Assert.Equal(new CameraEffects(0.4f, 0.6f), track.Timing[0].Effects);
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void SetEffectsIgnoresNotFinite(float value)
+    {
+        var track = Build3PointTrack();
+
+        Assert.Same(track, TrackEditing.SetEffects(track, 1, new CameraEffects(value, 0.5f)));
+        Assert.Same(track, TrackEditing.SetEffects(track, 1, new CameraEffects(0.5f, value)));
+    }
+
+    [Fact]
+    public void SetEffectsRefusesAnIndexThatIsNotAPoint()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            TrackEditing.SetEffects(Build3PointTrack(), 3, new CameraEffects(0.5f, 0f))
+        );
+    }
+
+    [Fact]
+    public void AnyIsTrueWhenEitherAmountIsAboveZero()
+    {
+        Assert.False(CameraEffects.None.Any);
+        Assert.True(new CameraEffects(0.1f, 0f).Any);
+        Assert.True(new CameraEffects(0f, 0.1f).Any);
+    }
+
+    [Fact]
+    public void AppendCarriesTheLastPointsEffects()
+    {
+        var track = TrackEditing.SetEffects(Build3PointTrack(), 2, new CameraEffects(0.3f, 0.7f));
+
+        track = TrackEditing.Append(track, Point(9f, 9f, 9f));
+
+        Assert.Equal(new CameraEffects(0.3f, 0.7f), track.Timing[3].Effects);
+    }
+
+    [Fact]
+    public void InsertCarriesThePointBeforesEffects()
+    {
+        var track = TrackEditing.SetEffects(Build3PointTrack(), 0, new CameraEffects(0f, 0.5f));
+
+        track = TrackEditing.InsertAfter(track, 0, Point(9f, 9f, 9f));
+
+        Assert.Equal(new CameraEffects(0f, 0.5f), track.Timing[1].Effects);
+        Assert.Equal(CameraEffects.None, track.Timing[2].Effects);
     }
 
     // Leg and track speed

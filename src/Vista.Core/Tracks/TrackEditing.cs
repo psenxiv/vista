@@ -2,6 +2,7 @@ using System.Numerics;
 using Vista.Core.Camera;
 using Vista.Core.Editing;
 using Vista.Core.Tracks.Aiming;
+using Vista.Core.Tracks.Effects;
 using Vista.Core.Tracks.Playback;
 using Vista.Core.Tracks.Spline;
 using Vista.Core.Tracks.Timing;
@@ -161,7 +162,11 @@ public static class TrackEditing
         track with
         {
             Points = [.. track.Points, point],
-            Timing = [.. track.Timing, new PointTiming()],
+            Timing =
+            [
+                .. track.Timing,
+                new PointTiming { Effects = track.Timing.Count > 0 ? track.Timing[^1].Effects : CameraEffects.None },
+            ],
         };
 
     /// <summary>Inserts a point after point <paramref name="index"/>, both halves keeping the split leg's speed and pin; after the last point it appends.</summary>
@@ -177,7 +182,7 @@ public static class TrackEditing
             Timing = ListEdit.Insert(
                 track.Timing,
                 index + 1,
-                new PointTiming(LegSpeed: track.Timing[index + 1].LegSpeed)
+                new PointTiming(LegSpeed: track.Timing[index + 1].LegSpeed) { Effects = track.Timing[index].Effects }
             ),
         };
     }
@@ -276,6 +281,16 @@ public static class TrackEditing
         if (clamped < MinKeyGap)
             clamped = 0f;
         return WithTiming(track, index, track.Timing[index] with { Hold = clamped });
+    }
+
+    /// <summary>Sets point <paramref name="index"/>'s effects, each amount clamped to 0 to 1. Unchanged when an amount is not finite.</summary>
+    public static Track SetEffects(Track track, int index, CameraEffects effects)
+    {
+        ValidatePointIndex(track, index, "Effects");
+        if (!float.IsFinite(effects.Handheld) || !float.IsFinite(effects.Shake))
+            return track;
+        var clamped = new CameraEffects(Math.Clamp(effects.Handheld, 0f, 1f), Math.Clamp(effects.Shake, 0f, 1f));
+        return WithTiming(track, index, track.Timing[index] with { Effects = clamped });
     }
 
     /// <summary>Sets which way the track plays; never touches points or timing.</summary>

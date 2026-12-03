@@ -24,6 +24,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 - `Session`: the mode, selection, undo history and the order edits of several histories were made in, what Live plays (the selected playlist, or the switchboard when the scene uses it), what playing in Live hides (`LiveUi` and its rules), the slate that holds Live's playlist for a count-in and flashes as it starts and finishes, with its settings' limits, the Edit previews (the edited track's and Edit's throwaway switchboard's) and scrub head, the switchboard player that cuts Live or Edit between slots and has the Director play the one on Program, and the scene's tracks in the world, with the anchors a scene moved between (`ReanchoredEventArgs`).
 - `Tracks`: the track and its control points and anchor, editing its points and timing, and evaluating it at a moment.
 - `Tracks/Aiming`: where the camera looks and which way is up: recorded aim (with roll and field of view, blended by distance along the path), direction of travel, Look At, watched and followed characters, and smoothing.
+- `Tracks/Effects`: the Handheld and Shake amounts a point applies onward.
 - `Tracks/Playback`: the Director, playing, pausing and scrubbing a track or a playlist frame by frame, what a scrub bar draws from (`IPlayingShot`), and the playlist laid end to end as Live's timeline.
 - `Tracks/Spline`: the Catmull-Rom path and its arc-length table.
 - `Tracks/Timing`: timing keys, compiling them from speeds and holds, the timing curve, and easing.

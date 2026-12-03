@@ -5,6 +5,7 @@ using Vista.Core.Choreography;
 using Vista.Core.Scenes;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
+using Vista.Core.Tracks.Effects;
 using Vista.Core.Tracks.Playback;
 using Vista.Core.Tracks.Timing;
 using Xunit;
@@ -25,7 +26,10 @@ public class SceneJsonTests
                 Point(-7f, 0.125f, 4f, yaw: -1f, pitch: 0.3f, fov: 1.2f, roll: -0.2f),
             ],
             [
-                new PointTiming(3.5f, 2f, TangentMode.Linear, TangentMode.Flat, 0.4f, -0.6f, true),
+                new PointTiming(3.5f, 2f, TangentMode.Linear, TangentMode.Flat, 0.4f, -0.6f, true)
+                {
+                    Effects = new CameraEffects(0.25f, 0.75f),
+                },
                 new PointTiming(null, 0.75f, TangentMode.Manual, TangentMode.Auto, -1.5f, 2.5f, false),
             ],
             7.5f,
@@ -475,6 +479,45 @@ public class SceneJsonTests
         var json = Edited(scene, n => n["selectedPlaylist"] = Guid.NewGuid().ToString());
 
         Assert.Equal(scene.Playlists[0].Id, SceneJson.Read(json).SelectedPlaylistId);
+    }
+
+    [Fact]
+    public void APointWithNoEffectsWritesNeitherAmount()
+    {
+        var json = JsonNode.Parse(SceneJson.Write(FullScene()))!;
+        var timing = json["tracks"]!.AsArray().SelectMany(t => t!["timing"]!.AsArray()).ToList();
+
+        // FullTrack's first point has both amounts; its second and the plain track's none.
+        Assert.Equal(0.25, timing[0]!["handheld"]!.GetValue<double>());
+        Assert.Equal(0.75, timing[0]!["shake"]!.GetValue<double>());
+        Assert.Null(timing[1]!["handheld"]);
+        Assert.Null(timing[1]!["shake"]);
+    }
+
+    [Fact]
+    public void AFormatThreeFileWithoutEffectsReadsWithNone()
+    {
+        var json = Edited(
+            FullScene(),
+            n =>
+            {
+                var timing = n["tracks"]![0]!["timing"]![0]!.AsObject();
+                timing.Remove("handheld");
+                timing.Remove("shake");
+            }
+        );
+
+        Assert.Equal(CameraEffects.None, SceneJson.Read(json).Tracks[0].Timing[0].Effects);
+    }
+
+    [Theory]
+    [InlineData("handheld", 2.0)]
+    [InlineData("shake", -0.5)]
+    public void AnEffectAmountOutsideZeroToOneIsRefused(string name, double value)
+    {
+        var json = Edited(FullScene(), n => n["tracks"]![0]!["timing"]![0]![name] = value);
+
+        Assert.Throws<InvalidDataException>(() => SceneJson.Read(json));
     }
 
     [Fact]

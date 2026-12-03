@@ -3,6 +3,7 @@ using Vista.Core.Camera;
 using Vista.Core.Choreography;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
+using Vista.Core.Tracks.Effects;
 using Vista.Core.Tracks.Playback;
 using Vista.Core.Tracks.Timing;
 using static Vista.Core.Scenes.FileJson;
@@ -227,7 +228,9 @@ public static class SceneJson
                     k.OutMode,
                     k.InTangent,
                     k.OutTangent,
-                    k.Broken
+                    k.Broken,
+                    k.Effects.Handheld > 0f ? k.Effects.Handheld : null,
+                    k.Effects.Shake > 0f ? k.Effects.Shake : null
                 ))
                 .ToList(),
             identity ? t.Id : null,
@@ -243,6 +246,9 @@ public static class SceneJson
         var timing = Each(
             t.Timing,
             k => new PointTiming(k.LegSpeed, k.Hold, k.InMode, k.OutMode, k.InTangent, k.OutTangent, k.Broken)
+            {
+                Effects = new CameraEffects(k.Handheld ?? 0f, k.Shake ?? 0f),
+            }
         );
         if (points.Count != timing.Count)
             throw new InvalidDataException("A track's points and timing differ in count.");
@@ -307,6 +313,8 @@ public static class SceneJson
                 && In(k.Hold, 0f, TrackEditing.MaxSeconds)
                 && float.IsFinite(k.InTangent)
                 && float.IsFinite(k.OutTangent)
+                && In(k.Effects.Handheld, 0f, 1f)
+                && In(k.Effects.Shake, 0f, 1f)
             );
         if (!fits)
             throw new InvalidDataException("A track has a value out of range.");
@@ -420,7 +428,9 @@ public static class SceneJson
         TangentMode OutMode,
         float InTangent,
         float OutTangent,
-        bool Broken
+        bool Broken,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? Handheld = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? Shake = null
     );
 
     private sealed record EntryDto(Guid Id, Guid TrackId, int? Loops, Transition Transition);
