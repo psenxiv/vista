@@ -7,6 +7,9 @@ namespace Vista.Plugin.Choreography;
 /// <summary>Made-up characters in the place of GPose's.</summary>
 internal static unsafe class GposeCharacters
 {
+    /// <summary>The entity id of no target, as the game's.</summary>
+    public const uint NoEntity = 0xE0000000;
+
     /// <summary>Everyone there is.</summary>
     public static readonly List<GposeCharacter> Everyone = [];
 
