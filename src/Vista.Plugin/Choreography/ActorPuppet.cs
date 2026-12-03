@@ -84,6 +84,11 @@ internal sealed unsafe class ActorPuppet
     /// <summary>After this many frames in a row of setting the targets again, the log says what they read back as.</summary>
     private const int RetargetsLogged = 30;
 
+    // The point last written to the head's look-at, and how many times the game was seen to have changed it since, of which the first few are logged.
+    private Vector3? lookedAt;
+    private int lookOverwrites;
+    private const int LookOverwritesLogged = 5;
+
     // True while an aimed emote waits for its target to take before it's started, and when it began to.
     private bool startWaits;
     private long waitingSince;
@@ -250,8 +255,14 @@ internal sealed unsafe class ActorPuppet
             : aiming;
         if (order.Point is { } point)
         {
+            NoteLookOverwritten(target, character);
             ActorGaze.Look(character, point);
             lookingAtPoint = true;
+            lookedAt = point;
+        }
+        else
+        {
+            lookedAt = null;
         }
 
         var kind = (order.Character, order.Point is not null);
@@ -264,6 +275,25 @@ internal sealed unsafe class ActorPuppet
             Plugin.Log.Information("[actors] index {Index} looks at the camera", target.Index);
         else
             Plugin.Log.Information("[actors] index {Index}'s targets cleared", target.Index);
+    }
+
+    /// <summary>Logs, the first few times, when the head's look-at no longer holds what was written to it last frame.</summary>
+    private void NoteLookOverwritten(GposeCharacter target, Character* character)
+    {
+        if (lookedAt is not { } wrote || lookOverwrites >= LookOverwritesLogged)
+            return;
+        var (type, point, count) = ActorGaze.HeadLook(character);
+        if (type == CharacterLookAtTargetParam.TargetInfoType.Unk3 && Vector3.Distance(point, wrote) < 0.01f)
+            return;
+        lookOverwrites++;
+        Plugin.Log.Warning(
+            "[actors] index {Index}'s head look-at reads back as {Type} at {Point} (of {Count} params), not as written at {Wrote}",
+            target.Index,
+            type,
+            point,
+            count,
+            wrote
+        );
     }
 
     /// <summary>Puts the targets and look-at back as they were before the first write.</summary>
@@ -383,6 +413,8 @@ internal sealed unsafe class ActorPuppet
         lookingAtPoint = false;
         gazeShown = null;
         retargets = 0;
+        lookedAt = null;
+        lookOverwrites = 0;
         startWaits = false;
         aimedPlayed = false;
     }

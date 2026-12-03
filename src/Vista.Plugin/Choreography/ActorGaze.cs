@@ -48,6 +48,18 @@ internal static unsafe class ActorGaze
         }
     }
 
+    /// <summary>The head's look-at as the game has it now: its type and the point it holds, and how many params there are.</summary>
+    public static (CharacterLookAtTargetParam.TargetInfoType Type, Vector3 Point, int Count) HeadLook(
+        Character* character
+    )
+    {
+        var count = character->LookAt.Controller.ParamCount;
+        if (Count(character) <= Head)
+            return (default, default, count);
+        var param = Param(character, Head);
+        return (param->Type, *(Vector3*)((byte*)param + PointAt), count);
+    }
+
     /// <summary>Puts the head and eyes' look-at back as <paramref name="was"/> has it.</summary>
     public static void LookAsBefore(Character* character, GazeMemory was) => PutBack(character, was, Head);
 
