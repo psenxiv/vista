@@ -17,7 +17,8 @@ internal static class Segments
             labels.Count,
             width,
             i => Layout.Holding(labels[i]),
-            (i, size) => Layout.TextButton(labels[i], size)
+            (i, size) => Layout.TextButton(labels[i], size),
+            null
         );
 
     /// <summary>Draws icon choices, each named by its tooltip, with <paramref name="chosen"/> lit, sharing out any of <paramref name="width"/> beyond what their icons need; the one pressed, or null.</summary>
@@ -35,12 +36,10 @@ internal static class Segments
             i => IconButton.Width(choices[i].Icon),
             (i, size) =>
             {
-                bool pressed;
                 using (ImRaii.PushFont(UiBuilder.IconFont))
-                    pressed = ImGui.Button(choices[i].Icon.ToIconString(), new Vector2(size, 0f));
-                Tooltip.OnHover(choices[i].Tooltip);
-                return pressed;
-            }
+                    return ImGui.Button(choices[i].Icon.ToIconString(), new Vector2(size, 0f));
+            },
+            i => Tooltip.OnHover(choices[i].Tooltip)
         );
 
     private static int? Draw(
@@ -49,7 +48,8 @@ internal static class Segments
         int count,
         float width,
         Func<int, float> needs,
-        Func<int, float, bool> button
+        Func<int, float, bool> button,
+        Action<int>? after
     )
     {
         var needed = 0f;
@@ -65,12 +65,18 @@ internal static class Segments
             if (i > 0)
                 ImGui.SameLine();
             var on = i == chosen;
-            using var colour = ImRaii
-                .PushColor(ImGuiCol.Button, on ? UiColours.Accent : ImGui.GetColorU32(ImGuiCol.FrameBg))
-                .Push(ImGuiCol.ButtonHovered, UiColours.Accent, on)
-                .Push(ImGuiCol.ButtonActive, UiColours.Accent, on)
-                .Push(ImGuiCol.Text, ActionColours.Text, on);
-            if (button(i, needs(i) + extra))
+            bool hit;
+            using (
+                ImRaii
+                    .PushColor(ImGuiCol.Button, on ? UiColours.Accent : ImGui.GetColorU32(ImGuiCol.FrameBg))
+                    .Push(ImGuiCol.ButtonHovered, UiColours.Accent, on)
+                    .Push(ImGuiCol.ButtonActive, UiColours.Accent, on)
+                    .Push(ImGuiCol.Text, ActionColours.Text, on)
+            )
+                hit = button(i, needs(i) + extra);
+            // After the lit colours are let go, or a lit one's tooltip would be written in its button's text colour.
+            after?.Invoke(i);
+            if (hit)
                 pressed = i;
         }
 
