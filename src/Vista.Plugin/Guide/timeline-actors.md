@@ -8,7 +8,7 @@ A ring at each character's feet shows who you can direct. Select someone's ring 
 
 ## Where they start
 
-A flag marks where an actor starts. Vista takes it from where the character stands when you first select them. With the actor selected and no action, the gizmo sits on their start, so you can move and turn it.
+A flag marks where an actor starts. Vista takes it from where the character stands when you first select them. With the actor selected, and none of their actions, the gizmo sits on their start, so you can move and turn it.
 
 | Control | Does |
 |---|---|

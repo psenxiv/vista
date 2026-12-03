@@ -13,7 +13,7 @@ The gizmo on the selected move moves its mark.
 | Control | Does |
 |---|---|
 | **Speed** | Sets how fast the actor goes, in yalms per second. |
-| **Start turn** | Sets how fast the actor turns to face their way as they set off. |
+| **Start turn** | Sets how fast the actor turns to face their mark as they set off. |
 | **End rotation** | Sets which way the actor faces once they arrive. |
 | **End turn** | Sets how fast the actor turns to their end rotation. |
 | **Place on ground** | Drops a mark held above the ground onto it. |
@@ -26,11 +26,11 @@ The gizmo on the selected move moves its mark.
 |---|---|
 | **Times** | Plays the emote a number of times. |
 | **Seconds** | Plays the emote for a number of seconds. |
-| ∞ | Plays the emote until the actor's next action, or until you stop playing when it's their last. |
+| **∞** | Plays the emote until the actor's next action, or until you stop playing when it's their last. |
 | **Start at** | Starts the emote that many seconds in. |
 | **Rotation** | Sets which way the actor turns to face before the emote. |
-| **Turn speed** | Sets how fast the actor turns to that rotation. |
+| **Turn speed** | Sets how fast the actor turns before the emote. |
 
 ## Both
 
-{icon:History} beside a field resets it. {icon:Times} **Clear rotation** takes the rotation away, so the actor doesn't turn.
+{icon:History} beside a speed resets it. {icon:Times} **Clear rotation** takes the rotation away, so the actor doesn't turn.

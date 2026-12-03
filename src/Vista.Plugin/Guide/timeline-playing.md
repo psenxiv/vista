@@ -2,7 +2,7 @@
 
 Play the Timeline to watch the actors perform. In View and Edit the camera stays yours, so you can watch from any angle.
 
-While the **Timeline** window is open in GPose, in View or Edit, {key:Play} and {key:Restart} play the actors instead of the track.
+While the **Timeline** window is open in GPose, in View or Edit, {key:Play} and {key:Restart} play the actors.
 
 | Key | Button | Does |
 |---|---|---|

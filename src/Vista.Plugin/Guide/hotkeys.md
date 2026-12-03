@@ -19,7 +19,7 @@
 | {key:OverwriteSelected} | Overwrite the selected point with the camera |
 | {key:GizmoToggle} | Switch the gizmo between move and rotate |
 | {key:ColourByTurnSpeed} | Colour the path by how fast the camera turns |
-| {key:CleanFeed} | Hide the guides and track drawings |
+| {key:CleanFeed} | Hide the guides and Vista's drawings in the world |
 | `Alt` while dragging an anchor | Move the anchor alone, leaving its points in place |
 | `Ctrl` while dragging a timing key | Move every later key with it, lengthening or shortening the track |
 | `Ctrl` + click | Add to the selection, or remove from it |

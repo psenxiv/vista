@@ -37,4 +37,4 @@ They fit the frame, or the whole screen when **Aspect ratio** is **None**.
 
 ## Recording without them
 
-A recording of your screen includes the guides. **Clean feed** ({key:CleanFeed}) hides them, along with the tracks drawn in the world, and leaves Vista's windows. **Hide all UI** hides the guides while you play in Live. See [Live](modes-live.md).
+A recording of your screen includes the guides. **Clean feed** ({key:CleanFeed}) hides them, along with Vista's drawings in the world, and leaves Vista's windows. **Hide all UI** hides the guides while you play in Live. See [Live](modes-live.md).

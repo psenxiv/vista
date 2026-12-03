@@ -5,8 +5,7 @@
 - Tracks and playlists no longer play slightly too slowly.
 - Only the last track in a playlist can loop now.
 - The Restart button is now Go to start, and it keeps a paused shot paused.
-- The new Timeline window directs characters in GPose, so they walk, run and emote in step with your shots.
-- Each scene can hold several timelines, and Live plays the selected one's actors with the playlist.
+- The new Timeline window directs characters in GPose to walk, run and emote in step with your shots.
 
 ## 0.16.0.1
 

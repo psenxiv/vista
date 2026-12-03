@@ -2,7 +2,7 @@
 
 The Timeline directs characters in GPose, so they walk, run and emote in step with your shots. Each character you direct is an actor, and each thing an actor does is an action: a move to a spot on the ground, or an emote.
 
-{icon:Stream} **Timeline** on the top row opens the **Timeline** window, and so does **Timeline** in the **View** menu. It works in GPose, in View and Edit.
+{icon:Stream} **Timeline** on the top row opens the **Timeline** window, and so do **Timeline** in the **View** menu and `/vista timeline` in chat. You direct the actors in GPose, in View or Edit, and Live plays them.
 
 ## Timelines
 
@@ -19,13 +19,13 @@ The top row shows the selected [playlist](playlist.md), one shot for each entry,
 | {icon:Play} | **Play** / **Pause** | Plays or pauses the actors. |
 | {icon:StepBackward} | **Go to start** | Goes to the start, and carries on if it was playing. |
 | {icon:Video} | **Play with camera** | In Edit, plays the actors with the camera on the track you are editing. |
-| {icon:Undo} | **Undo** | Undoes your last change. |
-| {icon:Redo} | **Redo** | Redoes the last change you undid. |
+| {icon:Undo} | **Undo** | Undoes your last Timeline change. |
+| {icon:Redo} | **Redo** | Redoes the last Timeline change you undid. |
 | {icon:ArrowsAlt} | **Move** | Sets the gizmo to move a mark or an actor's start. |
 | {icon:SyncAlt} | **Rotate** | Sets the gizmo to turn the way an actor faces. |
 | {icon:Trash} | **Delete action** | Deletes the selected actions, or a selected actor who has none. |
 | {icon:Question} | **Open Timeline help** | Opens this page of the User Guide. |
 
-Undo and redo go back through your camera and Timeline changes in the order you made them.
+{key:Undo} and {key:Redo} go back through your camera and Timeline changes in the order you made them.
 
 See [Actors](timeline-actors.md), [Actions](timeline-actions.md) and [Playing the Timeline](timeline-playing.md).
