@@ -53,11 +53,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
 
     private readonly PendingEdit<float> pending = new(() => choreography.CanEdit);
 
-    private readonly DragHold dial = new(choreography);
-
-    // True once a drag of the dial has ended, until the mouse is let go.
-    private bool dialEnded;
-
     // What was selected at the last draw.
     private (int? Row, int? ActionIndex) last;
 
@@ -65,16 +60,11 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     public void Close()
     {
         pending.Commit();
-        EndDial();
     }
 
     /// <summary>Draws the selected block's fields, the selected actor's, or who there is to select.</summary>
     public void Draw()
     {
-        dial.Drawn();
-        // However the dial stops being drawn, its drag ends with the mouse.
-        if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
-            EndDial();
         var row = choreography.Rows.Selected;
         var action = choreography.Rows.SelectedAction;
         if (last != (row?.Id, action))
@@ -262,19 +252,12 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             Change(shown, s => ActionEditing.SetTurnSpeed(s, shown.Index, null));
     }
 
-    /// <summary>The action's rotation as a dial and a field, or dimmed, the way the actor faces without one.</summary>
+    /// <summary>The action's rotation, or dimmed, the way the actor faces without one.</summary>
     private void DrawRotation(Shown shown)
     {
         Row(FontAwesomeIcon.Compass, shown.Action is MoveAction ? "End rotation" : "Rotation");
         var rotation = shown.Action.Rotation;
         var facing = rotation ?? shown.Facing;
-        // The dial follows the field while that holds a value.
-        var field = FieldId(shown, RotationField);
-        var held = pending.HeldBy == field;
-        var pointing = held ? Angles.Radians(pending.ValueOr(field, 0f)) : facing;
-        var dialled = RotationDial.Draw("dial", pointing, held || rotation is not null, ActorColours.Of(shown.Row));
-        Drag(shown, dialled, ImGui.IsItemActive());
-        ImGui.SameLine();
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim(), rotation is null))
             Field(
                 shown,
@@ -286,35 +269,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             );
         if (Beside(rotation is not null, "clear-rotation", FontAwesomeIcon.Times, "Clear rotation"))
             Change(shown, s => ActionEditing.SetRotation(s, shown.Index, null));
-    }
-
-    /// <summary>Sets the rotation the dial is dragged to, as one step from when it's taken hold of until it's let go or something else ends it.</summary>
-    private void Drag(Shown shown, float? rotation, bool active)
-    {
-        if (!active || rotation is not { } to)
-            return;
-        dialEnded |= !choreography.CanEdit || dial.Lost;
-        if (dialEnded)
-        {
-            dial.End();
-            return;
-        }
-
-        // A field let go of by this press is applied first.
-        if (pending.HeldBy is not null)
-        {
-            pending.Commit();
-            return;
-        }
-
-        dial.Begin();
-        Change(shown, s => ActionEditing.SetRotation(s, shown.Index, to));
-    }
-
-    private void EndDial()
-    {
-        dial.End();
-        dialEnded = false;
     }
 
     /// <summary>How far into the emote it begins.</summary>
