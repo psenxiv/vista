@@ -48,7 +48,11 @@ internal abstract class Film : TimelineStory
         base.Draw(origin, size, dt);
         // It stands still for a picture.
         if (!started && dt > 0f)
-            Session.Restart();
+        {
+            Session.GoToStart();
+            Session.TogglePlay();
+        }
+
         started |= dt > 0f;
     }
 

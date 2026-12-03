@@ -111,7 +111,7 @@ internal abstract class TimelineStory : Story
     public override void Press(char key, bool ctrl)
     {
         if (key == ' ' && ctrl)
-            Session.Restart();
+            Session.GoToStart();
         else if (key == ' ')
             Session.TogglePlay();
         else if (key is (char)8 or (char)127)
