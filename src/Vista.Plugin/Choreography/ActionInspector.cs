@@ -112,7 +112,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         DrawCharacter(row, missing);
         if (!missing)
             DrawProblem(problem);
-        DrawTarget(row, row.Schedule.TargetAt(choreography.Playhead) ?? ActorTarget.Nobody, choreography.AddTarget);
+        var targets = row.Schedule.Actor.Targets;
+        var holding = targets.IndexAt(choreography.Playhead) is { } at ? targets.Points[at].Value : ActorTarget.Nobody;
+        DrawTarget(row, holding, choreography.AddTarget);
         DrawPlaceOnGround();
         using (ImRaii.Disabled(!choreography.CanBringStartToCamera))
             if (Layout.TextButton("Move start to camera", ImGui.GetContentRegionAvail().X))
@@ -169,15 +171,25 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         using var combo = ImRaii.Combo("##target", choreography.TargetName(shown));
         if (!combo)
             return;
+        // Picked once the list is drawn, since picking changes the rows listed.
         var item = 0;
-        Choice(ref item, ActorTarget.Nobody, choreography.TargetName(ActorTarget.Nobody), shown, pick);
-        Choice(ref item, ActorTarget.Camera, choreography.TargetName(ActorTarget.Camera), shown, pick);
+        ActorTarget? picked = null;
+        Choice(ref item, ref picked, ActorTarget.Nobody, choreography.TargetName(ActorTarget.Nobody), shown);
+        Choice(ref item, ref picked, ActorTarget.Camera, choreography.TargetName(ActorTarget.Camera), shown);
         foreach (var other in choreography.Rows.Rows)
             if (other.Listed && other.Id != row.Id)
-                Choice(ref item, new TargetRow(other.Id), choreography.NameOf(other.Id), shown, pick);
+                Choice(ref item, ref picked, new TargetRow(other.Id), choreography.NameOf(other.Id), shown);
         foreach (var (actor, _) in choreography.Actors)
             if (!OnTimeline(row, actor.Who()))
-                Choice(ref item, new TargetCharacter(actor.Who()), $"{actor.Name} ({actor.Index})", shown, pick);
+                Choice(
+                    ref item,
+                    ref picked,
+                    new TargetCharacter(actor.Who() with { Index = 0 }),
+                    $"{actor.Name} ({actor.Index})",
+                    shown
+                );
+        if (picked is not null)
+            pick(picked);
     }
 
     /// <summary>True when <paramref name="who"/> is the selected row's actor or a listed row's.</summary>
@@ -191,18 +203,18 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         return false;
     }
 
-    /// <summary>One of the Target list's items, ticked when it's the one shown.</summary>
+    /// <summary>One of the Target list's items, ticked when it's the one shown, setting <paramref name="picked"/> when it's picked.</summary>
     private static void Choice(
         ref int item,
+        ref ActorTarget? picked,
         ActorTarget target,
         string name,
-        ActorTarget shown,
-        Action<ActorTarget> pick
+        ActorTarget shown
     )
     {
         using var id = ImRaii.PushId(item++);
         if (ImGui.Selectable(name, target == shown))
-            pick(target);
+            picked = target;
     }
 
     private static void SetUpColumns()
