@@ -396,4 +396,115 @@ public class TrackPlaybackTests
 
         Assert.Equal(0.0, playback.ShotTime, 1e-9);
     }
+
+    [Fact]
+    public void ATrackWithNoEffectsPlaysAsBefore()
+    {
+        var track = StraightTrack();
+        var playback = new TrackPlayback(track);
+        var evaluator = new TrackEvaluator(track);
+        var aim = new AimTracker(null);
+
+        // The clock runs 0.25, 1.25, 4.55, then stops at the 10 s end and holds there.
+        var steps = new[] { 0.25f, 1f, 3.3f, 7f, 0.5f };
+        var shotTimes = new[] { 0.25, 1.25, 4.55, 10.0, 10.0 };
+        for (var i = 0; i < steps.Length; i++)
+        {
+            var frame = playback.Advance(steps[i]);
+            Assert.Equal(shotTimes[i], playback.ShotTime, 1e-6);
+            Assert.Equal(aim.Frame(evaluator, track, playback.ShotTime, steps[i]), frame);
+        }
+    }
+
+    [Fact]
+    public void AHeldEndKeepsSwaying()
+    {
+        var track = Handheld(Snap(3f, 1f));
+        var evaluator = new TrackEvaluator(track);
+        var playback = new TrackPlayback(track);
+
+        playback.Advance(1.5f);
+        Assert.True(playback.IsFinished);
+        var first = playback.Advance(0.5f);
+        var second = playback.Advance(0.5f);
+
+        // The 1 s hold has ended, so the shot sits at 1 s while the sway's clock runs on: 1.5 + 0.5 = 2, then 2.5.
+        Assert.True(playback.IsFinished);
+        Assert.Equal(1.0, playback.ShotTime, 1e-9);
+        Assert.NotEqual(first, second);
+        Assert.Equal(Swayed(track, evaluator, 1.0, 2.0), first);
+        Assert.Equal(Swayed(track, evaluator, 1.0, 2.5), second);
+    }
+
+    [Fact]
+    public void TheSameTakeTwiceIsTheSame()
+    {
+        var track = Handheld(StraightTrack());
+        var first = new TrackPlayback(track);
+        var second = new TrackPlayback(track);
+        var evaluator = new TrackEvaluator(track);
+
+        foreach (var step in new[] { 0.016f, 0.4f, 2.2f, 1f / 30f, 9f, 0.7f })
+        {
+            var a = first.Advance(step);
+            Assert.Equal(a, second.Advance(step));
+            Assert.NotEqual(evaluator.Evaluate(first.ShotTime), a);
+        }
+    }
+
+    [Fact]
+    public void ALoopSwaysOnWithoutFolding()
+    {
+        var track = Handheld(StraightTrack(loop: true));
+        var playback = new TrackPlayback(track);
+
+        var frame = playback.Advance(12f);
+
+        // 12 s into a 10 s loop is 2 s into the shot, but 12 s into the sway.
+        Assert.Equal(2.0, playback.ShotTime, 1e-9);
+        Assert.Equal(Swayed(track, new TrackEvaluator(track), 2.0, 12.0), frame);
+    }
+
+    [Fact]
+    public void ASeekSwaysFromTheShotTimeItLandsOn()
+    {
+        var track = Handheld(StraightTrack(direction: PlaybackDirection.Reverse));
+        var playback = new TrackPlayback(track);
+        playback.Advance(3f);
+
+        playback.Seek(4.0);
+        var frame = playback.Advance(0.5f);
+
+        // Reverse: shot time 4 is clock 10 − 4 = 6; 0.5 s on is clock 6.5, shot time 3.5, and the sway at 4 + 0.5.
+        Assert.Equal(3.5, playback.ShotTime, 1e-6);
+        Assert.Equal(Swayed(track, new TrackEvaluator(track), 3.5, 4.5), frame);
+    }
+
+    [Fact]
+    public void AtSwaysFromTheClockItIsGiven()
+    {
+        var track = Handheld(StraightTrack(direction: PlaybackDirection.Reverse));
+        var playback = new TrackPlayback(track);
+        playback.Advance(7f);
+
+        var frame = playback.At(4.0, 0.1f);
+
+        // Reverse: clock 4 is shot time 10 − 4 = 6, and the sway at clock 4.
+        Assert.Equal(6.0, playback.ShotTime, 1e-9);
+        Assert.Equal(Swayed(track, new TrackEvaluator(track), 6.0, 4.0), frame);
+    }
+
+    [Fact]
+    public void ARestartSwaysFromTheStartAgain()
+    {
+        var track = Handheld(StraightTrack());
+        var playback = new TrackPlayback(track);
+        playback.Advance(3f);
+
+        playback.Restart();
+        var frame = playback.Advance(0.5f);
+
+        Assert.Equal(0.5, playback.ShotTime, 1e-6);
+        Assert.Equal(Swayed(track, new TrackEvaluator(track), 0.5, 0.5), frame);
+    }
 }

@@ -3,6 +3,7 @@ using Vista.Core.Camera;
 using Vista.Core.Scenes;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
+using Vista.Core.Tracks.Effects;
 
 namespace Vista.Core.Session;
 
@@ -58,14 +59,18 @@ public sealed class WorldView
     /// <summary>The evaluator for the edited track, rebuilt when the track changes.</summary>
     public TrackEvaluator Evaluator => evaluator.For(WorldOf(session.StoredTrack));
 
-    /// <summary>The edited track's frame at <paramref name="time"/> seconds, aimed at its target where it is now, or null with no points.</summary>
+    /// <summary>The edited track's frame at <paramref name="time"/> seconds, aimed at its target where it is now and swayed as at that time, or null with no points.</summary>
     public CameraState? FrameAt(double time)
     {
         var local = session.StoredTrack;
         if (local.Points.Count == 0)
             return null;
         scrubAim.Reset();
-        return scrubAim.Frame(Evaluator, WorldOf(local), time, 0f);
+        var world = WorldOf(local);
+        var path = Evaluator;
+        return scrubAim.Frame(path, world, time, 0f) is { } frame
+            ? EffectMotion.Apply(frame, world, path, time, time)
+            : null;
     }
 
     /// <summary>True when a track in the world watches or follows a named character who isn't found.</summary>

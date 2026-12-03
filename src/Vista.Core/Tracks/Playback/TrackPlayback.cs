@@ -1,5 +1,6 @@
 using Vista.Core.Camera;
 using Vista.Core.Tracks.Aiming;
+using Vista.Core.Tracks.Effects;
 
 namespace Vista.Core.Tracks.Playback;
 
@@ -10,6 +11,9 @@ public sealed class TrackPlayback
     private readonly TrackEvaluator _evaluator;
     private readonly AimTracker aim;
     private double _clock;
+
+    /// <summary>Seconds the shot has played for its effects' sway, running on while a finished shot holds its end and never wrapped.</summary>
+    private double effectClock;
 
     /// <summary>Where the camera is in the shot, from 0 to <see cref="TrackEvaluator.Duration"/>.</summary>
     public double ShotTime => PlaybackClock.ShotTime(_track.Direction, _evaluator.Duration, _clock);
@@ -34,6 +38,7 @@ public sealed class TrackPlayback
         var cycle = Cycle;
         var step = Math.Max(dt, 0f);
         var next = _clock + step;
+        effectClock += step;
 
         if (_track.Loop)
         {
@@ -50,15 +55,16 @@ public sealed class TrackPlayback
             _clock = next;
         }
 
-        return aim.Frame(_evaluator, _track, ShotTime, step);
+        return Frame(step);
     }
 
     /// <summary>Puts the clock at <paramref name="clock"/>, kept within the cycle, and evaluates the shot there, the smoothing moved on by <paramref name="dt"/>.</summary>
     public CameraState? At(double clock, float dt)
     {
         _clock = Math.Clamp(double.IsFinite(clock) ? clock : 0.0, 0.0, Cycle);
+        effectClock = _clock;
         IsFinished = false;
-        return aim.Frame(_evaluator, _track, ShotTime, Math.Max(dt, 0f));
+        return Frame(Math.Max(dt, 0f));
     }
 
     /// <summary>Puts the clock back to the start of the cycle, clears <see cref="IsFinished"/> and starts the smoothing afresh.</summary>
@@ -66,6 +72,7 @@ public sealed class TrackPlayback
     {
         aim.Reset();
         _clock = 0.0;
+        effectClock = 0.0;
         IsFinished = false;
     }
 
@@ -76,7 +83,17 @@ public sealed class TrackPlayback
         var length = _evaluator.Duration;
         var onReturn = PlaybackClock.OnReturnPass(_track.Direction, length, _clock);
         _clock = PlaybackClock.ClockFor(_track.Direction, length, time, onReturn);
+        effectClock = ShotTime;
         IsFinished = !_track.Loop && _clock >= Cycle;
+    }
+
+    /// <summary>The shot's frame now, aimed, then swayed by its effects.</summary>
+    private CameraState? Frame(float dt)
+    {
+        var time = ShotTime;
+        return aim.Frame(_evaluator, _track, time, dt) is { } frame
+            ? EffectMotion.Apply(frame, _track, _evaluator, time, effectClock)
+            : null;
     }
 
     private double Cycle => PlaybackClock.CycleLength(_track.Direction, _evaluator.Duration);

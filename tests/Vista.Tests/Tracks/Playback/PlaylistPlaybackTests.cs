@@ -9,10 +9,6 @@ namespace Vista.Tests.Tracks.Playback;
 
 public class PlaylistPlaybackTests
 {
-    // A single point at x held for the given seconds.
-    private static Track Snap(float x, float hold, bool loop = false) =>
-        TrackEditing.SetHold(TrackEditing.SetLoop(TrackEditing.Append(TrackEditing.Empty(), Point(x)), loop), 0, hold);
-
     [Fact]
     public void AnEmptyPlaylistIsRefused() => Assert.Throws<ArgumentException>(() => new PlaylistPlayback([]));
 
@@ -517,5 +513,52 @@ public class PlaylistPlaybackTests
         playback.Advance(3.5f);
 
         Assert.Equal(new PlaylistPosition(0, 1, 1.5), playback.Position);
+    }
+
+    [Fact]
+    public void AnEntryHeldAtTheEndKeepsSwaying()
+    {
+        var held = Handheld(Snap(50f, 1f));
+        var evaluator = new TrackEvaluator(held);
+        var playback = new PlaylistPlayback([Item(StraightTrack()), Item(held)]);
+
+        playback.Advance(10f);
+        playback.Advance(1.5f);
+        Assert.True(playback.IsFinished);
+        var first = playback.Advance(0.5f);
+        var second = playback.Advance(0.5f);
+
+        // The cut at 10 s starts the held entry's sway at 0; it runs 1.5, then 2, then 2.5 while the shot sits at its 1 s end.
+        Assert.Equal(1, playback.Index);
+        Assert.Equal(1.0, playback.ShotTime, 1e-9);
+        Assert.NotEqual(first, second);
+        Assert.Equal(Swayed(held, evaluator, 1.0, 2.0), first);
+        Assert.Equal(Swayed(held, evaluator, 1.0, 2.5), second);
+    }
+
+    [Fact]
+    public void ASeekSwaysFromTheEntrysClock()
+    {
+        var track = Handheld(StraightTrack(direction: PlaybackDirection.Reverse));
+        var playback = new PlaylistPlayback([Item(track)]);
+
+        playback.SeekPlaylist(4.0);
+        var frame = playback.Advance(0.5f);
+
+        // Reverse: 4.5 s into the entry is shot time 10 − 4.5 = 5.5, and the sway at 4.5.
+        Assert.Equal(5.5, playback.ShotTime, 1e-6);
+        Assert.Equal(Swayed(track, new TrackEvaluator(track), 5.5, 4.5), frame);
+    }
+
+    [Fact]
+    public void ARestartedPlaylistSwaysAsItsFirstTake()
+    {
+        var playback = new PlaylistPlayback([Item(Handheld(StraightTrack())), Item(Handheld(Snap(50f, 1f)))]);
+        var steps = new[] { 0.3f, 4f, 6.1f, 0.016f, 2f };
+        var take = steps.Select(playback.Advance).ToArray();
+
+        playback.Restart();
+
+        Assert.Equal(take, steps.Select(playback.Advance).ToArray());
     }
 }

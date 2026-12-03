@@ -1,5 +1,6 @@
 using Vista.Core.Session;
 using Vista.Core.Tracks;
+using Vista.Core.Tracks.Effects;
 using Xunit;
 using static Vista.Tests.Fixtures;
 using static Vista.Tests.Session.SessionFixtures;
@@ -318,6 +319,22 @@ public class SessionEditingTests
         Assert.Equal(-10f, frame.LookAt.Z, 1e-4f);
         Assert.Equal(1f, frame.Fov, 1e-4f);
         Assert.Equal(0f, frame.Roll, 1e-4f);
+    }
+
+    [Fact]
+    public void FrameAtSwaysAtTheTimeItShows()
+    {
+        var state = EditingThreePoints();
+        Assert.Null(state.ChangeTrack(t => TrackEditing.SetEffects(t, 1, new CameraEffects(0.5f, 0.5f))));
+        var world = state.World.WorldOf(state.StoredTrack);
+        var evaluator = state.World.Evaluator;
+
+        var frame = state.World.FrameAt(6.0);
+
+        // Point 1 arrives at 5 s, so by 6 s both effects have eased in, swaying at the scrubbed 6 s.
+        var still = evaluator.Evaluate(6.0)!.Value;
+        Assert.NotEqual(still, frame);
+        Assert.Equal(EffectMotion.Apply(still, world, evaluator, 6.0, 6.0), frame);
     }
 
     [Fact]

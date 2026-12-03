@@ -1,5 +1,6 @@
 using Vista.Core.Camera;
 using Vista.Core.Tracks.Aiming;
+using Vista.Core.Tracks.Effects;
 
 namespace Vista.Core.Tracks.Playback;
 
@@ -11,6 +12,9 @@ public sealed class PlaylistPlayback
     private readonly bool loops;
     private readonly AimTracker aim;
     private double clock;
+
+    /// <summary>Seconds the playing entry has played for its effects' sway, running on while the last entry holds its end.</summary>
+    private double effectClock;
     private bool shownFirstFrame;
     private bool atPassEnd;
     private bool moved;
@@ -66,6 +70,7 @@ public sealed class PlaylistPlayback
         }
 
         var step = Math.Max(dt, 0f);
+        effectClock += step;
         if (!IsFinished)
             clock += step;
         if (step > 0f)
@@ -118,13 +123,24 @@ public sealed class PlaylistPlayback
         }
 
         if (cut)
+        {
             aim.Reset();
+            effectClock = 0.0;
+        }
+
         return Frame(dt);
     }
 
-    /// <summary>The playing entry's frame now, aimed at its target.</summary>
-    private CameraState? Frame(float dt) =>
-        aim.Frame(evaluators[Index], items[Index].Track, ShotTime, Math.Max(dt, 0f));
+    /// <summary>The playing entry's frame now, aimed at its target, then swayed by its effects.</summary>
+    private CameraState? Frame(float dt)
+    {
+        var evaluator = evaluators[Index];
+        var track = items[Index].Track;
+        var time = ShotTime;
+        return aim.Frame(evaluator, track, time, Math.Max(dt, 0f)) is { } frame
+            ? EffectMotion.Apply(frame, track, evaluator, time, effectClock)
+            : null;
+    }
 
     /// <summary>Cuts to the entry and time at <paramref name="time"/> through the playlist; the very end holds the last frame until the clock moves on; with <paramref name="moved"/>, it isn't at the start even when it lands there. The smoothing starts afresh.</summary>
     public void SeekPlaylist(double time, bool moved = false)
@@ -132,6 +148,7 @@ public sealed class PlaylistPlayback
         var position = Timeline.At(time);
         Index = position.Index;
         clock = (position.Pass * Cycle) + position.Time;
+        effectClock = clock;
         atPassEnd = position.Time >= Cycle;
         IsFinished = !loops && Index == items.Count - 1 && clock >= Total;
         this.moved = moved;
@@ -143,6 +160,7 @@ public sealed class PlaylistPlayback
     {
         Index = 0;
         clock = 0;
+        effectClock = 0.0;
         IsFinished = false;
         shownFirstFrame = false;
         atPassEnd = false;

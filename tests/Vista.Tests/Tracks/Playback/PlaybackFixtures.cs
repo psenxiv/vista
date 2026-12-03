@@ -1,7 +1,9 @@
 using CsCheck;
+using Vista.Core.Camera;
 using Vista.Core.Scenes;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
+using Vista.Core.Tracks.Effects;
 using Vista.Core.Tracks.Playback;
 using static Vista.Tests.Fixtures;
 
@@ -29,6 +31,22 @@ internal static class PlaybackFixtures
             1,
             seconds
         );
+
+    /// <summary>A single point at <paramref name="x"/> held for <paramref name="hold"/> seconds.</summary>
+    internal static Track Snap(float x, float hold, bool loop = false) =>
+        TrackEditing.SetHold(TrackEditing.SetLoop(TrackEditing.Append(TrackEditing.Empty(), Point(x)), loop), 0, hold);
+
+    /// <summary><paramref name="track"/> with full Handheld on every point.</summary>
+    internal static Track Handheld(Track track)
+    {
+        for (var i = 0; i < track.Points.Count; i++)
+            track = TrackEditing.SetEffects(track, i, new CameraEffects(1f, 0f));
+        return track;
+    }
+
+    /// <summary><paramref name="track"/>'s unsmoothed frame at <paramref name="shotTime"/>, swayed at <paramref name="clock"/>.</summary>
+    internal static CameraState Swayed(Track track, TrackEvaluator evaluator, double shotTime, double clock) =>
+        EffectMotion.Apply(evaluator.Evaluate(shotTime)!.Value, track, evaluator, shotTime, clock);
 
     /// <summary>A playlist item playing <paramref name="track"/> under a new entry id, <paramref name="loops"/> times or following the track.</summary>
     internal static PlaylistItem Item(Track track, int? loops = null) => new(Guid.NewGuid(), track, loops);
