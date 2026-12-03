@@ -1,4 +1,3 @@
-#if DEBUG
 using Vista.Core.Choreography;
 using Vista.Core.Session;
 using Vista.Plugin.Choreography;
@@ -77,4 +76,3 @@ internal sealed class ChoreographyPickerSource(SessionState session, Choreograph
     /// <summary>The choreography id a row is keyed by.</summary>
     private static Guid Id(PickerRow row) => Guid.Parse(row.Key);
 }
-#endif

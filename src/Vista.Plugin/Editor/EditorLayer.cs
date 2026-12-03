@@ -3,18 +3,16 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Bindings.ImGuizmo;
 using Dalamud.Game.ClientState.Keys;
 using Dalamud.Interface.Utility;
+using Vista.Core.Camera;
 using Vista.Core.Display;
 using Vista.Core.Editing;
 using Vista.Core.Scenes;
 using Vista.Core.Session;
 using Vista.Core.Tracks;
+using Vista.Plugin.Choreography;
 using Vista.Plugin.Game;
 using Vista.Plugin.Session;
 using static Vista.Plugin.Ui.Widgets.Refusal;
-#if DEBUG
-using Vista.Core.Camera;
-using Vista.Plugin.Choreography;
-#endif
 
 namespace Vista.Plugin.Editor;
 
@@ -41,10 +39,8 @@ internal sealed class EditorLayer
     private readonly Overlay overlay = new();
     private readonly ClickSelection clicks = new();
 
-#if DEBUG
     /// <summary>What the timeline draws in the world and takes clicks with while it's open.</summary>
     public ChoreographyLayer? Actors { get; set; }
-#endif
 
     /// <summary>True while the edited track's path is drawn by how fast its camera turns.</summary>
     public bool Heat { get; set; }
@@ -63,16 +59,12 @@ internal sealed class EditorLayer
     {
         var editing = session.OverlayEditable;
         var clickable = editing;
-#if DEBUG
         Actors?.Update(editing);
         clickable |= Actors is { Takes: true };
-#endif
         if (!clickable)
         {
             clicks.Reset();
-#if DEBUG
             Actors?.CancelGizmo();
-#endif
         }
         if (!editing)
         {
@@ -86,9 +78,7 @@ internal sealed class EditorLayer
 
         var markers = new List<TrackMarker>();
         DrawTracks(view, markers, editing);
-#if DEBUG
         Actors?.Draw(view);
-#endif
         if (clickable)
             TakeClicks(view, markers, editing);
     }
@@ -151,11 +141,7 @@ internal sealed class EditorLayer
     }
 
     /// <summary>True when the cursor was over a gizmo, or dragging it, at the last draw.</summary>
-    private bool GizmoHot =>
-#if DEBUG
-        Actors is { GizmoHot: true } ||
-#endif
-        gizmo.Hot || anchorGizmo.Hot;
+    private bool GizmoHot => Actors is { GizmoHot: true } || gizmo.Hot || anchorGizmo.Hot;
 
     /// <summary>Makes the markers under the mouse clickable, and runs the gizmos and marker clicks, the tracks' own only while <paramref name="editing"/>.</summary>
     private void TakeClicks(EditorView view, List<TrackMarker> markers, bool editing)
@@ -164,11 +150,9 @@ internal sealed class EditorLayer
         var hovered = editing
             ? TrackMarkerHitTest.Nearest(markers, session.EditedTrackId, io.MousePos, HitRadius)
             : null;
-#if DEBUG
         if (Actors is { Switched: true })
             clicks.Reset();
         hovered ??= Actors?.Hover(io.MousePos, clicks.HoldingMarker);
-#endif
 
         // The window takes the mouse only over a marker, so those clicks never reach the game.
         var flags = BaseFlags;
@@ -187,23 +171,19 @@ internal sealed class EditorLayer
                 gizmo.Draw(view, session);
                 anchorGizmo.Draw(view, session);
             }
-#if DEBUG
             // Two gizmos at once would fight over the mouse.
             if (editing && (session.Selection.Point is not null || session.Selection.Anchor is not null))
                 Actors?.CancelGizmo();
             else
                 Actors?.DrawGizmo(view);
-#endif
 
             // Dalamud hides presses from ImGui unless it wants the mouse, so read the button itself.
             var overUi = io.WantCaptureMouse && !ImGui.IsWindowHovered();
             var look = game.CameraAngles ?? (0f, 0f);
-#if DEBUG
             // In View the camera isn't Vista's, so read where it looks from what's shown.
             if (session.Mode == CameraMode.View)
                 look = CameraRotation.ViewAngles(view.GizmoView);
             overUi |= Actors is { Switched: true };
-#endif
             var outcome = clicks.Update(
                 PhysicalKeys.IsDown(VirtualKey.LBUTTON),
                 io.MousePos,
@@ -212,10 +192,8 @@ internal sealed class EditorLayer
                 GizmoHot,
                 hovered
             );
-#if DEBUG
             if (Actors?.Take(outcome, io.MousePos) == true || !editing)
                 outcome = default;
-#endif
             Apply(outcome, markers);
         }
 

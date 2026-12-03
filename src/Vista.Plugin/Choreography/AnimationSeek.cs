@@ -1,4 +1,3 @@
-#if DEBUG
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Playback;
@@ -145,4 +144,3 @@ internal static unsafe class AnimationSeek
     private static float Duration(hkaDefaultAnimationControl* control) =>
         control->hkaAnimationControl.Binding.ptr->Animation.ptr->Duration;
 }
-#endif

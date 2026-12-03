@@ -1,4 +1,3 @@
-#if DEBUG
 using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -247,4 +246,3 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
             Units.Endless
         );
 }
-#endif

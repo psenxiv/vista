@@ -56,10 +56,8 @@ internal sealed class FilePickerWindow : Window
         SizeConstraints = Layout.AtLeast(new Vector2(MinWidth, MinHeight));
     }
 
-#if DEBUG
     /// <summary>Lists choreographies through <paramref name="source"/> when shown for <see cref="FilePickerKind.Choreography"/>.</summary>
     public void AddChoreographies(IPickerSource source) => sources[FilePickerKind.Choreography] = source;
-#endif
 
     private IPickerSource Source => sources[kind];
 

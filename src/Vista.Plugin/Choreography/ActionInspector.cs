@@ -1,10 +1,9 @@
-#if DEBUG
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
-using Vista.Core.Choreography;
 using Vista.Core.Camera;
+using Vista.Core.Choreography;
 using Vista.Core.Display;
 using Vista.Core.Editing;
 using Vista.Plugin.Ui.Widgets;
@@ -445,4 +444,3 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         public float Facing => Schedule.Turned(Index).Rotation;
     }
 }
-#endif

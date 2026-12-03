@@ -1,7 +1,6 @@
-#if DEBUG
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
-using System.Numerics;
 using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
@@ -35,4 +34,3 @@ internal static class Segments
 
     private static float WidthOf(string label) => ImGui.CalcTextSize(label).X + (ImGui.GetStyle().FramePadding.X * 4f);
 }
-#endif

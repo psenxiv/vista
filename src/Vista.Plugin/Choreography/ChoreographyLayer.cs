@@ -1,4 +1,3 @@
-#if DEBUG
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Keys;
@@ -181,4 +180,3 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
         return window == null ? null : window->NameString;
     }
 }
-#endif

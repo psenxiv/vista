@@ -1,4 +1,3 @@
-#if DEBUG
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -58,7 +57,9 @@ internal sealed class TimelineWindow : Window
     public override void Draw()
     {
         using var style = WindowStyle.Push();
+#if DEBUG
         using var disabled = ImRaii.Disabled(game.SelfTestRunning);
+#endif
         DrawToolbar();
         var below = ActionInspector.Height + EmotePicker.Height + (ImGui.GetStyle().ItemSpacing.Y * 3f) + 1f;
         timeline.Draw(MathF.Max(ImGui.GetContentRegionAvail().Y - below, TimelineRows.LeastHeight));
@@ -187,4 +188,3 @@ internal sealed class TimelineWindow : Window
     /// <summary>A button's tooltip, with its key while that works.</summary>
     private string Tip(string action, HotkeyEntry key) => choreography.CanEdit ? key.Hotkey.Tooltip(action) : action;
 }
-#endif

@@ -1,4 +1,3 @@
-#if DEBUG
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Vista.Core.Choreography;
@@ -184,4 +183,3 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         public Actor Actor { get; set; } = row.Schedule.Actor;
     }
 }
-#endif

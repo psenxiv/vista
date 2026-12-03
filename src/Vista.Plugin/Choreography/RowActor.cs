@@ -1,4 +1,3 @@
-#if DEBUG
 using Vista.Core.Choreography;
 
 namespace Vista.Plugin.Choreography;
@@ -124,4 +123,3 @@ internal sealed class RowActor
         : Puppet is { Busy: true, Holds: false } ? "let go of earlier"
         : null;
 }
-#endif

@@ -1,4 +1,3 @@
-#if DEBUG
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using Lumina.Excel.Sheets;
 using Vista.Core.Choreography;
@@ -59,4 +58,3 @@ internal sealed class EmoteCatalogue
         );
     }
 }
-#endif

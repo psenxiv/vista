@@ -1,4 +1,3 @@
-#if DEBUG
 using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -496,4 +495,3 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         follow.Hold();
     }
 }
-#endif

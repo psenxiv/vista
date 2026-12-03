@@ -1,8 +1,7 @@
-#if DEBUG
 using System.Numerics;
 using Dalamud.Bindings.ImGuizmo;
-using Vista.Core.Choreography;
 using Vista.Core.Camera;
+using Vista.Core.Choreography;
 using Vista.Core.Editing;
 using Vista.Plugin.Editor;
 using Vista.Plugin.Game;
@@ -159,4 +158,3 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
         public required Actor Given { get; set; }
     }
 }
-#endif

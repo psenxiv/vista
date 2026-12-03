@@ -6,7 +6,5 @@ internal enum FilePickerKind
     Scene,
     Preset,
     Playlist,
-#if DEBUG
     Choreography,
-#endif
 }

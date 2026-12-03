@@ -1,4 +1,3 @@
-#if DEBUG
 using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
@@ -161,4 +160,3 @@ internal static unsafe class GposeCharacters
             WorldId = WorldIdOf((GameObject*)obj.Address),
         };
 }
-#endif

@@ -1,4 +1,3 @@
-#if DEBUG
 namespace Vista.Plugin.Choreography;
 
 /// <summary>The timeline's colours and the actors' in the world, other than each actor's own, as ImGui ABGR.</summary>
@@ -33,4 +32,3 @@ internal static class ActionColours
     /// <summary>The ring in the world of a character with no actions, selected.</summary>
     public const uint NobodySelected = 0xFFFFFFFF;
 }
-#endif

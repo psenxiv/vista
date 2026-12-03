@@ -1,4 +1,3 @@
-#if DEBUG
 namespace Vista.Plugin.Choreography;
 
 /// <summary>Why an actor isn't written to, as it's shown.</summary>
@@ -12,4 +11,3 @@ internal static class ActorProblem
     public const string NotLoaded = "Not loaded yet";
     public const string NoPosition = "Position can't be read";
 }
-#endif

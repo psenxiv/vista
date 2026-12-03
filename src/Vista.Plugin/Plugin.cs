@@ -10,13 +10,13 @@ using Dalamud.Plugin.Services;
 using Vista.Core.Editing;
 using Vista.Core.Input;
 using Vista.Core.Session;
+using Vista.Plugin.Choreography;
 using Vista.Plugin.Editor;
 using Vista.Plugin.Game;
 using Vista.Plugin.Session;
 using Vista.Plugin.Ui.Main;
 using Vista.Plugin.Ui.Windows;
 #if DEBUG
-using Vista.Plugin.Choreography;
 using Vista.Plugin.SelfTest;
 #endif
 
@@ -62,15 +62,15 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService]
     internal static INotificationManager Notifications { get; private set; } = null!;
 
-#if DEBUG
-    [PluginService]
-    internal static IChatGui ChatGui { get; private set; } = null!;
-
     [PluginService]
     internal static IDataManager Data { get; private set; } = null!;
 
     [PluginService]
     internal static IGameGui GameGui { get; private set; } = null!;
+
+#if DEBUG
+    [PluginService]
+    internal static IChatGui ChatGui { get; private set; } = null!;
 #endif
 
     /// <summary>True while the game moves the player between areas.</summary>
@@ -105,11 +105,11 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WatchTargetWindow watchTargetWindow;
     private readonly FollowTargetWindow followTargetWindow;
     private readonly FilePickerWindow filePickerWindow;
-#if DEBUG
-    private readonly SelfTestRunner selfTest;
     private readonly ChoreographySession choreography;
     private readonly ChoreographyLayer choreographyLayer;
     private readonly TimelineWindow timelineWindow;
+#if DEBUG
+    private readonly SelfTestRunner selfTest;
 #endif
 
     private static readonly VirtualKey EscapeKey = HotkeyKeys.Virtual(HotkeyTable.RestoreGameUi.Hotkey.Key);
@@ -173,7 +173,6 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(new WelcomeWindow(config, OpenTrackEditor));
         windows.AddWindow(setupWindow);
 
-#if DEBUG
         choreography = new ChoreographySession(game, faults);
         filePickerWindow.AddChoreographies(new ChoreographyPickerSource(game.State, choreography));
         timelineWindow = new TimelineWindow(game, choreography, pointGizmo, filePickerWindow);
@@ -182,7 +181,6 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(timelineWindow);
         trackEditor.Timeline = timelineWindow;
         game.FrameMoved = choreography.MoveOn;
-#endif
 
         sceneFiles.SetupNeeded += (_, _) => setupWindow.IsOpen = true;
         if (sceneFiles.Lost)
@@ -229,10 +227,10 @@ public sealed class Plugin : IDalamudPlugin
             case "selftest":
                 selfTest.Start();
                 break;
+#endif
             case "timeline":
                 timelineWindow.Toggle();
                 break;
-#endif
             default:
                 Log.Information("unknown verb '{Verb}'.", verb);
                 break;
@@ -244,9 +242,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         faults.Guard("stopping after a fault", StopAfterFaults);
         faults.Guard("releasing on an area transition", ReleaseBetweenAreas);
-#if DEBUG
         faults.Guard("letting go of the actors", choreography.Watch);
-#endif
         faults.Guard("syncing the input hooks", Input.SyncHookState);
         faults.Guard("watching the movement counter", NoticeCounterCleared);
         faults.Guard("the framework update", UpdateFeatures);
@@ -260,9 +256,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         while (faults.TryTake(out var fault))
         {
-#if DEBUG
             Faults.Attempt("letting go of the actors", () => choreography.LetGo(SessionState.FaultReason(fault.Where)));
-#endif
             game.Release(SessionState.FaultReason(fault.Where));
             if (game.State.ReportFault(fault.Where))
                 AnnounceStop(fault.Notifies);
@@ -349,9 +343,7 @@ public sealed class Plugin : IDalamudPlugin
         CheckCameraHook();
         sceneFiles.Tick();
         editorKeys.Update(game, pointGizmo, editorLayer);
-#if DEBUG
         faults.Guard("placing the actors", choreography.Place);
-#endif
         game.RefreshCharacters();
         if (game.State.Slate.TakeCue() is { } cue)
             Faults.Attempt("playing a slate chime", () => Chimes.Play(cue));
@@ -451,9 +443,7 @@ public sealed class Plugin : IDalamudPlugin
                 ClientState.Logout -= OnLogout;
             }
         );
-#if DEBUG
         Faults.Attempt("letting go of the actors", () => choreography?.Unload());
-#endif
         Faults.Attempt("closing the windows", windows.RemoveAllWindows);
         Faults.Attempt("disposing the User Guide", guideWindow.Dispose);
         Faults.Attempt("disposing the Switchboard", switchboardWindow.Dispose);

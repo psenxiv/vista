@@ -1,4 +1,3 @@
-#if DEBUG
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
@@ -59,4 +58,3 @@ internal sealed class EmotePicker(ChoreographySession choreography)
                 choreography.AddEmote(emote);
     }
 }
-#endif

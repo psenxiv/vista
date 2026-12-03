@@ -1,13 +1,11 @@
 using System.Numerics;
 using Vista.Core.Camera;
+using Vista.Core.Choreography;
 using Vista.Core.Scenes;
 using Vista.Core.Session;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
 using Vista.Plugin.Game;
-#if DEBUG
-using Vista.Core.Choreography;
-#endif
 
 namespace Vista.Plugin.Session;
 
@@ -97,11 +95,14 @@ internal sealed class GameSession
         }
     }
 
-#if DEBUG
-    private bool selfTestHolds;
-
     /// <summary>Called after every frame, whoever has the camera, with where Live's playlist was before it and how long it was.</summary>
     public Action<LiveTake?, float>? FrameMoved { get; set; }
+
+    /// <summary>In Edit, previews the edited track in step with the timeline's <paramref name="time"/>.</summary>
+    public void PlayAlong(Func<double> time) => Apply(state.PlayAlong(time), previewRefusal: true);
+
+#if DEBUG
+    private bool selfTestHolds;
 
     /// <summary>True while a self-test runs; the window refuses mode changes until it ends.</summary>
     public bool SelfTestRunning { get; set; }
@@ -113,9 +114,6 @@ internal sealed class GameSession
         TakeCamera();
         selfTestHolds = true;
     }
-
-    /// <summary>In Edit, previews the edited track in step with the timeline's <paramref name="time"/>.</summary>
-    public void PlayAlong(Func<double> time) => Apply(state.PlayAlong(time), previewRefusal: true);
 #endif
 
     /// <summary>The free-cam's speed setting.</summary>
@@ -346,14 +344,10 @@ internal sealed class GameSession
     /// <summary>Where the camera goes this frame, or null to leave it to the game. Called from the camera hook.</summary>
     public CameraState? Frame(float dt)
     {
-#if DEBUG
         var before = state.CurrentTake;
         var frame = OwnedFrame(dt);
         FrameMoved?.Invoke(before, dt);
         return frame;
-#else
-        return OwnedFrame(dt);
-#endif
     }
 
     /// <summary>Where the camera goes this frame, or null while the game has it.</summary>

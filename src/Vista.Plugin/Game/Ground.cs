@@ -16,7 +16,6 @@ internal static class Ground
         return Plugin.ObjectTable.LocalPlayer?.Position.Y;
     }
 
-#if DEBUG
     /// <summary>The ground's height no more than <paramref name="reach"/> above or below <paramref name="point"/>, or null when nothing is hit.</summary>
     public static float? Within(Vector3 point, float reach) =>
         BGCollisionModule.RaycastMaterialFilter(
@@ -30,5 +29,4 @@ internal static class Ground
 
     /// <summary>The ground's height near <paramref name="point"/>: within <paramref name="reach"/> above or below it, else straight down.</summary>
     public static float? Near(Vector3 point, float reach) => Within(point, reach) ?? Below(point);
-#endif
 }

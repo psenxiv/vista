@@ -1,7 +1,6 @@
-#if DEBUG
 using System.Numerics;
-using Vista.Core.Choreography;
 using Vista.Core.Camera;
+using Vista.Core.Choreography;
 using Vista.Core.Session;
 using Vista.Plugin.Game;
 
@@ -260,4 +259,3 @@ internal sealed partial class ChoreographySession
             selection.Select(null);
     }
 }
-#endif

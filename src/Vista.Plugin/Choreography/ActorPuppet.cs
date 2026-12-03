@@ -1,11 +1,10 @@
-#if DEBUG
-using Stopwatch = System.Diagnostics.Stopwatch;
 using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
-using Vista.Core.Choreography;
 using Vista.Core.Camera;
+using Vista.Core.Choreography;
 using Vista.Plugin.Game;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace Vista.Plugin.Choreography;
 
@@ -561,4 +560,3 @@ internal sealed unsafe class ActorPuppet
         }
     }
 }
-#endif

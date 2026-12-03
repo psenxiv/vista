@@ -1,4 +1,3 @@
-#if DEBUG
 namespace Vista.Plugin.Choreography;
 
 /// <summary>The colour each actor has on the timeline and in the world, as ImGui ABGR.</summary>
@@ -20,4 +19,3 @@ internal static class ActorColours
     /// <summary>The colour of the actor of row <paramref name="row"/>, the same for as long as the row lasts.</summary>
     public static uint Of(int row) => All[(row - 1) % All.Length];
 }
-#endif

@@ -1,4 +1,3 @@
-#if DEBUG
 using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 
@@ -46,4 +45,3 @@ internal sealed record ActorMemory(
         $"position {Position}, rotation {Rotation}, draw offset {DrawOffset}, mode {Mode} {ModeParam}, base {BaseOverride}, "
         + $"overall speed {OverallSpeed}, slot speeds {string.Join('/', SlotSpeeds)}, emote {Emote}, weapon {(WeaponDrawn ? "out" : "away")}";
 }
-#endif

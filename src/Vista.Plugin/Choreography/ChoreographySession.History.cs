@@ -1,4 +1,3 @@
-#if DEBUG
 using Vista.Core.Choreography;
 using Vista.Core.Session;
 using Vista.Plugin.Ui.Widgets;
@@ -158,4 +157,3 @@ internal sealed partial class ChoreographySession
         return actor.Lengths.Runs();
     }
 }
-#endif

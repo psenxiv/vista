@@ -346,11 +346,8 @@ internal sealed class TrackEditorWindow : Window
         var tools = IconButton.RowWidth(
             FontAwesomeIcon.RulerHorizontal,
             FontAwesomeIcon.Camera,
-            FontAwesomeIcon.ThLarge
-#if DEBUG
-            ,
+            FontAwesomeIcon.ThLarge,
             FontAwesomeIcon.Stream
-#endif
         );
         AlignTo(FlySpeedStart() - tools - ImGui.GetStyle().ItemSpacing.X, gap);
         using (ImRaii.Disabled(!editing))
@@ -369,13 +366,11 @@ internal sealed class TrackEditorWindow : Window
 
         ImGui.SameLine();
         IconButton.WindowToggle("switchboard", FontAwesomeIcon.ThLarge, "Switchboard", switchboard);
-#if DEBUG
         if (menu.Timeline is { } timeline)
         {
             ImGui.SameLine();
             IconButton.WindowToggle("timeline", FontAwesomeIcon.Stream, "Timeline", timeline);
         }
-#endif
         ImGui.SameLine();
         using (ImRaii.Disabled(!editing))
             DrawFlySpeed();
@@ -398,13 +393,11 @@ internal sealed class TrackEditorWindow : Window
         IconButton.WindowToggle("guide", FontAwesomeIcon.Question, "User Guide", guide);
     }
 
-#if DEBUG
     /// <summary>The Timeline window, which the toolbar and the View menu open.</summary>
     public Window Timeline
     {
         set => menu.Timeline = value;
     }
-#endif
 
     /// <summary>LIVE and the gap after it.</summary>
     private static float LiveWidth() => ImGui.CalcTextSize("LIVE").X + ImGui.GetStyle().ItemSpacing.X;
@@ -871,10 +864,8 @@ internal sealed class TrackEditorWindow : Window
         var live = Layout.Spacing.X + ImGui.CalcTextSize("LIVE").X;
         var flySpeed = (Layout.Spacing.X * 3f) + SpeedWidth;
         var gaps = 13f;
-#if DEBUG
         items += IconButton.Width(FontAwesomeIcon.Stream);
         gaps++;
-#endif
         return items + live + flySpeed + (Layout.Spacing.X * gaps) + (style.WindowPadding.X * 2f);
     }
 

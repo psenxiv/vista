@@ -1,4 +1,3 @@
-#if DEBUG
 using Dalamud.Plugin.Services;
 
 namespace Vista.Plugin.Choreography;
@@ -52,4 +51,3 @@ internal sealed class DragHold(ChoreographySession choreography)
         choreography.Dragging = false;
     }
 }
-#endif

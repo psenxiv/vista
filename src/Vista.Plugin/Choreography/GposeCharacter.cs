@@ -1,4 +1,3 @@
-#if DEBUG
 using Dalamud.Game.ClientState.Objects.Enums;
 using Vista.Core.Choreography;
 
@@ -37,4 +36,3 @@ internal sealed record GposeCharacter(int Index, string Name, ObjectKind Kind, u
             _ => CharacterKind.EventNpc,
         };
 }
-#endif

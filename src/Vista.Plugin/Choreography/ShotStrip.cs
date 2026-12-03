@@ -1,4 +1,3 @@
-#if DEBUG
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Vista.Core.Display;
@@ -60,4 +59,3 @@ internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
             list.AddLine(new Vector2(x, y), new Vector2(x, MathF.Min(y + DashLength, to)), colour);
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if DEBUG
 using System.Numerics;
 using Vista.Core.Choreography;
 using Vista.Core.Session;
@@ -94,8 +93,7 @@ internal sealed partial class ChoreographySession
     }
 
     /// <summary>True when actions can be changed: in View or Edit in GPose, with Vista not stopped and no self-test running.</summary>
-    public bool CanEdit =>
-        TimelineLock.Of(game.State.Mode, Plugin.ClientState.IsGPosing) is null && !Stopped && !game.SelfTestRunning;
+    public bool CanEdit => TimelineLock.Of(game.State.Mode, Plugin.ClientState.IsGPosing) is null && !Blocked;
 
     /// <summary>The timeline's end, as of the last frame.</summary>
     public TimelineEnd End { get; private set; } = TimelineLength.Of([], null, playlistLoops: false);
@@ -107,9 +105,16 @@ internal sealed partial class ChoreographySession
     public bool Playing => FollowsLive(out var take) && !take.Finished ? game.State.IsPlaying : clock.Playing;
 
     /// <summary>True when the panel's Play, Restart and playhead do something.</summary>
-    public bool CanPlay => game.State.Mode != CameraMode.Off && !Stopped && !game.SelfTestRunning;
+    public bool CanPlay => game.State.Mode != CameraMode.Off && !Blocked;
 
     private bool Stopped => game.State.Stopped || faults.Any;
+
+    /// <summary>True while Vista is stopped or a self-test runs.</summary>
+#if DEBUG
+    private bool Blocked => Stopped || game.SelfTestRunning;
+#else
+    private bool Blocked => Stopped;
+#endif
 
     /// <summary>The name shown for a row's actor.</summary>
     public string NameOf(int row) => cast.Of(row)?.Name ?? string.Empty;
@@ -367,4 +372,3 @@ internal sealed partial class ChoreographySession
         return false;
     }
 }
-#endif

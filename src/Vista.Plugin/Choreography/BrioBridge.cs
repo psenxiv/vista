@@ -1,4 +1,3 @@
-#if DEBUG
 using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin.Ipc;
@@ -37,4 +36,3 @@ internal sealed class BrioBridge
         }
     }
 }
-#endif

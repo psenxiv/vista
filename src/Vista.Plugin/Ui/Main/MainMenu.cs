@@ -200,10 +200,8 @@ internal sealed class MainMenu
         AddPointItems.Draw(game);
     }
 
-#if DEBUG
     /// <summary>The Timeline window, once there is one.</summary>
     public Window? Timeline { get; set; }
-#endif
 
     private void DrawView(bool editing, ref bool showHierarchy, ref bool showPlaylist)
     {
@@ -216,10 +214,8 @@ internal sealed class MainMenu
         WindowCheck("Timing", timing, enabled: true);
         WindowCheck("Camera", camera, editing);
         WindowCheck("Switchboard", switchboard, enabled: true);
-#if DEBUG
         if (Timeline is { } timeline)
             WindowCheck("Timeline", timeline, enabled: true);
-#endif
 
         ImGui.Separator();
         var names = config.ShowTrackNames;

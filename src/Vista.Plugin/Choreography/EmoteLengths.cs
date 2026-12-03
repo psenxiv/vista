@@ -1,4 +1,3 @@
-#if DEBUG
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using Lumina.Excel.Sheets;
 using Vista.Core.Choreography;
@@ -128,4 +127,3 @@ internal sealed class EmoteLengths
     /// <summary>What was seen of an emote; null where nothing was.</summary>
     private readonly record struct SeenRun(double? Opening, double? Seconds);
 }
-#endif

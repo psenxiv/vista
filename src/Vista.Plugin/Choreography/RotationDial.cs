@@ -1,4 +1,3 @@
-#if DEBUG
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Vista.Plugin.Ui.Widgets;
@@ -31,4 +30,3 @@ internal static class RotationDial
     /// <summary>The way a rotation points on screen, seen from above with the ground's south downwards.</summary>
     private static Vector2 Towards(float rotation) => new(MathF.Sin(rotation), MathF.Cos(rotation));
 }
-#endif

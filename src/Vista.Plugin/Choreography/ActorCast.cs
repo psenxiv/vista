@@ -1,4 +1,3 @@
-#if DEBUG
 using Vista.Core.Choreography;
 using Vista.Plugin.Game;
 
@@ -265,4 +264,3 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
     private ActorRow? RowOf(RowActor actor) =>
         !actor.Dropped && rows.Find(actor.Row) is { } row && row.Casting == actor.Casting ? row : null;
 }
-#endif
