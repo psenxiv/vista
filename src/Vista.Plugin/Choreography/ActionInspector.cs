@@ -51,7 +51,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
 
     private static float RotationWidth => Layout.Holding(Units.Degrees(-Angles.Degrees(MathF.PI)));
 
-    /// <summary>Wide enough for seconds, so the fields after it stay put as the kind of length changes.</summary>
+    /// <summary>Wide enough for seconds, so switching between times and seconds doesn't move what's after it.</summary>
     private static float LengthWidth => Layout.Holding(Units.Seconds(ActionEditing.MaxSeconds));
 
     private readonly PendingEdit<float> pending = new(() => choreography.CanEdit);
@@ -193,7 +193,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 choreography.PlaceOnGround();
     }
 
-    /// <summary>A button with more room either side of its label than ImGui gives one.</summary>
     private static void DrawProblem(string? problem)
     {
         if (problem is null)
@@ -215,7 +214,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             SpeedRange,
             (s, value) => ActionEditing.SetSpeed(s, shown.Index, value)
         );
-        ImGui.SameLine();
         if (Reset("reset-speed", $"Reset {move.Gait.ToString().ToLowerInvariant()} speed", move.Speed is not null))
             Change(shown, s => ActionEditing.SetSpeed(s, shown.Index, null));
     }
@@ -232,7 +230,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             TurnSpeedRange,
             (s, value) => ActionEditing.SetSetOffSpeed(s, shown.Index, Angles.Radians(value))
         );
-        ImGui.SameLine();
         if (Reset("reset-set-off", "Reset start turn", move.SetOffSpeed is not null))
             Change(shown, s => ActionEditing.SetSetOffSpeed(s, shown.Index, null));
     }
@@ -250,7 +247,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             TurnSpeedRange,
             (s, value) => ActionEditing.SetTurnSpeed(s, shown.Index, Angles.Radians(value))
         );
-        ImGui.SameLine();
         if (Reset("reset-turn", move ? "Reset end turn" : "Reset turn speed", shown.Action.TurnSpeed is not null))
             Change(shown, s => ActionEditing.SetTurnSpeed(s, shown.Index, null));
     }
@@ -281,8 +277,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 (s, value) => ActionEditing.SetRotation(s, shown.Index, Angles.Radians(value))
             );
         Tooltip.OnHover(tooltip);
-        ImGui.SameLine();
-        if (IconButton.RowAction("clear-rotation", FontAwesomeIcon.Times, "Clear rotation", rotation is not null))
+        if (Beside(rotation is not null, "clear-rotation", FontAwesomeIcon.Times, "Clear rotation"))
             Change(shown, s => ActionEditing.SetRotation(s, shown.Index, null));
     }
 
@@ -338,7 +333,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 shown,
                 s => ActionEditing.SetLength(s, shown.Index, LengthChoice.As(s, shown.Index, (EmoteLengthKind)chosen))
             );
-        ImGui.SameLine();
         if (emote.Length is EmoteLength.Times times)
             LengthField(
                 shown,
@@ -357,8 +351,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 SecondsRange,
                 v => new EmoteLength.Seconds(v)
             );
-        else
-            ImGui.Dummy(new Vector2(LengthWidth, ImGui.GetFrameHeight()));
     }
 
     /// <summary>The actor's ring and what's selected, in their colour.</summary>
@@ -389,7 +381,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         string format,
         PendingField.Range range,
         Func<float, EmoteLength> length
-    ) =>
+    )
+    {
+        ImGui.SameLine();
         Field(
             shown,
             name,
@@ -399,6 +393,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             range,
             (s, value) => ActionEditing.SetLength(s, shown.Index, length(value))
         );
+    }
 
     private void Field(
         Shown shown,
@@ -451,9 +446,18 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             choreography.Edit(shown.Row, change(row.Schedule));
     }
 
-    /// <summary>A button back to a default, there only while it's not what's used.</summary>
+    /// <summary>A button back to a default, beside the last item only while it's not what's used; true when pressed.</summary>
     private static bool Reset(string id, string tooltip, bool changed) =>
-        IconButton.RowAction(id, FontAwesomeIcon.History, tooltip, changed);
+        Beside(changed, id, FontAwesomeIcon.History, tooltip);
+
+    /// <summary>An icon button beside the last item when <paramref name="shown"/>, taking no room otherwise; true when pressed.</summary>
+    private static bool Beside(bool shown, string id, FontAwesomeIcon icon, string tooltip)
+    {
+        if (!shown)
+            return false;
+        ImGui.SameLine();
+        return IconButton.Draw(id, icon, tooltip);
+    }
 
     /// <summary>A field's icon, the name its tooltip gives, and its width.</summary>
     private readonly record struct FieldLabel(FontAwesomeIcon Icon, string Tooltip, float Width);
