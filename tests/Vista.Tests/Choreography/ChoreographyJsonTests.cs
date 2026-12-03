@@ -24,7 +24,6 @@ public class ChoreographyJsonTests
               "kind": "Player",
               "race": 101,
               "index": 201,
-              "territory": 132,
               "position": { "x": 1.5, "y": -2, "z": 3.25 },
               "rotation": 0.5,
               "actions": [
@@ -52,7 +51,6 @@ public class ChoreographyJsonTests
               "kind": "EventNpc",
               "race": 0,
               "index": 203,
-              "territory": 0,
               "position": { "x": 0, "y": 0, "z": 0 },
               "rotation": 0,
               "actions": [
@@ -66,7 +64,6 @@ public class ChoreographyJsonTests
               "kind": "Player",
               "race": 101,
               "index": 205,
-              "territory": 132,
               "position": { "x": 2, "y": 0, "z": -1 },
               "rotation": 1,
               "actions": [],
@@ -80,7 +77,7 @@ public class ChoreographyJsonTests
     [
         new(
             4,
-            new ActorCharacter("Wol", 74, CharacterKind.Player, 101, 201, 132),
+            new ActorCharacter("Wol", 74, CharacterKind.Player, 101, 201),
             new Actor(
                 new Vector3(1.5f, -2f, 3.25f),
                 0.5f,
@@ -104,12 +101,12 @@ public class ChoreographyJsonTests
         ),
         new(
             2,
-            new ActorCharacter("", 0, CharacterKind.EventNpc, 0, 203, 0),
+            new ActorCharacter("", 0, CharacterKind.EventNpc, 0, 203),
             new Actor(Vector3.Zero, 0f, [new EmoteAction(0.0, 16, new EmoteLength.Open())])
         ),
         new(
             7,
-            new ActorCharacter("Placed", 74, CharacterKind.Player, 101, 205, 132),
+            new ActorCharacter("Placed", 74, CharacterKind.Player, 101, 205),
             new Actor(new Vector3(2f, 0f, -1f), 1f, [])
         )
         {
@@ -139,6 +136,19 @@ public class ChoreographyJsonTests
                 JsonNode.Parse(SceneJson.Write(SceneWith(Actors)))!["choreographies"]![0]!["actors"]
             )
         );
+
+    [Fact]
+    public void AnOlderFilesTerritoryIsReadPastAndNotWritten()
+    {
+        // Older files gave each actor the territory it was made in; it's an unknown field now, so the actors read as they would without it.
+        var actors = JsonNode.Parse(ActorsJson)!["actors"]!.AsArray();
+        foreach (var actor in actors)
+            actor!["territory"] = 132;
+        var read = Read(FileWithActors(actors));
+
+        SameActors(Actors, read);
+        Assert.DoesNotContain("territory", SceneJson.Write(SceneWith(read)), StringComparison.Ordinal);
+    }
 
     [Fact]
     public void AChoreographyOfNobodyIsReadBack() => Assert.Empty(Read(SceneJson.Write(SceneWith([]))));
@@ -329,7 +339,6 @@ public class ChoreographyJsonTests
     [InlineData("kind")]
     [InlineData("race")]
     [InlineData("index")]
-    [InlineData("territory")]
     [InlineData("position")]
     [InlineData("position/z")]
     [InlineData("rotation")]

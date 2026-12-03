@@ -10,21 +10,12 @@ internal static class Services
     /// <summary>Puts a fake in the place of each service the windows use.</summary>
     public static void Install()
     {
-        Set(
-            Fake.Of<IClientState>(
-                ("get_IsLoggedIn", _ => true),
-                ("get_IsGPosing", _ => InGpose),
-                ("get_TerritoryType", _ => Territory)
-            )
-        );
+        Set(Fake.Of<IClientState>(("get_IsLoggedIn", _ => true), ("get_IsGPosing", _ => InGpose)));
         Set<IDataManager>(new FakeData());
         Set(Fake.Of<IPluginLog>(("Error", Report), ("Warning", Report)));
         Set(Fake.Of<INotificationManager>());
         Set(Fake.Of<IDalamudPluginInterface>());
     }
-
-    /// <summary>The territory the game says it's in.</summary>
-    public const uint Territory = 132;
 
     /// <summary>Whether the game says it's in GPose.</summary>
     public static bool InGpose { get; set; } = true;

@@ -36,7 +36,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
     public int? RowOf(GposeCharacter target)
     {
         foreach (var actor in actors)
-            if (actor.Target == target && actor.Here && RowOf(actor) is not null)
+            if (actor.Target == target && RowOf(actor) is not null)
                 return actor.Row;
         return null;
     }
@@ -68,7 +68,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
         return false;
     }
 
-    /// <summary>Lets go of every actor that must be: all of them for <paramref name="reason"/>, and any whose own row, territory or wait asks for it; forgets them all once GPose has ended.</summary>
+    /// <summary>Lets go of every actor that must be: all of them for <paramref name="reason"/>, and any whose own row or wait asks for it; forgets them all once GPose has ended.</summary>
     public void Watch(string? reason)
     {
         var gposing = Plugin.ClientState.IsGPosing;
@@ -159,7 +159,7 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
             actor.TriesAt = now + TryEvery;
             if (actor is { Leaving: false, Puppet.Holds: false } && RowOf(actor) is { Listed: true })
                 Take(actor);
-            actor.Asked = actor is { Leaving: false, Puppet.Holds: false, Here: true };
+            actor.Asked = actor is { Leaving: false, Puppet.Holds: false };
         }
     }
 
@@ -241,15 +241,13 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
     /// <summary>Takes hold of an actor, or says why not.</summary>
     private ActorRefusal? WhyNotTaken(RowActor actor)
     {
-        if (!actor.Here)
-            return new ActorRefusal(ActorProblem.AnotherArea, "their actions were made in another territory");
         if (actor.Target is not { } target)
             return new ActorRefusal(ActorProblem.Missing, "they weren't found in GPose");
         return HeldByAnother(actor, target) ? StillHeld : actor.Puppet.Take(target);
     }
 
     private static bool IsUnmatched(RowActor actor) =>
-        actor is { Leaving: false, Here: true, Puppet.Busy: false } && (actor.Target is null || !actor.Present);
+        actor is { Leaving: false, Puppet.Busy: false } && (actor.Target is null || !actor.Present);
 
     /// <summary>True when the character is already a row's.</summary>
     private bool IsTaken(GposeCharacter target)

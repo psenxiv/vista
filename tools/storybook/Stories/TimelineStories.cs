@@ -161,8 +161,7 @@ internal abstract class TimelineStory : Story
                 HomeWorld,
                 CharacterKind.Player,
                 Races[i % Races.Length],
-                FirstIndex + i,
-                Services.Territory
+                FirstIndex + i
             ),
             new Actor(staging.Home(i), 0f, actions)
         );

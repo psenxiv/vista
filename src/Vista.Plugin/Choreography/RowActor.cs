@@ -25,9 +25,6 @@ internal sealed class RowActor
     /// <summary>The name shown for them.</summary>
     public string Name { get; }
 
-    /// <summary>The territory their actions were made in.</summary>
-    public uint Territory => Who.Territory;
-
     /// <summary>Who they are in this GPose, or null while they haven't been found in it.</summary>
     public GposeCharacter? Target { get; private set; }
 
@@ -61,28 +58,23 @@ internal sealed class RowActor
     /// <summary>Why they weren't taken hold of when that was last tried, or null.</summary>
     public ActorRefusal? Refusal { get; private set; }
 
-    /// <summary>True in the territory their actions were made in.</summary>
-    public bool Here => Plugin.ClientState.TerritoryType == Territory;
-
-    /// <summary>True while they're in GPose, in the territory their actions were made in, whether or not they can be written to.</summary>
+    /// <summary>True while they're in GPose, whether or not they can be written to.</summary>
     public unsafe bool Present =>
-        Here
-        && Target is { } target
+        Target is { } target
         && (GposeCharacters.TryFind(target, out _, out var refused, anyMode: true) || !refused.Gone);
 
     /// <summary>Why they aren't written to, or null when nothing's wrong.</summary>
     public unsafe string? Problem =>
-        !Here ? ActorProblem.AnotherArea
-        : Target is not { } target ? ActorProblem.Missing
+        Target is not { } target ? ActorProblem.Missing
         : GposeCharacters.TryFind(target, out _, out var refused)
             ? Puppet.Problem ?? (Refusal is { Waits: true } waits ? waits.Problem : null)
         : refused.Problem;
 
     /// <summary>True when they aren't in this GPose.</summary>
-    public bool IsMissing => Here && !Present;
+    public bool IsMissing => !Present;
 
-    /// <summary>True when <paramref name="character"/> is them: the same name, world, kind and territory.</summary>
-    public bool Is(ActorCharacter character) => Who.Resembles(character) && character.Territory == Who.Territory;
+    /// <summary>True when <paramref name="character"/> is them: the same name, world and kind.</summary>
+    public bool Is(ActorCharacter character) => Who.Resembles(character);
 
     /// <summary>Takes <paramref name="actor"/> to be them until GPose ends.</summary>
     public void Bind(GposeCharacter actor)
@@ -119,7 +111,6 @@ internal sealed class RowActor
     /// <summary>Why they must be let go of whatever the rest of the choreography does, or null.</summary>
     public string? LetGoReason() =>
         Leaving ? "their row is gone or another's"
-        : !Here ? "the territory changed"
         : Puppet is { Busy: true, Holds: false } ? "let go of earlier"
         : null;
 }

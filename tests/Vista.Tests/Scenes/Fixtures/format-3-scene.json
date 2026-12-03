@@ -113,7 +113,6 @@
           "kind": "Player",
           "race": 101,
           "index": 201,
-          "territory": 132,
           "position": {
             "x": 1.5,
             "y": 0,

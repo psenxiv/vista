@@ -22,8 +22,8 @@ internal static class ChoreographyFixtures
     /// <summary>One run of Wave takes 1.5 s. Sit opens with 0.5 s and then each run takes 2 s.</summary>
     internal static EmoteRun Runs(uint emote) => emote == Sit ? new EmoteRun(0.5, 2.0) : new EmoteRun(0.0, 1.5);
 
-    /// <summary>Wol, a player of race 101, last seen at index 201 in territory 132.</summary>
-    internal static readonly ActorCharacter Someone = new("Wol", 74, CharacterKind.Player, 101, 201, 132);
+    /// <summary>Wol, a player of race 101, last seen at index 201.</summary>
+    internal static readonly ActorCharacter Someone = new("Wol", 74, CharacterKind.Player, 101, 201);
 
     /// <summary>The runs every actor's emotes take: <see cref="Runs"/>.</summary>
     internal static readonly Func<ActorEntry, Func<uint, EmoteRun>> RunsOf = _ => Runs;
@@ -191,8 +191,7 @@ internal static class ChoreographyFixtures
         Gen.OneOfConst(CharacterKind.Player, CharacterKind.BattleNpc, CharacterKind.EventNpc),
         Gen.Int[0, 1804],
         Gen.Int[201, 242],
-        Gen.UInt,
-        (name, world, kind, race, index, territory) => new ActorCharacter(name, world, kind, race, index, territory)
+        (name, world, kind, race, index) => new ActorCharacter(name, world, kind, race, index)
     );
 
     /// <summary>An anchor anywhere in <see cref="AnyPosition"/>, turned any way.</summary>

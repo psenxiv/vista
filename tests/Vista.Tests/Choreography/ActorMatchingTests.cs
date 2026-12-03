@@ -5,8 +5,8 @@ namespace Vista.Tests.Choreography;
 
 public class ActorMatchingTests
 {
-    private static readonly ActorCharacter Ana = new("Ana", 40, CharacterKind.Player, 0, 0, 1);
-    private static readonly ActorCharacter Bo = new("Bo", 40, CharacterKind.Player, 0, 0, 1);
+    private static readonly ActorCharacter Ana = new("Ana", 40, CharacterKind.Player, 0, 0);
+    private static readonly ActorCharacter Bo = new("Bo", 40, CharacterKind.Player, 0, 0);
 
     [Fact]
     public void EachRowIsGivenTheCharacterWithTheirNameWorldAndKind()
@@ -57,9 +57,9 @@ public class ActorMatchingTests
     }
 
     [Fact]
-    public void TheRaceIndexAndTerritoryDontCount()
+    public void TheRaceAndIndexDontCount()
     {
-        var seen = Ana with { Race = 201, Index = 230, Territory = 9 };
+        var seen = Ana with { Race = 201, Index = 230 };
         Assert.Equal([(0, 0)], ActorMatching.Pair([(Ana, 0)], [Seen(seen)]));
     }
 

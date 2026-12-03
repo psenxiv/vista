@@ -72,7 +72,6 @@ public static class ChoreographyJson
             entry.Who.Kind,
             entry.Who.Race,
             entry.Who.Index,
-            entry.Who.Territory,
             FromVector(entry.Actor.Position),
             entry.Actor.Rotation,
             entry.Actor.Actions.Select(FromAction).ToList(),
@@ -83,7 +82,7 @@ public static class ChoreographyJson
     private static ActorEntry ToEntry(ActorDto actor) =>
         new(
             actor.Id,
-            new ActorCharacter(actor.Name, actor.World, actor.Kind, actor.Race, actor.Index, actor.Territory),
+            new ActorCharacter(actor.Name, actor.World, actor.Kind, actor.Race, actor.Index),
             new Actor(ToVector(actor.Position), actor.Rotation, Each(actor.Actions, ToAction)) { Floats = actor.Floats }
         )
         {
@@ -186,7 +185,6 @@ public static class ChoreographyJson
         CharacterKind Kind,
         int Race,
         int Index,
-        uint Territory,
         VectorDto Position,
         float Rotation,
         IReadOnlyList<ActionDto?> Actions,

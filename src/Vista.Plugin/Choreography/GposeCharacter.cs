@@ -12,8 +12,8 @@ internal sealed record GposeCharacter(int Index, string Name, ObjectKind Kind, u
     /// <summary>A player's home world, or 0.</summary>
     public required ushort WorldId { get; init; }
 
-    /// <summary>Who they are, in the territory the player is in, with their race not known.</summary>
-    public ActorCharacter Who() => new(Name, WorldId, KindOf(Kind), 0, Index, Plugin.ClientState.TerritoryType);
+    /// <summary>Who they are, with their race not known.</summary>
+    public ActorCharacter Who() => new(Name, WorldId, KindOf(Kind), 0, Index);
 
     /// <summary>True for the same character at the same index, with the name compared as text.</summary>
     public bool Equals(GposeCharacter? other) =>
