@@ -83,6 +83,10 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         choreography.MoveFlag
     );
     private readonly HashSet<int> folded = [];
+
+    /// <summary>The name a target's span shows, or null for no one, whose span isn't drawn.</summary>
+    private readonly Func<ActorTarget, string?> spanName = target =>
+        target is TargetNobody ? null : choreography.TargetName(target);
     private readonly List<DrawnBlock> extents = [];
     private readonly List<double> cuts = [];
     private bool scrubbing;
@@ -333,13 +337,13 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                 var strip = new ActionStrip(row, min.Y, max.Y, colour, selected);
                 DrawActions(strip, row, actor);
                 if (shut)
-                    targetRow.Band(strip, targets, SpanName);
+                    targetRow.Band(strip, targets, spanName);
             }
 
         var mouse = ImGui.GetMousePos();
         var hit = ImGui.IsItemHovered() ? row.Hit(Extents(actor.Schedule), mouse.X) : null;
         if (shut && drag.Laid is null && ImGui.IsItemHovered() && mouse.Y >= max.Y - Layout.Scaled(BandReach))
-            if (targetRow.LabelAt(row, targets, SpanName, mouse.X) is { } name)
+            if (targetRow.LabelAt(row, targets, spanName, mouse.X) is { } name)
                 ImGui.SetTooltip(name);
         if (ImGui.IsItemClicked())
             Press(row, actor, hit);
@@ -388,14 +392,11 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             DrawTargetName(min, max with { X = row.Left + row.Width }, selected, ImGui.IsItemHovered(), colour);
         ImGui.SameLine(0f, 0f);
         using (WindowStyle.Dimmed(problem is not null))
-            targetRow.Draw(row, actor.Id, actor.Schedule.Actor.Targets, SpanName, colour, selected, height);
+            targetRow.Draw(row, actor.Id, actor.Schedule.Actor.Targets, spanName, colour, selected, height);
         // Selected here, so the list stays where it's scrolled to.
         if (ImGui.IsItemClicked())
             (revealed, shown) = (actor.Id, (actor.Id, null));
     }
-
-    /// <summary>The name a target's span shows, or null for no one, whose span isn't drawn.</summary>
-    private string? SpanName(ActorTarget target) => target is TargetNobody ? null : choreography.TargetName(target);
 
     /// <summary>The target row's highlight and selected bar, as its actor's row has, and what the row is.</summary>
     private static void DrawTargetName(Vector2 min, Vector2 max, bool selected, bool hovered, uint colour)
