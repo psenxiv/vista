@@ -39,6 +39,9 @@ internal sealed unsafe class ActorPuppet
     /// <summary>How many animation slots are held still: base, upper body, facial and add.</summary>
     private const int Slots = 4;
 
+    /// <summary>How long, in seconds, an aimed emote waits for its target to take before it starts anyway.</summary>
+    private const double LongestWait = 4 * ActorSchedule.TargetLead;
+
     private GposeCharacter? actor;
     private ActorMemory? memory;
     private readonly BrioBridge brio = new();
@@ -72,11 +75,12 @@ internal sealed unsafe class ActorPuppet
     // True while the head and eyes are pointed at a point.
     private bool lookingAtPoint;
 
-    // The gaze last written, as logged: the character targeted and whether a point is looked at.
+    // The gaze last written since the last put-back, as logged: the character targeted and whether a point is looked at; null when none was.
     private (ulong? Character, bool Point)? gazeShown;
 
-    // True while an aimed emote waits for its target to take before it's started.
+    // True while an aimed emote waits for its target to take before it's started, and when it began to.
     private bool startWaits;
+    private long waitingSince;
 
     // Whether the emote started last plays its aimed version.
     private bool aimedPlayed;
@@ -129,7 +133,7 @@ internal sealed unsafe class ActorPuppet
         return null;
     }
 
-    /// <summary>Puts the held actor where <paramref name="moment"/> has it, looking as <paramref name="gaze"/> says, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action changes. An <paramref name="aimed"/> emote plays at <paramref name="aimAt"/> once the target has taken.</summary>
+    /// <summary>Puts the held actor where <paramref name="moment"/> has it, looking as <paramref name="gaze"/> says, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action changes. An <paramref name="aimed"/> emote plays at <paramref name="aimAt"/> once the target has taken, and as with no target when that's null.</summary>
     public void Place(
         ActorMoment moment,
         GameEmote? emote,
@@ -171,23 +175,24 @@ internal sealed unsafe class ActorPuppet
         Move(character, position, moment.Rotation, position, moment.Rotation);
         Insist(target, character, position, moment.Rotation);
         observer.Wrote(position);
-        Look(target, character, gaze);
 
+        var aim = aimed ? aimAt : null;
         var now = (moment.Activity, moment.Emote, moment.Began);
         var changed = dragging ? moment.ActionIndex != shownAction : shown != now;
-        if (restart || startWaits || shown is null || changed)
+        var starts = restart || startWaits || shown is null || changed;
+        // An aimed emote about to start holds the game target on its own target, which a later flag may have changed.
+        var aimsNow = starts && moment.Activity == Activity.Emoting && emote is not null && aim is not null;
+        Look(target, character, aimsNow ? new GazeOrder(aim, null) : gaze);
+        if (starts)
         {
-            if (WaitsForAim(moment, emote, aimed, gaze, aimAt))
+            if (aimsNow && aim is { } id && WaitsForAim(target, id))
             {
-                if (!startWaits)
-                    Plugin.Log.Information("[actors] index {Index}'s aimed emote waits for its target", target.Index);
-                startWaits = true;
                 SetSpeeds(character, moment, still: true);
                 return;
             }
 
             startWaits = false;
-            Start(character, moment, emote, aimed, aimAt);
+            Start(character, moment, emote, aim);
             shown = now;
         }
 
@@ -255,18 +260,24 @@ internal sealed unsafe class ActorPuppet
         Plugin.Log.Information("[actors] index {Index}'s targets and look-at put back", target.Index);
     }
 
-    /// <summary>True when an aimed emote is to start at the character targeted now, which hasn't been for <see cref="ActorSchedule.TargetLead"/> yet.</summary>
-    private bool WaitsForAim(ActorMoment moment, GameEmote? emote, bool aimed, GazeOrder? gaze, ulong? aimAt) =>
-        moment.Activity == Activity.Emoting
-        && emote is not null
-        && aimed
-        && aimAt is { } id
-        && gaze?.Character == id
-        && !(
-            aiming is { } held
-            && held.Id == id
-            && Stopwatch.GetElapsedTime(held.Since).TotalSeconds >= ActorSchedule.TargetLead
-        );
+    /// <summary>True while an aimed emote's start waits for the game target to have been <paramref name="id"/> for <see cref="ActorSchedule.TargetLead"/>, give or take a frame, and for no longer than <see cref="LongestWait"/>.</summary>
+    private bool WaitsForAim(GposeCharacter target, ulong id)
+    {
+        var lead = ActorSchedule.TargetLead - FrameTime.Seconds;
+        if (aiming is { } held && held.Id == id && Stopwatch.GetElapsedTime(held.Since).TotalSeconds >= lead)
+            return false;
+        if (!startWaits)
+        {
+            (startWaits, waitingSince) = (true, Stopwatch.GetTimestamp());
+            Plugin.Log.Information("[actors] index {Index}'s aimed emote waits for its target", target.Index);
+            return true;
+        }
+
+        if (Stopwatch.GetElapsedTime(waitingSince).TotalSeconds < LongestWait)
+            return true;
+        Plugin.Log.Information("[actors] index {Index}'s aimed emote starts without its target taking", target.Index);
+        return false;
+    }
 
     /// <summary>Draws or sheathes the weapon when it isn't as it should be, standing and playing as the game does it, and otherwise at once.</summary>
     private void HoldWeapon(Character* character, ActorMoment moment, bool? drawn, bool still)
@@ -302,12 +313,12 @@ internal sealed unsafe class ActorPuppet
         }
 
         var why = leaving ?? reason;
-        var (wasOverridden, wasThroughBrio) = (overridden, throughBrio);
+        var (wasOverridden, wasThroughBrio, gazeWritten) = (overridden, throughBrio, gazeShown is not null);
         // Forgotten first, so a fault while putting it back isn't repeated every frame.
         Clear();
         try
         {
-            if (was.Gaze is { } gaze)
+            if (gazeWritten && was.Gaze is { } gaze)
                 PutBackGaze(target, character, gaze);
             PutBack(character, was);
             if (wasOverridden)
@@ -434,9 +445,10 @@ internal sealed unsafe class ActorPuppet
         character->DrawObject->Object.Rotation = rotation;
     }
 
-    /// <summary>Starts the moment's animation at its first frame, interrupting whatever plays; an emote in its <paramref name="aimed"/> version, at <paramref name="aimAt"/>.</summary>
-    private void Start(Character* character, ActorMoment moment, GameEmote? emote, bool aimed, ulong? aimAt)
+    /// <summary>Starts the moment's animation at its first frame, interrupting whatever plays; an emote in its aimed version at <paramref name="aimAt"/>, or with none, its version for no target.</summary>
+    private void Start(Character* character, ActorMoment moment, GameEmote? emote, ulong? aimAt)
     {
+        var aimed = aimAt is not null;
         reading.Restart(Now);
         outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
         body = null;
