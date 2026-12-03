@@ -585,23 +585,25 @@ internal sealed class TrackEditorWindow : Window
 
         ImGui.BeginDisabled(TrackEditing.AllPinned(session.Track));
         ImGui.SameLine();
-        LabelledField(
+        fields.DrawLabelled(
             FontAwesomeIcon.TachometerAlt,
+            "Track speed",
             "track-speed",
             session.Track.Speed,
             Units.YalmsPerSecondField,
+            Layout.FieldWidth,
             SpeedRange,
-            "Track speed",
             v => Report(session.SetTrackSpeed(v))
         );
         ImGui.SameLine();
-        LabelledField(
+        fields.DrawLabelled(
             FontAwesomeIcon.Stopwatch,
+            "Track duration",
             "track-duration",
             (float)session.Duration,
             Units.SecondsField,
+            Layout.FieldWidth,
             ShotRange,
-            "Track duration",
             v => Report(session.SetTrackDuration(v))
         );
         ImGui.EndDisabled();
@@ -876,23 +878,4 @@ internal sealed class TrackEditorWindow : Window
     }
 
     private void SetMinimumWidth(float width) => SizeConstraints = Layout.AtLeast(new Vector2(width, MinHeight));
-
-    /// <summary>An icon, then a drag field; both show the tooltip, even while disabled.</summary>
-    private void LabelledField(
-        FontAwesomeIcon icon,
-        string id,
-        float current,
-        string format,
-        PendingField.Range range,
-        string tooltip,
-        Action<float> apply
-    )
-    {
-        ImGui.AlignTextToFramePadding();
-        IconButton.Glyph(icon);
-        Tooltip.OnHover(tooltip);
-        ImGui.SameLine();
-        fields.Draw(id, current, format, Layout.FieldWidth, range, apply);
-        Tooltip.OnHover(tooltip);
-    }
 }

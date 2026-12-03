@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Vista.Core.Editing;
 
 namespace Vista.Plugin.Ui.Widgets;
@@ -37,6 +38,33 @@ internal static class PendingField
         )
             edit.Hold(id, value, current, apply);
         Settle(edit, id);
+    }
+
+    /// <summary>An icon, then a drag field as <see cref="Draw(PendingEdit{float}, string, float, string, float, Range, Action{float}, ImGuiSliderFlags)"/> draws it; both show <paramref name="tooltip"/>, even while disabled.</summary>
+    public static void DrawLabelled(
+        this PendingEdit<float> edit,
+        FontAwesomeIcon icon,
+        string tooltip,
+        string id,
+        float current,
+        string format,
+        float width,
+        Range range,
+        Action<float> apply
+    )
+    {
+        Label(icon, tooltip);
+        edit.Draw(id, current, format, width, range, apply);
+        Tooltip.OnHover(tooltip);
+    }
+
+    /// <summary>A field's icon, showing <paramref name="tooltip"/> even while disabled, with the next item on its line.</summary>
+    public static void Label(FontAwesomeIcon icon, string tooltip)
+    {
+        ImGui.AlignTextToFramePadding();
+        IconButton.Glyph(icon);
+        Tooltip.OnHover(tooltip);
+        ImGui.SameLine();
     }
 
     /// <summary>Draws field <paramref name="id"/> with <paramref name="field"/>, showing <paramref name="current"/> or the value it holds, and applies the new value once the field is let go.</summary>

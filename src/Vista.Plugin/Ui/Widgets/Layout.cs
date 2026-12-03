@@ -18,6 +18,9 @@ internal static class Layout
     /// <summary>A dialog's width: its character list, name field and full-width button.</summary>
     public const float DialogWidth = 260f;
 
+    /// <summary>The width of an item that holds <paramref name="text"/> with twice the frame padding either side.</summary>
+    public static float Holding(string text) => ImGui.CalcTextSize(text).X + (ImGui.GetStyle().FramePadding.X * 4f);
+
     /// <summary><paramref name="pixels"/> at Dalamud's scale.</summary>
     public static float Scaled(float pixels) => pixels * ImGuiHelpers.GlobalScale;
 

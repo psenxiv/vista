@@ -25,12 +25,10 @@ internal static class Segments
                 .Push(ImGuiCol.ButtonHovered, UiColours.Accent, on)
                 .Push(ImGuiCol.ButtonActive, UiColours.Accent, on)
                 .Push(ImGuiCol.Text, ActionColours.Text, on);
-            if (ImGui.Button(labels[i], new Vector2(WidthOf(labels[i]), 0f)))
+            if (ImGui.Button(labels[i], new Vector2(Layout.Holding(labels[i]), 0f)))
                 pressed = i;
         }
 
         return pressed;
     }
-
-    private static float WidthOf(string label) => ImGui.CalcTextSize(label).X + (ImGui.GetStyle().FramePadding.X * 4f);
 }
