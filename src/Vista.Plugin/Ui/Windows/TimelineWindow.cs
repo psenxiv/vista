@@ -155,7 +155,10 @@ internal sealed class TimelineWindow : Window
                 IconButton.Draw(
                     "timeline-delete",
                     FontAwesomeIcon.Trash,
-                    Tip("Delete action", HotkeyTable.DeleteSelectedPoints),
+                    Tip(
+                        choreography.Rows.SelectedFlag is null ? "Delete action" : "Delete target",
+                        HotkeyTable.DeleteSelectedPoints
+                    ),
                     danger: true
                 )
             )

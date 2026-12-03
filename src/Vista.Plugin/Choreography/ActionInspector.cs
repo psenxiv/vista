@@ -10,7 +10,7 @@ using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>The selected block's fields, or the selected actor's character and what can be done with them, one to a line.</summary>
+/// <summary>The selected block's fields, the selected flag's target, or the selected actor's character and what can be done with them, one to a line.</summary>
 internal sealed class ActionInspector(ChoreographySession choreography)
 {
     private const string SpeedFormat = Units.YalmsPerSecondField + " y/s";
@@ -18,6 +18,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private const string TimesFormat = "%.0f x";
     private const float TitleLeft = 9f;
     private const string SelectSomething = "Select a character or an action.";
+    private const string AimedRotation = "Turns to face the target";
 
     /// <summary>The kinds of length's labels, in <see cref="EmoteLengthKind"/>'s order.</summary>
     // In LengthChoice's order of kinds.
@@ -68,7 +69,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         pending.Commit();
     }
 
-    /// <summary>Draws the selected block's fields, the selected actor's, or who there is to select.</summary>
+    /// <summary>Draws the selected block's fields, the selected flag's, the selected actor's, or who there is to select.</summary>
     public void Draw()
     {
         var row = choreography.Rows.Selected;
@@ -79,6 +80,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
 
         if (row is null)
             DrawChoice();
+        else if (choreography.Rows.SelectedFlag is { } flag)
+            DrawFlag(row, flag);
         else if (action is { } index)
             using (ImRaii.Disabled(!choreography.CanEdit))
                 DrawAction(new Shown(row.Id, index, row.Schedule));
@@ -109,6 +112,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         DrawCharacter(row, missing);
         if (!missing)
             DrawProblem(problem);
+        DrawTarget(row, row.Schedule.TargetAt(choreography.Playhead) ?? ActorTarget.Nobody, choreography.AddTarget);
         DrawPlaceOnGround();
         using (ImRaii.Disabled(!choreography.CanBringStartToCamera))
             if (Layout.TextButton("Move start to camera", ImGui.GetContentRegionAvail().X))
@@ -144,6 +148,70 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 choreography.Reassign(row.Id, actor);
     }
 
+    /// <summary>A target flag's time and the target it sets.</summary>
+    private void DrawFlag(ActorRow row, int flag)
+    {
+        var point = row.Schedule.Actor.Targets.Points[flag];
+        Title(row.Id, $"Target at {Units.Seconds(point.Time)}");
+        DrawTarget(row, point.Value, target => choreography.SetTarget(row.Id, flag, target));
+    }
+
+    /// <summary>The target shown, as a list of nobody, the camera, the timeline's other actors and GPose's characters not on it, giving <paramref name="pick"/> the one picked.</summary>
+    private void DrawTarget(ActorRow row, ActorTarget shown, Action<ActorTarget> pick)
+    {
+        using var table = ImRaii.Table("target", 3, ImGuiTableFlags.SizingFixedFit);
+        if (!table)
+            return;
+        SetUpColumns();
+        Row(FontAwesomeIcon.Crosshairs, "Target");
+        using var disabled = ImRaii.Disabled(!choreography.CanEdit);
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
+        using var combo = ImRaii.Combo("##target", choreography.TargetName(shown));
+        if (!combo)
+            return;
+        var item = 0;
+        Choice(ref item, ActorTarget.Nobody, choreography.TargetName(ActorTarget.Nobody), shown, pick);
+        Choice(ref item, ActorTarget.Camera, choreography.TargetName(ActorTarget.Camera), shown, pick);
+        foreach (var other in choreography.Rows.Rows)
+            if (other.Listed && other.Id != row.Id)
+                Choice(ref item, new TargetRow(other.Id), choreography.NameOf(other.Id), shown, pick);
+        foreach (var (actor, _) in choreography.Actors)
+            if (!OnTimeline(row, actor.Who()))
+                Choice(ref item, new TargetCharacter(actor.Who()), $"{actor.Name} ({actor.Index})", shown, pick);
+    }
+
+    /// <summary>True when <paramref name="who"/> is the selected row's actor or a listed row's.</summary>
+    private bool OnTimeline(ActorRow selected, ActorCharacter who)
+    {
+        if (selected.Who.Resembles(who))
+            return true;
+        foreach (var other in choreography.Rows.Rows)
+            if (other.Listed && other.Who.Resembles(who))
+                return true;
+        return false;
+    }
+
+    /// <summary>One of the Target list's items, ticked when it's the one shown.</summary>
+    private static void Choice(
+        ref int item,
+        ActorTarget target,
+        string name,
+        ActorTarget shown,
+        Action<ActorTarget> pick
+    )
+    {
+        using var id = ImRaii.PushId(item++);
+        if (ImGui.Selectable(name, target == shown))
+            pick(target);
+    }
+
+    private static void SetUpColumns()
+    {
+        ImGui.TableSetupColumn("##icon", ImGuiTableColumnFlags.WidthFixed);
+        ImGui.TableSetupColumn("##label", ImGuiTableColumnFlags.WidthFixed);
+        ImGui.TableSetupColumn("##field", ImGuiTableColumnFlags.WidthStretch);
+    }
+
     private void DrawAction(Shown shown)
     {
         var move = shown.Action as MoveAction;
@@ -159,9 +227,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         using var table = ImRaii.Table("fields", 3, ImGuiTableFlags.SizingFixedFit);
         if (!table)
             return;
-        ImGui.TableSetupColumn("##icon", ImGuiTableColumnFlags.WidthFixed);
-        ImGui.TableSetupColumn("##label", ImGuiTableColumnFlags.WidthFixed);
-        ImGui.TableSetupColumn("##field", ImGuiTableColumnFlags.WidthStretch);
+        SetUpColumns();
         if (move is not null)
         {
             DrawSpeed(shown, move);
@@ -258,12 +324,14 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             Change(shown, s => ActionEditing.SetTurnSpeed(s, shown.Index, null));
     }
 
-    /// <summary>The action's rotation, or dimmed, the way the actor faces without one.</summary>
+    /// <summary>The action's rotation, or dimmed, the way the actor faces without one; greyed while an emote turns to face its target instead.</summary>
     private void DrawRotation(Shown shown)
     {
         Row(FontAwesomeIcon.Compass, shown.Action is MoveAction ? "End rotation" : "Rotation");
-        var rotation = shown.Action.Rotation;
+        var aimed = shown.Schedule.AimOf(shown.Index) is not null;
+        var rotation = aimed ? null : shown.Action.Rotation;
         var facing = rotation ?? shown.Facing;
+        using var disabled = ImRaii.Disabled(aimed);
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim(), rotation is null))
             Field(
                 shown,
@@ -273,6 +341,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 RotationRange,
                 (s, value) => ActionEditing.SetRotation(s, shown.Index, Angles.Radians(value))
             );
+        if (aimed)
+            Tooltip.OnHover(AimedRotation);
         if (Beside(rotation is not null, "clear-rotation", FontAwesomeIcon.Times, "Clear rotation"))
             Change(shown, s => ActionEditing.SetRotation(s, shown.Index, null));
     }

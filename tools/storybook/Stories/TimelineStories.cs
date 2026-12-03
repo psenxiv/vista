@@ -44,7 +44,8 @@ internal abstract class TimelineStory : Story
         int characters,
         Func<TimelineStory, int, ActorAction[]> actions,
         Staging? staging = null,
-        Scene? scene = null
+        Scene? scene = null,
+        Func<int, ChangePoints<ActorTarget>>? targets = null
     )
     {
         this.staging = staging ?? new Staging(HomeOf, NameOf, Ground.Hill, 16f);
@@ -62,7 +63,9 @@ internal abstract class TimelineStory : Story
         window = new TimelineWindow(Game, Config, Session, gizmo, picker, guide);
         Set = new World(Session, gizmo) { Edge = this.staging.Edge, Stage = this.staging.Stage };
 
-        var entries = Enumerable.Range(0, characters).Select(i => Entry(i, actions(this, i)));
+        var entries = Enumerable
+            .Range(0, characters)
+            .Select(i => Entry(i, actions(this, i), targets?.Invoke(i) ?? ChangePoints<ActorTarget>.None));
         Game.State.SetChoreographyActors([.. entries.Where(entry => entry.Actor.Actions.Count > 0)]);
         window.OnOpen();
         // The rows are read from the scene on the first update, so the stories can select in them.
@@ -156,7 +159,7 @@ internal abstract class TimelineStory : Story
 
     private static Vector3 HomeOf(int i) => new(-9f + (i % 8 * 2.6f), 0f, -6f + (i / 8 * 2.5f));
 
-    private ActorEntry Entry(int i, ActorAction[] actions) =>
+    private ActorEntry Entry(int i, ActorAction[] actions, ChangePoints<ActorTarget> targets) =>
         new(
             i + 1,
             new ActorCharacter(
@@ -166,8 +169,52 @@ internal abstract class TimelineStory : Story
                 Races[i % Races.Length],
                 FirstIndex + i
             ),
-            new Actor(staging.Home(i), 0f, actions)
+            new Actor(staging.Home(i), 0f, actions) { Targets = targets }
         );
+}
+
+/// <summary>Two actors, the first looking at the second, waving at them, then looking at the camera and bowing.</summary>
+internal class TimelineWithTargets : TimelineStory
+{
+    public TimelineWithTargets()
+        : base(2, (story, i) => Cast((TimelineWithTargets)story, i), targets: TargetsOf) => Session.SelectRow(1);
+
+    public override string Name => "Timeline/Targets";
+
+    private static ActorAction[] Cast(TimelineWithTargets s, int i) =>
+        i == 0
+            ?
+            [
+                s.Does("Wave", new EmoteLength.Times(2), start: 2.0),
+                s.Does("Bow", new EmoteLength.Times(1), start: 12.0),
+            ]
+            : [new MoveAction(1.0, World.OnGround(-2f, 4f), Gait.Walk)];
+
+    private static ChangePoints<ActorTarget> TargetsOf(int i) =>
+        i == 0
+            ? new([new ChangePoint<ActorTarget>(0.0, new TargetRow(2)), new(9.0, ActorTarget.Camera)])
+            : ChangePoints<ActorTarget>.None;
+}
+
+internal sealed class TimelineWithAFlagSelected : TimelineWithTargets
+{
+    public TimelineWithAFlagSelected() => Session.SelectFlag(1, 1);
+
+    public override string Name => "Timeline/Targets, a flag selected";
+}
+
+internal sealed class TimelineWithAnAimedEmote : TimelineWithTargets
+{
+    public TimelineWithAnAimedEmote() => Session.SelectAction(1, 0);
+
+    public override string Name => "Timeline/Targets, an aimed emote selected";
+}
+
+internal sealed class TimelineWorldWithATarget : TimelineWithTargets
+{
+    public override string Name => "Timeline/Targets, the world";
+
+    protected override bool ShowsWindow => false;
 }
 
 internal class TimelineWithActors : TimelineStory

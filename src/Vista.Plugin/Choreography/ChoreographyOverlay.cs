@@ -36,9 +36,10 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     private const float NameText = 19.5f;
     private const float NameGap = 16.5f;
 
-    // How strongly paths are drawn with no row selected, and the rings of characters that aren't.
+    // How strongly paths are drawn with no row selected, the rings of characters that aren't, and the selected actor's line to their target.
     private const float UnselectedPath = 0.4f;
     private const float OtherRing = 0.7f;
+    private const float TargetLine = 0.5f;
 
     private static readonly string EmoteGlyph = FontAwesomeIcon.Smile.ToIconString();
 
@@ -101,6 +102,8 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         var selected = isSelected ? choreography.Rows.SelectedAction : null;
         var actions = row.Schedule.Actor.Actions;
         var at = row.Schedule.Actor.Position;
+        if (isSelected)
+            DrawTargetLine(list, view, row, own);
         DrawStart(list, view, row, at, isSelected && selected is null, colour);
         var mark = 0;
         var emotes = 0f;
@@ -162,6 +165,33 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
                     thickness
                 );
         }
+    }
+
+    /// <summary>A faint line from where the row's actor is at the playhead to where their target is, if they have one with a place.</summary>
+    private void DrawTargetLine(ImDrawListPtr list, EditorView view, ActorRow row, uint colour)
+    {
+        var time = choreography.Playhead;
+        if (PlaceOf(row.Schedule.TargetAt(time), time) is { } place)
+            Overlay.DrawEdge(
+                list,
+                view,
+                row.Schedule.At(time).Position,
+                place,
+                UiColours.Faded(colour, TargetLine),
+                Overlay.LineThickness
+            );
+    }
+
+    /// <summary>Where a target is at <paramref name="time"/>: another row's actor where their schedule has them, a character where they're seen to stand, or null.</summary>
+    private Vector3? PlaceOf(ActorTarget? target, double time)
+    {
+        if (target is TargetRow { Row: var id })
+            return choreography.Rows.Find(id)?.Schedule.At(time).Position;
+        if (target is TargetCharacter { Who: var who })
+            foreach (var (actor, feet) in choreography.Actors)
+                if (actor.Who().Resembles(who))
+                    return feet;
+        return null;
     }
 
     /// <summary>A flag where a row starts, with a ring on the ground at its foot, which can be clicked at its foot or on the flag.</summary>
