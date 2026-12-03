@@ -22,11 +22,11 @@ A flag marks where an actor starts. Vista takes it from where the character stan
 
 A target is who an actor looks at and aims their emotes at. Under an actor's actions, a row of flags sets who they target from that moment on: another actor, any character in GPose, the camera, or no one.
 
-Their head and eyes follow the target. An emote that starts while they target a character turns them to face that character and plays at them, like a thrown snowball. The camera only draws their gaze.
+Their head and eyes follow the target. An emote that starts while they target a character turns them to face that character and plays at them, like a thrown snowball. With the camera as their target, they look at it, and their emotes play as they would with no target.
 
-With the actor selected, **Target** in the Inspector sets their target from the playhead on. Selecting a flag shows its target there to change.
+With the actor selected, **Target** in the Inspector sets their target from the playhead on. With a flag selected, **Target** changes who that flag targets.
 
-When Vista lets go of an actor, their gaze and targets go back as they were.
+Choosing Off puts their gaze and targets back as they were, as it does the rest of them.
 
 ## Next time
 
