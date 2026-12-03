@@ -1,10 +1,10 @@
-#if DEBUG
+using System.Diagnostics;
 using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>Reads what the game made of what was last written to a held actor, and logs it: whether the position held, and what plays in slot 0.</summary>
+/// <summary>Reads what the game made of what was last written to a held actor, and logs it: whether the position held, and what plays in slot 0. Runs in debug builds only.</summary>
 internal sealed unsafe class ActorObserver(int index)
 {
     private const float Moved = 0.01f;
@@ -22,9 +22,11 @@ internal sealed unsafe class ActorObserver(int index)
     private bool startUnread;
 
     /// <summary>Notes the position just written.</summary>
+    [Conditional("DEBUG")]
     public void Wrote(Vector3 position) => written = position;
 
     /// <summary>Notes the timelines just started, any of which slot 0 may play.</summary>
+    [Conditional("DEBUG")]
     public void Started(params ushort[] timelines)
     {
         started = [.. timelines.Where(id => id != 0)];
@@ -33,6 +35,7 @@ internal sealed unsafe class ActorObserver(int index)
     }
 
     /// <summary>Reads the actor before this frame's writes, so after the game's own update since the last ones.</summary>
+    [Conditional("DEBUG")]
     public void Read(Character* character)
     {
         ReadPosition(character->Position);
@@ -95,4 +98,3 @@ internal sealed unsafe class ActorObserver(int index)
 
     private static string Names(ushort[] timelines) => string.Join(" or ", timelines);
 }
-#endif
