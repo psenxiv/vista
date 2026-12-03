@@ -170,7 +170,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         else if (emote is not null)
         {
             DrawLength(shown, emote);
-            DrawSkip(shown, emote);
+            DrawSkip(shown);
         }
 
         DrawRotation(shown);
@@ -278,13 +278,13 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     }
 
     /// <summary>How far into the emote it begins.</summary>
-    private void DrawSkip(Shown shown, EmoteAction emote)
+    private void DrawSkip(Shown shown)
     {
         Row(FontAwesomeIcon.HourglassStart, "Start at");
         Field(
             shown,
             "skip",
-            (float)shown.Schedule.SkipOf(emote),
+            (float)shown.Schedule.SkipOf(shown.Index),
             Units.SecondsField,
             SkipRange,
             (s, value) => ActionEditing.SetSkip(s, shown.Index, value)

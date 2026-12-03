@@ -19,14 +19,17 @@ internal static class ChoreographyFixtures
     /// <summary>The fixtures' actions' turn speed: a whole turn a second, so a quarter turn takes 0.25 s. It eases in and out, as 3x² − 2x³, so halfway through it is half done.</summary>
     internal const float Turn = MathF.Tau;
 
-    /// <summary>One run of Wave takes 1.5 s. Sit opens with 0.5 s and then each run takes 2 s.</summary>
-    internal static EmoteRun Runs(uint emote) => emote == Sit ? new EmoteRun(0.5, 2.0) : new EmoteRun(0.0, 1.5);
+    /// <summary>One run of Wave takes 1.5 s. Sit opens with 0.5 s and then each run takes 2 s. Aimed at a target, any emote runs 2 s with no opening.</summary>
+    internal static EmoteRun Runs(EmoteVersion version) =>
+        version.Aimed ? new EmoteRun(0.0, 2.0)
+        : version.Emote == Sit ? new EmoteRun(0.5, 2.0)
+        : new EmoteRun(0.0, 1.5);
 
     /// <summary>Wol, a player of race 101, last seen at index 201.</summary>
     internal static readonly ActorCharacter Someone = new("Wol", 74, CharacterKind.Player, 101, 201);
 
     /// <summary>The runs every actor's emotes take: <see cref="Runs"/>.</summary>
-    internal static readonly Func<ActorEntry, Func<uint, EmoteRun>> RunsOf = _ => Runs;
+    internal static readonly Func<ActorEntry, Func<EmoteVersion, EmoteRun>> RunsOf = _ => Runs;
 
     /// <summary>Wol as actor 1, starting at <paramref name="at"/> facing <paramref name="rotation"/>, with <paramref name="actions"/>.</summary>
     internal static ActorEntry Wol(Vector3 at, float rotation = 0f, params ActorAction[] actions) =>
@@ -63,6 +66,17 @@ internal static class ChoreographyFixtures
 
     internal static EmoteAction Open(float? rotation = null, double? start = null) =>
         new(start, Wave, new EmoteLength.Open(), rotation) { TurnSpeed = Turn };
+
+    /// <summary>One run of Wave, turning at the usual <see cref="ActorSchedule.TurnSpeed"/>.</summary>
+    internal static EmoteAction Once(float? rotation = null, double? start = null) =>
+        new(start, Wave, new EmoteLength.Times(1), rotation);
+
+    /// <summary><paramref name="actor"/> with a target flag at each of <paramref name="flags"/>.</summary>
+    internal static Actor Targeting(Actor actor, params (double Time, ActorTarget Target)[] flags) =>
+        actor with
+        {
+            Targets = new ChangePoints<ActorTarget>(flags.Select(f => new ChangePoint<ActorTarget>(f.Time, f.Target))),
+        };
 
     /// <summary>A Live take cued on the first frame, or left there.</summary>
     internal static readonly LiveTake Start = new(true, false, true, false, false, 0.0);

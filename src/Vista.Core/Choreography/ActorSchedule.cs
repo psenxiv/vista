@@ -14,17 +14,25 @@ public sealed class ActorSchedule
     /// <summary>How fast an actor turns to face the way they go as they set off, in radians a second, unless given: 270° a second.</summary>
     public const float SetOffSpeed = 1.5f * MathF.PI;
 
+    /// <summary>How long before an aimed emote starts its target is set, in seconds.</summary>
+    public const double TargetLead = 0.2;
+
     /// <summary>The shortest a run of an emote counts as, in seconds.</summary>
     private const double MinRun = 0.1;
 
-    private readonly Func<uint, EmoteRun> runs;
+    private readonly Func<EmoteVersion, EmoteRun> runs;
+    private readonly TargetPlaces? places;
+    private readonly ActorTarget?[] aims;
     private readonly IReadOnlyList<Stretch> stretches;
+    private ActorSchedule? plain;
 
-    /// <summary>Lays out <paramref name="actor"/>'s actions, with how long their emotes take from <paramref name="runs"/>; refuses an action joined to an open emote.</summary>
-    public ActorSchedule(Actor actor, Func<uint, EmoteRun> runs)
+    /// <summary>Lays out <paramref name="actor"/>'s actions, with how long their emotes take from <paramref name="runs"/> and where their targets are from <paramref name="places"/>; refuses an action joined to an open emote.</summary>
+    public ActorSchedule(Actor actor, Func<EmoteVersion, EmoteRun> runs, TargetPlaces? places = null)
     {
         Actor = actor;
         this.runs = runs;
+        this.places = places;
+        aims = new ActorTarget?[actor.Actions.Count];
         var layout = new Layout(actor.Position, actor.Rotation, !actor.Floats);
         var blocks = new List<ActionSpan>();
         for (var i = 0; i < actor.Actions.Count; i++)
@@ -35,13 +43,15 @@ public sealed class ActorSchedule
             layout.Stand(start);
             if (actor.Actions[i] is EmoteAction emote)
             {
-                layout.Turn(i, emote.Rotation, turnsAt);
+                var aim = AimFrom(start, layout.Position);
+                aims[i] = aim?.Target;
+                layout.Turn(i, aim is { } aimed ? aimed.Facing : emote.Rotation, turnsAt);
                 acts = layout.Time;
                 var next = i + 1 < actor.Actions.Count ? actor.Actions[i + 1] : null;
-                var until = EndOf(emote, layout.Time, next);
+                var until = EndOf(i, layout.Time, next);
                 Endless = double.IsPositiveInfinity(until);
-                End = Endless ? layout.Time + RunOf(emote).EndOf(ActionEditing.MinTimes) : until;
-                layout.Emote(i, emote, until, SkipOf(emote));
+                End = Endless ? layout.Time + RunOf(i).EndOf(ActionEditing.MinTimes) : until;
+                layout.Emote(i, emote, until, SkipOf(i));
             }
             else
             {
@@ -81,30 +91,58 @@ public sealed class ActorSchedule
         return stretches[index].At(t);
     }
 
-    /// <summary>Another actor laid out with the same runs.</summary>
-    public ActorSchedule With(Actor actor) => new(actor, runs);
+    /// <summary>The same actor laid out with no targets and no places for them; itself when it has none.</summary>
+    public ActorSchedule Plain =>
+        plain ??=
+            Actor.Targets.Count == 0
+                ? this
+                : new ActorSchedule(Actor with { Targets = ChangePoints<ActorTarget>.None }, runs);
+
+    /// <summary>The target emote <paramref name="action"/> is aimed at, or null when it isn't, or isn't an emote.</summary>
+    public ActorTarget? AimOf(int action) => aims[action];
+
+    /// <summary>The target holding at <paramref name="time"/>, nobody before the first flag, or that of an aimed emote starting within <see cref="TargetLead"/> after; null when the actor has no flags.</summary>
+    public ActorTarget? TargetAt(double time)
+    {
+        if (Actor.Targets.Count == 0)
+            return null;
+        for (var i = 0; i < aims.Length; i++)
+            if (aims[i] is { } aim && Blocks[i].Start - time is > 0.0 and <= TargetLead)
+                return aim;
+        return Actor.Targets.IndexAt(time) is { } index ? Actor.Targets.Points[index].Value : ActorTarget.Nobody;
+    }
+
+    /// <summary>Another actor laid out with the same runs and places.</summary>
+    public ActorSchedule With(Actor actor) => new(actor, runs, places);
 
     /// <summary>The same actor laid out with other lengths for their emotes' runs.</summary>
-    internal ActorSchedule With(Func<uint, EmoteRun> runs) => new(Actor, runs);
+    internal ActorSchedule With(Func<EmoteVersion, EmoteRun> runs) => new(Actor, runs, places);
 
-    /// <summary>How long <paramref name="emote"/> takes the actor, its opening shorter by what it skips; a run under the shortest a run counts as or not finite counts as that; the opening is below 0 when the skip goes past it.</summary>
-    public EmoteRun RunOf(EmoteAction emote)
+    /// <summary>The same actor laid out with their targets at other places.</summary>
+    internal ActorSchedule With(TargetPlaces places) => new(Actor, runs, places);
+
+    /// <summary>How long emote <paramref name="action"/> takes the actor, in the version it plays, its opening shorter by what it skips; a run under the shortest a run counts as or not finite counts as that; the opening is below 0 when the skip goes past it.</summary>
+    public EmoteRun RunOf(int action)
     {
-        var full = FullRunOf(emote);
-        return full with { Opening = full.Opening - SkipOf(emote) };
+        var full = FullRunOf(action);
+        return full with { Opening = full.Opening - SkipOf(action) };
     }
 
-    /// <summary>How far into <paramref name="emote"/> it begins: what it skips, leaving at least the shortest a run counts as of its first run.</summary>
-    public double SkipOf(EmoteAction emote)
+    /// <summary>How far into emote <paramref name="action"/> it begins: what it skips, leaving at least the shortest a run counts as of its first run.</summary>
+    public double SkipOf(int action) => SkipOf(action, ((EmoteAction)Actor.Actions[action]).Skip);
+
+    /// <summary>How far into emote <paramref name="action"/> it would begin skipping <paramref name="seconds"/>, held as <see cref="SkipOf(int)"/> holds it.</summary>
+    internal double SkipOf(int action, double seconds)
     {
-        var full = FullRunOf(emote);
+        var full = FullRunOf(action);
         var most = Math.Max(full.Opening + full.Seconds - MinRun, 0.0);
-        return double.IsFinite(emote.Skip) ? Math.Clamp(emote.Skip, 0.0, most) : 0.0;
+        return double.IsFinite(seconds) ? Math.Clamp(seconds, 0.0, most) : 0.0;
     }
 
-    private EmoteRun FullRunOf(EmoteAction emote)
+    private EmoteRun FullRunOf(int action)
     {
-        var (opening, seconds) = runs(emote.Emote);
+        var emote = (EmoteAction)Actor.Actions[action];
+        var (opening, seconds) = runs(new EmoteVersion(emote.Emote, aims[action] is not null));
         return new EmoteRun(
             double.IsFinite(opening) ? Math.Max(opening, 0.0) : 0.0,
             double.IsFinite(seconds) ? Math.Max(seconds, MinRun) : MinRun
@@ -118,7 +156,7 @@ public sealed class ActorSchedule
     /// <summary>When the run of an emote that <paramref name="time"/> is in ends, or its first run before that.</summary>
     public double RunEnd(int action, double time)
     {
-        var run = RunOf((EmoteAction)Actor.Actions[action]);
+        var run = RunOf(action);
         var acts = Blocks[action].Acts;
         var count = Math.Ceiling(run.CountAt(time - acts - TimelineLength.SameSeconds));
         return acts + run.EndOf(Math.Max(count, ActionEditing.MinTimes));
@@ -128,11 +166,26 @@ public sealed class ActorSchedule
     private static double StartOf(ActorAction action, double earliest) =>
         action.Start is { } start && start - earliest >= TimelineLength.SameSeconds ? start : earliest;
 
-    /// <summary>When <paramref name="emote"/> ends, its turn done at <paramref name="turned"/> and <paramref name="next"/> the action after it.</summary>
-    private double EndOf(EmoteAction emote, double turned, ActorAction? next)
+    /// <summary>The target an emote starting at <paramref name="time"/> at <paramref name="from"/> is aimed at and the way that faces it, or null when what holds then has no place apart from the actor's.</summary>
+    private (ActorTarget Target, float Facing)? AimFrom(double time, Vector3 from)
     {
+        if (places is null || Actor.Targets.IndexAt(time) is not { } index)
+            return null;
+        var target = Actor.Targets.Points[index].Value;
+        if (target is not (TargetRow or TargetCharacter) || places(target, time) is not { } place)
+            return null;
+        var offset = place - from;
+        if (CameraRotation.Sideways(offset) < TimelineLength.SameSeconds)
+            return null;
+        return (target, Vectors.SignedAngle(Vector3.UnitZ, offset with { Y = 0f }, Vector3.UnitY));
+    }
+
+    /// <summary>When emote <paramref name="action"/> ends, its turn done at <paramref name="turned"/> and <paramref name="next"/> the action after it.</summary>
+    private double EndOf(int action, double turned, ActorAction? next)
+    {
+        var emote = (EmoteAction)Actor.Actions[action];
         if (emote.Length is EmoteLength.Times { Count: var count })
-            return turned + RunOf(emote).EndOf(count);
+            return turned + RunOf(action).EndOf(count);
         if (emote.Length is EmoteLength.Seconds { Value: var seconds })
             return turned + seconds;
         if (next is null)
@@ -180,6 +233,9 @@ public sealed class ActorSchedule
 
         /// <summary>When the last stretch ends.</summary>
         public double Time { get; private set; }
+
+        /// <summary>Where the last stretch leaves the actor.</summary>
+        public Vector3 Position => position;
 
         /// <summary>The stretches, in time order.</summary>
         public IReadOnlyList<Stretch> Stretches => stretches;

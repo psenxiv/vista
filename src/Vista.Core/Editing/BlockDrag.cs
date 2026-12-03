@@ -39,8 +39,8 @@ public static class BlockDrag
         if (pixels == 0f)
             return schedule.Actor;
         var by = row.Seconds(pixels);
-        if (kind == BlockDragKind.Skip && schedule.Actor.Actions[action] is EmoteAction emote)
-            return ActionEditing.SetSkip(schedule, action, schedule.SkipOf(emote) + by);
+        if (kind == BlockDragKind.Skip && schedule.Actor.Actions[action] is EmoteAction)
+            return ActionEditing.SetSkip(schedule, action, schedule.SkipOf(action) + by);
         return kind == BlockDragKind.Resize
             ? ActionEditing.Resize(schedule, action, end + by, whole: !free)
             : ActionEditing.Drag(

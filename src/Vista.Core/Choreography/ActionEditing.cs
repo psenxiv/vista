@@ -95,7 +95,7 @@ public static class ActionEditing
             return s.Actor;
         var wanted = end - s.Blocks[action].Acts;
         var room = LatestEnd(s, action, cut: !whole) - s.Blocks[action].Acts;
-        EmoteLength? length = whole ? NearestRuns(s.RunOf(emote), wanted, room) : NearestSeconds(wanted, room);
+        EmoteLength? length = whole ? NearestRuns(s.RunOf(action), wanted, room) : NearestSeconds(wanted, room);
         if (length is null || SameLength(length, emote.Length))
             return s.Actor;
         return JoinedWhereTouching(s, With(s.Actor, action, emote with { Length = length }), action);
@@ -146,7 +146,7 @@ public static class ActionEditing
     {
         if (s.Actor.Actions[action] is not EmoteAction emote || !double.IsFinite(seconds))
             return s.Actor;
-        var actor = Changed(s, action, emote with { Skip = s.SkipOf(emote with { Skip = seconds }) });
+        var actor = Changed(s, action, emote with { Skip = s.SkipOf(action, seconds) });
         return IsOpen(emote) && action + 1 < s.Blocks.Count && !ReferenceEquals(actor, s.Actor)
             ? WithRoomForARun(s, actor, action, s.Blocks[action + 1].Start)
             : actor;
@@ -298,10 +298,10 @@ public static class ActionEditing
             snap <= 0.0
             || action == 0
             || !IsOpen(s.Actor.Actions[action - 1])
-            || s.Actor.Actions[action - 1] is not EmoteAction emote
+            || s.Actor.Actions[action - 1] is not EmoteAction
         )
             return start;
-        var run = s.RunOf(emote);
+        var run = s.RunOf(action - 1);
         var acts = s.Blocks[action - 1].Acts;
         var count = Math.Round(run.CountAt(start - acts), MidpointRounding.AwayFromZero);
         var end = acts + run.EndOf(Math.Max(count, MinTimes));

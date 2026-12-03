@@ -37,7 +37,7 @@ public class EmoteSkipTests
 
         // 0.5 + 2 − 0.3 = 2.2 s, with 0.2 s of the opening left.
         BlockIs(schedule, 0, 0.0, 2.2);
-        Assert.Equal(0.2, schedule.RunOf((EmoteAction)schedule.Actor.Actions[0]).Opening, Seconds);
+        Assert.Equal(0.2, schedule.RunOf(0).Opening, Seconds);
     }
 
     [Fact]
@@ -90,5 +90,5 @@ public class EmoteSkipTests
 
     [Fact]
     public void ASkipThatIsNotANumberIsNone() =>
-        Assert.Equal(0.0, Schedule([]).SkipOf(Open() with { Skip = double.NaN }), 1e-9);
+        Assert.Equal(0.0, Schedule([Open() with { Skip = double.NaN }]).SkipOf(0), 1e-9);
 }

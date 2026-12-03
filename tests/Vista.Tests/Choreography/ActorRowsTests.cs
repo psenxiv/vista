@@ -27,7 +27,7 @@ public class ActorRowsTests
         var second = rows.Add(Someone, schedule);
 
         Assert.Equal([first, second], rows.Rows.Select(r => r.Id));
-        Assert.Same(schedule, rows.Find(second)!.Schedule);
+        Assert.Same(schedule.Actor, rows.Find(second)!.Schedule.Actor);
         Assert.Null(rows.Find(second + 1));
         SelectedIs(rows, null);
         Assert.Equal([false, true], rows.Rows.Select(r => r.Listed));
@@ -249,8 +249,8 @@ public class ActorRowsTests
     public void SettingTheSameActorKeepsItsSchedule()
     {
         var rows = new ActorRows();
-        var schedule = Two();
-        var id = rows.Add(Someone, schedule);
+        var id = rows.Add(Someone, Two());
+        var schedule = rows.Find(id)!.Schedule;
 
         rows.Set(id, schedule.Actor, 1);
 
@@ -458,15 +458,15 @@ public class ActorRowsTests
     }
 
     /// <summary>The runs a row is laid out with when it's brought back, which no test of a kept row may ask for.</summary>
-    private static Func<uint, EmoteRun> Unasked(ActorEntry entry) =>
+    private static Func<EmoteVersion, EmoteRun> Unasked(ActorEntry entry) =>
         throw new InvalidOperationException($"asked for the runs of {entry.Id}");
 
     [Fact]
     public void ARowHasWhoItWasAddedWithUntilTheyAreSet()
     {
         var rows = new ActorRows();
-        var schedule = Two();
-        var (first, second) = (rows.Add(Someone, schedule), rows.Add(Someone, Two()));
+        var (first, second) = (rows.Add(Someone, Two()), rows.Add(Someone, Two()));
+        var schedule = rows.Find(first)!.Schedule;
         rows.SelectAction(first, 1);
         var other = Someone with { Index = 240 };
 
@@ -883,5 +883,180 @@ public class ActorRowsTests
         Assert.Equal(1, rows.Version);
         rows.SetWho(row, Someone with { Index = 240 });
         Assert.Equal(1, rows.Version);
+    }
+
+    /// <summary>Two rows: the first at the origin facing +Z, aiming one run of Wave at the second from 0; the second at (3, 0, 3) with no actions.</summary>
+    private static (ActorRows Rows, int First, int Second) Aiming()
+    {
+        var rows = new ActorRows();
+        var (first, second) = (rows.Add(Someone, Empty()), rows.Add(Someone, Empty()));
+        rows.Place(second, new Actor(new Vector3(3f, 0f, 3f), 0f, []));
+        rows.Set(first, Targeting(new Actor(Vector3.Zero, 0f, [Once()]), (0.0, new TargetRow(second))));
+        return (rows, first, second);
+    }
+
+    /// <summary>A row at the origin facing +Z, aiming one run of Wave at Wol, who isn't on the timeline, from 0.</summary>
+    private static (ActorRows Rows, int Row) AimingAtWol()
+    {
+        var rows = new ActorRows();
+        var row = rows.Add(Someone, Empty());
+        var wol = Someone with { Race = 0, Index = 0 };
+        rows.Set(row, Targeting(new Actor(Vector3.Zero, 0f, [Once()]), (0.0, new TargetCharacter(wol))));
+        return (rows, row);
+    }
+
+    [Fact]
+    public void ActorsTargetingEachOtherLayOut()
+    {
+        var rows = new ActorRows();
+        var (first, second) = (rows.Add(Someone, Empty()), rows.Add(Someone, Empty()));
+
+        rows.Set(first, Targeting(new Actor(Vector3.Zero, 0f, [Once()]), (0.0, new TargetRow(second))));
+        rows.Set(second, Targeting(new Actor(new Vector3(3f, 0f, 3f), 0f, [Once()]), (0.0, new TargetRow(first))));
+
+        // The first faces (3, 0, 3) from the origin: atan2(3, 3) = π/4, a 1/3 s turn at 0.75π rad/s, then an aimed run of 2 s.
+        var one = rows.Find(first)!.Schedule;
+        Assert.Equal(MathF.PI / 4f, one.Turned(0).Rotation, 1e-5f);
+        Assert.Equal(2.3333, one.End, 1e-4);
+
+        // The second faces the origin from (3, 0, 3): atan2(-3, -3) = -3π/4, a (3π/4) / (0.75π) = 1 s turn, then 2 s.
+        var two = rows.Find(second)!.Schedule;
+        Assert.Equal(-3f * MathF.PI / 4f, two.Turned(0).Rotation, 1e-5f);
+        Assert.Equal(3.0, two.End, 1e-4);
+    }
+
+    [Fact]
+    public void ReassignedTargetStillAims()
+    {
+        var (rows, first, second) = Aiming();
+
+        rows.Reassign(second, Someone with { Name = "Other" }, Runs);
+
+        // Still facing (3, 0, 3): π/4, after a 1/3 s turn.
+        var schedule = rows.Find(first)!.Schedule;
+        Assert.Equal(new TargetRow(second), schedule.AimOf(0));
+        Assert.Equal(MathF.PI / 4f, schedule.Turned(0).Rotation, 1e-5f);
+        Assert.Equal(1.0 / 3.0, schedule.Blocks[0].Acts, 1e-4);
+    }
+
+    [Fact]
+    public void EditingTheTargetLaysOutTheOneAimingAtIt()
+    {
+        var (rows, first, second) = Aiming();
+        var version = rows.Version;
+
+        rows.Place(second, new Actor(new Vector3(-3f, 0f, 3f), 0f, []));
+
+        // Facing (-3, 0, 3) is atan2(-3, 3) = -π/4, still a 1/3 s turn; placing moves the version once, the relay doesn't.
+        var schedule = rows.Find(first)!.Schedule;
+        Assert.Equal(-MathF.PI / 4f, schedule.Turned(0).Rotation, 1e-5f);
+        Assert.Equal(1.0 / 3.0, schedule.Blocks[0].Acts, 1e-4);
+        Assert.Equal(version + 1, rows.Version);
+    }
+
+    [Fact]
+    public void RemovingTheTargetStopsTheAim()
+    {
+        var (rows, first, second) = Aiming();
+
+        rows.Remove(second);
+
+        // No turn, one unaimed run of 1.5 s.
+        Assert.Null(rows.Find(first)!.Schedule.AimOf(0));
+        Assert.Equal(1.5, rows.Find(first)!.Schedule.End, 1e-4);
+    }
+
+    [Fact]
+    public void RestoringLaysOutTheOneAimingAtARowThatChanged()
+    {
+        var (rows, first, second) = Aiming();
+        var snapshot = rows.Snapshot();
+        rows.Place(second, new Actor(new Vector3(-3f, 0f, 3f), 0f, []));
+
+        rows.Restore(snapshot, RunsOf);
+
+        // Facing (3, 0, 3) again: π/4.
+        Assert.Equal(MathF.PI / 4f, rows.Find(first)!.Schedule.Turned(0).Rotation, 1e-5f);
+    }
+
+    [Fact]
+    public void UnseenCharacterDoesntAim()
+    {
+        var (rows, row) = AimingAtWol();
+
+        // No turn, one unaimed run of 1.5 s.
+        Assert.Null(rows.Find(row)!.Schedule.AimOf(0));
+        Assert.Equal(1.5, rows.Find(row)!.Schedule.End, 1e-4);
+    }
+
+    [Fact]
+    public void CharacterSeenIsAimedAt()
+    {
+        var (rows, row) = AimingAtWol();
+        var version = rows.Version;
+
+        rows.Seen([(Someone, new Vector3(3f, 0f, 3f))]);
+
+        // Facing (3, 0, 3): π/4 after a 1/3 s turn, then an aimed run of 2 s; the version stays.
+        var schedule = rows.Find(row)!.Schedule;
+        Assert.Equal(MathF.PI / 4f, schedule.Turned(0).Rotation, 1e-5f);
+        Assert.Equal(2.3333, schedule.End, 1e-4);
+        Assert.Equal(version, rows.Version);
+    }
+
+    [Fact]
+    public void CharacterMovedALittleKeepsTheLayout()
+    {
+        var (rows, row) = AimingAtWol();
+        rows.Seen([(Someone, new Vector3(0f, 0f, 0.3f))]);
+        var schedule = rows.Find(row)!.Schedule;
+
+        rows.Seen([(Someone, new Vector3(0.2f, 0f, 0.3f))]);
+
+        // 0.2 yalms is within the 0.25 tolerance.
+        Assert.Same(schedule, rows.Find(row)!.Schedule);
+    }
+
+    [Fact]
+    public void CharacterMovedFurtherLaysOutAgain()
+    {
+        var (rows, row) = AimingAtWol();
+        rows.Seen([(Someone, new Vector3(0f, 0f, 0.3f))]);
+        var schedule = rows.Find(row)!.Schedule;
+
+        rows.Seen([(Someone, new Vector3(0.3f, 0f, 0.3f))]);
+
+        // 0.3 yalms is past the 0.25 tolerance. Facing (0.3, 0, 0.3) is atan2(0.3, 0.3) = π/4, a 1/3 s turn, where (0, 0, 0.3) needed none.
+        Assert.Equal(0.0, schedule.Blocks[0].Acts, 1e-4);
+        var moved = rows.Find(row)!.Schedule;
+        Assert.NotSame(schedule, moved);
+        Assert.Equal(MathF.PI / 4f, moved.Turned(0).Rotation, 1e-5f);
+        Assert.Equal(1.0 / 3.0, moved.Blocks[0].Acts, 1e-4);
+    }
+
+    [Fact]
+    public void CharacterGoneStopsTheAim()
+    {
+        var (rows, row) = AimingAtWol();
+        rows.Seen([(Someone, new Vector3(3f, 0f, 3f))]);
+
+        rows.Seen([]);
+
+        // No turn, one unaimed run of 1.5 s.
+        Assert.Null(rows.Find(row)!.Schedule.AimOf(0));
+        Assert.Equal(1.5, rows.Find(row)!.Schedule.End, 1e-4);
+    }
+
+    [Fact]
+    public void SeesCharactersOnlyWhileARowTargetsOne()
+    {
+        var (rows, row) = AimingAtWol();
+        Assert.True(rows.SeesCharacters);
+
+        rows.Set(row, rows.Find(row)!.Schedule.Actor with { Targets = ChangePoints<ActorTarget>.None });
+        Assert.False(rows.SeesCharacters);
+
+        var (aiming, _, _) = Aiming();
+        Assert.False(aiming.SeesCharacters);
     }
 }

@@ -23,8 +23,8 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         press is { Kind: BlockDragKind.Skip } p
         && choreography.Rows.Find(p.Row) is { } row
         && p.ActionIndex < row.Schedule.Actor.Actions.Count
-        && row.Schedule.Actor.Actions[p.ActionIndex] is EmoteAction emote
-            ? row.Schedule.SkipOf(emote)
+        && row.Schedule.Actor.Actions[p.ActionIndex] is EmoteAction
+            ? row.Schedule.SkipOf(p.ActionIndex)
             : null;
 
     /// <summary>True when the block held is on row <paramref name="row"/>.</summary>

@@ -47,12 +47,12 @@ internal sealed class EmoteLengths
         return new EmoteLengths(human ? ((Human*)drawn)->RaceSexId : AnimationFile.MidlanderMan, emotes);
     }
 
-    /// <summary>The lengths as they are now, which what's seen later doesn't change.</summary>
-    public Func<uint, EmoteRun> Runs()
+    /// <summary>The lengths as they are now, which what's seen later doesn't change; both versions of an emote take the same.</summary>
+    public Func<EmoteVersion, EmoteRun> Runs()
     {
         Changed = false;
         var now = new Dictionary<uint, SeenRun>(seen);
-        return emote => Of(emote, now);
+        return version => Of(version.Emote, now);
     }
 
     /// <summary>Uses the length of an emote's opening or main animation as seen on the actor, when it's another than the one used.</summary>

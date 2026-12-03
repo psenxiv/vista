@@ -640,7 +640,7 @@ public class ActorScheduleTests
         var schedule = new ActorSchedule(actor, _ => new EmoteRun(opening, seconds));
 
         BlockIs(schedule, 0, 0.0, end);
-        Assert.Equal(end, schedule.RunOf(Waves(1)).EndOf(1), 0.0001);
+        Assert.Equal(end, schedule.RunOf(0).EndOf(1), 0.0001);
     }
 
     [Fact]

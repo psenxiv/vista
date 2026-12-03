@@ -150,7 +150,7 @@ internal sealed partial class ChoreographySession
     }
 
     /// <summary>How long a row's emotes take, as its actor was seen to take them, or their race's from the game's files.</summary>
-    private Func<uint, EmoteRun> RunsOf(ActorEntry entry)
+    private Func<EmoteVersion, EmoteRun> RunsOf(ActorEntry entry)
     {
         var actor = cast.Ensure(entry.Id, entry.Casting, entry.Who);
         actor.Lengths ??= new EmoteLengths(entry.Who.Race, Emotes);

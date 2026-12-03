@@ -1,9 +1,21 @@
+using System.Numerics;
+
 namespace Vista.Core.Choreography;
 
 /// <summary>The actors' rows on the timeline, and which row and action is selected.</summary>
 public sealed class ActorRows
 {
+    /// <summary>How far a character not on the timeline moves, in yalms, before the rows aiming at them are laid out again.</summary>
+    public const float TargetMoved = 0.25f;
+
     private readonly List<ActorRow> rows = [];
+    private readonly TargetPlaces places;
+
+    // Where each character not on the timeline was when rows aiming at them were last laid out.
+    private readonly List<(ActorCharacter Who, Vector3 Feet)> used = [];
+
+    // The characters the last Seen found had appeared, gone or moved.
+    private readonly List<ActorCharacter> moved = [];
     private int lastId;
     private int lastCasting;
     private int? selected;
@@ -12,6 +24,8 @@ public sealed class ActorRows
     private readonly List<(int Row, int Action)> picked = [];
 
     private readonly List<(double End, bool Endless)> ends = [];
+
+    public ActorRows() => places = PlaceOf;
 
     /// <summary>Every row in the order they were added, those with no actions too.</summary>
     public IReadOnlyList<ActorRow> Rows => rows;
@@ -45,13 +59,25 @@ public sealed class ActorRows
         }
     }
 
+    /// <summary>True when a listed row has a flag for a character not on the timeline, so where they are is needed.</summary>
+    public bool SeesCharacters
+    {
+        get
+        {
+            for (var i = 0; i < rows.Count; i++)
+                if (rows[i].Listed && TargetsAny(rows[i], t => t is TargetCharacter))
+                    return true;
+            return false;
+        }
+    }
+
     /// <summary>The row with <paramref name="id"/>, if there is one.</summary>
     public ActorRow? Find(int id) => IndexOf(id) is var index and >= 0 ? rows[index] : null;
 
     /// <summary>Adds a row, not selected, and gives its id.</summary>
     public int Add(ActorCharacter who, ActorSchedule schedule)
     {
-        rows.Add(new ActorRow(++lastId, who, schedule));
+        rows.Add(new ActorRow(++lastId, who, schedule.With(places)));
         return lastId;
     }
 
@@ -65,12 +91,29 @@ public sealed class ActorRows
     }
 
     /// <summary>Gives a row's actor to another character, whose emotes take as long as <paramref name="runs"/> says.</summary>
-    public void Reassign(int id, ActorCharacter who, Func<uint, EmoteRun> runs)
+    public void Reassign(int id, ActorCharacter who, Func<EmoteVersion, EmoteRun> runs)
     {
         if (Find(id) is not { } row)
             return;
         Replace(row with { Who = who, Casting = ++lastCasting, Schedule = row.Schedule.With(runs) });
         Version++;
+        RelayAimingAt(id);
+    }
+
+    /// <summary>Records where characters not on the timeline are, laying out again the rows aiming at any that appeared, went or moved more than <see cref="TargetMoved"/> since they were last used.</summary>
+    public void Seen(IReadOnlyList<(ActorCharacter Who, Vector3 Feet)> characters)
+    {
+        moved.Clear();
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var points = rows[i].Schedule.Actor.Targets.Points;
+            for (var j = 0; j < points.Count; j++)
+                if (points[j].Value is TargetCharacter { Who: var who })
+                    Track(who, characters);
+        }
+
+        if (moved.Count > 0)
+            RelayTargeting(t => t is TargetCharacter { Who: var who } && moved.Exists(who.Resembles));
     }
 
     /// <summary>The listed rows as they are, and what's selected.</summary>
@@ -89,7 +132,7 @@ public sealed class ActorRows
         );
 
     /// <summary>Puts the listed rows and the selection back as they were; a row that's gone is laid out with <paramref name="runs"/>.</summary>
-    public void Restore(ChoreographySnapshot snapshot, Func<ActorEntry, Func<uint, EmoteRun>> runs)
+    public void Restore(ChoreographySnapshot snapshot, Func<ActorEntry, Func<EmoteVersion, EmoteRun>> runs)
     {
         var restored = snapshot.Actors.Select(entry => Restored(entry, runs)).ToList();
         // A row that was selected with no actions stays, unless it was placed since.
@@ -101,8 +144,14 @@ public sealed class ActorRows
                 }
             );
 
+        // The rows whose schedule the restore changes, those it takes away or brings back among them.
+        var changed = rows.Select(r => r.Id)
+            .Concat(restored.Select(r => r.Id))
+            .Where(id => !ReferenceEquals(Find(id)?.Schedule, restored.Find(r => r.Id == id)?.Schedule))
+            .ToHashSet();
         rows.Clear();
         rows.AddRange(restored);
+        RelayTargeting(t => t is TargetRow { Row: var aimed } && changed.Contains(aimed));
         picked.Clear();
         lastId = Math.Max(lastId, rows.Select(r => r.Id).DefaultIfEmpty().Max());
         var flag = SelectedFlag;
@@ -213,6 +262,7 @@ public sealed class ActorRows
                 }
             );
             Version++;
+            RelayAimingAt(id);
         }
 
         if (flag is { } flagged)
@@ -234,13 +284,16 @@ public sealed class ActorRows
             return;
         Replace(row with { Placed = true, Schedule = row.Schedule.With(actor) });
         Version++;
+        RelayAimingAt(id);
     }
 
     /// <summary>Lays a row's actor out again with other lengths for their emotes' runs.</summary>
-    public void Relay(int id, Func<uint, EmoteRun> runs)
+    public void Relay(int id, Func<EmoteVersion, EmoteRun> runs)
     {
-        if (Find(id) is { } row)
-            Replace(row with { Schedule = row.Schedule.With(runs) });
+        if (Find(id) is not { } row)
+            return;
+        Replace(row with { Schedule = row.Schedule.With(runs) });
+        RelayAimingAt(id);
     }
 
     /// <summary>Removes a row, deselecting it.</summary>
@@ -255,6 +308,7 @@ public sealed class ActorRows
     {
         rows.RemoveAll(r => r.Id == id);
         picked.RemoveAll(p => p.Row == id);
+        RelayAimingAt(id);
         if (selected != id)
             return;
         selected = null;
@@ -271,13 +325,69 @@ public sealed class ActorRows
         return -1;
     }
 
+    /// <summary>Where <paramref name="target"/> is at <paramref name="time"/>: a row's actor as laid out without their own targets, or a character where they were last used.</summary>
+    private Vector3? PlaceOf(ActorTarget target, double time) =>
+        target switch
+        {
+            TargetRow { Row: var id } => Find(id)?.Schedule.Plain.At(time).Position,
+            TargetCharacter { Who: var who } => IndexOf(used, who) is var at and >= 0 ? used[at].Feet : null,
+            _ => null,
+        };
+
+    /// <summary>Records where <paramref name="who"/> is now, when they appeared, went or moved more than <see cref="TargetMoved"/> since they were last used.</summary>
+    private void Track(ActorCharacter who, IReadOnlyList<(ActorCharacter Who, Vector3 Feet)> characters)
+    {
+        var had = IndexOf(used, who);
+        var now = IndexOf(characters, who);
+        if (had < 0 && now < 0)
+            return;
+        if (had < 0)
+            used.Add(characters[now]);
+        else if (now < 0)
+            used.RemoveAt(had);
+        else if (Vector3.Distance(used[had].Feet, characters[now].Feet) > TargetMoved)
+            used[had] = characters[now];
+        else
+            return;
+        moved.Add(who);
+    }
+
+    /// <summary>Lays out again the rows aiming at row <paramref name="id"/>.</summary>
+    private void RelayAimingAt(int id) => RelayTargeting(t => t is TargetRow { Row: var aimed } && aimed == id);
+
+    /// <summary>Lays out again, once each, the rows with a flag for a target that <paramref name="affected"/> picks.</summary>
+    private void RelayTargeting(Func<ActorTarget, bool> affected)
+    {
+        for (var i = 0; i < rows.Count; i++)
+            if (TargetsAny(rows[i], affected))
+                rows[i] = rows[i] with { Schedule = rows[i].Schedule.With(places) };
+    }
+
+    private static bool TargetsAny(ActorRow row, Func<ActorTarget, bool> match)
+    {
+        var points = row.Schedule.Actor.Targets.Points;
+        for (var i = 0; i < points.Count; i++)
+            if (match(points[i].Value))
+                return true;
+        return false;
+    }
+
+    // A plain loop, since this is asked for each targeted character each frame.
+    private static int IndexOf(IReadOnlyList<(ActorCharacter Who, Vector3 Feet)> characters, ActorCharacter who)
+    {
+        for (var i = 0; i < characters.Count; i++)
+            if (characters[i].Who.Resembles(who))
+                return i;
+        return -1;
+    }
+
     private int? KeptAction(int id) => id == selected ? SelectedAction : null;
 
     /// <summary>The row of <paramref name="entry"/>, its schedule kept when its actor and their character are the same.</summary>
-    private ActorRow Restored(ActorEntry entry, Func<ActorEntry, Func<uint, EmoteRun>> runs)
+    private ActorRow Restored(ActorEntry entry, Func<ActorEntry, Func<EmoteVersion, EmoteRun>> runs)
     {
         if (Find(entry.Id) is not { } row || row.Casting != entry.Casting)
-            return new ActorRow(entry.Id, entry.Who, new ActorSchedule(entry.Actor, runs(entry)))
+            return new ActorRow(entry.Id, entry.Who, new ActorSchedule(entry.Actor, runs(entry), places))
             {
                 Casting = entry.Casting,
                 Placed = entry.Placed,

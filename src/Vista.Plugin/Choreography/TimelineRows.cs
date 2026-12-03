@@ -350,7 +350,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
         var emote = (EmoteAction)schedule.Actor.Actions[block.ActionIndex];
         var name = choreography.Emotes.Find(emote.Emote)?.Name ?? string.Empty;
-        var run = schedule.RunOf(emote);
+        var run = schedule.RunOf(block.ActionIndex);
         var runEnds = row.Ticks(block.Acts + run.Opening, run.Seconds, end);
         strip.Emote(block.Start, end, name, double.IsPositiveInfinity(block.End), runEnds);
     }
