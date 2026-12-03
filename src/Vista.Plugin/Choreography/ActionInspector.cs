@@ -20,7 +20,13 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private const string SelectSomething = "Select a character or an action.";
 
     /// <summary>The kinds of length's labels, in <see cref="EmoteLengthKind"/>'s order.</summary>
-    private static readonly string[] LengthKinds = ["Times", "Seconds", Units.Endless];
+    // In LengthChoice's order of kinds.
+    private static readonly (FontAwesomeIcon Icon, string Tooltip)[] LengthKinds =
+    [
+        (FontAwesomeIcon.Repeat, "Times"),
+        (FontAwesomeIcon.Stopwatch, "Seconds"),
+        (FontAwesomeIcon.Infinity, "Endless"),
+    ];
 
     private static readonly PendingField.Range SpeedRange = new(0.02f, ActionEditing.MinSpeed, ActionEditing.MaxSpeed);
 
@@ -288,7 +294,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>An emote's length: which of the three kinds, and on the line under it the number the first two have.</summary>
     private void DrawLength(Shown shown, EmoteAction emote)
     {
-        Row(FontAwesomeIcon.Stopwatch, "Length");
+        Row(FontAwesomeIcon.RulerHorizontal, "Length");
         var kind = (int)LengthChoice.KindOf(emote.Length);
         if (Segments.Draw("length", kind, LengthKinds, FieldWidth) is { } chosen && chosen != kind)
             Change(

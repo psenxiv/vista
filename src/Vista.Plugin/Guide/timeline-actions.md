@@ -24,9 +24,9 @@ The gizmo on the selected move moves its mark.
 
 | | Control | Does |
 |---|---|---|
-| | **Times** | Plays the emote a number of times. |
-| | **Seconds** | Plays the emote for a number of seconds. |
-| | **∞** | Plays the emote until the actor's next action, or until you stop playing when it's their last. |
+| {icon:Repeat} | **Times** | Plays the emote a number of times. |
+| {icon:Stopwatch} | **Seconds** | Plays the emote for a number of seconds. |
+| {icon:Infinity} | **Endless** | Plays the emote until the actor's next action, or until you stop playing when it's their last. |
 | {icon:HourglassStart} | **Start at** | Starts the emote that many seconds in. |
 | {icon:Compass} | **Rotation** | Sets which way the actor turns to face before the emote. |
 | {icon:RedoAlt} | **Turn speed** | Sets how fast the actor turns before the emote. |

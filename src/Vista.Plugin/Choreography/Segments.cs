@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Vista.Plugin.Ui.Widgets;
 
@@ -8,18 +9,58 @@ namespace Vista.Plugin.Choreography;
 /// <summary>A choice of one of a few, as buttons that touch.</summary>
 internal static class Segments
 {
-    /// <summary>Draws the choices with <paramref name="chosen"/> lit, sharing out any of <paramref name="width"/> beyond what their labels need; the one pressed, or null.</summary>
-    public static int? Draw(string id, int? chosen, ReadOnlySpan<string> labels, float width = 0f)
+    /// <summary>Draws text choices with <paramref name="chosen"/> lit, sharing out any of <paramref name="width"/> beyond what their labels need; the one pressed, or null.</summary>
+    public static int? Draw(string id, int? chosen, IReadOnlyList<string> labels, float width = 0f) =>
+        Draw(
+            id,
+            chosen,
+            labels.Count,
+            width,
+            i => Layout.Holding(labels[i]),
+            (i, size) => Layout.TextButton(labels[i], size)
+        );
+
+    /// <summary>Draws icon choices, each named by its tooltip, with <paramref name="chosen"/> lit, sharing out any of <paramref name="width"/> beyond what their icons need; the one pressed, or null.</summary>
+    public static int? Draw(
+        string id,
+        int? chosen,
+        IReadOnlyList<(FontAwesomeIcon Icon, string Tooltip)> choices,
+        float width = 0f
+    ) =>
+        Draw(
+            id,
+            chosen,
+            choices.Count,
+            width,
+            i => IconButton.Width(choices[i].Icon),
+            (i, size) =>
+            {
+                bool pressed;
+                using (ImRaii.PushFont(UiBuilder.IconFont))
+                    pressed = ImGui.Button(choices[i].Icon.ToIconString(), new Vector2(size, 0f));
+                Tooltip.OnHover(choices[i].Tooltip);
+                return pressed;
+            }
+        );
+
+    private static int? Draw(
+        string id,
+        int? chosen,
+        int count,
+        float width,
+        Func<int, float> needs,
+        Func<int, float, bool> button
+    )
     {
         var needed = 0f;
-        foreach (var label in labels)
-            needed += Layout.Holding(label);
-        var extra = MathF.Max(0f, (width - needed) / labels.Length);
+        for (var i = 0; i < count; i++)
+            needed += needs(i);
+        var extra = MathF.Max(0f, (width - needed) / count);
         using var scope = ImRaii.PushId(id);
         using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
         using var rounding = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 0f);
         int? pressed = null;
-        for (var i = 0; i < labels.Length; i++)
+        for (var i = 0; i < count; i++)
         {
             if (i > 0)
                 ImGui.SameLine();
@@ -29,7 +70,7 @@ internal static class Segments
                 .Push(ImGuiCol.ButtonHovered, UiColours.Accent, on)
                 .Push(ImGuiCol.ButtonActive, UiColours.Accent, on)
                 .Push(ImGuiCol.Text, ActionColours.Text, on);
-            if (Layout.TextButton(labels[i], Layout.Holding(labels[i]) + extra))
+            if (button(i, needs(i) + extra))
                 pressed = i;
         }
 
