@@ -189,12 +189,29 @@ public class ChoreographyJsonTests
     [InlineData("""{ "time": 1, "kind": "actor", "row": 0 }""")]
     [InlineData("""{ "time": 1, "kind": "actor" }""")]
     [InlineData("""{ "time": 1, "kind": "character", "world": 74, "character": "Player" }""")]
-    public void ATargetOutOfRangeOrMissingWhatItNeedsIsRefused(string flag)
+    // A row past the highest id, 1,000,000.
+    [InlineData("""{ "time": 1, "kind": "actor", "row": 1000001 }""")]
+    // Two kinds at once, which read together as 1 | 2 = 3, past the last.
+    [InlineData(
+        """{ "time": 1, "kind": "character", "name": "Wol", "world": 74, "character": "BattleNpc, EventNpc" }"""
+    )]
+    public void ATargetOutOfRangeOrMissingWhatItNeedsIsRefused(string flag) => Refused(WithFlag(flag));
+
+    [Theory]
+    // The latest a flag can be, a day: 86,400 s.
+    [InlineData("""{ "time": 86400, "kind": "camera" }""", 86400.0)]
+    // The lowest and highest row ids, 1 and 1,000,000.
+    [InlineData("""{ "time": 1, "kind": "actor", "row": 1 }""", 1.0)]
+    [InlineData("""{ "time": 1, "kind": "actor", "row": 1000000 }""", 1.0)]
+    public void ATargetAtItsLimitsIsRead(string flag, double time) =>
+        Assert.Equal(time, Read(WithFlag(flag))[0].Actor.Targets.Points[0].Time, 1e-9);
+
+    /// <summary><see cref="File"/> with its first actor given the one flag <paramref name="flag"/>.</summary>
+    private static string WithFlag(string flag)
     {
         var root = JsonNode.Parse(File)!;
         root["choreographies"]![0]!["actors"]![0]!["targets"] = new JsonArray(JsonNode.Parse(flag));
-
-        Refused(root.ToJsonString());
+        return root.ToJsonString();
     }
 
     [Fact]

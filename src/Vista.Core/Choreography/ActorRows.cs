@@ -65,7 +65,10 @@ public sealed class ActorRows
         get
         {
             for (var i = 0; i < rows.Count; i++)
-                if (rows[i].Listed && TargetsAny(rows[i], t => t is TargetCharacter))
+                if (
+                    rows[i].Listed
+                    && TargetsAny(rows[i], t => t is TargetCharacter { Who: var who } && RowOf(who) is null)
+                )
                     return true;
             return false;
         }
@@ -88,6 +91,8 @@ public sealed class ActorRows
             return;
         Replace(row with { Who = who });
         Version++;
+        if (!row.Who.Resembles(who))
+            RelayAimingAt(id, row.Who, who);
     }
 
     /// <summary>Gives a row's actor to another character, whose emotes take as long as <paramref name="runs"/> says.</summary>
@@ -97,7 +102,7 @@ public sealed class ActorRows
             return;
         Replace(row with { Who = who, Casting = ++lastCasting, Schedule = row.Schedule.With(runs) });
         Version++;
-        RelayAimingAt(id);
+        RelayAimingAt(id, row.Who, who);
     }
 
     /// <summary>Records where characters not on the timeline are, laying out again the rows aiming at any that appeared, went or moved more than <see cref="TargetMoved"/> since they were last used.</summary>
@@ -108,7 +113,7 @@ public sealed class ActorRows
         {
             var points = rows[i].Schedule.Actor.Targets.Points;
             for (var j = 0; j < points.Count; j++)
-                if (points[j].Value is TargetCharacter { Who: var who })
+                if (points[j].Value is TargetCharacter { Who: var who } && RowOf(who) is null)
                     Track(who, characters);
         }
 
@@ -140,20 +145,25 @@ public sealed class ActorRows
             restored.Add(
                 unlisted with
                 {
-                    Schedule = unlisted.Schedule.With(unlisted.Schedule.Actor with { Actions = [] }),
+                    Schedule = unlisted.Schedule.With(
+                        unlisted.Schedule.Actor with
+                        {
+                            Actions = [],
+                            Targets = ChangePoints<ActorTarget>.None,
+                        }
+                    ),
                 }
             );
 
-        // The rows whose schedule the restore changes, those it takes away or brings back among them.
-        var changed = rows.Select(r => r.Id)
-            .Concat(restored.Select(r => r.Id))
-            .Where(id => !ReferenceEquals(Find(id)?.Schedule, restored.Find(r => r.Id == id)?.Schedule))
-            .ToHashSet();
+        // The rows whose schedule the restore changes, those it takes away or brings back among them, as they were and are.
+        var changed = rows.Concat(restored)
+            .Where(r => !ReferenceEquals(Find(r.Id)?.Schedule, restored.Find(n => n.Id == r.Id)?.Schedule))
+            .ToList();
         rows.Clear();
         rows.AddRange(restored);
-        RelayTargeting(t => t is TargetRow { Row: var aimed } && changed.Contains(aimed));
+        RelayTargeting(t => changed.Exists(r => Aims(t, r.Id, r.Who)));
         picked.Clear();
-        lastId = Math.Max(lastId, rows.Select(r => r.Id).DefaultIfEmpty().Max());
+        lastId = Math.Max(lastId, rows.Select(r => r.Id).Concat(rows.SelectMany(AimedRows)).DefaultIfEmpty().Max());
         var flag = SelectedFlag;
         var was = selected;
         selected = null;
@@ -262,7 +272,7 @@ public sealed class ActorRows
                 }
             );
             Version++;
-            RelayAimingAt(id);
+            RelayAimingAt(id, row.Who);
         }
 
         if (flag is { } flagged)
@@ -284,7 +294,7 @@ public sealed class ActorRows
             return;
         Replace(row with { Placed = true, Schedule = row.Schedule.With(actor) });
         Version++;
-        RelayAimingAt(id);
+        RelayAimingAt(id, row.Who);
     }
 
     /// <summary>Lays a row's actor out again with other lengths for their emotes' runs.</summary>
@@ -293,7 +303,7 @@ public sealed class ActorRows
         if (Find(id) is not { } row)
             return;
         Replace(row with { Schedule = row.Schedule.With(runs) });
-        RelayAimingAt(id);
+        RelayAimingAt(id, row.Who);
     }
 
     /// <summary>Removes a row, deselecting it.</summary>
@@ -306,9 +316,11 @@ public sealed class ActorRows
     /// <summary>Removes a row, deselecting it, leaving the version.</summary>
     private void Drop(int id)
     {
+        var who = Find(id)?.Who;
         rows.RemoveAll(r => r.Id == id);
         picked.RemoveAll(p => p.Row == id);
-        RelayAimingAt(id);
+        if (who is not null)
+            RelayAimingAt(id, who);
         if (selected != id)
             return;
         selected = null;
@@ -325,14 +337,24 @@ public sealed class ActorRows
         return -1;
     }
 
-    /// <summary>Where <paramref name="target"/> is at <paramref name="time"/>: a row's actor as laid out without their own targets, or a character where they were last used.</summary>
+    /// <summary>Where <paramref name="target"/> is at <paramref name="time"/>: a row's actor as laid out without their own targets, a character who is a listed row's actor as that row is, or another character where they were last used.</summary>
     private Vector3? PlaceOf(ActorTarget target, double time) =>
         target switch
         {
             TargetRow { Row: var id } => Find(id)?.Schedule.Plain.At(time).Position,
+            TargetCharacter { Who: var who } when RowOf(who) is { } row => row.Schedule.Plain.At(time).Position,
             TargetCharacter { Who: var who } => IndexOf(used, who) is var at and >= 0 ? used[at].Feet : null,
             _ => null,
         };
+
+    /// <summary>The first listed row whose actor resembles <paramref name="who"/>, if any.</summary>
+    private ActorRow? RowOf(ActorCharacter who)
+    {
+        for (var i = 0; i < rows.Count; i++)
+            if (rows[i].Listed && rows[i].Who.Resembles(who))
+                return rows[i];
+        return null;
+    }
 
     /// <summary>Records where <paramref name="who"/> is now, when they appeared, went or moved more than <see cref="TargetMoved"/> since they were last used.</summary>
     private void Track(ActorCharacter who, IReadOnlyList<(ActorCharacter Who, Vector3 Feet)> characters)
@@ -352,8 +374,22 @@ public sealed class ActorRows
         moved.Add(who);
     }
 
-    /// <summary>Lays out again the rows aiming at row <paramref name="id"/>.</summary>
-    private void RelayAimingAt(int id) => RelayTargeting(t => t is TargetRow { Row: var aimed } && aimed == id);
+    /// <summary>Lays out again the rows aiming at row <paramref name="id"/>, or at a character resembling <paramref name="who"/> or <paramref name="was"/>.</summary>
+    private void RelayAimingAt(int id, ActorCharacter who, ActorCharacter? was = null) =>
+        RelayTargeting(t => Aims(t, id, who) || (was is not null && Aims(t, id, was)));
+
+    /// <summary>True when <paramref name="target"/> is row <paramref name="id"/> or a character resembling <paramref name="who"/>.</summary>
+    private static bool Aims(ActorTarget target, int id, ActorCharacter who) =>
+        target switch
+        {
+            TargetRow { Row: var aimed } => aimed == id,
+            TargetCharacter { Who: var aimed } => aimed.Resembles(who),
+            _ => false,
+        };
+
+    /// <summary>The ids of the rows <paramref name="row"/>'s flags aim at.</summary>
+    private static IEnumerable<int> AimedRows(ActorRow row) =>
+        row.Schedule.Actor.Targets.Points.Select(p => p.Value).OfType<TargetRow>().Select(t => t.Row);
 
     /// <summary>Lays out again, once each, the rows with a flag for a target that <paramref name="affected"/> picks.</summary>
     private void RelayTargeting(Func<ActorTarget, bool> affected)

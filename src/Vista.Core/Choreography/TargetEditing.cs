@@ -3,9 +3,11 @@ namespace Vista.Core.Choreography;
 /// <summary>Edits to an actor's targets, each giving the same actor back when nothing changes.</summary>
 public static class TargetEditing
 {
-    /// <summary>Sets the target from <paramref name="time"/>, returning the actor and the flag's index, or the actor and -1 when nothing changes.</summary>
+    /// <summary>Sets the target from <paramref name="time"/>, returning the actor and the flag's index, or the actor and -1 when nothing changes, as for nobody where no flag holds.</summary>
     public static (Actor Actor, int Flag) Add(Actor actor, double time, ActorTarget target)
     {
+        if (target is TargetNobody && actor.Targets.IndexAt(time) is null)
+            return (actor, -1);
         var (targets, flag) = actor.Targets.Add(time, target);
         return flag < 0 ? (actor, -1) : (actor with { Targets = targets }, flag);
     }

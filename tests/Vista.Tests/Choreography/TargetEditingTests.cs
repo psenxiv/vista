@@ -38,6 +38,34 @@ public class TargetEditingTests
     }
 
     [Fact]
+    public void AddOfNobodyWhereNoFlagHoldsChangesNothing()
+    {
+        var none = Standing();
+        var three = Three();
+
+        Assert.Equal((none, -1), TargetEditing.Add(none, 2.0, ActorTarget.Nobody));
+        Assert.Equal((three, -1), TargetEditing.Add(three, 0.5, ActorTarget.Nobody));
+    }
+
+    [Fact]
+    public void AddOfNobodyWhereAnotherHoldsPutsAFlagThere()
+    {
+        var (actor, flag) = TargetEditing.Add(Three(), 2.5, ActorTarget.Nobody);
+
+        // The camera holds from 2.0 to 3.0, so nobody goes in between, third.
+        Assert.Equal(2, flag);
+        Assert.Equal(
+            [
+                new ChangePoint<ActorTarget>(1.0, ActorTarget.Nobody),
+                new ChangePoint<ActorTarget>(2.0, ActorTarget.Camera),
+                new ChangePoint<ActorTarget>(2.5, ActorTarget.Nobody),
+                new ChangePoint<ActorTarget>(3.0, new TargetRow(5)),
+            ],
+            actor.Targets.Points
+        );
+    }
+
+    [Fact]
     public void MoveChangesOnlyTheTimeOfTheFlagAskedFor()
     {
         var (actor, flag) = TargetEditing.Move(Three(), 1, 2.5);

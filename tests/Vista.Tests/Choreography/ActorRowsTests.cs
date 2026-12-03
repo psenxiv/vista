@@ -895,11 +895,11 @@ public class ActorRowsTests
         return (rows, first, second);
     }
 
-    /// <summary>A row at the origin facing +Z, aiming one run of Wave at Wol, who isn't on the timeline, from 0.</summary>
+    /// <summary>Thancred's row at the origin facing +Z, aiming one run of Wave at Wol, who isn't on the timeline, from 0.</summary>
     private static (ActorRows Rows, int Row) AimingAtWol()
     {
         var rows = new ActorRows();
-        var row = rows.Add(Someone, Empty());
+        var row = rows.Add(Someone with { Name = "Thancred" }, Empty());
         var wol = Someone with { Race = 0, Index = 0 };
         rows.Set(row, Targeting(new Actor(Vector3.Zero, 0f, [Once()]), (0.0, new TargetCharacter(wol))));
         return (rows, row);
@@ -1058,5 +1058,101 @@ public class ActorRowsTests
 
         var (aiming, _, _) = Aiming();
         Assert.False(aiming.SeesCharacters);
+    }
+
+    [Fact]
+    public void ACharacterNeverSeenStaysUnaimedAt()
+    {
+        var (rows, row) = AimingAtWol();
+        var schedule = rows.Find(row)!.Schedule;
+
+        rows.Seen([]);
+
+        // Wol wasn't seen before and isn't now, so nothing is laid out again.
+        Assert.Same(schedule, rows.Find(row)!.Schedule);
+        Assert.Null(schedule.AimOf(0));
+    }
+
+    [Fact]
+    public void ACharacterSeenAfterAnotherIsAimedAt()
+    {
+        var (rows, row) = AimingAtWol();
+
+        rows.Seen([(Someone with { Name = "Other" }, new Vector3(-3f, 0f, 3f)), (Someone, new Vector3(3f, 0f, 3f))]);
+
+        // Wol is second in the list, at (3, 0, 3): atan2(3, 3) = π/4.
+        Assert.Equal(MathF.PI / 4f, rows.Find(row)!.Schedule.Turned(0).Rotation, 1e-5f);
+    }
+
+    [Fact]
+    public void ACharacterWhoIsARowIsAimedAtWhereTheRowHasThem()
+    {
+        var (rows, row) = AimingAtWol();
+        rows.Seen([(Someone, new Vector3(3f, 0f, 3f))]);
+
+        // Wol becomes the second row's actor, starting at (-3, 0, 3) and walking 6 yalms on to (-3, 0, 9).
+        var wol = rows.Add(Someone, Empty());
+        rows.Set(wol, new Actor(new Vector3(-3f, 0f, 3f), 0f, [Walk(-3f, 0f, 9f, start: 0.0)]));
+        var schedule = rows.Find(row)!.Schedule;
+        rows.Seen([(Someone, new Vector3(30f, 0f, 0f))]);
+
+        // The emote starts at 0, with Wol at his row's start (-3, 0, 3): atan2(-3, 3) = -π/4. Where the game has him is his row's business, so it changes nothing.
+        Assert.Same(schedule, rows.Find(row)!.Schedule);
+        Assert.Equal(-MathF.PI / 4f, schedule.Turned(0).Rotation, 1e-5f);
+        Assert.False(rows.SeesCharacters);
+    }
+
+    [Fact]
+    public void RestoringFlagsAimedAtAGoneRowGivesTheNextRowAnIdPastIt()
+    {
+        var rows = new ActorRows();
+        var aiming = Targeting(new Actor(Vector3.Zero, 0f, []), (1.0, new TargetRow(5)));
+
+        rows.Restore(new ChoreographySnapshot([new ActorEntry(1, Someone, aiming)], null, null), RunsOf);
+
+        // Row 1 aims at row 5, which isn't there; the highest id in use is 5, so the next row is 6.
+        Assert.Equal(6, rows.Add(Someone, Empty()));
+    }
+
+    [Fact]
+    public void RestoringWhatIsThereKeepsTheOneAimingAtARow()
+    {
+        var (rows, first, _) = Aiming();
+        var schedule = rows.Find(first)!.Schedule;
+
+        rows.Restore(rows.Snapshot(), Unasked);
+
+        // Neither row changed, so the one aiming isn't laid out again.
+        Assert.Same(schedule, rows.Find(first)!.Schedule);
+    }
+
+    [Fact]
+    public void RestoringAnotherRowSelectsNoFlag()
+    {
+        var rows = new ActorRows();
+        var (first, second) = (rows.Add(Someone, Empty()), rows.Add(Someone, Empty()));
+        rows.Set(first, Flagged(1));
+        rows.Set(second, Flagged(1));
+        rows.SelectFlag(first, 0);
+
+        rows.Restore(rows.Snapshot() with { Row = second, ActionIndex = null }, RunsOf);
+
+        SelectedIs(rows, second);
+        Assert.Null(rows.SelectedFlag);
+    }
+
+    [Fact]
+    public void RestoringLaysOutTheOneAimingAtACharacterWhoseRowChanged()
+    {
+        var (rows, row) = AimingAtWol();
+        var wol = rows.Add(Someone, Empty());
+        rows.Place(wol, new Actor(new Vector3(-3f, 0f, 3f), 0f, []));
+        var snapshot = rows.Snapshot();
+        rows.Place(wol, new Actor(new Vector3(3f, 0f, 3f), 0f, []));
+
+        rows.Restore(snapshot, RunsOf);
+
+        // Facing Wol's row at (-3, 0, 3) again: atan2(-3, 3) = -π/4.
+        Assert.Equal(-MathF.PI / 4f, rows.Find(row)!.Schedule.Turned(0).Rotation, 1e-5f);
     }
 }

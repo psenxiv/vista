@@ -147,5 +147,6 @@ public class ChangePointsTests
         Assert.Equal(one, two);
         Assert.Equal(one.GetHashCode(), two.GetHashCode());
         Assert.NotEqual(one, Of((1.0, "a"), (3.0, "c")));
+        Assert.NotEqual(one.GetHashCode(), Of((1.0, "a"), (3.0, "c")).GetHashCode());
     }
 }
