@@ -9,6 +9,7 @@ using Vista.Core.Input;
 using Vista.Core.Scenes;
 using Vista.Core.Session;
 using Vista.Core.Tracks;
+using Vista.Core.Tracks.Effects;
 using Vista.Plugin.Session;
 using Vista.Plugin.Ui.Widgets;
 using static Vista.Plugin.Ui.Widgets.Refusal;
@@ -32,12 +33,19 @@ internal sealed class PointList
     );
     private static readonly PendingField.Range HoldRange = new(0.05f, 0f, TrackEditing.MaxSeconds);
 
+    private const string EffectsMenu = "effects-menu";
+    private const string HandheldId = "effects-handheld";
+    private const string ShakeId = "effects-shake";
+
     private readonly GameSession game;
     private readonly SessionState session;
     private readonly PendingEdit<float> fields;
 
     // Whether the points list scrolled last frame, so its width can leave room for the scrollbar's inset.
     private bool pointsScroll;
+
+    // Whether a point's Effects menu was open last frame, so a value typed into it and then clicked away from still applies.
+    private bool effectsOpen;
 
     public PointList(GameSession game, PendingEdit<float> fields)
     {
@@ -68,7 +76,7 @@ internal sealed class PointList
             if (
                 ImGui.BeginTable(
                     "point-table",
-                    7,
+                    8,
                     ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg | ImGuiTableFlags.PadOuterX,
                     new Vector2(rowsWidth, 0f)
                 )
@@ -77,9 +85,16 @@ internal sealed class PointList
                 SetupPointColumns();
 
                 var selected = session.Selection.Points;
+                var effectsWereOpen = effectsOpen;
+                effectsOpen = false;
                 for (var i = 0; i < track.Points.Count; i++)
                     DrawPointRow(track, evaluator, i, selected, editing);
                 ImGui.EndTable();
+                if (effectsWereOpen && !effectsOpen)
+                {
+                    fields.Commit(HandheldId);
+                    fields.Commit(ShakeId);
+                }
             }
 
             // An empty track's hint sits under the point space, which starts back at its top so it still takes clicks and drops.
@@ -127,7 +142,7 @@ internal sealed class PointList
         if (
             ImGui.BeginTable(
                 "point-table-header",
-                7,
+                8,
                 ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.PadOuterX,
                 new Vector2(width, 0f)
             )
@@ -139,7 +154,7 @@ internal sealed class PointList
         }
     }
 
-    /// <summary>The point table's seven columns, set up identically for the header table and the rows table so their columns line up.</summary>
+    /// <summary>The point table's eight columns, set up identically for the header table and the rows table so their columns line up.</summary>
     private static void SetupPointColumns()
     {
         ImGui.TableSetupColumn(
@@ -156,6 +171,7 @@ internal sealed class PointList
         foreach (var header in ValueHeaders)
             SetupValueColumn(header);
         ImGui.TableSetupColumn("##pin", ImGuiTableColumnFlags.WidthFixed, IconButton.Width(FontAwesomeIcon.Thumbtack));
+        ImGui.TableSetupColumn("##effects", ImGuiTableColumnFlags.WidthFixed, IconButton.Width(FontAwesomeIcon.Magic));
         ImGui.TableSetupColumn("##delete", ImGuiTableColumnFlags.WidthStretch);
     }
 
@@ -282,6 +298,10 @@ internal sealed class PointList
             DrawPin(track, index, rowHovered);
 
         ImGui.TableNextColumn();
+        PadRow();
+        DrawEffects(track, index);
+
+        ImGui.TableNextColumn();
         DrawDeleteCell(index, rowHovered);
 
         ImGui.EndDisabled();
@@ -352,6 +372,101 @@ internal sealed class PointList
         if (IconButton.RowAction($"pin{index}", FontAwesomeIcon.Thumbtack, "Pin to Leg speed", rowHovered))
             Report(session.SetLegSpeed(index, TrackEditing.LegSpeed(track, index)));
     }
+
+    /// <summary>The point's wand, lit while it has effects, and the Effects menu it opens.</summary>
+    private void DrawEffects(Track track, int index)
+    {
+        var effects = track.Timing[index].Effects;
+        ImGui.PushID(index);
+        var any = effects.Any;
+        if (
+            IconButton.Draw(
+                "effects",
+                FontAwesomeIcon.Magic,
+                any ? null : EffectsText.Title,
+                any ? UiColours.Accent : UiColours.Dim()
+            )
+        )
+            ImGui.OpenPopup(EffectsMenu);
+        if (any && Tooltip.Hovered())
+            ImGui.SetTooltip(EffectsText.Summary(effects));
+
+        if (ImGui.BeginPopup(EffectsMenu))
+        {
+            effectsOpen = true;
+            DrawEffectsMenu(index, effects);
+            ImGui.EndPopup();
+        }
+
+        ImGui.PopID();
+    }
+
+    /// <summary>The Effects menu: a slider for each effect, with a reset beside it while it's set.</summary>
+    private void DrawEffectsMenu(int index, CameraEffects effects)
+    {
+        using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Muted()))
+            ImGui.TextUnformatted(EffectsText.Title);
+        var labels = MathF.Max(ImGui.CalcTextSize(EffectsText.Handheld).X, ImGui.CalcTextSize(EffectsText.Shake).X);
+        var fieldX = ImGui.GetStyle().WindowPadding.X + labels + ImGui.GetStyle().ItemSpacing.X;
+        DrawEffect(
+            index,
+            EffectsText.Handheld,
+            HandheldId,
+            effects.Handheld,
+            "Reset handheld",
+            fieldX,
+            (e, v) => e with { Handheld = v }
+        );
+        DrawEffect(
+            index,
+            EffectsText.Shake,
+            ShakeId,
+            effects.Shake,
+            "Reset shake",
+            fieldX,
+            (e, v) => e with { Shake = v }
+        );
+    }
+
+    /// <summary>One effect's line: its name, its 0 to 100% slider at <paramref name="fieldX"/>, and its reset while it's above 0.</summary>
+    private void DrawEffect(
+        int index,
+        string label,
+        string id,
+        float amount,
+        string reset,
+        float fieldX,
+        Func<CameraEffects, float, CameraEffects> set
+    )
+    {
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(label);
+        ImGui.SameLine(fieldX);
+        fields.Draw(
+            id,
+            EffectsText.Percent(amount),
+            (ref float value) =>
+            {
+                ImGui.SetNextItemWidth(Layout.FieldWidth);
+                return ImGui.SliderFloat(
+                    $"##{id}",
+                    ref value,
+                    0f,
+                    100f,
+                    Units.PercentField,
+                    ImGuiSliderFlags.AlwaysClamp
+                );
+            },
+            v => SetEffect(index, set, EffectsText.FromPercent(v))
+        );
+        ImGui.SameLine();
+        if (IconButton.RowAction($"reset-{id}", FontAwesomeIcon.History, reset, amount > 0f))
+            SetEffect(index, set, 0f);
+    }
+
+    /// <summary>Sets one of point <paramref name="index"/>'s effects to <paramref name="amount"/>, keeping the other, as one undo step.</summary>
+    private void SetEffect(int index, Func<CameraEffects, float, CameraEffects> set, float amount) =>
+        Report(session.ChangeTrack(t => TrackEditing.SetEffects(t, index, set(t.Timing[index].Effects, amount))));
 
     /// <summary>Moves the dragged points to <paramref name="index"/>, or the end when null, when they are dropped on this item.</summary>
     private void DropTarget(int? index, bool editing)

@@ -3,7 +3,7 @@ using static System.FormattableString;
 
 namespace Vista.Core.Display;
 
-/// <summary>How the editor shows seconds, yalms, speeds and degrees: one precision each, always with a full stop.</summary>
+/// <summary>How the editor shows seconds, yalms, speeds, degrees and percentages: one precision each, always with a full stop.</summary>
 public static class Units
 {
     /// <summary>ImGui's format for seconds under a heading that names the unit: two decimals, fine enough for keys 0.05 s apart.</summary>
@@ -26,6 +26,9 @@ public static class Units
 
     /// <summary>ImGui's format for a turn speed in degrees per second: whole degrees.</summary>
     public const string TurnSpeedField = "%.0f°/s";
+
+    /// <summary>ImGui's format for a percentage: whole percent.</summary>
+    public const string PercentField = "%.0f%%";
 
     /// <summary>What goes on for ever, until it's stopped.</summary>
     public const string Endless = "∞";
@@ -59,6 +62,9 @@ public static class Units
 
     /// <summary><paramref name="degrees"/> as text with its unit, to <see cref="DegreesField"/>'s precision.</summary>
     public static string Degrees(float degrees) => Invariant($"{degrees:0.0}°");
+
+    /// <summary><paramref name="percent"/> as text with a percent sign, to <see cref="PercentField"/>'s precision.</summary>
+    public static string Percent(float percent) => Invariant($"{percent:0}%");
 
     /// <summary><paramref name="degreesPerSecond"/> as text with its unit, to <see cref="TurnSpeedField"/>'s precision.</summary>
     public static string TurnSpeed(float degreesPerSecond) => Invariant($"{degreesPerSecond:0}°/s");

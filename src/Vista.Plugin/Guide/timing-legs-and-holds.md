@@ -24,3 +24,14 @@ Dragging keys in the timing graph pins the legs it changes. See [Keys and easing
 ## Holds
 
 Set **Hold (s)** to make the camera wait there. A hold makes everything after it happen later.
+
+## Effects
+
+Effects move the camera a little on top of its track, from a point until the next. Click a point's {icon:Magic} **Effects** to set them.
+
+| Effect | Does |
+|---|---|
+| **Handheld** | A slow sway, as if the camera is held by hand. |
+| **Shake** | A fast jitter, for impacts and chaos. |
+
+Effects ease in after each point, so a change between points doesn't jump. Every take plays the same sway and shake.

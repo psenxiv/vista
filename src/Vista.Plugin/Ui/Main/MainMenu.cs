@@ -231,7 +231,7 @@ internal sealed class MainMenu
                 ref percent,
                 TrackNameSize.Percent(TrackNameSize.Min),
                 TrackNameSize.Percent(TrackNameSize.Max),
-                "%.0f%%"
+                Units.PercentField
             )
         )
             config.TrackNameScale = TrackNameSize.FromPercent(percent);

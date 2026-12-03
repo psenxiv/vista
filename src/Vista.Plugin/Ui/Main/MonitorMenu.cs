@@ -103,7 +103,7 @@ internal sealed class MonitorMenu(GameSession game, Configuration config)
             "Mask opacity",
             ref opacity,
             new(0.5f, FrameGuides.Percent(FrameGuides.MinOpacity), FrameGuides.Percent(FrameGuides.MaxOpacity)),
-            "%.0f%%"
+            Units.PercentField
         );
         if (changed)
             config.MaskOpacity = FrameGuides.FromPercent(opacity);

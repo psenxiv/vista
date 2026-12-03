@@ -13,11 +13,11 @@ internal static class IconButton
     // The danger button hovered last frame, so its icon can be red while hovered; older frames are stale.
     private static (uint Id, int Frame)? dangerHovered;
 
-    /// <summary>A frameless icon button with a tooltip, shown even while disabled; <paramref name="danger"/> turns the icon red on hover.</summary>
+    /// <summary>A frameless icon button with a tooltip unless it's null, shown even while disabled; <paramref name="danger"/> turns the icon red on hover.</summary>
     public static bool Draw(
         string id,
         FontAwesomeIcon icon,
-        string tooltip,
+        string? tooltip,
         uint? iconColour = null,
         bool danger = false
     )
@@ -35,7 +35,8 @@ internal static class IconButton
         if (danger && ImGui.IsItemHovered())
             dangerHovered = (ImGui.GetID(id), ImGui.GetFrameCount());
 
-        Tooltip.OnHover(tooltip);
+        if (tooltip is not null)
+            Tooltip.OnHover(tooltip);
         return pressed;
     }
 

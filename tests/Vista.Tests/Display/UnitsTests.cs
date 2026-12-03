@@ -16,6 +16,9 @@ public class UnitsTests
         // One decimal for an angle, none for a turn speed.
         Assert.Equal("-180.0°", Units.Degrees(-180f));
         Assert.Equal("1440°/s", Units.TurnSpeed(1440f));
+        // Whole percent: 12.4 reads as 12%, 12.6 as 13%.
+        Assert.Equal("12%", Units.Percent(12.4f));
+        Assert.Equal("13%", Units.Percent(12.6f));
     }
 
     [Theory]
@@ -67,6 +70,7 @@ public class UnitsTests
         Assert.Equal("%.2f", Units.YalmsPerSecondField);
         Assert.Equal("%.1f°", Units.DegreesField);
         Assert.Equal("%.0f°/s", Units.TurnSpeedField);
+        Assert.Equal("%.0f%%", Units.PercentField);
     }
 
     // The tick labels pass the step's own format: 1 yalm at a 0.5 step's "0.0" reads "1.0 y", with a full stop.
