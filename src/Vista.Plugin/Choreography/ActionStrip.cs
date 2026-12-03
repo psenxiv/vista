@@ -8,11 +8,21 @@ using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>Draws one actor's row in their colour, solid for the selected actor and a tint for the rest.</summary>
-internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, uint colour, bool solid)
+/// <summary>Draws one actor's row in their colour, solid for the selected actor and a tint for the rest, its blocks <paramref name="inset"/> clear of its top and bottom.</summary>
+internal readonly struct ActionStrip(
+    TimelineRow row,
+    float top,
+    float bottom,
+    uint colour,
+    bool solid,
+    float inset = ActionStrip.BlockGap
+)
 {
     private const float TallestBlock = 24f;
     private const float BlockGap = 4f;
+
+    /// <summary>How high the band along the row's foot is.</summary>
+    private const float BandHeight = 3f;
     private const float Rounding = 4f;
     internal const float OutlineGap = 1.5f;
     internal const float OutlineThickness = 1.5f;
@@ -57,7 +67,7 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     private float Middle => MathF.Round((top + bottom) / 2f);
 
     private float HalfBlock =>
-        MathF.Round(MathF.Min(Layout.Scaled(TallestBlock), bottom - top - Layout.Scaled(2f * BlockGap)) / 2f);
+        MathF.Round(MathF.Min(Layout.Scaled(TallestBlock), bottom - top - Layout.Scaled(2f * inset)) / 2f);
 
     private float BlockTop => Middle - HalfBlock;
 
@@ -141,6 +151,23 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
         list.AddText(new Vector2(from + ShotStrip.TextPadding, TextTop), OnFill, text);
         var mark = endless ? ImGui.CalcTextSize(Units.Endless).X + (2f * ShotStrip.TextPadding) : 0f;
         RunEnds(list, runEnds, from + ShotStrip.TextPadding + ImGui.CalcTextSize(text).X + RunEndGap, to - mark);
+    }
+
+    /// <summary>A span holding one value, as a block with its name.</summary>
+    public void Span(double start, double end, string name) => Emote(start, end, name, false, []);
+
+    /// <summary>A stretch of the thin band along the row's foot.</summary>
+    public void Band(double start, double end)
+    {
+        if (Drawn(start, end) is not var (from, to))
+            return;
+        ImGui
+            .GetWindowDrawList()
+            .AddRectFilled(
+                new Vector2(from, bottom - Layout.Scaled(BandHeight)),
+                new Vector2(to, bottom),
+                Shown(UiColours.Faded(colour, QuietAlpha))
+            );
     }
 
     /// <summary>The lines inside an emote's block, clear of its name and its ∞.</summary>

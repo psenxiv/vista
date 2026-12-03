@@ -43,6 +43,10 @@ public sealed class ChangePoints<T> : IEquatable<ChangePoints<T>>
         return null;
     }
 
+    /// <summary>When point <paramref name="index"/>'s value stops holding: at the next point, or for the last at <paramref name="end"/>, never before the point itself.</summary>
+    public double EndOf(int index, double end) =>
+        index + 1 < _points.Length ? _points[index + 1].Time : Math.Max(end, _points[index].Time);
+
     /// <summary>Sets the value from <paramref name="time"/>, returning the list and the point's index, or this and -1 when nothing changes.</summary>
     public (ChangePoints<T> Points, int Index) Add(double time, T value)
     {

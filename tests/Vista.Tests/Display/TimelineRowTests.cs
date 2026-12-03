@@ -312,17 +312,12 @@ public class TimelineRowTests
         Assert.Equal(moves, new TimelineSlot(block, after).Moves(2));
 
     [Fact]
-    public void FlagAtIsTheNearestWithinReach()
+    public void WhereTwoBlocksMeetTheLatersLeftEdgeWins()
     {
-        // 0 to 10 s over 100 px from x 0: 10 px a second, so flags at 1.0 and 1.5 s are at x 10 and 15.
-        var row = new TimelineRow(new TimingView(0f, 10f), 0f, 100f);
-        double[] times = [1.0, 1.5];
+        // Drawn 250 to 450 and 450 to 650: 450 is in both, and the later's first 6 pixels; 449 is only in the earlier's last 6.
+        var blocks = new[] { B(2, 4), B(4, 6) };
 
-        // From 13, 15 is 2 px off and 10 is 3 px.
-        Assert.Equal(1, row.FlagAt(times, 13f, 4f));
-        // From 12.5 both are 2.5 px off: the later wins.
-        Assert.Equal(1, row.FlagAt(times, 12.5f, 4f));
-        // From 30 the nearest, 15, is 15 px off.
-        Assert.Null(row.FlagAt(times, 30f, 4f));
+        Assert.Equal(new TimelineHit(1, false, true), Row.Hit(blocks, 450f));
+        Assert.Equal(new TimelineHit(0, true), Row.Hit(blocks, 449f));
     }
 }

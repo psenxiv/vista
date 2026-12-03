@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Reflection;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Interface.ManagedFontAtlas;
@@ -111,6 +112,13 @@ internal abstract class TimelineStory : Story
     /// <summary>Hides the Timeline's Inspector, as its toggle does.</summary>
     protected void HideInspector() => window.ShowInspector(false);
 
+    /// <summary>Folds the rows under an actor's action row, as their chevron does.</summary>
+    protected void Fold(int row)
+    {
+        var field = typeof(TimelineWindow).GetField("timeline", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        ((TimelineRows)field.GetValue(window)!).Fold(row);
+    }
+
     /// <summary>Opens the picker of the scene's choreographies.</summary>
     protected void ShowChoreographies() => picker.Show(FilePickerKind.Choreography);
 
@@ -173,7 +181,7 @@ internal abstract class TimelineStory : Story
         );
 }
 
-/// <summary>Two actors, the first looking at the second, waving at them, then looking at the camera and bowing.</summary>
+/// <summary>Two actors, the first looking at the second, waving at them, then at no one, then at the camera and bowing.</summary>
 internal class TimelineWithTargets : TimelineStory
 {
     public TimelineWithTargets()
@@ -192,15 +200,26 @@ internal class TimelineWithTargets : TimelineStory
 
     private static ChangePoints<ActorTarget> TargetsOf(int i) =>
         i == 0
-            ? new([new ChangePoint<ActorTarget>(0.0, new TargetRow(2)), new(9.0, ActorTarget.Camera)])
+            ? new([
+                new ChangePoint<ActorTarget>(0.0, new TargetRow(2)),
+                new(10.0, ActorTarget.Nobody),
+                new(11.5, ActorTarget.Camera),
+            ])
             : ChangePoints<ActorTarget>.None;
 }
 
-internal sealed class TimelineWithAFlagSelected : TimelineWithTargets
+internal sealed class TimelineWithASpanSelected : TimelineWithTargets
 {
-    public TimelineWithAFlagSelected() => Session.SelectFlag(1, 1);
+    public TimelineWithASpanSelected() => Session.SelectFlag(1, 2);
 
-    public override string Name => "Timeline/Targets, a flag selected";
+    public override string Name => "Timeline/Targets, a span selected";
+}
+
+internal sealed class TimelineWithTargetsFolded : TimelineWithTargets
+{
+    public TimelineWithTargetsFolded() => Fold(1);
+
+    public override string Name => "Timeline/Targets folded";
 }
 
 internal sealed class TimelineWithAnAimedEmote : TimelineWithTargets

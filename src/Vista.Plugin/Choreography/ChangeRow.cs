@@ -3,11 +3,10 @@ using Dalamud.Bindings.ImGui;
 using Vista.Core.Choreography;
 using Vista.Core.Display;
 using Vista.Core.Editing;
-using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>A row of flags under an actor's actions, each holding its value until the next: drawn with their labels in the actor's colour, pressed to select through <paramref name="select"/> (null for the row alone), and dragged in time through <paramref name="move"/> as one step to undo.</summary>
+/// <summary>A row under an actor's actions of spans, each holding a value from its flag until the next: drawn with their labels in the actor's colour, pressed to select their flag through <paramref name="select"/> (null for the row alone), and dragged in time by their left edge through <paramref name="move"/> as one step to undo.</summary>
 internal sealed class ChangeRow(
     ChoreographySession choreography,
     Action<int, int?> select,
@@ -15,17 +14,11 @@ internal sealed class ChangeRow(
     Action<int, int, double> move
 )
 {
-    /// <summary>How far, in pixels, from a flag's pole a press takes it.</summary>
-    private const float Reach = 6f;
-
-    private const float Inset = 2f;
-    private const float PoleThickness = 1.5f;
-    private const float PennantWidth = 7f;
-    private const float PennantHeight = 8f;
-    private const float LabelGap = 3f;
+    /// <summary>How far a span is drawn from the row's top and bottom.</summary>
+    private const float Inset = 1f;
 
     private readonly DragHold hold = new(choreography);
-    private readonly List<double> times = [];
+    private readonly List<DrawnBlock> spans = [];
     private Press? press;
 
     /// <summary>The row's place on screen as it was at the press, or null with no flag held.</summary>
@@ -34,12 +27,12 @@ internal sealed class ChangeRow(
     /// <summary>Where the flag being dragged now is, in seconds, or null.</summary>
     public double? Moved => press is { Moving: true } p ? p.To : null;
 
-    /// <summary>Draws row <paramref name="id"/>'s flags from the cursor, <paramref name="height"/> high, labelled by <paramref name="label"/>, solid when its actor is <paramref name="selected"/>, and takes presses and drags on them.</summary>
+    /// <summary>Draws row <paramref name="id"/>'s spans from the cursor, <paramref name="height"/> high, labelled by <paramref name="label"/> (null draws nothing), solid when its actor is <paramref name="selected"/>, and takes presses and drags on them.</summary>
     public void Draw<T>(
         TimelineRow row,
         int id,
         ChangePoints<T> points,
-        Func<T, string> label,
+        Func<T, string?> label,
         uint colour,
         bool selected,
         float height
@@ -48,17 +41,42 @@ internal sealed class ChangeRow(
     {
         ImGui.InvisibleButton("changes", new Vector2(row.Width, height));
         var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
-        times.Clear();
-        foreach (var point in points.Points)
-            times.Add(point.Time);
+        Lay(points);
         if (ImGui.IsItemVisible())
-            DrawFlags(row, min, max, points, label, colour, selected, selectedOf(id));
+        {
+            var strip = new ActionStrip(row, min.Y, max.Y, colour, selected, Inset);
+            for (var i = 0; i < points.Count; i++)
+                if (label(points.Points[i].Value) is { } text)
+                    strip.Span(spans[i].Start, spans[i].End, text);
+            if (selectedOf(id) is { } chosen && chosen < spans.Count)
+                strip.Outline(spans[chosen].Start, spans[chosen].End);
+        }
 
-        var hit = ImGui.IsItemHovered() ? row.FlagAt(times, ImGui.GetMousePos().X, Layout.Scaled(Reach)) : null;
+        var hit = ImGui.IsItemHovered() ? row.Hit(spans, ImGui.GetMousePos().X) : null;
         if (ImGui.IsItemClicked())
             Take(row, id, hit);
         if (press?.Row == id)
             Continue(ImGui.IsItemActive());
+        if (press is null ? hit is { LeftEdge: true } && choreography.CanEdit : press.Row == id)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
+    }
+
+    /// <summary>The labelled spans of a folded row as a thin band along the foot of the row above, drawn by <paramref name="strip"/>.</summary>
+    public void Band<T>(ActionStrip strip, ChangePoints<T> points, Func<T, string?> label)
+        where T : notnull
+    {
+        Lay(points);
+        for (var i = 0; i < points.Count; i++)
+            if (label(points.Points[i].Value) is not null)
+                strip.Band(spans[i].Start, spans[i].End);
+    }
+
+    /// <summary>The label of the span drawn at <paramref name="x"/>, or null where none is.</summary>
+    public string? LabelAt<T>(TimelineRow row, ChangePoints<T> points, Func<T, string?> label, float x)
+        where T : notnull
+    {
+        Lay(points);
+        return row.Hit(spans, x) is { } hit ? label(points.Points[hit.Block].Value) : null;
     }
 
     /// <summary>Ends the drag, keeping what it changed.</summary>
@@ -68,13 +86,22 @@ internal sealed class ChangeRow(
         hold.End();
     }
 
-    /// <summary>Selects the flag pressed on and takes hold of it, or only the row for its empty part.</summary>
-    private void Take(TimelineRow row, int id, int? hit)
+    /// <summary>Selects the flag of the span pressed on, taking hold of it by the span's left edge, or only the row before the first.</summary>
+    private void Take(TimelineRow row, int id, TimelineHit? hit)
     {
         End();
-        select(id, hit);
-        if (hit is { } flag && choreography.CanEdit)
-            press = new Press(row, id, flag, times[flag], ImGui.GetMousePos().X);
+        select(id, hit?.Block);
+        if (hit is { LeftEdge: true, Block: var flag } && choreography.CanEdit)
+            press = new Press(row, id, flag, spans[flag].Start, ImGui.GetMousePos().X);
+    }
+
+    /// <summary>Where each point's span runs, to the next or the timeline's end.</summary>
+    private void Lay<T>(ChangePoints<T> points)
+        where T : notnull
+    {
+        spans.Clear();
+        for (var i = 0; i < points.Count; i++)
+            spans.Add(new DrawnBlock(points.Points[i].Time, points.EndOf(i, choreography.End.Seconds), true));
     }
 
     /// <summary>Carries on the drag, or ends it once it's let go or can't go on.</summary>
@@ -101,74 +128,6 @@ internal sealed class ChangeRow(
         p.To = p.Laid.HeadAt(p.Laid.X(p.From) + by, choreography.End.Seconds);
         move(p.Row, p.Flag, p.To);
     }
-
-    /// <summary>Each flag's pole and pennant, its label cut to the room before the next, and the selected one's outline.</summary>
-    private static void DrawFlags<T>(
-        TimelineRow row,
-        Vector2 min,
-        Vector2 max,
-        ChangePoints<T> points,
-        Func<T, string> label,
-        uint colour,
-        bool solid,
-        int? chosen
-    )
-        where T : notnull
-    {
-        var list = ImGui.GetWindowDrawList();
-        var (top, bottom) = (min.Y + Layout.Scaled(Inset), max.Y - Layout.Scaled(Inset));
-        var (width, height) = (Layout.Scaled(PennantWidth), Layout.Scaled(PennantHeight));
-        var line = Shown(solid ? colour : UiColours.Faded(colour, ActionStrip.QuietAlpha));
-        var fill = Shown(solid ? colour : UiColours.Faded(colour, ActionStrip.TintAlpha));
-        var textTop = MathF.Round(((min.Y + max.Y) / 2f) - (ImGui.GetTextLineHeight() / 2f));
-        list.PushClipRect(min, max, true);
-        for (var i = 0; i < points.Count; i++)
-        {
-            var x = MathF.Round(row.X(points.Points[i].Time));
-            list.AddLine(new Vector2(x, top), new Vector2(x, bottom), line, PoleThickness);
-            list.AddTriangleFilled(
-                new Vector2(x, top),
-                new Vector2(x + width, top + (height / 2f)),
-                new Vector2(x, top + height),
-                fill
-            );
-            list.AddTriangle(
-                new Vector2(x, top),
-                new Vector2(x + width, top + (height / 2f)),
-                new Vector2(x, top + height),
-                line
-            );
-
-            var left = x + width + Layout.Scaled(LabelGap);
-            var right = i + 1 < points.Count ? row.X(points.Points[i + 1].Time) - Layout.Scaled(LabelGap) : max.X;
-            if (right - left > 0f)
-                list.AddText(
-                    new Vector2(left, textTop),
-                    line,
-                    RowText.Fit(label(points.Points[i].Value), right - left)
-                );
-            if (i == chosen)
-                Outline(list, x, top, bottom, width);
-        }
-
-        list.PopClipRect();
-    }
-
-    /// <summary>The selected flag's outline, as the selected block's.</summary>
-    private static void Outline(ImDrawListPtr list, float x, float top, float bottom, float width)
-    {
-        var gap = new Vector2(ActionStrip.OutlineGap);
-        list.AddRect(
-            new Vector2(x - PoleThickness, top) - gap,
-            new Vector2(x + width, bottom) + gap,
-            Shown(ActionColours.Outline),
-            ActionStrip.OutlineGap,
-            ImDrawFlags.None,
-            ActionStrip.OutlineThickness
-        );
-    }
-
-    private static uint Shown(uint colour) => ImGui.GetColorU32(colour);
 
     /// <summary>A flag as it was when pressed, and where its drag has taken it.</summary>
     private sealed class Press(TimelineRow laid, int row, int flag, double from, float at)
