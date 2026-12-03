@@ -4,7 +4,7 @@ An actor is a character in GPose that you give actions to. Each actor has a row 
 
 ## Choosing a character
 
-A ring at each character's feet shows who you can direct. Select someone's ring in the world, or choose them from **Select a character** in the **Timeline** window's Inspector. Their row appears once you give them an action or move their start.
+A ring at each character's feet shows who you can direct. Select someone's ring in the world, or choose them from **Select a character** in the **Timeline** window's Inspector. Their row appears once you give them an action or a target, or move their start.
 
 Vista directs the characters already in GPose. To add more, spawn them with a plugin such as Brio or Ktisis.
 

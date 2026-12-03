@@ -25,7 +25,7 @@ The Inspector, on the right, holds the tools that add actions and the settings o
 | {icon:Redo} | **Redo** | Redoes the last Timeline change you undid. |
 | {icon:ArrowsAlt} | **Move** | Sets the gizmo to move a mark or an actor's start. |
 | {icon:SyncAlt} | **Rotate** | Sets the gizmo to turn the way an actor faces. |
-| {icon:Trash} | **Delete action** | Deletes the selected actions, or a selected actor who has none. |
+| {icon:Trash} | **Delete action** or **Delete target** | Deletes the selected actions or target, or a selected actor who has none. |
 | {icon:SlidersH} | **Show inspector** | Shows or hides the Inspector. |
 | {icon:Question} | **Open Timeline help** | Opens this page of the User Guide. |
 
