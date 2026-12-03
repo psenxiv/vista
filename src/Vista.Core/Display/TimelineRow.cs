@@ -84,6 +84,15 @@ public readonly record struct TimelineRow(TimingView View, float Left, float Wid
         return new TimelineHit(index, right, left);
     }
 
+    /// <summary>The flag whose drawn extent, in pixels, holds <paramref name="x"/>: the later where two do, or null.</summary>
+    public static int? FlagAt(IReadOnlyList<(float From, float To)> flags, float x)
+    {
+        for (var i = flags.Count - 1; i >= 0; i--)
+            if (x >= flags[i].From && x <= flags[i].To)
+                return i;
+        return null;
+    }
+
     /// <summary>Where block <paramref name="held"/> would go if let go of at <paramref name="x"/>: before or after whichever other block drawn is nearest, by the side of its middle; null with no other in view.</summary>
     public TimelineSlot? Slot(IReadOnlyList<DrawnBlock> blocks, int held, float x)
     {

@@ -320,4 +320,19 @@ public class TimelineRowTests
         Assert.Equal(new TimelineHit(1, false, true), Row.Hit(blocks, 450f));
         Assert.Equal(new TimelineHit(0, true), Row.Hit(blocks, 449f));
     }
+
+    [Theory]
+    // Flags drawn from 4 to 30 and from 24 to 50 pixels.
+    [InlineData(10f, 0)] // Only in the first.
+    [InlineData(26f, 1)] // In both: the later wins.
+    [InlineData(30f, 1)] // The first's end, inside the second.
+    [InlineData(4f, 0)] // The first's start, its ends included.
+    [InlineData(50f, 1)] // The second's end.
+    public void FlagAtIsTheLaterOfThoseDrawnThere(float x, int flag) =>
+        Assert.Equal(flag, TimelineRow.FlagAt([(4f, 30f), (24f, 50f)], x));
+
+    [Theory]
+    [InlineData(3f)] // Left of the first.
+    [InlineData(51f)] // Right of the second.
+    public void FlagAtIsNullClearOfEveryFlag(float x) => Assert.Null(TimelineRow.FlagAt([(4f, 30f), (24f, 50f)], x));
 }

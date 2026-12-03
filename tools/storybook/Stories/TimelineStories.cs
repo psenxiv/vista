@@ -208,11 +208,11 @@ internal class TimelineWithTargets : TimelineStory
             : ChangePoints<ActorTarget>.None;
 }
 
-internal sealed class TimelineWithASpanSelected : TimelineWithTargets
+internal sealed class TimelineWithAFlagSelected : TimelineWithTargets
 {
-    public TimelineWithASpanSelected() => Session.SelectFlag(1, 2);
+    public TimelineWithAFlagSelected() => Session.SelectFlag(1, 2);
 
-    public override string Name => "Timeline/Targets, a span selected";
+    public override string Name => "Timeline/Targets, a flag selected";
 }
 
 internal sealed class TimelineWithTargetsFolded : TimelineWithTargets

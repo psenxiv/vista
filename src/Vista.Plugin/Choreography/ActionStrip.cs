@@ -8,21 +8,16 @@ using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>Draws one actor's row in their colour, solid for the selected actor and a tint for the rest, its blocks <paramref name="inset"/> clear of its top and bottom.</summary>
-internal readonly struct ActionStrip(
-    TimelineRow row,
-    float top,
-    float bottom,
-    uint colour,
-    bool solid,
-    float inset = ActionStrip.BlockGap
-)
+/// <summary>Draws one actor's row in their colour, solid for the selected actor and a tint for the rest.</summary>
+internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, uint colour, bool solid)
 {
     private const float TallestBlock = 24f;
     private const float BlockGap = 4f;
 
-    /// <summary>How high the band along the row's foot is.</summary>
-    private const float BandHeight = 3f;
+    // A folded row's flag, as a tick up from the row's foot.
+    private const float TickHeight = 5f;
+    private const float TickThickness = 2f;
+
     private const float Rounding = 4f;
     internal const float OutlineGap = 1.5f;
     internal const float OutlineThickness = 1.5f;
@@ -67,7 +62,7 @@ internal readonly struct ActionStrip(
     private float Middle => MathF.Round((top + bottom) / 2f);
 
     private float HalfBlock =>
-        MathF.Round(MathF.Min(Layout.Scaled(TallestBlock), bottom - top - Layout.Scaled(2f * inset)) / 2f);
+        MathF.Round(MathF.Min(Layout.Scaled(TallestBlock), bottom - top - Layout.Scaled(2f * BlockGap)) / 2f);
 
     private float BlockTop => Middle - HalfBlock;
 
@@ -153,20 +148,19 @@ internal readonly struct ActionStrip(
         RunEnds(list, runEnds, from + ShotStrip.TextPadding + ImGui.CalcTextSize(text).X + RunEndGap, to - mark);
     }
 
-    /// <summary>A span holding one value, as a block with its name.</summary>
-    public void Span(double start, double end, string name) => Emote(start, end, name, false, []);
-
-    /// <summary>A stretch of the thin band along the row's foot.</summary>
-    public void Band(double start, double end)
+    /// <summary>A folded row's flag at <paramref name="time"/>, as a tick up from the row's foot.</summary>
+    public void Tick(double time)
     {
-        if (Drawn(start, end) is not var (from, to))
+        if (!IsInView(time))
             return;
+        var x = MathF.Round(row.X(time));
         ImGui
             .GetWindowDrawList()
-            .AddRectFilled(
-                new Vector2(from, bottom - Layout.Scaled(BandHeight)),
-                new Vector2(to, bottom),
-                Shown(UiColours.Faded(colour, QuietAlpha))
+            .AddLine(
+                new Vector2(x, bottom - Layout.Scaled(TickHeight)),
+                new Vector2(x, bottom),
+                Shown(UiColours.Faded(colour, QuietAlpha)),
+                TickThickness
             );
     }
 

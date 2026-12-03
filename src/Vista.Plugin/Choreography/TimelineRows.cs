@@ -44,7 +44,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private const float HeadHeight = 13f;
     private const float PlayheadThickness = 1.5f;
 
-    // The chevron beside an actor's name that folds the rows under their action row, and how far up from that row's foot its band names a target.
+    // The chevron beside an actor's name that folds the rows under their action row, and how far up from that row's foot its ticks name a target.
     private const float FoldWidth = 22f;
     private const float FoldIconSize = 11f;
     private const float BandReach = 6f;
@@ -84,9 +84,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     );
     private readonly HashSet<int> folded = [];
 
-    /// <summary>The name a target's span shows, or null for no one, whose span isn't drawn.</summary>
-    private readonly Func<ActorTarget, string?> spanName = target =>
-        target is TargetNobody ? null : choreography.TargetName(target);
+    /// <summary>The label a target's flag shows.</summary>
+    private readonly Func<ActorTarget, string> targetName = choreography.TargetName;
+
     private readonly List<DrawnBlock> extents = [];
     private readonly List<double> cuts = [];
     private bool scrubbing;
@@ -337,13 +337,13 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                 var strip = new ActionStrip(row, min.Y, max.Y, colour, selected);
                 DrawActions(strip, row, actor);
                 if (shut)
-                    targetRow.Band(strip, targets, spanName);
+                    ChangeRow.Ticks(strip, targets);
             }
 
         var mouse = ImGui.GetMousePos();
         var hit = ImGui.IsItemHovered() ? row.Hit(Extents(actor.Schedule), mouse.X) : null;
         if (shut && drag.Laid is null && ImGui.IsItemHovered() && mouse.Y >= max.Y - Layout.Scaled(BandReach))
-            if (targetRow.LabelAt(row, targets, spanName, mouse.X) is { } name)
+            if (targetRow.LabelAt(row, targets, targetName, mouse.X) is { } name)
                 ImGui.SetTooltip(name);
         if (ImGui.IsItemClicked())
             Press(row, actor, hit);
@@ -392,7 +392,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             DrawTargetName(min, max with { X = row.Left + row.Width }, selected, ImGui.IsItemHovered(), colour);
         ImGui.SameLine(0f, 0f);
         using (WindowStyle.Dimmed(problem is not null))
-            targetRow.Draw(row, actor.Id, actor.Schedule.Actor.Targets, spanName, colour, selected, height);
+            targetRow.Draw(row, actor.Id, actor.Schedule.Actor.Targets, targetName, colour, selected, height);
         // Selected here, so the list stays where it's scrolled to.
         if (ImGui.IsItemClicked())
             (revealed, shown) = (actor.Id, (actor.Id, null));

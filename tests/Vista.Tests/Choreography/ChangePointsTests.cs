@@ -37,23 +37,6 @@ public class ChangePointsTests
     }
 
     [Fact]
-    public void EndOfIsTheNextPointOrTheEnd()
-    {
-        var points = Of((1.0, "a"), (3.0, "b"));
-
-        // a holds until b at 3; b, the last, holds until the timeline's end at 10.
-        Assert.Equal(3.0, points.EndOf(0, 10.0), Tolerance);
-        Assert.Equal(10.0, points.EndOf(1, 10.0), Tolerance);
-    }
-
-    [Fact]
-    public void EndOfTheLastPastTheEndIsItsOwnTime()
-    {
-        // A last point at 12 on a timeline ending at 10 ends where it starts, at 12.
-        Assert.Equal(12.0, Of((12.0, "a")).EndOf(0, 10.0), Tolerance);
-    }
-
-    [Fact]
     public void AddAtAMomentWithAPointReplacesIt()
     {
         var (points, index) = Of((1.0, "a")).Add(1.0005, "b");
