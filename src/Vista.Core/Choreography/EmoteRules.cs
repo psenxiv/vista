@@ -51,7 +51,14 @@ public static partial class EmoteRules
 
     /// <summary><paramref name="emote"/>, whose main timeline's key is <paramref name="key"/>, as played with no target: the row and main timeline <paramref name="find"/> gives for its version for no target, when it has one.</summary>
     public static GameEmote WithoutTarget(GameEmote emote, string key, Func<string, (uint Row, ushort Main)?> find) =>
-        find(key + NoTarget) is { } untargeted ? emote with { Plays = untargeted.Row, Main = untargeted.Main } : emote;
+        find(key + NoTarget) is { } untargeted
+            ? emote with
+            {
+                Plays = untargeted.Row,
+                Main = untargeted.Main,
+                AimedMain = emote.Main,
+            }
+            : emote;
 
     /// <summary>The timeline of a standing idle pose, with its number.</summary>
     [GeneratedRegex(@"^emote/pose0*(\d+)_loop$")]

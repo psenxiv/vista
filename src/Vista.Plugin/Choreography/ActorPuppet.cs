@@ -456,7 +456,7 @@ internal sealed unsafe class ActorPuppet
     private void Measure(nint watched, GameEmote emote, bool opening, double after)
     {
         if (reading.Read(trusted ? AnimationSeek.Length(watched) : null, after, Now) is { } length)
-            Measured = new EmoteMeasure(emote.Id, opening, length);
+            Measured = new EmoteMeasure(emote.Id, Aimed: false, opening, length);
     }
 
     /// <summary>Plays the idle timeline, also interrupting the ending emote that leaving a looping emote's mode plays.</summary>

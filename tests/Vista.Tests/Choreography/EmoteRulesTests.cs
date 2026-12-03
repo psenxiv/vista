@@ -85,7 +85,7 @@ public class EmoteRulesTests
             }
         );
         Assert.Equal("emote_sp/sp53_no_target", asked);
-        Assert.Equal(new GameEmote(267, "All Saints' Charm", 8105, 0, false) { Plays = 268 }, played);
+        Assert.Equal(new GameEmote(267, "All Saints' Charm", 8105, 0, false) { Plays = 268, AimedMain = 8104 }, played);
     }
 
     [Fact]
@@ -95,6 +95,27 @@ public class EmoteRulesTests
         var played = EmoteRules.WithoutTarget(wave, "emote/hello", _ => null);
         Assert.Same(wave, played);
         Assert.Equal(16u, played.Plays);
+    }
+
+    [Fact]
+    public void WithoutTargetKeepsTheTargetedVersion()
+    {
+        // Made-up values: Snowball row 86 with main 600 at a target, and its no-target row 87 with main 601.
+        var snowball = new GameEmote(86, "Snowball", 600, 0, false);
+        var played = EmoteRules.WithoutTarget(snowball, "emote/snowball", _ => (87, 601));
+        Assert.Equal(87u, played.Plays);
+        Assert.Equal((ushort)601, played.Main);
+        Assert.Equal((ushort)600, played.AimedMain);
+        Assert.Equal((86u, (ushort)600), played.Version(aimed: true));
+        Assert.Equal((87u, (ushort)601), played.Version(aimed: false));
+    }
+
+    [Fact]
+    public void NoSeparateVersionMeansBothAreTheSame()
+    {
+        var wave = new GameEmote(16, "Wave", 600, 0, false);
+        Assert.Equal((16u, (ushort)600), wave.Version(aimed: true));
+        Assert.Equal((16u, (ushort)600), wave.Version(aimed: false));
     }
 
     private static GameEmote? Read(string name, string key, ushort intro, bool loopsMode) =>

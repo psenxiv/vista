@@ -17,10 +17,10 @@ internal sealed class EmoteLengths
     private readonly EmoteCatalogue emotes;
 
     // What the files say for each race and emote, which never changes.
-    private static readonly Dictionary<(int Race, uint Emote), EmoteRun> Files = [];
+    private static readonly Dictionary<(int Race, EmoteVersion Version), EmoteRun> Files = [];
 
     // What was seen instead of it.
-    private readonly Dictionary<uint, SeenRun> seen = [];
+    private readonly Dictionary<EmoteVersion, SeenRun> seen = [];
 
     /// <summary>The lengths for a race, or a Midlander man's when it isn't known.</summary>
     public EmoteLengths(int race, EmoteCatalogue emotes)
@@ -47,23 +47,24 @@ internal sealed class EmoteLengths
         return new EmoteLengths(human ? ((Human*)drawn)->RaceSexId : AnimationFile.MidlanderMan, emotes);
     }
 
-    /// <summary>The lengths as they are now, which what's seen later doesn't change; both versions of an emote take the same.</summary>
+    /// <summary>The lengths as they are now, which what's seen later doesn't change.</summary>
     public Func<EmoteVersion, EmoteRun> Runs()
     {
         Changed = false;
-        var now = new Dictionary<uint, SeenRun>(seen);
-        return version => Of(version.Emote, now);
+        var now = new Dictionary<EmoteVersion, SeenRun>(seen);
+        return version => Of(version, now);
     }
 
     /// <summary>Uses the length of an emote's opening or main animation as seen on the actor, when it's another than the one used.</summary>
     public void Saw(EmoteMeasure measure)
     {
-        var used = Of(measure.Emote, seen);
+        var version = new EmoteVersion(measure.Emote, measure.Aimed);
+        var used = Of(version, seen);
         var before = measure.Opening ? used.Opening : used.Seconds;
         if (Math.Abs(measure.Seconds - before) <= Different)
             return;
-        var known = seen.GetValueOrDefault(measure.Emote);
-        seen[measure.Emote] = measure.Opening
+        var known = seen.GetValueOrDefault(version);
+        seen[version] = measure.Opening
             ? known with
             {
                 Opening = measure.Seconds,
@@ -74,40 +75,42 @@ internal sealed class EmoteLengths
             };
         Changed = true;
         Plugin.Log.Information(
-            "[actors] emote {Emote}'s {Part:l} is {Seconds:0.00} s long, not {Before:0.00} s",
+            "[actors] emote {Emote}'s {Version:l} {Part:l} is {Seconds:0.00} s long, not {Before:0.00} s",
             measure.Emote,
+            measure.Aimed ? "aimed" : "unaimed",
             measure.Opening ? "opening" : "main animation",
             measure.Seconds,
             before
         );
     }
 
-    /// <summary>How long an emote takes, with what was <paramref name="seen"/> in the place of what its files say.</summary>
-    private EmoteRun Of(uint id, Dictionary<uint, SeenRun> seen)
+    /// <summary>How long a version of an emote takes, with what was <paramref name="seen"/> in the place of what its files say.</summary>
+    private EmoteRun Of(EmoteVersion version, Dictionary<EmoteVersion, SeenRun> seen)
     {
-        if (emotes.Find(id) is not { } emote)
+        if (emotes.Find(version.Emote) is not { } emote)
             return default;
-        var file = File(emote);
-        var (opening, seconds) = seen.GetValueOrDefault(id);
+        var file = File(emote, version);
+        var (opening, seconds) = seen.GetValueOrDefault(version);
         return new EmoteRun(opening ?? file.Opening, seconds ?? file.Seconds);
     }
 
     /// <summary>How long an emote's files say it takes.</summary>
-    private EmoteRun File(GameEmote emote)
+    private EmoteRun File(GameEmote emote, EmoteVersion version)
     {
-        if (Files.TryGetValue((race, emote.Id), out var run))
+        if (Files.TryGetValue((race, version), out var run))
             return run;
-        var main = Read(emote.Main);
+        var main = Read(emote.Version(version.Aimed).Main);
         var found = new EmoteRun(Read(emote.Intro) ?? 0.0, main ?? Unknown);
         Plugin.Log.Information(
-            "[actors] emote {Emote} takes race {Race} {Opening:0.00} s and then {Seconds:0.00} s a run{From:l}",
+            "[actors] emote {Emote} {Version:l} takes race {Race} {Opening:0.00} s and then {Seconds:0.00} s a run{From:l}",
             emote.Id,
+            version.Aimed ? "aimed" : "unaimed",
             race,
             found.Opening,
             found.Seconds,
             main is null ? ", its file not being found" : string.Empty
         );
-        return Files[(race, emote.Id)] = found;
+        return Files[(race, version)] = found;
     }
 
     private double? Read(ushort timeline)
