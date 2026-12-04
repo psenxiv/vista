@@ -522,4 +522,34 @@ public class TrackPlaybackTests
         Assert.Equal(0.5, playback.ShotTime, 1e-6);
         Assert.Equal(Swayed(track, new TrackEvaluator(track), 0.5, 0.5), frame);
     }
+
+    [Fact]
+    public void AHeldEndWalksOnAtItsEndsPace()
+    {
+        var track = Walking(StraightTrack());
+        var evaluator = new TrackEvaluator(track);
+        var playback = new TrackPlayback(track);
+
+        var frame = playback.Advance(12.25f);
+
+        // The 10 s shot holds its end and steps on at its end's 3 a second (26.25 steps), rather than starting
+        // the walk round again at 1 a second (21.75).
+        Assert.True(playback.IsFinished);
+        Assert.Equal(Swayed(track, evaluator, 10.0, 12.25), frame);
+        Assert.NotEqual(Swayed(track, evaluator, 10.0, 12.25, double.PositiveInfinity), frame);
+    }
+
+    [Fact]
+    public void AtEasesTheAimByTheFrameTime()
+    {
+        var characters = GuardAt(0f);
+        var playback = new TrackPlayback(WatchingGuard(smoothing: 1f, hold: 1f), characters);
+        playback.At(0.0, 0.1f);
+
+        GuardAt(characters, 10f);
+        var frame = playback.At(0.5, 0.5f)!.Value;
+
+        // Smoothing 1 is a 0.5 s time constant, so 0.5 s moves the aim 1 − e⁻¹ = 0.63212 of the 10 yalms to Guard.
+        AimsAt(new Vector3(6.3212f, 0f, -10f), frame, 3);
+    }
 }

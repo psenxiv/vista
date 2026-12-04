@@ -533,6 +533,20 @@ public class SessionPreviewTests
         Assert.Equal(start, state.LiveSteadyFrame);
     }
 
+    [Fact]
+    public void LiveCuedFromTheGameAfterAPreviewHoldsTheFrameItWasGiven()
+    {
+        var state = Shaking(EditingSwitchboard());
+        Assert.Equal(PlayOutcome.Previewed, state.Play());
+        state.Transport.EditingFrame(1f, flying: false);
+        state.Release();
+        var start = state.World.FrameAt(4.0);
+
+        Assert.Equal(PlayOutcome.CuedFromGame, state.Cue(start));
+
+        Assert.Equal(start, state.LiveSteadyFrame);
+    }
+
     /// <summary><paramref name="state"/> with full Shake on every point of the edited track.</summary>
     private static SessionState Shaking(SessionState state)
     {

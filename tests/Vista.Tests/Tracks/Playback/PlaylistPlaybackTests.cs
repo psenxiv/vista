@@ -591,4 +591,50 @@ public class PlaylistPlaybackTests
 
         Assert.Equal(take, steps.Select(playback.Advance).ToArray());
     }
+
+    [Fact]
+    public void AnEntryHeldAtTheEndWalksOnAtItsEndsPace()
+    {
+        var track = Walking(StraightTrack());
+        var evaluator = new TrackEvaluator(track);
+        var playback = new PlaylistPlayback([Item(track)]);
+
+        var frame = playback.Advance(12.25f);
+
+        // Played once, the 10 s entry holds its end and steps on at its end's 3 a second (26.25 steps),
+        // rather than starting the walk round again at 1 a second (21.75).
+        Assert.True(playback.IsFinished);
+        Assert.Equal(Swayed(track, evaluator, 10.0, 12.25), frame);
+        Assert.NotEqual(Swayed(track, evaluator, 10.0, 12.25, double.PositiveInfinity), frame);
+    }
+
+    [Fact]
+    public void AnEntryLoopingForeverKeepsStepping()
+    {
+        var track = Walking(StraightTrack(loop: true));
+        var evaluator = new TrackEvaluator(track);
+        var playback = new PlaylistPlayback([Item(track)]);
+
+        var frame = playback.Advance(11.25f);
+
+        // 11.25 s into a 10 s loop the stride has run the whole loop and 1.25 s of the next at 1 step a second,
+        // not held the end at 3 steps a second, which would be 2.5 steps further on.
+        Assert.Equal(1.25, playback.ShotTime, 1e-9);
+        Assert.Equal(Swayed(track, evaluator, 1.25, 11.25, double.PositiveInfinity), frame);
+        Assert.NotEqual(Swayed(track, evaluator, 1.25, 11.25), frame);
+    }
+
+    [Fact]
+    public void TheAimEasesTowardAMovedCharacterByTheFrameTime()
+    {
+        var characters = GuardAt(0f);
+        var playback = new PlaylistPlayback([Item(Watch())], targets: characters);
+        playback.Advance(0.1f);
+
+        GuardAt(characters, 10f);
+        var frame = playback.Advance(0.5f)!.Value;
+
+        // Smoothing 1 is a 0.5 s time constant, so 0.5 s moves the aim 1 − e⁻¹ = 0.63212 of the 10 yalms to Guard.
+        AimsAt(new Vector3(6.3212f, 0f, -10f), frame, 3);
+    }
 }

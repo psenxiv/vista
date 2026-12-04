@@ -309,13 +309,65 @@ public class EffectMotionTests
         Assert.Equal(steps, EffectMotion.Steps(track, new TrackEvaluator(track), clock, passes), 1e-5);
     }
 
-    [Fact]
-    public void AStillShotStepsAtItsPointsPace()
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(double.PositiveInfinity)]
+    public void AStillShotStepsAtItsPointsPace(double passes)
     {
         var track = TrackEditing.SetEffects(OnePoint(), 0, new CameraEffects(0f, 0f, 1f, 2.5f));
 
-        // A one-point shot has no length, so it holds from the start: 2.5 steps a second for 3 s.
-        Assert.Equal(7.5, EffectMotion.Steps(track, new TrackEvaluator(track), 3.0, 1.0), 1e-9);
+        // A one-point shot has no length, so played once or looping it holds from the start: 2.5 steps a second for 3 s.
+        Assert.Equal(7.5, EffectMotion.Steps(track, new TrackEvaluator(track), 3.0, passes), 1e-9);
+    }
+
+    [Theory]
+    // Paces 1, 3 and 2 at points arriving at 0, 2 and 4 s, the last held to 6 s. S(4) = 7.5 as above; the last
+    // point's pace eases from 3 to 2 over 0.5 s, area 0.5 × (3 + (2 − 3) × ½) = 1.25, then 2 a second.
+    // 5 s in: 7.5 + 1.25 + 0.5 × 2 = 9.75.
+    [InlineData(5.0, 9.75)]
+    // The end at 6 s is S(6) = 7.5 + 1.25 + 1.5 × 2 = 11.75; held 2 s more at the last point's pace of 2: 15.75.
+    [InlineData(8.0, 15.75)]
+    public void AHeldLastPointWalksAtItsOwnPace(double clock, double steps)
+    {
+        var track = TrackEditing.SetHold(Paced(1f, 3f, 2f), 2, 2f);
+
+        Assert.Equal(steps, EffectMotion.Steps(track, new TrackEvaluator(track), clock, 1.0), 1e-5);
+    }
+
+    [Fact]
+    public void HalfAWalkIsHalfTheBob()
+    {
+        var track = TrackEditing.SetEffects(OnePoint(), 0, new CameraEffects(0f, 0f, 0.5f, 2f));
+
+        var between = EffectMotion.Apply(Level, track, new TrackEvaluator(track), 0.0, 0.25);
+
+        // Half a step in at 2 steps a second, as in WalkPeaksBetweenFootfalls, each at half its full-amount peak:
+        // dip 0.03 / 2 = 0.015 y, sway 0.015 / 2 = 0.0075 y, roll 0.6° / 2 = 0.3°, nod 0.4° / 2 = 0.2°.
+        var (right, up) = Moved(Level, between);
+        Assert.Equal(0.015f, up, 1e-5f);
+        Assert.Equal(0.0075f, right, 1e-5f);
+        Assert.Equal(0.3f, Angles.Degrees(between.Roll), 1e-3f);
+        Assert.Equal(0.2f, Pitch(between), 1e-3f);
+    }
+
+    [Fact]
+    public void HandheldDriftsSlowly()
+    {
+        var track = TrackEditing.SetEffects(OnePoint(), 0, new CameraEffects(1f, 0f));
+        var evaluator = new TrackEvaluator(track);
+        var previous = EffectMotion.Apply(Level, track, evaluator, 0.0, 0.0).Position;
+        var fastest = 0f;
+
+        for (var step = 1; step <= 1000; step++)
+        {
+            var position = EffectMotion.Apply(Level, track, evaluator, 0.0, step * 0.01).Position;
+            fastest = MathF.Max(fastest, Vector3.Distance(previous, position));
+            previous = position;
+        }
+
+        // A channel of sines at most 0.6 Hz, weights summing to 1, changes at most 2π × 0.6 = 3.7699 a second, so each
+        // axis moves at most 0.04 × 3.7699 = 0.150796 y/s, together √3 × 0.150796 = 0.261187 y/s: 0.0026119 y in 0.01 s.
+        Assert.True(fastest <= 0.0026119f + 1e-6f, $"the camera moved {fastest} yalms in 0.01 s");
     }
 
     [Fact]
