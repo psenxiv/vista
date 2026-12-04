@@ -94,7 +94,7 @@ public sealed class PlaylistTimeline
         for (var pass = 0; pass < passes; pass++)
         {
             var offset = segment.Start + (pass * segment.PassLength);
-            foreach (var (time, point) in PassTicks(direction, length, marks))
+            foreach (var (time, point) in PassTicks(direction, length, marks, pass > 0))
             {
                 var at = offset + time;
                 if (at > limit)
@@ -110,11 +110,14 @@ public sealed class PlaylistTimeline
     private static IEnumerable<(double Time, int Point)> PassTicks(
         PlaybackDirection direction,
         double length,
-        (double Arrive, double Depart)[] marks
+        (double Arrive, double Depart)[] marks,
+        bool later
     )
     {
+        // A later ping-pong pass opens on the point the way back just reached, so its first tick would repeat it.
+        var from = later && direction == PlaybackDirection.PingPong && marks.Length > 1 ? 1 : 0;
         if (direction != PlaybackDirection.Reverse)
-            for (var i = 0; i < marks.Length; i++)
+            for (var i = from; i < marks.Length; i++)
                 yield return (marks[i].Arrive, i);
         if (direction == PlaybackDirection.Forward)
             yield break;

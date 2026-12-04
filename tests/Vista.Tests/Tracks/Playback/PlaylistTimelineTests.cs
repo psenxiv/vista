@@ -308,4 +308,15 @@ public class PlaylistTimelineTests
         // Cycle 4: out 0, 2, back to point 0 at 4; the second pass's point 0 is the same instant, then 6 and 8.
         AssertTicks(Ticks(new PlaylistPlayback([Item(track, 2)]).Timeline, 0), (0, 0), (2, 1), (4, 0), (6, 1), (8, 0));
     }
+
+    [Fact]
+    public void APingPongPassAfterTheFirstDoesNotTickItsHeldFirstPointAgain()
+    {
+        var track = TrackEditing.SetDirection(OneLeg(2f), PlaybackDirection.PingPong);
+        track = TrackEditing.SetHold(track, 0, 1f);
+
+        // Point 0 holds 1 s, the 2 s leg reaches point 1 at 3, so a pass is 3 s out and 3 s back: 6 s. Back, point 0 is reached at 6 - 1 = 5.
+        // Pass 2 starts at 6: point 1 at 6 + 3 = 9 and point 0 at 6 + 5 = 11; its opening point 0 at 6 is the way back's 5 held on, so it is not ticked.
+        AssertTicks(Ticks(new PlaylistPlayback([Item(track, 2)]).Timeline, 0), (0, 0), (3, 1), (5, 0), (9, 1), (11, 0));
+    }
 }
