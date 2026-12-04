@@ -2,6 +2,7 @@ using CsCheck;
 using Vista.Core.Scenes;
 using Vista.Core.Session;
 using Vista.Core.Tracks;
+using Vista.Core.Tracks.Aiming;
 using Vista.Core.Tracks.Playback;
 using Xunit;
 using static Vista.Tests.Fixtures;
@@ -201,5 +202,90 @@ public class PlaylistTimelineTests
         var timeline = Example();
 
         Assert.Equal([on], timeline.Segments.Where(s => timeline.IsOn(s, time)).Select(s => s.Index));
+    }
+
+    // Points at x = 0, 5, 10: legs of 2 s and 3 s, point 1 held for 1 s, so 6 s long.
+    private static Track Held(PlaybackDirection direction = PlaybackDirection.Forward)
+    {
+        var track = TrackEditing.SetDirection(TrackEditing.Empty(AimMode.PathTangent), direction);
+        foreach (var x in new[] { 0f, 5f, 10f })
+            track = TrackEditing.Append(track, Point(x));
+        track = TrackEditing.SetLegDuration(TrackEditing.SetLegDuration(track, 1, 2f), 2, 3f);
+        return TrackEditing.SetHold(track, 1, 1f);
+    }
+
+    private static void AssertTicks(IEnumerable<PointTick> actual, params (double Time, int Point)[] expected)
+    {
+        var got = actual.ToArray();
+        Assert.Equal(expected.Select(e => e.Point), got.Select(t => t.Point));
+        Assert.Equal(expected.Select(e => e.Time), got.Select(t => t.Time), (a, b) => Math.Abs(a - b) <= 1e-4);
+    }
+
+    private static IEnumerable<PointTick> Ticks(PlaylistTimeline timeline, int segment, double until = 0.0) =>
+        timeline.TicksOf(timeline.Segments[segment], until);
+
+    [Fact]
+    public void TicksMarkEachPointWhereTheCameraArrives()
+    {
+        // Point 1 arrives at 2, holds to 3, and the 3 s leg ends at 6.
+        AssertTicks(Ticks(new PlaylistPlayback([Item(Held())]).Timeline, 0), (0, 0), (2, 1), (6, 2));
+    }
+
+    [Fact]
+    public void ASecondEntrysTicksStartWhereItsShotDoes()
+    {
+        // The 2 s entry starts at 5, so its points are at 5 and 5 + 2.
+        AssertTicks(Ticks(new PlaylistPlayback([Item(OneLeg(5f)), Item(OneLeg(2f))]).Timeline, 1), (5, 0), (7, 1));
+    }
+
+    [Fact]
+    public void ReverseReachesAHeldPointWhenItsHoldEnds()
+    {
+        // Length 6: point 2 at 6 - 6 = 0, point 1 (departs at 3) at 6 - 3 = 3, point 0 at 6 - 0 = 6.
+        AssertTicks(
+            Ticks(new PlaylistPlayback([Item(Held(PlaybackDirection.Reverse))]).Timeline, 0),
+            (0, 2),
+            (3, 1),
+            (6, 0)
+        );
+    }
+
+    [Fact]
+    public void PingPongTicksOutAndBackWithoutDoublingTheTurn()
+    {
+        // Cycle 12: out at 0, 2, 6; back point 1 at 12 - 3 = 9, point 0 at 12 - 0 = 12; the turn at 6 is not repeated.
+        AssertTicks(
+            Ticks(new PlaylistPlayback([Item(Held(PlaybackDirection.PingPong))]).Timeline, 0),
+            (0, 0),
+            (2, 1),
+            (6, 2),
+            (9, 1),
+            (12, 0)
+        );
+    }
+
+    [Fact]
+    public void RepeatsTickEachPassAndAPassBoundaryTicksOnce()
+    {
+        // 2 s passes: point 0 of each later pass shares a time with the pass before's point 1, which is kept.
+        AssertTicks(Ticks(new PlaylistPlayback([Item(OneLeg(2f), 3)]).Timeline, 0), (0, 0), (2, 1), (4, 1), (6, 1));
+    }
+
+    [Fact]
+    public void AForeverLoopTicksUpToUntil()
+    {
+        // 4 s passes: point 1 at 4 and 8; the next at 12 is past 10.
+        AssertTicks(
+            Ticks(new PlaylistPlayback([Item(OneLeg(4f, loop: true))]).Timeline, 0, 10.0),
+            (0, 0),
+            (4, 1),
+            (8, 1)
+        );
+    }
+
+    [Fact]
+    public void AOnePointForeverLoopTicksOnce()
+    {
+        AssertTicks(Ticks(new PlaylistPlayback([Item(Snap(0f, 0f, loop: true))]).Timeline, 0, 100.0), (0, 0));
     }
 }

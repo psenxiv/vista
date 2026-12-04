@@ -15,6 +15,7 @@ internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
     private const float Rounding = 2f;
     private const float DashLength = 2f;
     private const float DashEvery = 6f;
+    private const float TickShare = 0.4f;
 
     private float TextTop => MathF.Round((top + bottom - ImGui.GetTextLineHeight()) / 2f);
 
@@ -45,6 +46,21 @@ internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
             return;
         var at = new Vector2(right - TextPadding - ImGui.CalcTextSize(Units.Endless).X, TextTop);
         ImGui.GetWindowDrawList().AddText(at, ImGui.GetColorU32(ActionColours.ShotText), Units.Endless);
+    }
+
+    /// <summary>A short line low on the strip at <paramref name="time"/>, and the x it's drawn at; null when out of view.</summary>
+    public float? Tick(double time)
+    {
+        var x = MathF.Round(row.X(time));
+        if (x < row.Left || x > row.Left + row.Width)
+            return null;
+        var height = (bottom - top) * TickShare;
+        var inset = (bottom - top - height) / 2f;
+        var low = bottom - inset;
+        ImGui
+            .GetWindowDrawList()
+            .AddLine(new Vector2(x, low - height), new Vector2(x, low), ImGui.GetColorU32(ActionColours.PointTick));
+        return x;
     }
 
     /// <summary>A dashed line where one shot cuts to the next, down to <paramref name="to"/>.</summary>

@@ -3,9 +3,22 @@ namespace Vista.Core.Tracks.Playback;
 /// <summary>The playlist laid end to end as Live plays it, and playlist time to and from an entry, pass and time.</summary>
 public sealed class PlaylistTimeline
 {
-    /// <summary>Lays out <paramref name="items"/> whose tracks run for <paramref name="durations"/> seconds, stopping after an entry that loops forever.</summary>
-    internal PlaylistTimeline(IReadOnlyList<PlaylistItem> items, IReadOnlyList<double> durations)
+    private const double SameTick = 1e-6;
+
+    private readonly PlaybackDirection[] directions;
+    private readonly double[] lengths;
+    private readonly IReadOnlyList<(double Arrive, double Depart)[]> points;
+
+    /// <summary>Lays out <paramref name="items"/> whose tracks run for <paramref name="durations"/> seconds, stopping after an entry that loops forever; <paramref name="points"/> holds when each track's camera arrives at and leaves each point, in shot seconds.</summary>
+    internal PlaylistTimeline(
+        IReadOnlyList<PlaylistItem> items,
+        IReadOnlyList<double> durations,
+        IReadOnlyList<(double Arrive, double Depart)[]> points
+    )
     {
+        directions = items.Select(i => i.Track.Direction).ToArray();
+        lengths = durations.ToArray();
+        this.points = points;
         var segments = new List<PlaylistSegment>();
         var start = 0.0;
         for (var i = 0; i < items.Count; i++)
@@ -66,6 +79,49 @@ public sealed class PlaylistTimeline
             pass,
             Math.Clamp(into - (pass * segment.PassLength), 0.0, segment.PassLength)
         );
+    }
+
+    /// <summary>When the camera reaches each point of <paramref name="segment"/> across its passes, in playing order, up to its end or, looping forever, <paramref name="until"/>.</summary>
+    public IEnumerable<PointTick> TicksOf(PlaylistSegment segment, double until)
+    {
+        var (direction, length, marks) = (directions[segment.Index], lengths[segment.Index], points[segment.Index]);
+        var limit = segment.LoopsForever ? until : segment.End;
+        var passes =
+            segment.PassLength <= 0.0 ? 1
+            : segment.LoopsForever ? int.MaxValue
+            : segment.Passes;
+        var last = double.NegativeInfinity;
+        for (var pass = 0; pass < passes; pass++)
+        {
+            var offset = segment.Start + (pass * segment.PassLength);
+            foreach (var (time, point) in PassTicks(direction, length, marks))
+            {
+                var at = offset + time;
+                if (at > limit)
+                    yield break;
+                if (at - last < SameTick)
+                    continue;
+                last = at;
+                yield return new PointTick(at, point);
+            }
+        }
+    }
+
+    private static IEnumerable<(double Time, int Point)> PassTicks(
+        PlaybackDirection direction,
+        double length,
+        (double Arrive, double Depart)[] marks
+    )
+    {
+        if (direction != PlaybackDirection.Reverse)
+            for (var i = 0; i < marks.Length; i++)
+                yield return (marks[i].Arrive, i);
+        if (direction == PlaybackDirection.Forward)
+            yield break;
+        var back = direction == PlaybackDirection.Reverse ? marks.Length - 1 : marks.Length - 2;
+        var turn = direction == PlaybackDirection.Reverse ? length : 2.0 * length;
+        for (var i = back; i >= 0; i--)
+            yield return (turn - marks[i].Depart, i);
     }
 
     /// <summary>The playlist time at <paramref name="position"/>.</summary>

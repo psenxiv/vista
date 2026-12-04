@@ -20,6 +20,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private const float FlagHeight = 18f;
     private const float RulerHeight = 38f;
     private const float ShotsHeight = 32f;
+    private const float TickReach = 4f;
 
     /// <summary>The shots' own height within their row.</summary>
     private const float ShotHeight = 22f;
@@ -89,6 +90,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     private readonly List<DrawnBlock> extents = [];
     private readonly List<double> cuts = [];
+    private readonly List<(float From, float To)> tickExtents = [];
+    private readonly List<int> tickPoints = [];
     private bool scrubbing;
 
     // The row whose block is held: where it was last drawn, and its colour.
@@ -255,6 +258,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             return;
         var strip = new ShotStrip(row, min.Y, min.Y + Layout.Scaled(ShotHeight));
         var now = choreography.Playhead;
+        tickExtents.Clear();
+        tickPoints.Clear();
+        var reach = Layout.Scaled(TickReach);
         foreach (var segment in timeline.Segments)
         {
             var end = segment.LoopsForever ? choreography.End.Seconds : segment.End;
@@ -262,7 +268,16 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             var name = PlaylistEditing.TrackOf(scene, playlist, segment.EntryId)?.Track.Name ?? string.Empty;
             strip.Shot(segment.Start, end, name, isNow, segment.LoopsForever);
             cuts.Add(segment.Start);
+            foreach (var tick in timeline.TicksOf(segment, row.Time(row.Left + row.Width)))
+                if (strip.Tick(tick.Time) is { } x)
+                {
+                    tickExtents.Add((x - reach, x + reach));
+                    tickPoints.Add(tick.Point);
+                }
         }
+
+        if (ImGui.IsItemHovered() && TimelineRow.FlagAt(tickExtents, ImGui.GetMousePos().X) is { } hit)
+            ImGui.SetTooltip($"Point {tickPoints[hit] + 1}");
 
         if (loops && !timeline.Segments[^1].LoopsForever)
             strip.Endless(choreography.End.Seconds);

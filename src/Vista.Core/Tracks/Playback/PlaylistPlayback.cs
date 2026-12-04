@@ -27,9 +27,23 @@ public sealed class PlaylistPlayback
         this.items = items;
         this.loops = loops;
         evaluators = items.Select(i => new TrackEvaluator(i.Track)).ToArray();
-        Timeline = new PlaylistTimeline(items, evaluators.Select(e => e.Duration).ToArray());
+        Timeline = new PlaylistTimeline(
+            items,
+            evaluators.Select(e => e.Duration).ToArray(),
+            evaluators.Select((e, i) => PointTimes(e, items[i].Track)).ToArray()
+        );
         aim = new AimTracker(targets);
     }
+
+    private static (double Arrive, double Depart)[] PointTimes(TrackEvaluator evaluator, Track track) =>
+        Enumerable
+            .Range(0, track.Points.Count)
+            .Select(p =>
+            {
+                double arrive = evaluator.PointSeconds(p);
+                return (arrive, arrive + TrackEditing.HoldSeconds(track, p));
+            })
+            .ToArray();
 
     /// <summary>The playlist laid end to end, as the playhead crosses it.</summary>
     public PlaylistTimeline Timeline { get; }
