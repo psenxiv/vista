@@ -267,7 +267,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             var end = segment.LoopsForever ? choreography.End.Seconds : segment.End;
             var isNow = timeline.IsOn(segment, now);
             var name = PlaylistEditing.TrackOf(scene, playlist, segment.EntryId)?.Track.Name ?? string.Empty;
-            strip.Shot(segment.Start, end, name, isNow, segment.LoopsForever);
+            strip.Fill(segment.Start, end, isNow);
             cuts.Add(segment.Start);
             foreach (var tick in timeline.TicksOf(segment, shownTo))
                 if (strip.Tick(tick.Time) is { } x)
@@ -275,6 +275,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                     tickExtents.Add((x - reach, x + reach));
                     tickPoints.Add(tick.Point);
                 }
+            strip.Name(segment.Start, end, name, isNow, segment.LoopsForever);
         }
 
         var mouse = ImGui.GetMousePos();

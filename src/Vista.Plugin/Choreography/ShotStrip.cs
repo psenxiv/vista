@@ -15,23 +15,31 @@ internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
     private const float Rounding = 2f;
     private const float DashLength = 2f;
     private const float DashEvery = 6f;
-    private const float TickShare = 0.4f;
-    private const float TickFoot = 3f;
+    private const float TickShare = 0.2f;
 
     private float TextTop => MathF.Round((top + bottom - ImGui.GetTextLineHeight()) / 2f);
 
-    /// <summary>A shot, brighter while it's the one at the playhead.</summary>
-    public void Shot(double start, double end, string name, bool now, bool endless)
+    /// <summary>A shot's body, brighter while it's the one at the playhead.</summary>
+    public void Fill(double start, double end, bool now)
+    {
+        if (row.Span(start, end) is not var (from, to))
+            return;
+        ImGui
+            .GetWindowDrawList()
+            .AddRectFilled(
+                new Vector2(from + Gap, top),
+                new Vector2(to - Gap, bottom),
+                ImGui.GetColorU32(now ? ActionColours.ShotNow : ActionColours.Shot),
+                Rounding
+            );
+    }
+
+    /// <summary>A shot's name, over its body and ticks.</summary>
+    public void Name(double start, double end, string name, bool now, bool endless)
     {
         if (row.Span(start, end) is not var (from, to))
             return;
         var list = ImGui.GetWindowDrawList();
-        list.AddRectFilled(
-            new Vector2(from + Gap, top),
-            new Vector2(to - Gap, bottom),
-            ImGui.GetColorU32(now ? ActionColours.ShotNow : ActionColours.Shot),
-            Rounding
-        );
         var colour = now ? ImGui.GetColorU32(ImGuiCol.Text) : ImGui.GetColorU32(ActionColours.ShotText);
         var room = to - from - (2f * TextPadding) - (endless ? ImGui.CalcTextSize(Units.Endless).X + TextPadding : 0f);
         list.AddText(new Vector2(from + TextPadding, TextTop), colour, RowText.Fit(name, room));
@@ -52,17 +60,20 @@ internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
     /// <summary>True when screen height <paramref name="y"/> is within the strip.</summary>
     public bool Holds(float y) => y >= top && y <= bottom;
 
-    /// <summary>A short line low on the strip at <paramref name="time"/>, and the x it's drawn at; null when out of view.</summary>
+    /// <summary>A short line rising from the strip's bottom edge at <paramref name="time"/>, and the x it's drawn at; null when out of view.</summary>
     public float? Tick(double time)
     {
         var x = MathF.Round(row.X(time));
         if (x < row.Left || x > row.Left + row.Width)
             return null;
         var height = (bottom - top) * TickShare;
-        var low = bottom - Layout.Scaled(TickFoot);
         ImGui
             .GetWindowDrawList()
-            .AddLine(new Vector2(x, low - height), new Vector2(x, low), ImGui.GetColorU32(ActionColours.PointTick));
+            .AddLine(
+                new Vector2(x, bottom - height),
+                new Vector2(x, bottom),
+                ImGui.GetColorU32(ActionColours.PointTick)
+            );
         return x;
     }
 
