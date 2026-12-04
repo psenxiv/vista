@@ -133,7 +133,7 @@ internal sealed partial class ChoreographySession
     {
         if (!CanPlay)
             return;
-        if (WithCamera && CanPlayTogether)
+        if (TogetherPlays)
             PlayTogether();
         else if (FollowsLive(out var take) && (!take.Finished || clock.AtEnd(End)))
             game.TogglePlay();
@@ -161,6 +161,8 @@ internal sealed partial class ChoreographySession
         else if (!game.State.IsPlaying)
             game.PlayAlong(() => clock.Time);
     }
+
+    private bool TogetherPlays => WithCamera && CanPlayTogether && game.State.CanStart;
 
     /// <summary>True in Edit, where the camera's preview and the timeline can play together.</summary>
     public bool CanPlayTogether => CanPlay && game.State.Mode == CameraMode.Editing;
@@ -211,7 +213,7 @@ internal sealed partial class ChoreographySession
     {
         if (!CanPlay)
             return;
-        if (WithCamera && CanPlayTogether)
+        if (TogetherPlays)
         {
             GoToStartTogether();
             return;
