@@ -100,6 +100,9 @@ public sealed class TrackEvaluator
     /// <summary>The time point <paramref name="point"/> is reached.</summary>
     public float PointSeconds(int point) => _keys[TrackEditing.PointKey(_track, point)].Time;
 
+    /// <summary>The times point <paramref name="point"/> is reached and left, which differ while it holds.</summary>
+    public (float Arrive, float Depart) PointSpan(int point) => (_arrive[point], _depart[point]);
+
     /// <summary>The leg whose time span holds <paramref name="time"/>, or null in a hold or outside the shot.</summary>
     public int? LegAt(float time)
     {

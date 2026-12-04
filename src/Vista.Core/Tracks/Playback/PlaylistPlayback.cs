@@ -38,11 +38,8 @@ public sealed class PlaylistPlayback
     private static (double Arrive, double Depart)[] PointTimes(TrackEvaluator evaluator, Track track) =>
         Enumerable
             .Range(0, track.Points.Count)
-            .Select(p =>
-            {
-                double arrive = evaluator.PointSeconds(p);
-                return (arrive, arrive + TrackEditing.HoldSeconds(track, p));
-            })
+            .Select(p => evaluator.PointSpan(p))
+            .Select(span => ((double)span.Arrive, (double)span.Depart))
             .ToArray();
 
     /// <summary>The playlist laid end to end, as the playhead crosses it.</summary>
