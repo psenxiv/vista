@@ -321,7 +321,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             ImGui.SetTooltip(Units.Seconds(time));
         if (TimelineLock.Of(game.State.Mode, Plugin.ClientState.IsGPosing) is { } locked)
             DrawLock(row, top, height, locked);
-        else if (empty)
+        else if (empty && !choreography.Unlisted.Any())
             DrawInvitation(row, top, height);
         DrawPlayhead(row, top, top + height);
     }
