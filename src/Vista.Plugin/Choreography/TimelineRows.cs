@@ -332,7 +332,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         GposeCharacter? picked = null;
         foreach (var actor in choreography.Unlisted.ToArray())
         {
-            using var id = ImRaii.PushId($"unlisted{actor.Index}{actor.Name}");
+            var key = $"unlisted{actor.Index}{actor.Name}";
+            using var id = ImRaii.PushId(key);
             var (left, height) = (ImGui.GetCursorScreenPos().X, Layout.Scaled(RowHeight));
             ImGui.InvisibleButton("row", new Vector2(row.Left + row.Width - left, height));
             var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
@@ -342,21 +343,13 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                 continue;
             var own = choreography.RowOf(actor);
             var list = ImGui.GetWindowDrawList();
-            if (own is not null && choreography.Rows.Selected?.Id == own || ImGui.IsItemHovered())
+            if (
+                own is not null && choreography.Rows.Selected?.Id == own
+                || ImGui.IsItemHovered() && choreography.CanEdit
+            )
                 list.AddRectFilled(min, max, ImGui.GetColorU32(ActionColours.SelectedRow));
-            var padding = ImGui.GetStyle().FramePadding.X * 2f;
-            var text = min.X + Layout.Scaled(NameLeft) - padding;
             using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim()))
-                RowText.Draw(
-                    $"unlisted{actor.Index}{actor.Name}",
-                    actor.Name.ToString(),
-                    min with
-                    {
-                        X = text,
-                    },
-                    max,
-                    row.Left - text
-                );
+                DrawNameText(key, actor.Name.ToString(), min, max with { X = row.Left });
             list.AddLine(
                 new Vector2(left, max.Y),
                 new Vector2(row.Left + row.Width, max.Y),
@@ -504,7 +497,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         using (WindowStyle.Dimmed(problem is not null))
         {
             DrawSwatch(new Vector2(min.X + Layout.Scaled(SwatchLeft), (min.Y + max.Y) / 2f), colour, acts);
-            DrawNameText(actor, min, max);
+            DrawNameText(actor.Id, choreography.NameOf(actor.Id), min, max);
         }
 
         if (problem is not null)
@@ -520,11 +513,11 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         list.AddCircle(centre, Layout.Scaled(SwatchRadius), ImGui.GetColorU32(colour), 0, 1.75f);
     }
 
-    private void DrawNameText(ActorRow actor, Vector2 min, Vector2 max)
+    private static void DrawNameText(object id, string name, Vector2 min, Vector2 max)
     {
         var padding = ImGui.GetStyle().FramePadding.X * 2f;
         var left = min.X + Layout.Scaled(NameLeft) - padding;
-        RowText.Draw(actor.Id, choreography.NameOf(actor.Id), min with { X = left }, max, max.X - left);
+        RowText.Draw(id, name, min with { X = left }, max, max.X - left);
     }
 
     /// <summary>An actor's actions, the marks over the emotes since they can be narrow, and the selected ones' outlines.</summary>
