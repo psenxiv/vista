@@ -14,7 +14,7 @@ internal static class ActionColours
     public const uint Cut = 0x30FFFFFF;
 
     /// <summary>A tick where a shot's camera reaches a point.</summary>
-    public const uint PointTick = 0xFF8A837D;
+    public const uint PointTick = 0xFFD4CCC4;
 
     /// <summary>The selected row and the one under the mouse, and the line between two rows.</summary>
     public const uint SelectedRow = 0x14FFFFFF;

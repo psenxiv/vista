@@ -15,7 +15,8 @@ internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
     private const float Rounding = 2f;
     private const float DashLength = 2f;
     private const float DashEvery = 6f;
-    private const float TickShare = 0.2f;
+    private const float TickShare = 0.3f;
+    private const float TickThickness = 2f;
 
     private float TextTop => MathF.Round((top + bottom - ImGui.GetTextLineHeight()) / 2f);
 
@@ -72,7 +73,8 @@ internal readonly struct ShotStrip(TimelineRow row, float top, float bottom)
             .AddLine(
                 new Vector2(x, bottom - height),
                 new Vector2(x, bottom),
-                ImGui.GetColorU32(ActionColours.PointTick)
+                ImGui.GetColorU32(ActionColours.PointTick),
+                Layout.Scaled(TickThickness)
             );
         return x;
     }
