@@ -319,4 +319,24 @@ public class PlaylistTimelineTests
         // Pass 2 starts at 6: point 1 at 6 + 3 = 9 and point 0 at 6 + 5 = 11; its opening point 0 at 6 is the way back's 5 held on, so it is not ticked.
         AssertTicks(Ticks(new PlaylistPlayback([Item(track, 2)]).Timeline, 0), (0, 0), (3, 1), (5, 0), (9, 1), (11, 0));
     }
+
+    [Fact]
+    public void APingPongTurnOnAHeldLastPointTicksOnce()
+    {
+        var track = TrackEditing.SetDirection(OneLeg(2f), PlaybackDirection.PingPong);
+        track = TrackEditing.SetHold(track, 1, 1f);
+
+        // Point 1 arrives at 2 and holds to 3, the turn; the way back holds it to 4, so it's reached once, at 2.
+        // A pass is 3 s out and 3 s back: point 0 at 6 − 0 = 6.
+        AssertTicks(Ticks(new PlaylistPlayback([Item(track)]).Timeline, 0), (0, 0), (2, 1), (6, 0));
+    }
+
+    [Fact]
+    public void AHeldOnePointPingPongTicksEachPass()
+    {
+        var track = TrackEditing.SetDirection(Snap(0f, 1f), PlaybackDirection.PingPong);
+
+        // One point held 1 s: a pass is 1 s out and 1 s back, 2 s, with no way back to tick; each pass opens on it.
+        AssertTicks(Ticks(new PlaylistPlayback([Item(track, 2)]).Timeline, 0), (0, 0), (2, 0));
+    }
 }
