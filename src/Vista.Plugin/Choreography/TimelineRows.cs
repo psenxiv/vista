@@ -322,8 +322,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             ImGui.SetTooltip(Units.Seconds(time));
         if (TimelineLock.Of(game.State.Mode, Plugin.ClientState.IsGPosing) is { } locked)
             DrawLock(row, top, height, locked);
-        else if (empty && !choreography.Unlisted.Any())
-            DrawInvitation(row, top, height);
+        else if (empty)
+            DrawInvitation(row, ImGui.GetCursorScreenPos().Y, top + height);
         DrawPlayhead(row, top, top + height);
     }
 
@@ -621,11 +621,13 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     }
 
     /// <summary>What to do next, in the middle of where the rows will be.</summary>
-    private void DrawInvitation(TimelineRow row, float top, float height)
+    private void DrawInvitation(TimelineRow row, float top, float bottom)
     {
         var text = choreography.Rows.Selected is null ? SelectSomeone : AddSomething;
         var size = ImGui.CalcTextSize(text);
-        var at = new Vector2(row.Left + ((row.Width - size.X) / 2f), top + ((height - size.Y) / 2f));
+        if (bottom - top < size.Y)
+            return;
+        var at = new Vector2(row.Left + ((row.Width - size.X) / 2f), top + ((bottom - top - size.Y) / 2f));
         ImGui.GetWindowDrawList().AddText(at, ImGui.GetColorU32(UiColours.Muted()), text);
     }
 
