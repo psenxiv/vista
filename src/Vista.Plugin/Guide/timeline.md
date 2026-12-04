@@ -20,7 +20,7 @@ The Inspector, on the right, holds the tools that add actions and the settings o
 |---|---|---|
 | {icon:Play} | **Play** / **Pause** | Plays or pauses the actors. |
 | {icon:StepBackward} | **Go to start** | Goes to the start, and carries on if it was playing. |
-| {icon:Video} | **Play with camera** | In Edit, plays the actors with the camera on the track you are editing. |
+| {icon:Video} | **Play with camera** | While on in Edit, Play and Go to start move the camera with the actors. |
 | {icon:Undo} | **Undo** | Undoes your last Timeline change. |
 | {icon:Redo} | **Redo** | Redoes the last Timeline change you undid. |
 | {icon:ArrowsAlt} | **Move** | Sets the gizmo to move a mark or an actor's start. |
