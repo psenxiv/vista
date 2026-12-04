@@ -57,7 +57,7 @@ internal abstract class TimelineStory : Story
         Game = FakeGame.In(CameraMode.View);
         if (scene is not null)
             Game.State.LoadScene(scene);
-        Session = new ChoreographySession(Game, new Faults(() => Game.State.Mode));
+        Session = new ChoreographySession(Game, new Faults(() => Game.State.Mode), Config);
         picker = new FilePickerWindow(Game, new SceneFiles(new Configuration(), Game));
         picker.AddChoreographies(new ChoreographyPickerSource(Game.State, Session));
         var guide = new GuideWindow(Fake.Of<IFontAtlas>(("NewDelegateFontHandle", _ => Fake.Of<IFontHandle>())));
