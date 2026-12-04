@@ -261,6 +261,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         tickExtents.Clear();
         tickPoints.Clear();
         var reach = Layout.Scaled(TickReach);
+        var shownTo = Math.Min(row.Time(row.Left + row.Width), choreography.End.Seconds);
         foreach (var segment in timeline.Segments)
         {
             var end = segment.LoopsForever ? choreography.End.Seconds : segment.End;
@@ -268,7 +269,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             var name = PlaylistEditing.TrackOf(scene, playlist, segment.EntryId)?.Track.Name ?? string.Empty;
             strip.Shot(segment.Start, end, name, isNow, segment.LoopsForever);
             cuts.Add(segment.Start);
-            foreach (var tick in timeline.TicksOf(segment, row.Time(row.Left + row.Width)))
+            foreach (var tick in timeline.TicksOf(segment, shownTo))
                 if (strip.Tick(tick.Time) is { } x)
                 {
                     tickExtents.Add((x - reach, x + reach));
@@ -276,7 +277,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                 }
         }
 
-        if (ImGui.IsItemHovered() && TimelineRow.FlagAt(tickExtents, ImGui.GetMousePos().X) is { } hit)
+        var mouse = ImGui.GetMousePos();
+        if (ImGui.IsItemHovered() && strip.Holds(mouse.Y) && TimelineRow.FlagAt(tickExtents, mouse.X) is { } hit)
             ImGui.SetTooltip($"Point {tickPoints[hit] + 1}");
 
         if (loops && !timeline.Segments[^1].LoopsForever)

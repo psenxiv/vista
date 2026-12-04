@@ -288,4 +288,24 @@ public class PlaylistTimelineTests
     {
         AssertTicks(Ticks(new PlaylistPlayback([Item(Snap(0f, 0f, loop: true))]).Timeline, 0, 100.0), (0, 0));
     }
+
+    [Fact]
+    public void ReverseCountsHoldsOnTheFirstAndLastPoints()
+    {
+        // Forward: point 0 held 1 s, leg 2 s to point 1 at 3 (held 1 s to 4), leg 3 s to point 2 at 7, held 2 s: length 9 (the last hold counts).
+        var track = TrackEditing.SetDirection(Held(), PlaybackDirection.Reverse);
+        track = TrackEditing.SetHold(TrackEditing.SetHold(track, 0, 1f), 2, 2f);
+
+        // Reversed: point 2 at 9 - 9 = 0; point 1 (leaves at 4) at 9 - 4 = 5; point 0 (leaves at 1) at 9 - 1 = 8.
+        AssertTicks(Ticks(new PlaylistPlayback([Item(track)]).Timeline, 0), (0, 2), (5, 1), (8, 0));
+    }
+
+    [Fact]
+    public void APingPongCycleEndIsTickedOnceBetweenPasses()
+    {
+        var track = TrackEditing.SetDirection(OneLeg(2f), PlaybackDirection.PingPong);
+
+        // Cycle 4: out 0, 2, back to point 0 at 4; the second pass's point 0 is the same instant, then 6 and 8.
+        AssertTicks(Ticks(new PlaylistPlayback([Item(track, 2)]).Timeline, 0), (0, 0), (2, 1), (4, 0), (6, 1), (8, 0));
+    }
 }
