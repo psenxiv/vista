@@ -104,8 +104,11 @@ internal sealed partial class ChoreographySession
     /// <summary>Where the playhead is drawn, in seconds.</summary>
     public double Playhead => clock.Playhead(End);
 
-    /// <summary>True while time moves on, or Live's playlist is held by the slate.</summary>
-    public bool Playing => FollowsLive(out var take) && !take.Finished ? game.State.IsPlaying : clock.Playing;
+    /// <summary>True while time moves on, a camera preview plays together with it, or Live's playlist is held by the slate.</summary>
+    public bool Playing =>
+        FollowsLive(out var take) && !take.Finished ? game.State.IsPlaying
+        : TogetherPlays ? clock.Playing || game.State.IsPlaying
+        : clock.Playing;
 
     /// <summary>True when the panel's Play, Go to start and playhead do something.</summary>
     public bool CanPlay => game.State.Mode != CameraMode.Off && !Blocked;
