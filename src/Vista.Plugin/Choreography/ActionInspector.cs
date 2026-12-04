@@ -78,9 +78,10 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             pending.Commit();
         last = (row?.Id, action);
 
+        DrawChoice(row is null);
         if (row is null)
-            DrawChoice();
-        else if (choreography.Rows.SelectedFlag is { } flag)
+            return;
+        if (choreography.Rows.SelectedFlag is { } flag)
             DrawFlag(row, flag);
         else if (action is { } index)
             using (ImRaii.Disabled(!choreography.CanEdit))
@@ -89,11 +90,12 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             DrawActor(row);
     }
 
-    /// <summary>With nobody selected, what to select, and the characters there are to choose from.</summary>
-    private void DrawChoice()
+    /// <summary>What to select while nobody is, and the characters there are to choose from.</summary>
+    private void DrawChoice(bool nobody)
     {
-        using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim()))
-            ImGui.TextWrapped(SelectSomething);
+        if (nobody)
+            using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim()))
+                ImGui.TextWrapped(SelectSomething);
         using var disabled = ImRaii.Disabled(choreography.Actors.Count == 0);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         using var combo = ImRaii.Combo("##actor", "Select a character");

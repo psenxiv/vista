@@ -39,6 +39,12 @@ internal sealed partial class ChoreographySession
     /// <summary>The row whose actor is <paramref name="actor"/>, if any.</summary>
     public int? RowOf(GposeCharacter actor) => cast.RowOf(actor);
 
+    /// <summary>The characters in GPose with no row, or a row not listed yet.</summary>
+    public IEnumerable<GposeCharacter> Unlisted =>
+        Actors
+            .Select(a => a.Actor)
+            .Where(actor => RowOf(actor) is not { } row || Rows.Find(row) is not { Listed: true });
+
     /// <summary>Selects an actor, giving them a row when they have none, or nobody.</summary>
     public void SelectActor(GposeCharacter? actor)
     {

@@ -311,6 +311,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                 ImGuiP.ScrollToItem(ImGuiScrollFlags.KeepVisibleEdgeY);
         }
 
+        DrawUnlisted(row);
         DrawCarried(row);
         if (drag.Stuck)
             ImGui.SetTooltip(ReorderHint);
@@ -323,6 +324,49 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         else if (empty)
             DrawInvitation(row, top, height);
         DrawPlayhead(row, top, top + height);
+    }
+
+    /// <summary>A dim row for each character in GPose with nothing yet, selecting them when pressed.</summary>
+    private void DrawUnlisted(TimelineRow row)
+    {
+        GposeCharacter? picked = null;
+        foreach (var actor in choreography.Unlisted.ToArray())
+        {
+            using var id = ImRaii.PushId($"unlisted{actor.Index}{actor.Name}");
+            var (left, height) = (ImGui.GetCursorScreenPos().X, Layout.Scaled(RowHeight));
+            ImGui.InvisibleButton("row", new Vector2(row.Left + row.Width - left, height));
+            var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+            if (ImGui.IsItemClicked() && choreography.CanEdit)
+                picked = actor;
+            if (!ImGui.IsItemVisible())
+                continue;
+            var own = choreography.RowOf(actor);
+            var list = ImGui.GetWindowDrawList();
+            if (own is not null && choreography.Rows.Selected?.Id == own || ImGui.IsItemHovered())
+                list.AddRectFilled(min, max, ImGui.GetColorU32(ActionColours.SelectedRow));
+            var padding = ImGui.GetStyle().FramePadding.X * 2f;
+            var text = min.X + Layout.Scaled(NameLeft) - padding;
+            using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim()))
+                RowText.Draw(
+                    $"unlisted{actor.Index}{actor.Name}",
+                    actor.Name.ToString(),
+                    min with
+                    {
+                        X = text,
+                    },
+                    max,
+                    row.Left - text
+                );
+            list.AddLine(
+                new Vector2(left, max.Y),
+                new Vector2(row.Left + row.Width, max.Y),
+                ImGui.GetColorU32(ActionColours.RowLine)
+            );
+        }
+
+        // Selecting gives them a row, which changes what's listed.
+        if (picked is { } chosen)
+            choreography.SelectActor(chosen);
     }
 
     /// <summary>An actor's row, its presses and the drag on it, the rows under it unless they're folded, and the line under them all.</summary>
