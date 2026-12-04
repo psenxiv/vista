@@ -11,6 +11,7 @@ internal sealed partial class ChoreographySession
 {
     private readonly GameSession game;
     private readonly Faults faults;
+    private readonly Configuration config;
     private readonly TimelineClock clock = new();
     private readonly ActorCast cast;
     private readonly ChoreographyHistory history;
@@ -40,8 +41,9 @@ internal sealed partial class ChoreographySession
     // The row whose start is being dragged, if any.
     private int? startShown;
 
-    public ChoreographySession(GameSession game, Faults faults)
+    public ChoreographySession(GameSession game, Faults faults, Configuration config)
     {
+        this.config = config;
         this.game = game;
         this.faults = faults;
         cast = new ActorCast(Rows, faults);
@@ -131,7 +133,9 @@ internal sealed partial class ChoreographySession
     {
         if (!CanPlay)
             return;
-        if (FollowsLive(out var take) && (!take.Finished || clock.AtEnd(End)))
+        if (WithCamera && CanPlayTogether)
+            PlayTogether();
+        else if (FollowsLive(out var take) && (!take.Finished || clock.AtEnd(End)))
             game.TogglePlay();
         else if (clock.Playing)
             clock.Pause();
@@ -139,11 +143,30 @@ internal sealed partial class ChoreographySession
             clock.Play(End);
     }
 
+    /// <summary>True when Play and Go to start move the camera with the actors in Edit.</summary>
+    public bool WithCamera => config.PlayWithCamera;
+
+    /// <summary>Sets whether Play moves the camera, and while the actors play in Edit starts or stops the camera to match.</summary>
+    public void SetWithCamera(bool on)
+    {
+        config.PlayWithCamera = on;
+        config.Save();
+        if (!CanPlayTogether || !clock.Playing)
+            return;
+        if (!on)
+        {
+            if (game.State.IsPlaying)
+                game.StopPlay();
+        }
+        else if (!game.State.IsPlaying)
+            game.PlayAlong(() => clock.Time);
+    }
+
     /// <summary>True in Edit, where the camera's preview and the timeline can play together.</summary>
     public bool CanPlayTogether => CanPlay && game.State.Mode == CameraMode.Editing;
 
     /// <summary>In Edit, plays or pauses the timeline with the camera following it on the edited track.</summary>
-    public void PlayTogether()
+    private void PlayTogether()
     {
         if (!CanPlayTogether)
             return;
@@ -161,7 +184,7 @@ internal sealed partial class ChoreographySession
     }
 
     /// <summary>In Edit, plays the timeline from its start with the camera following it on the edited track while either plays, otherwise puts both at their start and stays paused.</summary>
-    public void GoToStartTogether()
+    private void GoToStartTogether()
     {
         if (!CanPlayTogether)
             return;
@@ -188,6 +211,12 @@ internal sealed partial class ChoreographySession
     {
         if (!CanPlay)
             return;
+        if (WithCamera && CanPlayTogether)
+        {
+            GoToStartTogether();
+            return;
+        }
+
         var playing = Playing;
         if (FollowsLive(out _))
         {

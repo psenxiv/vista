@@ -94,6 +94,9 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>How long a flash lasts, in milliseconds.</summary>
     public int SlateFlash { get; set; } = SlateLimits.DefaultFlash;
 
+    /// <summary>True to move the camera with the actors when the Timeline plays in Edit.</summary>
+    public bool PlayWithCamera { get; set; }
+
     /// <summary>True to play a game chime with each count-in number and flash.</summary>
     public bool SlateChimes { get; set; }
 

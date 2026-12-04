@@ -9,8 +9,6 @@
 | {key:FlyFaster} | Fly faster while held |
 | {key:Play} | Play / pause |
 | {key:GoToStart} | Go to the start, and keep playing if it was |
-| {key:PlayTogether} | Play / pause the Timeline's actors with the camera, in Edit |
-| {key:GoToStartTogether} | Take the Timeline's actors and the camera to the start, in Edit, and keep playing if they were |
 | {key:RestoreGameUi} | Bring back the game UI Vista hid |
 | Mouse wheel | Change fly speed |
 | Mouse | Look in any direction |

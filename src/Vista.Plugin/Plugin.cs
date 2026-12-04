@@ -173,7 +173,7 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(new WelcomeWindow(config, OpenTrackEditor));
         windows.AddWindow(setupWindow);
 
-        choreography = new ChoreographySession(game, faults);
+        choreography = new ChoreographySession(game, faults, config);
         filePickerWindow.AddChoreographies(new ChoreographyPickerSource(game.State, choreography));
         timelineWindow = new TimelineWindow(game, config, choreography, pointGizmo, filePickerWindow, guideWindow);
         choreographyLayer = new ChoreographyLayer(game, choreography, pointGizmo);

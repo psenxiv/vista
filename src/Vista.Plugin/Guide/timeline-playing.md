@@ -6,17 +6,16 @@ While the **Timeline** window is open in GPose, in View or Edit, {key:Play} and 
 
 | Key | Button | Does |
 |---|---|---|
-| {key:Play} | {icon:Play} **Play** / {icon:Pause} **Pause** | Plays or pauses the actors. |
+| {key:Play} | {icon:Play} **Play** / {icon:Pause} **Pause** | Plays or pauses the actors, and the camera too when Play with camera is on. |
 | {key:GoToStart} | {icon:StepBackward} **Go to start** | Goes to the start, and carries on if it was playing. |
 
 ## With the camera
 
 In Edit, the actors can play with the camera flying the track you are editing. The camera holds the track's first frame until the moment the track plays in the selected playlist, so you see the shot as Live will film it.
 
-| Key | Button | Does |
-|---|---|---|
-| {key:PlayTogether} | {icon:Video} **Play with camera** | Plays or pauses the actors and the camera together. |
-| {key:GoToStartTogether} | | Takes the actors and the camera to the start, and carries on if they were playing. |
+| Button | Does |
+|---|---|
+| {icon:Video} **Play with camera** | While on in Edit, Play and Go to start move the camera with the actors. |
 
 ## In Live
 
