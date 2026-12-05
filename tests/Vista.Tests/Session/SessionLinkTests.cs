@@ -1,4 +1,6 @@
 using Vista.Core.Session;
+using Vista.Core.Tracks;
+using Vista.Core.Tracks.Aiming;
 using Xunit;
 using static Vista.Tests.Fixtures;
 using static Vista.Tests.Session.SessionFixtures;
@@ -42,6 +44,40 @@ public class SessionLinkTests
         Assert.True(state.Undo());
         Assert.Equal(10f, state.Track.Points[1].Position.X, Tolerance);
         Assert.Equal(3, state.Track.Points.Count);
+    }
+
+    [Theory]
+    // Undoing the last step before the link: adding x = 20 leaves two points; the aim change puts back AimKeys.
+    [InlineData(AimMode.AimKeys, 2)]
+    [InlineData(AimMode.PathTangent, 3)]
+    public void LinkingAndUnlinkingWithoutMovingRecordsNoStep(AimMode aim, int pointsAfterUndo)
+    {
+        var state = EditingThreePoints();
+        if (aim != AimMode.AimKeys)
+            Assert.Null(state.ChangeTrack(t => t with { Aim = aim }));
+        var scene = state.Scene;
+
+        var handed = state.LinkPoint(1)!.Value;
+        Assert.Null(state.FollowLinked(ControlPoint.FromFrame(handed)));
+        state.Unlink();
+
+        Assert.Same(scene, state.Scene);
+        Assert.True(state.Undo());
+        Assert.Equal(AimMode.AimKeys, state.Track.Aim);
+        Assert.Equal(pointsAfterUndo, state.Track.Points.Count);
+    }
+
+    [Fact]
+    public void OnceTheCameraHasMovedThePointFollowsItBackToWhereItWasHanded()
+    {
+        var state = EditingThreePoints();
+        var handed = state.LinkPoint(1)!.Value;
+
+        Assert.Null(state.FollowLinked(Point(12f)));
+        Assert.Null(state.FollowLinked(ControlPoint.FromFrame(handed)));
+
+        // Point 1's frame is at x = 10.
+        Assert.Equal(10f, state.Track.Points[1].Position.X, Tolerance);
     }
 
     [Fact]

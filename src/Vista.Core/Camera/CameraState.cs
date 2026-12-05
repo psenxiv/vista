@@ -11,6 +11,13 @@ public readonly record struct CameraState(Vector3 Position, Vector3 LookAt, Vect
     /// <summary>The picture's roll about the view in radians, positive rolling right; 0 when facing straight up or down.</summary>
     public float Roll => CameraRotation.ToAngles(CameraRotation.FromBasis(LookAt - Position, Up)).Roll;
 
+    /// <summary>True when <paramref name="other"/> is within <paramref name="tolerance"/> of this frame: in yalms for where it is, and radians for which way it faces, its up and its field of view.</summary>
+    public bool Near(CameraState other, float tolerance) =>
+        Vector3.Distance(Position, other.Position) <= tolerance
+        && Vectors.AngleBetween(LookAt - Position, other.LookAt - other.Position) <= tolerance
+        && Vectors.AngleBetween(Up, other.Up) <= tolerance
+        && MathF.Abs(Fov - other.Fov) <= tolerance;
+
     /// <summary>A camera at <paramref name="position"/> turned by <paramref name="rotation"/>.</summary>
     public static CameraState FromRotation(Vector3 position, Quaternion rotation, float fov) =>
         new(

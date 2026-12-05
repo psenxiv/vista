@@ -23,8 +23,12 @@ public sealed class SessionState
     private bool slateUnseen;
     private EditSnapshot? liveEditStart;
 
-    // The point linked to the camera, which counts only while the live edit it began is on.
+    // The point linked to the camera, which counts only while the live edit it began is on, and the frame it handed the camera until the camera moves from it.
     private int? linked;
+    private CameraState? linkHanded;
+
+    /// <summary>How far, in yalms or radians, the camera can be from the frame a link handed it and still not have moved: round-off.</summary>
+    private const float LinkRoundOff = 1e-4f;
     private CameraState? heldFrame;
     private CameraState? heldSteady;
     private Scene? playlistRowScene;
@@ -1226,15 +1230,23 @@ public sealed class SessionState
         EndLiveEdit();
         var frame = JumpToPoint(index);
         BeginLiveEdit();
-        linked = index;
+        (linked, linkHanded) = (index, frame);
         return frame;
     }
 
-    /// <summary>Moves the linked point to <paramref name="camera"/>, keeping its timing; a refused move ends the link. Returns why it was refused, or null.</summary>
+    /// <summary>Moves the linked point to <paramref name="camera"/>, keeping its timing, once the camera has moved from the frame the link handed it; a refused move ends the link. Returns why it was refused, or null.</summary>
     public string? FollowLinked(ControlPoint camera)
     {
         if (LinkedPoint is not { } index)
             return "No point is linked to the camera.";
+        if (linkHanded is { } handed)
+        {
+            var frame = CameraState.FromAngles(camera.Position, camera.Yaw, camera.Pitch, camera.Roll, camera.Fov);
+            if (handed.Near(frame, LinkRoundOff))
+                return null;
+            linkHanded = null;
+        }
+
         var refusal = PreviewPoint(index, camera);
         if (refusal is not null)
             Unlink();
