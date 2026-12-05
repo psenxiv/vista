@@ -251,6 +251,9 @@ public sealed class SessionState
     /// <summary>Why an edit of the selected anchor is refused with none selected.</summary>
     private const string SelectAnchorFirst = "Select an anchor first.";
 
+    /// <summary>Why a Follow Target point can't be placed while its character isn't found.</summary>
+    private const string CharacterNotFound = "Character not found.";
+
     /// <summary>Why a choreography change was refused: Vista is Off or Live.</summary>
     private const string ChoreographiesOnlyInViewOrEdit = "Timelines can only change in View or Edit.";
 
@@ -1069,7 +1072,7 @@ public sealed class SessionState
             if (local.TargetName is null)
                 throw new ArgumentException("Choose a character to follow.");
             if (World.FollowFrame(scene, local) is null)
-                throw new ArgumentException("Character not found.");
+                throw new ArgumentException(CharacterNotFound);
         }
 
         var placed =
@@ -1234,11 +1237,18 @@ public sealed class SessionState
         return frame;
     }
 
-    /// <summary>Moves the linked point to <paramref name="camera"/>, keeping its timing, once the camera has moved from the frame the link handed it; a refused move ends the link. Returns why it was refused, or null.</summary>
+    /// <summary>Moves the linked point to <paramref name="camera"/>, keeping its timing, once the camera has moved from the frame the link handed it; a refused move, or a Follow Target character not found, ends the link. Returns why it was refused, or null.</summary>
     public string? FollowLinked(ControlPoint camera)
     {
         if (LinkedPoint is not { } index)
             return "No point is linked to the camera.";
+        // Without its character, a Follow Target point would be stored against the anchor instead.
+        if (Local.Aim == AimMode.FollowTarget && World.StateOfTarget(World.WorldOf(Local)) == TargetState.Lost)
+        {
+            Unlink();
+            return CharacterNotFound;
+        }
+
         if (linkHanded is { } handed)
         {
             var frame = CameraState.FromAngles(camera.Position, camera.Yaw, camera.Pitch, camera.Roll, camera.Fov);

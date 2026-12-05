@@ -84,6 +84,26 @@ public class SessionFollowTests
     }
 
     [Fact]
+    public void ALinkedFollowPointFollowsAsAnOffsetAndEndsWhenTheCharacterIsLost()
+    {
+        var (state, characters) = FollowingGuard();
+        state.LinkPoint(0);
+
+        // Guard stands at (10, 0, 0) facing 0, so the camera at (12, 3, 4) is the offset (2, 3, 4).
+        Assert.Null(state.FollowLinked(new ControlPoint(new Vector3(12f, 3f, 4f), 0f, 0f, 1f)));
+        Near(new Vector3(2f, 3f, 4f), state.StoredTrack.Points[0].Position, 1e-4f);
+
+        characters.Update([]);
+
+        Assert.Equal(
+            "Character not found.",
+            state.FollowLinked(new ControlPoint(new Vector3(15f, 3f, 4f), 0f, 0f, 1f))
+        );
+        Assert.Null(state.LinkedPoint);
+        Near(new Vector3(2f, 3f, 4f), state.StoredTrack.Points[0].Position, 1e-4f);
+    }
+
+    [Fact]
     public void CapturingStoresTheOffsetAndTheTrackShowsItAtTheCharacter()
     {
         var (state, characters) = EditingWith(points: 0);
