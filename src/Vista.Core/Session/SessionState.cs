@@ -719,11 +719,12 @@ public sealed class SessionState
         return null;
     }
 
-    /// <summary>Moves the scrub head to point <paramref name="index"/> while editing. Returns the frame there for the free-cam, or null.</summary>
+    /// <summary>Moves the scrub head to point <paramref name="index"/> while editing, ending any link. Returns the frame there for the free-cam, or null.</summary>
     public CameraState? JumpToPoint(int index)
     {
         if (Mode != CameraMode.Editing || !TrackEditing.IsPoint(Track, index))
             return null;
+        Unlink();
         Transport.ScrubTo(World.Evaluator.PointSeconds(index));
         Transport.DropHandOff();
         return World.FrameAt(Transport.ScrubHead);

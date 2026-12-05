@@ -102,6 +102,39 @@ public class SessionLinkTests
         Assert.NotNull(state.FollowLinked(Point(30f)));
     }
 
+    [Theory]
+    [InlineData("jump to a point")]
+    [InlineData("scrub")]
+    [InlineData("go to start")]
+    [InlineData("cut hand-off")]
+    public void WhatPutsTheCameraElsewhereEndsTheLinkKeepingWhereThePointWent(string mover)
+    {
+        var state = EditingSwitchboard();
+        state.LinkPoint(1);
+        state.FollowLinked(Point(12f));
+
+        switch (mover)
+        {
+            case "jump to a point":
+                state.JumpToPoint(2);
+                break;
+            case "scrub":
+                state.Transport.BeginScrub();
+                break;
+            case "go to start":
+                Assert.Equal(PlayOutcome.WentToStart, state.GoToStart().Outcome);
+                break;
+            case "cut hand-off":
+                CutTo(state.Board!, 1);
+                Assert.NotNull(state.Transport.EditingFrame(1f, flying: false).Shown);
+                Assert.NotNull(state.Transport.EditingFrame(1f, flying: true).FlyFrom);
+                break;
+        }
+
+        Assert.Null(state.LinkedPoint);
+        Assert.Equal(12f, state.Track.Points[1].Position.X, Tolerance);
+    }
+
     [Fact]
     public void APointCanOnlyBeLinkedInEdit()
     {

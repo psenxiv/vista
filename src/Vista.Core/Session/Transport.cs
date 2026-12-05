@@ -124,8 +124,18 @@ public sealed class Transport
         return frame;
     }
 
-    /// <summary>What the editor camera does this frame, <paramref name="dt"/> seconds on, with <paramref name="flying"/> true while the flight keys are held.</summary>
+    /// <summary>What the editor camera does this frame, <paramref name="dt"/> seconds on, with <paramref name="flying"/> true while the flight keys are held; a hand-off ends any link.</summary>
     public EditFrame EditingFrame(float dt, bool flying)
+    {
+        var step = NextFrame(dt, flying);
+        // A hand-off re-places the free-cam, which a linked point must not follow.
+        if (step.FlyFrom is not null)
+            session.Unlink();
+        return step;
+    }
+
+    /// <summary>The editing frame from Edit's switchboard, else from the edited track's preview or scrub head, else the free-cam's.</summary>
+    private EditFrame NextFrame(float dt, bool flying)
     {
         if (flying)
             StopCuts();
@@ -187,9 +197,10 @@ public sealed class Transport
         return true;
     }
 
-    /// <summary>Starts dragging the scrub head, stopping any preview. Edit only.</summary>
+    /// <summary>Starts dragging the scrub head, stopping any preview and ending any link. Edit only.</summary>
     public void BeginScrub()
     {
+        session.Unlink();
         StopPreviews();
         if (session.Mode == CameraMode.Editing)
             Scrubbing = true;
