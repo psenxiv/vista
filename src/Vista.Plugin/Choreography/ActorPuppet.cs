@@ -74,9 +74,6 @@ internal sealed unsafe class ActorPuppet
 
     // How far into the emote it was last put, and, while dragging, the earliest place the game ended it by itself.
     private double emoteInto;
-
-    // The emote shown's opening movement as its files say, in seconds.
-    private double opening;
     private double? gameEndsAt;
 
     // True from starting it again until the game is seen playing it, so a refused start isn't retried every frame.
@@ -157,7 +154,7 @@ internal sealed unsafe class ActorPuppet
         return null;
     }
 
-    /// <summary>Puts the held actor where <paramref name="moment"/> has it, looking as <paramref name="gaze"/> says, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action changes. An emote's <paramref name="opening"/> is its opening movement as its files say. An <paramref name="aimed"/> emote plays at <paramref name="aimAt"/> once the target has taken, and as with no target when that's null.</summary>
+    /// <summary>Puts the held actor where <paramref name="moment"/> has it, looking as <paramref name="gaze"/> says, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action changes. An emote's <paramref name="opening"/> is its opening movement in seconds, as the schedule has it. An <paramref name="aimed"/> emote plays at <paramref name="aimAt"/> once the target has taken, and as with no target when that's null.</summary>
     public void Place(
         ActorMoment moment,
         GameEmote? emote,
@@ -172,7 +169,6 @@ internal sealed unsafe class ActorPuppet
     )
     {
         Measured = null;
-        this.opening = opening;
         if (!Holds || actor is not { } target)
             return;
         if (!GposeCharacters.TryFind(target, out var character, out var refused))
@@ -231,9 +227,9 @@ internal sealed unsafe class ActorPuppet
         shownAction = moment.ActionIndex;
         var put = BeforeGameEnd(moment);
         // One played once that's at its end while its block goes on stays on its last frame, so the game never ends it.
-        var ends = AtEnd(character, put, emote);
+        var ends = AtEnd(character, put, emote, opening);
         SetSpeeds(character, moment, still || ends);
-        Seek(character, put, emote, still || ends);
+        Seek(character, put, emote, still || ends, opening);
         if (moment.Activity == Activity.Emoting)
             emoteInto = put.Into;
         HoldWeapon(character, moment, weapon ?? memory?.WeaponDrawn, still);
@@ -602,8 +598,8 @@ internal sealed unsafe class ActorPuppet
         && character->EmoteController.EmoteId == 0
         && character->Timeline.BaseOverride == 0;
 
-    /// <summary>Puts the animation as far through as the moment is into it, when the game plays what was started. An emote that begins with a movement of its own is only known past that once the movement has been seen.</summary>
-    private void Seek(Character* character, ActorMoment moment, GameEmote? emote, bool still)
+    /// <summary>Puts the animation as far through as the moment is into it, when the game plays what was started. An emote that begins with a movement of its own is put past it by the movement's length as seen, or until then its <paramref name="opening"/> as the schedule has it.</summary>
+    private void Seek(Character* character, ActorMoment moment, GameEmote? emote, bool still, double opening)
     {
         var into = moment.Into;
         var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
@@ -621,20 +617,18 @@ internal sealed unsafe class ActorPuppet
             case Activity.Emoting when emote is { Intro: not 0 } && playing == emote.Intro:
                 if (trusted)
                     intros[emote.Id] = AnimationSeek.Length(watched);
-                Measure(watched, emote, opening: true, OpeningLoadedAfter);
+                Measure(watched, emote, ofOpening: true, OpeningLoadedAfter);
                 AnimationSeek.Set(character, watched, into, loops: false, still);
                 break;
             case Activity.Emoting when emote is not null && moment.Emote is { } action && playing == MainOf(emote):
-                Measure(watched, emote, opening: false, LoadedAfter);
-                var intro = IntroOf(emote);
-                if (!float.IsNaN(intro))
-                    AnimationSeek.Set(
-                        character,
-                        watched,
-                        Math.Max(into - intro, 0.0),
-                        action.Repeats || emote.Loops,
-                        still
-                    );
+                Measure(watched, emote, ofOpening: false, LoadedAfter);
+                AnimationSeek.Set(
+                    character,
+                    watched,
+                    Math.Max(into - IntroOf(emote, opening), 0.0),
+                    action.Repeats || emote.Loops,
+                    still
+                );
                 break;
         }
     }
@@ -665,7 +659,7 @@ internal sealed unsafe class ActorPuppet
     }
 
     /// <summary>True when an emote played once is within a few frames of the end of the animation the game plays for it.</summary>
-    private bool AtEnd(Character* character, ActorMoment moment, GameEmote? emote)
+    private bool AtEnd(Character* character, ActorMoment moment, GameEmote? emote, double opening)
     {
         if (
             moment is not { Activity: Activity.Emoting, Emote.Repeats: false }
@@ -674,23 +668,21 @@ internal sealed unsafe class ActorPuppet
             || Watched(character) is not { } watched
         )
             return false;
-        var length = AnimationSeek.Length(watched);
-        var intro = IntroOf(played);
-        return !float.IsNaN(intro) && moment.Into - intro >= length - EndHeld;
+        return moment.Into - IntroOf(played, opening) >= AnimationSeek.Length(watched) - EndHeld;
     }
 
     /// <summary>The main timeline of the version of <paramref name="emote"/> started last.</summary>
     private ushort MainOf(GameEmote emote) => emote.Version(aimedPlayed).Main;
 
-    /// <summary>How long an emote's opening movement was seen to be: 0 when it has none, and until it's been seen, what its files say; the game can move on from it too soon to see.</summary>
-    private float IntroOf(GameEmote emote) =>
+    /// <summary>How long an emote's opening movement was seen to be: 0 when it has none, and until it's been seen, its <paramref name="opening"/> as the schedule has it; the game can move on from it too soon to see.</summary>
+    private float IntroOf(GameEmote emote, double opening) =>
         emote.Intro == 0 ? 0f : intros.GetValueOrDefault(emote.Id, (float)opening);
 
-    /// <summary>Reports how long the animation started last is, once that's believed.</summary>
-    private void Measure(nint watched, GameEmote emote, bool opening, double after)
+    /// <summary>Reports how long the animation started last is, once that's believed; <paramref name="ofOpening"/> when it's the emote's opening movement.</summary>
+    private void Measure(nint watched, GameEmote emote, bool ofOpening, double after)
     {
         if (reading.Read(trusted ? AnimationSeek.Length(watched) : null, after, Now) is { } length)
-            Measured = new EmoteMeasure(emote.Id, aimedPlayed, opening, length);
+            Measured = new EmoteMeasure(emote.Id, aimedPlayed, ofOpening, length);
     }
 
     /// <summary>Plays the idle timeline, also interrupting the ending emote that leaving a looping emote's mode plays.</summary>
