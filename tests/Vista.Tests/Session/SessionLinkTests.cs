@@ -1,3 +1,4 @@
+using System.Numerics;
 using Vista.Core.Session;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
@@ -65,6 +66,21 @@ public class SessionLinkTests
         Assert.True(state.Undo());
         Assert.Equal(AimMode.AimKeys, state.Track.Aim);
         Assert.Equal(pointsAfterUndo, state.Track.Points.Count);
+    }
+
+    [Fact]
+    public void ACameraLessThanAThousandthOfAYalmFromTheHandedFrameHasNotMoved()
+    {
+        var state = EditingThreePoints();
+        var scene = state.Scene;
+
+        // 0.0005 yalms is under the 0.001 round-off, and many times a float's step at world coordinates near 1000 (about 6e-5).
+        var handed = state.LinkPoint(1)!.Value;
+        var nudged = ControlPoint.FromFrame(handed);
+        Assert.Null(state.FollowLinked(nudged with { Position = nudged.Position + new Vector3(0.0005f, 0f, 0f) }));
+        state.Unlink();
+
+        Assert.Same(scene, state.Scene);
     }
 
     [Fact]

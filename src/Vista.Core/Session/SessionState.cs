@@ -27,8 +27,8 @@ public sealed class SessionState
     private int? linked;
     private CameraState? linkHanded;
 
-    /// <summary>How far, in yalms or radians, the camera can be from the frame a link handed it and still not have moved: round-off.</summary>
-    private const float LinkRoundOff = 1e-4f;
+    /// <summary>How far, in yalms or radians, the camera can be from the frame a link handed it and still not have moved: round-off, and less than anyone could see.</summary>
+    private const float LinkRoundOff = 1e-3f;
     private CameraState? heldFrame;
     private CameraState? heldSteady;
     private Scene? playlistRowScene;
