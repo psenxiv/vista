@@ -21,7 +21,7 @@ The Inspector, on the right, adds actions and holds the settings of whatever is 
 | {icon:Undo} | **Undo** / **Redo** | Undoes or redoes a change, camera or Timeline, in the order you made them. |
 | {icon:ArrowsAlt} | **Move** | Sets the gizmo to move a mark or an actor's start. |
 | {icon:SyncAlt} | **Rotate** | Sets the gizmo to turn the way an actor faces. |
-| {icon:Trash} | **Delete action** or **Delete target** | Deletes the selected actions or target. |
+| {icon:Trash} | **Delete action** or **Delete target** | Deletes the selected actions or target, or a selected actor who has none. |
 | {icon:SlidersH} | **Show inspector** | Shows or hides the Inspector. |
 
 See [Actors](timeline-actors.md), [Actions](timeline-actions.md) and [Playing the Timeline](timeline-playing.md).

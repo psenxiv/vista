@@ -27,4 +27,4 @@ Their head and eyes follow the target, and an emote aimed at a character turns t
 
 ## Next time
 
-Vista finds each actor's character again by name. Someone it can't find shows as (missing); **Give their actions to**, in the character list, hands their actions to another character.
+Vista finds each actor's character again by name. Someone it can't find shows as (missing). **Give their actions to**, in the character list, hands their actions to another character.
