@@ -180,4 +180,18 @@ public class SessionLinkTests
         Assert.Null(state.LinkPoint(1));
         Assert.Null(state.LinkedPoint);
     }
+
+    [Fact]
+    public void LinkingWhatIsntAPointIsRefusedLeavingTheLinkThatWasOn()
+    {
+        var state = EditingThreePoints();
+        state.LinkPoint(1);
+        state.FollowLinked(Point(12f));
+
+        // Three points are indices 0 to 2.
+        Assert.Null(state.LinkPoint(3));
+
+        Assert.Equal(1, state.LinkedPoint);
+        Assert.Equal(12f, state.Track.Points[1].Position.X, Tolerance);
+    }
 }

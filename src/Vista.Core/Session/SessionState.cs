@@ -1228,10 +1228,9 @@ public sealed class SessionState
     /// <summary>In Edit, links point <paramref name="index"/> to the camera as one undo step, ending any other link, and gives the point's frame for the camera to start from; null when refused.</summary>
     public CameraState? LinkPoint(int index)
     {
-        if (Mode != CameraMode.Editing || !TrackEditing.IsPoint(Track, index))
+        if (JumpToPoint(index) is not { } frame)
             return null;
         EndLiveEdit();
-        var frame = JumpToPoint(index);
         BeginLiveEdit();
         (linked, linkHanded) = (index, frame);
         return frame;
