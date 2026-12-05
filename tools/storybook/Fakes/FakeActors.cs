@@ -78,7 +78,8 @@ internal sealed class ActorPuppet
         bool? weapon,
         bool still,
         bool dragging,
-        bool restart
+        bool restart,
+        double opening
     )
     {
         if (Target is { } target)
