@@ -6,6 +6,7 @@ using Vista.Core.Session;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
 using Vista.Plugin.Game;
+using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Session;
 
@@ -415,7 +416,7 @@ internal sealed class GameSession
         var flown = freeCam.Tick(dt);
         // The linked point follows the free-cam only, never a frame of its own track.
         if (state.LinkedPoint is not null && flown is { } camera)
-            state.FollowLinked(ControlPoint.FromFrame(camera));
+            Refusal.Report(state.FollowLinked(ControlPoint.FromFrame(camera)));
         return flown;
     }
 
