@@ -144,7 +144,7 @@ internal sealed unsafe class ActorPuppet
         return null;
     }
 
-    /// <summary>Puts the held actor where <paramref name="moment"/> has it, looking as <paramref name="gaze"/> says, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action changes. An emote's <paramref name="opening"/> is its opening movement in seconds, as the schedule has it. An <paramref name="aimed"/> emote plays at <paramref name="aimAt"/> once the target has taken, and as with no target when that's null.</summary>
+    /// <summary>Puts the held actor where <paramref name="moment"/> has it, looking as <paramref name="gaze"/> says, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action or what the actor does in it changes. An emote's <paramref name="opening"/> is its opening movement in seconds, as the schedule has it. An <paramref name="aimed"/> emote plays at <paramref name="aimAt"/> once the target has taken, and as with no target when that's null.</summary>
     public void Place(
         ActorMoment moment,
         GameEmote? emote,
@@ -190,7 +190,7 @@ internal sealed unsafe class ActorPuppet
 
         var aim = aimed ? aimAt : null;
         var now = (moment.Activity, moment.Emote, moment.Began, aimed);
-        var changed = dragging ? moment.ActionIndex != shownAction : shown != now;
+        var changed = dragging ? moment.ActionIndex != shownAction || moment.Activity != shown?.Activity : shown != now;
         var revives = Revives(
             character,
             moment,
