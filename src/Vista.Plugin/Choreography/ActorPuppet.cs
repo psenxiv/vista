@@ -69,6 +69,13 @@ internal sealed unsafe class ActorPuppet
     private int? shownAction;
     private ActorRefusal? refusal;
 
+    // How far into the emote it was last put, and, while dragging, the earliest place the game ended it by itself.
+    private double emoteInto;
+    private double? gameEndsAt;
+
+    // True from starting it again until the game is seen playing it, so a refused start isn't retried every frame.
+    private bool revived;
+
     // The character the hard and soft target were last set to, and when they became that.
     private (ulong Id, long Since)? aiming;
 
@@ -190,7 +197,13 @@ internal sealed unsafe class ActorPuppet
         var aim = aimed ? aimAt : null;
         var now = (moment.Activity, moment.Emote, moment.Began, aimed);
         var changed = dragging ? moment.ActionIndex != shownAction : shown != now;
-        var starts = restart || startWaits || shown is null || changed;
+        var revives = Revives(
+            character,
+            moment,
+            emote,
+            dragging && !changed && shown is { Activity: Activity.Emoting }
+        );
+        var starts = restart || startWaits || shown is null || changed || revives;
         // An aimed emote about to start holds the game target on its own target, which a later flag may have changed.
         var aimsNow = starts && moment.Activity == Activity.Emoting && emote is not null && aim is not null;
         Look(target, character, aimsNow ? new GazeOrder(aim, null) : gaze);
@@ -212,7 +225,32 @@ internal sealed unsafe class ActorPuppet
         var ends = AtEnd(character, moment, emote);
         SetSpeeds(character, moment, still || ends);
         Seek(character, moment, emote, still || ends);
+        if (moment.Activity == Activity.Emoting)
+            emoteInto = moment.Into;
         HoldWeapon(character, moment, weapon ?? memory?.WeaponDrawn, still);
+    }
+
+    /// <summary>While the emote shown is dragged through, true when the game has ended it by itself and the playhead is back before where it did, so it's started again; the game ends some emotes short of their last frame when put there.</summary>
+    private bool Revives(Character* character, ActorMoment moment, GameEmote? emote, bool draggedThrough)
+    {
+        if (!draggedThrough || moment.Activity != Activity.Emoting || emote is null)
+        {
+            (gameEndsAt, revived) = (null, false);
+            return false;
+        }
+
+        var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
+        if (playing == MainOf(emote) || (emote.Intro != 0 && playing == emote.Intro))
+        {
+            revived = false;
+            return false;
+        }
+
+        if (revived)
+            return false;
+        gameEndsAt = Math.Min(gameEndsAt ?? double.PositiveInfinity, emoteInto);
+        revived = moment.Into < gameEndsAt;
+        return revived;
     }
 
     /// <summary>Points the actor's targets and look-at where <paramref name="gaze"/> says, saving them as they were before the first write; with none, puts back whatever was written.</summary>
