@@ -604,12 +604,19 @@ internal sealed unsafe class ActorPuppet
                 if (trusted)
                     intros[emote.Id] = AnimationSeek.Length(watched);
                 Measure(watched, emote, opening: true, OpeningLoadedAfter);
-                AnimationSeek.Set(character, watched, into, loops: false, still);
+                // Held still, the game never moves on from the opening, so a moment past it moves it on here.
+                if (still && trusted && into >= AnimationSeek.Length(watched))
+                    character->Timeline.TimelineSequencer.PlayTimeline(MainOf(emote));
+                else
+                    AnimationSeek.Set(character, watched, into, loops: false, still);
                 break;
             case Activity.Emoting when emote is not null && moment.Emote is { } action && playing == MainOf(emote):
                 Measure(watched, emote, opening: false, LoadedAfter);
                 var intro = IntroOf(emote);
-                if (!float.IsNaN(intro))
+                // And a moment held back in the opening goes back to it.
+                if (still && emote.Intro != 0 && into < intro)
+                    character->Timeline.TimelineSequencer.PlayTimeline(emote.Intro);
+                else if (!float.IsNaN(intro))
                     AnimationSeek.Set(
                         character,
                         watched,
