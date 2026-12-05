@@ -100,6 +100,13 @@ internal sealed partial class ChoreographySession
             Change(() => Rows.Set(row, actor, action));
     }
 
+    /// <summary>Moves actor row <paramref name="row"/> beside <paramref name="onto"/>, as one step to undo.</summary>
+    public void MoveRow(int row, int onto)
+    {
+        if (CanEdit)
+            Change(() => Rows.Move(row, onto));
+    }
+
     /// <summary>True when a row's actions can be given to <paramref name="target"/>: someone there who has none.</summary>
     public bool CanReassign(int row, GposeCharacter target) =>
         CanEdit && Rows.Find(row) is { Listed: true } && cast.RowOf(target) is null;

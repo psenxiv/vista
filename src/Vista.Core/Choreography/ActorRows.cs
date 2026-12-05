@@ -1,4 +1,5 @@
 using System.Numerics;
+using Vista.Core.Editing;
 
 namespace Vista.Core.Choreography;
 
@@ -304,6 +305,21 @@ public sealed class ActorRows
             return;
         Replace(row with { Schedule = row.Schedule.With(runs) });
         RelayAimingAt(id, row.Who);
+    }
+
+    /// <summary>Moves listed row <paramref name="id"/> beside listed row <paramref name="onto"/>, after it when it's below, before it when above; unlisted rows keep their places. True when the order changed.</summary>
+    public bool Move(int id, int onto)
+    {
+        var slots = Enumerable.Range(0, rows.Count).Where(i => rows[i].Listed).ToArray();
+        var listed = slots.Select(i => rows[i]).ToArray();
+        var (from, to) = (Array.FindIndex(listed, r => r.Id == id), Array.FindIndex(listed, r => r.Id == onto));
+        if (from < 0 || to < 0 || BlockMove.Order(listed.Length, [from], from, to) is not { } order)
+            return false;
+        var reordered = BlockMove.Apply(listed, order);
+        for (var i = 0; i < slots.Length; i++)
+            rows[slots[i]] = reordered[i];
+        Version++;
+        return true;
     }
 
     /// <summary>Removes a row, deselecting it.</summary>

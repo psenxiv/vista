@@ -6,6 +6,8 @@ An actor is a character in GPose that you give actions to. Each actor has a row 
 
 A ring at each character's feet shows who you can direct. Every character in GPose shows on the Timeline, dimmed until you give them something. Select them there, by their ring in the world, or from the character list at the top of the **Timeline** window's Inspector, which shows who's selected.
 
+The grip at the far left of an actor's row puts the rows in the order you like.
+
 Vista directs the characters already in GPose. To add more, spawn them with a plugin such as Brio or Ktisis.
 
 ## Where they start

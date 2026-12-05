@@ -47,6 +47,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     // The chevron beside an actor's name that folds the rows under their action row, and how far up from that row's foot its ticks name a target.
     private const float FoldWidth = 22f;
+    private const float GripWidth = 16f;
+    private const float GripIconSize = 11f;
     private const float FoldIconSize = 11f;
     private const float BandReach = 6f;
 
@@ -93,6 +95,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private readonly List<(float From, float To)> tickExtents = [];
     private readonly List<int> tickPoints = [];
     private bool scrubbing;
+
+    // An actor row dropped on another this frame, moved once the rows are drawn.
+    private (int Row, int Onto)? moving;
 
     // The row whose block is held: where it was last drawn, and its colour.
     private (float Top, float Bottom, uint Colour) carried;
@@ -295,6 +300,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         using var child = ImRaii.Child("rows", Vector2.Zero, false, flags);
         if (!child)
             return;
+        DragRows.ScrollNearEdges(DragRows.Actor);
         var selected = choreography.Rows.Selected is { Listed: true } chosen ? chosen.Id : (int?)null;
         var reveals = selected != revealed;
         revealed = selected;
@@ -310,6 +316,13 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             DrawRow(row, actor, actor.Id == selected);
             if (reveals && actor.Id == selected)
                 ImGuiP.ScrollToItem(ImGuiScrollFlags.KeepVisibleEdgeY);
+        }
+
+        // Moving changes the rows.
+        if (moving is var (moved, onto))
+        {
+            moving = null;
+            choreography.MoveRow(moved, onto);
         }
 
         DrawUnlisted(row);
@@ -350,7 +363,18 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             )
                 list.AddRectFilled(min, max, ImGui.GetColorU32(ActionColours.SelectedRow));
             using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim()))
-                DrawNameText(key, actor.Name.ToString(), min, max with { X = row.Left });
+                DrawNameText(
+                    key,
+                    actor.Name.ToString(),
+                    min with
+                    {
+                        X = min.X + Layout.Scaled(GripWidth),
+                    },
+                    max with
+                    {
+                        X = row.Left,
+                    }
+                );
             list.AddLine(
                 new Vector2(left, max.Y),
                 new Vector2(row.Left + row.Width, max.Y),
@@ -374,7 +398,10 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var targets = actor.Schedule.Actor.Targets;
         var under = targets.Count > 0;
         var shut = under && folded.Contains(actor.Id);
-        DrawName(row, actor, selected, problem, colour, height, under ? Layout.Scaled(FoldWidth) : 0f);
+        DrawGrip(actor, height);
+        ImGui.SameLine(0f, 0f);
+        DrawName(row, actor, selected, problem, colour, height, under ? Layout.Scaled(FoldWidth) : 0f, left);
+        AcceptRow(actor.Id);
         if (under)
         {
             ImGui.SameLine(0f, 0f);
@@ -383,6 +410,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
         ImGui.SameLine(0f, 0f);
         ImGui.InvisibleButton("blocks", new Vector2(row.Width, height));
+        AcceptRow(actor.Id);
         var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         if (drag.IsOn(actor.Id))
             carried = (min.Y, max.Y, colour);
@@ -416,6 +444,33 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                 new Vector2(row.Left + row.Width, bottom),
                 ImGui.GetColorU32(ActionColours.RowLine)
             );
+    }
+
+    /// <summary>The grip at an actor row's far left that drags the row to another place among the actors.</summary>
+    private void DrawGrip(ActorRow actor, float height)
+    {
+        ImGui.InvisibleButton("grip", new Vector2(Layout.Scaled(GripWidth), height));
+        if (choreography.CanEdit)
+            DragRows.Source(DragRows.Actor, actor.Id, false, 1, "actors", choreography.NameOf(actor.Id));
+        if (!ImGui.IsItemVisible())
+            return;
+        var icon = FontAwesomeIcon.GripVertical.ToIconString();
+        var size = Layout.Scaled(GripIconSize);
+        var drawn = RowText.SizeAt(UiBuilder.IconFont, size, icon);
+        var centre = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2f;
+        var lit = ImGui.IsItemHovered() && choreography.CanEdit;
+        var colour = ImGui.GetColorU32(lit ? UiColours.Muted() : UiColours.Dim());
+        ImGui.GetWindowDrawList().AddText(UiBuilder.IconFont, size, Vector2.Round(centre - (drawn / 2f)), colour, icon);
+    }
+
+    /// <summary>Makes the item just drawn a place to drop a dragged actor row, moving it beside <paramref name="onto"/> once the rows are drawn.</summary>
+    private void AcceptRow(int onto)
+    {
+        if (!choreography.CanEdit || !ImGui.BeginDragDropTarget())
+            return;
+        if (DragRows.Accept(DragRows.Actor) is { } dropped)
+            moving = (dropped.Grabbed, onto);
+        ImGui.EndDragDropTarget();
     }
 
     /// <summary>The chevron beside an actor's name that folds the rows under their action row away and back.</summary>
@@ -463,13 +518,13 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             list.AddRectFilled(min, max with { X = min.X + SelectedBar }, ImGui.GetColorU32(colour));
         var top = MathF.Round((min.Y + max.Y - ImGui.GetTextLineHeight()) / 2f);
         list.AddText(
-            new Vector2(min.X + Layout.Scaled(NameLeft), top),
+            new Vector2(min.X + Layout.Scaled(GripWidth + NameLeft), top),
             ImGui.GetColorU32(UiColours.Muted()),
             TargetRowName
         );
     }
 
-    /// <summary>An actor's colour and name, which select them, short of the <paramref name="fold"/> pixels their chevron takes.</summary>
+    /// <summary>An actor's colour and name, which select them, short of the <paramref name="fold"/> pixels their chevron takes; the highlight starts at <paramref name="left"/>, under the grip.</summary>
     private void DrawName(
         TimelineRow row,
         ActorRow actor,
@@ -477,7 +532,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         string? problem,
         uint colour,
         float height,
-        float fold
+        float fold,
+        float left
     )
     {
         var width = row.Left - ImGui.GetCursorScreenPos().X - fold;
@@ -490,9 +546,19 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var list = ImGui.GetWindowDrawList();
         var right = row.Left + row.Width;
         if (selected || ImGui.IsItemHovered())
-            list.AddRectFilled(min, max with { X = right }, ImGui.GetColorU32(ActionColours.SelectedRow));
+            list.AddRectFilled(
+                min with
+                {
+                    X = left,
+                },
+                max with
+                {
+                    X = right,
+                },
+                ImGui.GetColorU32(ActionColours.SelectedRow)
+            );
         if (selected)
-            list.AddRectFilled(min, max with { X = min.X + SelectedBar }, ImGui.GetColorU32(colour));
+            list.AddRectFilled(min with { X = left }, max with { X = left + SelectedBar }, ImGui.GetColorU32(colour));
 
         var acts = actor.Schedule.At(choreography.Playhead).Activity != Activity.Standing;
         using (WindowStyle.Dimmed(problem is not null))

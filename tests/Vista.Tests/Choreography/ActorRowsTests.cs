@@ -60,6 +60,69 @@ public class ActorRowsTests
         SelectedIs(rows, null);
     }
 
+    // Listed rows a, b and c, with an unlisted row u between b and c.
+    private static (ActorRows Rows, int A, int B, int U, int C) FourRows()
+    {
+        var rows = new ActorRows();
+        var (a, b) = (rows.Add(Someone, Two()), rows.Add(Someone, Two()));
+        var u = rows.Add(Someone, Empty());
+        var c = rows.Add(Someone, Two());
+        return (rows, a, b, u, c);
+    }
+
+    [Fact]
+    public void ARowDroppedOnOneBelowGoesAfterIt()
+    {
+        var (rows, a, b, u, c) = FourRows();
+        var version = rows.Version;
+
+        // Listed a, b, c: a dropped on c, which is below it, goes after c, giving b, c, a in the listed slots.
+        Assert.True(rows.Move(a, c));
+
+        Assert.Equal([b, c, u, a], rows.Rows.Select(r => r.Id));
+        Assert.Equal(version + 1, rows.Version);
+    }
+
+    [Fact]
+    public void ARowDroppedOnOneAboveGoesBeforeIt()
+    {
+        var (rows, a, b, u, c) = FourRows();
+
+        // c dropped on a, which is above it, goes before a: c, a, b in the listed slots, and u keeps its third place.
+        Assert.True(rows.Move(c, a));
+
+        Assert.Equal([c, a, u, b], rows.Rows.Select(r => r.Id));
+    }
+
+    [Fact]
+    public void DroppingOnItselfAnUnlistedOrAMissingRowMovesNothing()
+    {
+        var (rows, a, b, u, c) = FourRows();
+        var version = rows.Version;
+
+        Assert.False(rows.Move(a, a));
+        Assert.False(rows.Move(a, u));
+        Assert.False(rows.Move(u, a));
+        Assert.False(rows.Move(a, c + 1));
+
+        Assert.Equal([a, b, u, c], rows.Rows.Select(r => r.Id));
+        Assert.Equal(version, rows.Version);
+    }
+
+    [Fact]
+    public void AMovedOrderIsKeptThroughASnapshot()
+    {
+        var (rows, a, b, _, c) = FourRows();
+        rows.Move(a, c);
+        var snapshot = rows.Snapshot();
+        rows.Move(c, b);
+
+        rows.Restore(snapshot, RunsOf);
+
+        // The snapshot holds the listed rows only, in the moved order b, c, a.
+        Assert.Equal([b, c, a], rows.Rows.Select(r => r.Id));
+    }
+
     private static Actor Flagged(int flags) =>
         new(Vector3.Zero, 0f, [])
         {

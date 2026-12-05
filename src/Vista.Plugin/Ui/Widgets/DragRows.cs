@@ -14,6 +14,7 @@ internal static unsafe class DragRows
     public const string Track = "VISTA_TRACK";
     public const string Point = "VISTA_POINT";
     public const string Entry = "VISTA_ENTRY";
+    public const string Actor = "VISTA_ACTOR";
 
     /// <summary>A dragged row's index in its list, and whether it carries the whole selection with it.</summary>
     public readonly record struct Payload(int Grabbed, bool Group);
