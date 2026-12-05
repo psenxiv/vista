@@ -16,9 +16,6 @@ internal sealed unsafe class ActorPuppet
     // How near, in seconds, an emote played once gets to its animation's end before it's held there: a few frames.
     private const double EndHeld = 0.06;
 
-    // How far, in seconds, before where the game ended an emote by itself it's put while dragged back through, so the seek doesn't end it again.
-    private const double GameEndMargin = 0.1;
-
     // The game's own drawing and sheathing of the weapon.
     private const ushort DrawTimeline = 1;
     private const ushort SheatheTimeline = 2;
@@ -72,12 +69,8 @@ internal sealed unsafe class ActorPuppet
     private int? shownAction;
     private ActorRefusal? refusal;
 
-    // How far into the emote it was last put, and, while dragging, the earliest place the game ended it by itself.
-    private double emoteInto;
-    private double? gameEndsAt;
-
-    // True from starting it again until the game is seen playing it, so a refused start isn't retried every frame.
-    private bool revived;
+    // Where the game ended the emote shown by itself, and when it's started again.
+    private readonly GameEndWatch gameEnd = new();
 
     // The character the hard and soft target were last set to, and when they became that.
     private (ulong Id, long Since)? aiming;
@@ -225,47 +218,34 @@ internal sealed unsafe class ActorPuppet
         }
 
         shownAction = moment.ActionIndex;
-        var put = BeforeGameEnd(moment);
+        var put = moment.Activity == Activity.Emoting ? moment with { Into = gameEnd.Clamp(moment.Into) } : moment;
         // One played once that's at its end while its block goes on stays on its last frame, so the game never ends it.
         var ends = AtEnd(character, put, emote, opening);
         SetSpeeds(character, moment, still || ends);
         Seek(character, put, emote, still || ends, opening);
-        if (moment.Activity == Activity.Emoting)
-            emoteInto = put.Into;
+        if (moment.Activity == Activity.Emoting && emote is not null && Plays(character, emote))
+            gameEnd.Put(put.Into);
         HoldWeapon(character, moment, weapon ?? memory?.WeaponDrawn, still);
     }
 
-    /// <summary>While the emote shown is dragged through, true when the game has ended it by itself and the playhead is back before where it did, so it's started again; the game ends some emotes short of their last frame when put there.</summary>
+    /// <summary>While the emote shown is dragged through, true when the game has ended it by itself and the playhead is back before where it did, so it's started again.</summary>
     private bool Revives(Character* character, ActorMoment moment, GameEmote? emote, bool draggedThrough)
     {
         if (!draggedThrough || moment.Activity != Activity.Emoting || emote is null)
         {
-            (gameEndsAt, revived) = (null, false);
+            gameEnd.Reset();
             return false;
         }
 
-        var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
-        if (playing == MainOf(emote) || (emote.Intro != 0 && playing == emote.Intro))
-        {
-            revived = false;
-            return false;
-        }
-
-        if (revived)
-            return false;
-        gameEndsAt = Math.Min(gameEndsAt ?? double.PositiveInfinity, emoteInto);
-        revived = moment.Into < gameEndsAt;
-        return revived;
+        return !Plays(character, emote) && gameEnd.Revives(moment.Into);
     }
 
-    /// <summary>The moment, with an emote dragged through after the game ended it put no later than just before where it did.</summary>
-    private ActorMoment BeforeGameEnd(ActorMoment moment) =>
-        gameEndsAt is { } end && moment.Activity == Activity.Emoting
-            ? moment with
-            {
-                Into = Math.Max(Math.Min(moment.Into, end - GameEndMargin), 0.0),
-            }
-            : moment;
+    /// <summary>True while slot 0 plays the opening or main timeline of <paramref name="emote"/>'s version started last.</summary>
+    private bool Plays(Character* character, GameEmote emote)
+    {
+        var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
+        return playing == MainOf(emote) || (emote.Intro != 0 && playing == emote.Intro);
+    }
 
     /// <summary>Points the actor's targets and look-at where <paramref name="gaze"/> says, saving them as they were before the first write; with none, puts back whatever was written.</summary>
     private void Look(GposeCharacter target, Character* character, GazeOrder? gaze)
@@ -549,6 +529,7 @@ internal sealed unsafe class ActorPuppet
     {
         var aimed = aimAt is not null;
         reading.Restart(Now);
+        gameEnd.Started();
         outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
         body = null;
         switch (moment.Activity)
