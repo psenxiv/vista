@@ -569,7 +569,13 @@ internal sealed unsafe class ActorPuppet
                 }
 
                 observer.Started(main, emote.Intro);
-                if (played && emote.Intro != 0 && moment.Into >= IntroOf(emote, opening))
+                // An opening read as none is left to play, so the game moves on by itself and its length can be measured.
+                if (
+                    played
+                    && emote.Intro != 0
+                    && IntroOf(emote, opening) is > 0.0 and var intro
+                    && moment.Into >= intro
+                )
                     SkipOpening(character, emote);
                 break;
             default:
