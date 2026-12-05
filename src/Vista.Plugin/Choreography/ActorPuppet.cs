@@ -46,9 +46,6 @@ internal sealed unsafe class ActorPuppet
     private ActorMemory? memory;
     private readonly BrioBridge brio = new();
 
-    // How long each emote's opening movement is, by emote, as seen.
-    private readonly Dictionary<uint, float> intros = [];
-
     private readonly LengthReading reading = new();
 
     // The body's animations when one was last started, by Vista or by the game going on to an emote's loop, which it shows for a frame or more until the new one loads.
@@ -579,7 +576,7 @@ internal sealed unsafe class ActorPuppet
         && character->EmoteController.EmoteId == 0
         && character->Timeline.BaseOverride == 0;
 
-    /// <summary>Puts the animation as far through as the moment is into it, when the game plays what was started. An emote that begins with a movement of its own is put past it by the movement's length as seen, or until then its <paramref name="opening"/> as the schedule has it.</summary>
+    /// <summary>Puts the animation as far through as the moment is into it, when the game plays what was started. An emote that begins with a movement of its own is put past it by its <paramref name="opening"/> as the schedule has it.</summary>
     private void Seek(Character* character, ActorMoment moment, GameEmote? emote, bool still, double opening)
     {
         var into = moment.Into;
@@ -596,8 +593,6 @@ internal sealed unsafe class ActorPuppet
                 AnimationSeek.Set(character, watched, into, loops: true, still);
                 break;
             case Activity.Emoting when emote is { Intro: not 0 } && playing == emote.Intro:
-                if (trusted)
-                    intros[emote.Id] = AnimationSeek.Length(watched);
                 Measure(watched, emote, ofOpening: true, OpeningLoadedAfter);
                 AnimationSeek.Set(character, watched, into, loops: false, still);
                 break;
@@ -655,9 +650,8 @@ internal sealed unsafe class ActorPuppet
     /// <summary>The main timeline of the version of <paramref name="emote"/> started last.</summary>
     private ushort MainOf(GameEmote emote) => emote.Version(aimedPlayed).Main;
 
-    /// <summary>How long an emote's opening movement was seen to be: 0 when it has none, and until it's been seen, its <paramref name="opening"/> as the schedule has it; the game can move on from it too soon to see.</summary>
-    private float IntroOf(GameEmote emote, double opening) =>
-        emote.Intro == 0 ? 0f : intros.GetValueOrDefault(emote.Id, (float)opening);
+    /// <summary>How long an emote's opening movement is: 0 when it has none, and otherwise its <paramref name="opening"/> as the schedule has it.</summary>
+    private static double IntroOf(GameEmote emote, double opening) => emote.Intro == 0 ? 0.0 : opening;
 
     /// <summary>Reports how long the animation started last is, once that's believed; <paramref name="ofOpening"/> when it's the emote's opening movement.</summary>
     private void Measure(nint watched, GameEmote emote, bool ofOpening, double after)
