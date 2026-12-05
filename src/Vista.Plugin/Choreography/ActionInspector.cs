@@ -17,7 +17,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private const string RotationField = "rotation";
     private const string TimesFormat = "%.0f x";
     private const float TitleLeft = 9f;
-    private const string SelectSomething = "Select a character or an action.";
     private const string SelectCharacter = "Select a character";
     private const string GiveActionsTo = "Give their actions to";
     private const string AimedRotation = "Turns to face the target";
@@ -93,13 +92,10 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             DrawActor(row);
     }
 
-    /// <summary>The selected actor's character, or what to select, as a list that selects anyone in GPose and gives the actor's actions to those with none; with the actor's ring while <paramref name="ring"/>.</summary>
+    /// <summary>The selected actor's character, or a prompt to select one, as a list that selects anyone in GPose and gives the actor's actions to those with none; with the actor's ring while <paramref name="ring"/>.</summary>
     private void DrawCharacter(ActorRow? row, bool ring)
     {
-        if (row is null)
-            using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim()))
-                ImGui.TextWrapped(SelectSomething);
-        else if (ring)
+        if (row is not null && ring)
             Ring(row.Id);
         var missing = row is not null && choreography.IsMissing(row.Id);
         var shown = row is null
