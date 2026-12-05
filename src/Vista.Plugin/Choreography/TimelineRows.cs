@@ -47,11 +47,13 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     // The chevron beside an actor's name that folds the rows under their action row, and how far up from that row's foot its ticks name a target.
     private const float FoldWidth = 22f;
+    private const float FoldIconSize = 11f;
+    private const float BandReach = 6f;
+
+    // The grip an actor's row is dragged by, and the outline round the row it would be dropped on.
     private const float GripWidth = 19f;
     private const float GripIconSize = 11f;
     private const float DropOutline = 2f;
-    private const float FoldIconSize = 11f;
-    private const float BandReach = 6f;
 
     private const string ReorderHint = "Alt + drag to reorder";
     private const string TargetRowName = "Target";

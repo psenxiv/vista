@@ -91,11 +91,7 @@ internal static unsafe class DragRows
     }
 
     /// <summary>True while a row of <paramref name="type"/> is being dragged.</summary>
-    public static bool Dragging(string type)
-    {
-        var payload = ImGui.GetDragDropPayload();
-        return !payload.IsNull && payload.IsDataType(type);
-    }
+    public static bool Dragging(string type) => Dragged(type) is not null;
 
     /// <summary>Inside a list's child window: while a row of one of <paramref name="types"/> is dragged over it near its top or bottom, scrolls it that way.</summary>
     public static void ScrollNearEdges(params string[] types)

@@ -24,6 +24,9 @@ internal sealed class PointList
     // The space above and below a points row's contents, given as row height so value cells can fill the whole row.
     private const float RowPadding = 4f;
     private const string NumberHeader = "#";
+
+    // How many columns the point table has, as SetupPointColumns sets them up.
+    private const int Columns = 9;
     private static readonly string[] ValueHeaders = ["Duration (s)", "Speed", "Hold (s)"];
 
     private static readonly PendingField.Range LegRange = new(
@@ -80,7 +83,7 @@ internal sealed class PointList
             if (
                 ImGui.BeginTable(
                     "point-table",
-                    9,
+                    Columns,
                     ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg | ImGuiTableFlags.PadOuterX,
                     new Vector2(rowsWidth, 0f)
                 )
@@ -148,7 +151,7 @@ internal sealed class PointList
         if (
             ImGui.BeginTable(
                 "point-table-header",
-                9,
+                Columns,
                 ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.PadOuterX,
                 new Vector2(width, 0f)
             )
@@ -160,7 +163,7 @@ internal sealed class PointList
         }
     }
 
-    /// <summary>The point table's nine columns, set up identically for the header table and the rows table so their columns line up.</summary>
+    /// <summary>The point table's columns, set up identically for the header table and the rows table so their columns line up.</summary>
     private static void SetupPointColumns()
     {
         ImGui.TableSetupColumn(
