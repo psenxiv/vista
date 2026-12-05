@@ -590,7 +590,9 @@ internal sealed unsafe class ActorPuppet
         var into = moment.Into;
         var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
         reading.See(playing, Now);
-        if (Watched(character) is not { } watched)
+        var watchedNow = Watched(character);
+        NoteEmoteSeek(moment, emote, playing, watchedNow, still);
+        if (watchedNow is not { } watched)
             return;
         switch (moment.Activity)
         {
@@ -651,6 +653,37 @@ internal sealed unsafe class ActorPuppet
         if (body is not { } held || !AnimationSeek.Has(character, held))
             (body, trusted) = (AnimationSeek.Body(character), false);
         return body;
+    }
+
+    // The last emote seek noted, so a line is written only when it changes.
+    private string? emoteSeekNoted;
+
+    /// <summary>Logs, when it changes, what an emote's seek sees: the slot 0 timeline, the emote's intro and main, whether a body is watched and trusted, its length, and how far in the moment is.</summary>
+    private void NoteEmoteSeek(ActorMoment moment, GameEmote? emote, ushort playing, nint? watched, bool still)
+    {
+        if (moment.Activity != Activity.Emoting || emote is null || actor is not { } target)
+            return;
+        var length = watched is { } w ? AnimationSeek.Length(w) : float.NaN;
+        var into = moment.Into;
+        var past = !float.IsNaN(length) && into >= length;
+        var key =
+            $"{playing}/{emote.Intro}/{MainOf(emote)}/{watched is not null}/{trusted}/{still}/{past}/{IntroOf(emote):0.00}";
+        if (key == emoteSeekNoted)
+            return;
+        emoteSeekNoted = key;
+        Plugin.Log.Information(
+            "[actors] index {Index} emote seek: slot 0 {Playing}, intro {Intro}, main {Main}, watched {Watched}, trusted {Trusted}, still {Still}, length {Length:0.00}, into {Into:0.00}, intro seen {IntroSeen:0.00}",
+            target.Index,
+            playing,
+            emote.Intro,
+            MainOf(emote),
+            watched is not null,
+            trusted,
+            still,
+            length,
+            into,
+            IntroOf(emote)
+        );
     }
 
     /// <summary>True when an emote played once is within a few frames of the end of the animation the game plays for it.</summary>
