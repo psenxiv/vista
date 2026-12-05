@@ -7,7 +7,7 @@ public sealed record CameraEffects(float Handheld, float Shake, float Walk = 0f,
     public const float DefaultPace = 1.8f;
 
     /// <summary>The slowest pace, in steps a second.</summary>
-    public const float MinPace = 1f;
+    public const float MinPace = 0.1f;
 
     /// <summary>The fastest pace, in steps a second.</summary>
     public const float MaxPace = 3f;

@@ -536,8 +536,8 @@ public class SceneJsonTests
     [InlineData("handheld", 2.0)]
     [InlineData("shake", -0.5)]
     [InlineData("walk", 1.5)]
-    // A pace runs from 1 to 3 steps a second.
-    [InlineData("pace", 0.5)]
+    // A pace runs from 0.1 to 3 steps a second.
+    [InlineData("pace", 0.05)]
     [InlineData("pace", 3.5)]
     public void AnEffectOutOfRangeIsRefused(string name, double value)
     {

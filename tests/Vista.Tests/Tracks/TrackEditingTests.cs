@@ -332,7 +332,7 @@ public class TrackEditingTests
     }
 
     [Fact]
-    public void SetEffectsClampsWalkToOneAndPaceToOneToThree()
+    public void SetEffectsClampsWalkToOneAndPaceToATenthToThree()
     {
         var track = Build3PointTrack();
 
@@ -341,12 +341,12 @@ public class TrackEditingTests
             TrackEditing.SetEffects(track, 1, new CameraEffects(0f, 0f, 1.4f, 3.5f)).Timing[1].Effects
         );
         Assert.Equal(
-            new CameraEffects(0f, 0f, 0f, 1f),
-            TrackEditing.SetEffects(track, 1, new CameraEffects(0f, 0f, -0.3f, 0.2f)).Timing[1].Effects
+            new CameraEffects(0f, 0f, 0f, 0.1f),
+            TrackEditing.SetEffects(track, 1, new CameraEffects(0f, 0f, -0.3f, 0.05f)).Timing[1].Effects
         );
         Assert.Equal(
-            new CameraEffects(0f, 0f, 0.4f, 2.6f),
-            TrackEditing.SetEffects(track, 1, new CameraEffects(0f, 0f, 0.4f, 2.6f)).Timing[1].Effects
+            new CameraEffects(0f, 0f, 0.4f, 0.2f),
+            TrackEditing.SetEffects(track, 1, new CameraEffects(0f, 0f, 0.4f, 0.2f)).Timing[1].Effects
         );
     }
 
