@@ -4,7 +4,7 @@ An actor is a character in GPose that you give actions to. Each actor has a row 
 
 ## Choosing a character
 
-A ring at each character's feet shows who you can direct. Every character in GPose shows on the Timeline, dimmed until you give them something. Select them there, by their ring in the world, or from **Select a character** in the **Timeline** window's Inspector.
+A ring at each character's feet shows who you can direct. Every character in GPose shows on the Timeline, dimmed until you give them something. Select them there, by their ring in the world, or from the character list at the top of the **Timeline** window's Inspector, which shows who's selected.
 
 Vista directs the characters already in GPose. To add more, spawn them with a plugin such as Brio or Ktisis.
 
@@ -14,7 +14,7 @@ A flag marks where an actor starts. Vista takes it from where the character stan
 
 | Control | Does |
 |---|---|
-| The character's name | Gives the actor's actions to another character. |
+| **Give their actions to** | In the character list, gives the actor's actions to a character with none. |
 | **Place on ground** | Drops a start held above the ground onto it. |
 | **Move start to camera** | In Edit, puts the start on the ground under the camera, facing the way it looks. |
 
@@ -30,6 +30,6 @@ Choosing Off puts their gaze and targets back as they were, as it does the rest 
 
 ## Next time
 
-Vista finds each actor's character again by name the next time you enter GPose. When someone isn't there, their name shows (missing). Give their actions to someone else from the character's name.
+Vista finds each actor's character again by name the next time you enter GPose. When someone isn't there, their name shows (missing). Give their actions to someone else from the character list.
 
 To take an actor off the Timeline, delete their actions, then select the actor and {icon:Trash} **Delete action**.

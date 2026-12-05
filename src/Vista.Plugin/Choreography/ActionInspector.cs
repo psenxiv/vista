@@ -18,6 +18,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private const string TimesFormat = "%.0f x";
     private const float TitleLeft = 9f;
     private const string SelectSomething = "Select a character or an action.";
+    private const string SelectCharacter = "Select a character";
+    private const string GiveActionsTo = "Give their actions to";
     private const string AimedRotation = "Turns to face the target";
 
     /// <summary>The kinds of length's labels, in <see cref="EmoteLengthKind"/>'s order.</summary>
@@ -78,7 +80,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             pending.Commit();
         last = (row?.Id, action);
 
-        DrawChoice(row is null);
+        var acting = row is not null && choreography.Rows.SelectedFlag is null && action is null;
+        DrawCharacter(row, acting);
         if (row is null)
             return;
         if (choreography.Rows.SelectedFlag is { } flag)
@@ -90,30 +93,40 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             DrawActor(row);
     }
 
-    /// <summary>What to select while nobody is, and the characters there are to choose from.</summary>
-    private void DrawChoice(bool nobody)
+    /// <summary>The selected actor's character, or what to select, as a list that selects anyone in GPose and gives the actor's actions to those with none; with the actor's ring while <paramref name="ring"/>.</summary>
+    private void DrawCharacter(ActorRow? row, bool ring)
     {
-        if (nobody)
+        if (row is null)
             using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim()))
                 ImGui.TextWrapped(SelectSomething);
+        else if (ring)
+            Ring(row.Id);
+        var missing = row is not null && choreography.IsMissing(row.Id);
+        var shown = row is null
+            ? SelectCharacter
+            : choreography.NameOf(row.Id) + (missing ? " (missing)" : string.Empty);
         using var disabled = ImRaii.Disabled(choreography.Actors.Count == 0);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
-        using var combo = ImRaii.Combo("##actor", "Select a character");
+        using var combo = ImRaii.Combo("##actor", shown);
         if (!combo)
             return;
         foreach (var (actor, _) in choreography.Actors)
-            if (ImGui.Selectable($"{actor.Name} ({actor.Index})"))
+            if (
+                ImGui.Selectable(
+                    $"{actor.Name} ({actor.Index})",
+                    row is not null && choreography.RowOf(actor) == row.Id
+                )
+            )
                 choreography.SelectActor(actor);
+        if (row is not null && AnyoneElse(row))
+            DrawOthers(row);
     }
 
     /// <summary>What can be done with an actor with no action selected, and why they can't be given any if so.</summary>
     private void DrawActor(ActorRow row)
     {
-        var problem = choreography.ProblemOf(row.Id);
-        var missing = choreography.IsMissing(row.Id);
-        DrawCharacter(row, missing);
-        if (!missing)
-            DrawProblem(problem);
+        if (!choreography.IsMissing(row.Id))
+            DrawProblem(choreography.ProblemOf(row.Id));
         var targets = row.Schedule.Actor.Targets;
         var holding = targets.IndexAt(choreography.Playhead) is { } at ? targets.Points[at].Value : ActorTarget.Nobody;
         DrawTarget(row, holding, choreography.AddTarget);
@@ -121,20 +134,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         using (ImRaii.Disabled(!choreography.CanBringStartToCamera))
             if (Layout.TextButton("Move start to camera", ImGui.GetContentRegionAvail().X))
                 choreography.BringStartToCamera();
-    }
-
-    /// <summary>The actor's ring and the character they're given to and whether they're missing, as a list of those the actions can be given to instead, which opens only when there are some.</summary>
-    private void DrawCharacter(ActorRow row, bool missing)
-    {
-        Ring(row.Id);
-        using (ImRaii.Disabled(!AnyoneElse(row)))
-        {
-            ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
-            var name = choreography.NameOf(row.Id) + (missing ? " (missing)" : string.Empty);
-            using var combo = ImRaii.Combo("##character", name);
-            if (combo)
-                DrawOthers(row);
-        }
     }
 
     private bool AnyoneElse(ActorRow row)
@@ -145,10 +144,14 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         return false;
     }
 
+    /// <summary>Under a heading, the characters with no actions that the actor's can be given to.</summary>
     private void DrawOthers(ActorRow row)
     {
+        ImGui.Separator();
+        using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim()))
+            ImGui.TextUnformatted(GiveActionsTo);
         foreach (var (actor, _) in choreography.Actors)
-            if (choreography.CanReassign(row.Id, actor) && ImGui.Selectable($"{actor.Name} ({actor.Index})"))
+            if (choreography.CanReassign(row.Id, actor) && ImGui.Selectable($"{actor.Name} ({actor.Index})##give"))
                 choreography.Reassign(row.Id, actor);
     }
 
