@@ -96,6 +96,9 @@ internal sealed unsafe class ActorPuppet
     // Whether the emote started last plays its aimed version.
     private bool aimedPlayed;
 
+    // True once the emote started last was moved on from its opening, which is done once a start so the game and Vista don't switch it back and forth.
+    private bool openingSkipped;
+
     // Where the ground was last looked for, and what was found.
     private (Vector3 At, float? Height)? ground;
 
@@ -210,7 +213,7 @@ internal sealed unsafe class ActorPuppet
             }
 
             startWaits = false;
-            Start(character, moment, emote, aim);
+            Start(character, moment, emote, aim, opening);
             shown = now;
         }
 
@@ -521,12 +524,13 @@ internal sealed unsafe class ActorPuppet
         character->DrawObject->Object.Rotation = rotation;
     }
 
-    /// <summary>Starts the moment's animation at its first frame, interrupting whatever plays; an emote in its aimed version at <paramref name="aimAt"/>, or with none, its version for no target.</summary>
-    private void Start(Character* character, ActorMoment moment, GameEmote? emote, ulong? aimAt)
+    /// <summary>Starts the moment's animation at its first frame, interrupting whatever plays; an emote in its aimed version at <paramref name="aimAt"/>, or with none, its version for no target, and at its main animation when the moment is past its <paramref name="opening"/>.</summary>
+    private void Start(Character* character, ActorMoment moment, GameEmote? emote, ulong? aimAt, double opening)
     {
         var aimed = aimAt is not null;
         reading.Restart(Now);
         gameEnd.Started();
+        openingSkipped = false;
         outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
         body = null;
         switch (moment.Activity)
@@ -556,9 +560,14 @@ internal sealed unsafe class ActorPuppet
                 var now = character->EmoteController.EmoteId;
                 // The game may play another in its place, but one refused leaves what was there.
                 if (now == 0 || (!played && now == earlier))
+                {
                     StartIdle(character);
-                else
-                    observer.Started(main, emote.Intro);
+                    break;
+                }
+
+                observer.Started(main, emote.Intro);
+                if (played && emote.Intro != 0 && moment.Into >= IntroOf(emote, opening))
+                    SkipOpening(character, emote);
                 break;
             default:
                 var endedItself = EndedItself(character);
@@ -594,7 +603,10 @@ internal sealed unsafe class ActorPuppet
                 break;
             case Activity.Emoting when emote is { Intro: not 0 } && playing == emote.Intro:
                 Measure(watched, emote, ofOpening: true, OpeningLoadedAfter);
-                AnimationSeek.Set(character, watched, into, loops: false, still);
+                if (!openingSkipped && AnimationSeek.Past(watched, into, still))
+                    SkipOpening(character, emote);
+                else
+                    AnimationSeek.Set(character, watched, into, loops: false, still);
                 break;
             case Activity.Emoting when emote is not null && moment.Emote is { } action && playing == MainOf(emote):
                 Measure(watched, emote, ofOpening: false, LoadedAfter);
@@ -658,6 +670,17 @@ internal sealed unsafe class ActorPuppet
     {
         if (reading.Read(trusted ? AnimationSeek.Length(watched) : null, after, Now) is { } length)
             Measured = new EmoteMeasure(emote.Id, aimedPlayed, ofOpening, length);
+    }
+
+    /// <summary>Plays the main timeline of <paramref name="emote"/>'s version started last in the place of its opening, whose animation then counts as old.</summary>
+    private void SkipOpening(Character* character, GameEmote emote)
+    {
+        openingSkipped = true;
+        outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
+        body = null;
+        var main = MainOf(emote);
+        character->Timeline.TimelineSequencer.PlayTimeline(main);
+        observer.Started(main);
     }
 
     /// <summary>Plays the idle timeline, also interrupting the ending emote that leaving a looping emote's mode plays.</summary>

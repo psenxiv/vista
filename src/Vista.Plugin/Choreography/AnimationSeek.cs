@@ -55,6 +55,9 @@ internal static unsafe class AnimationSeek
         return false;
     }
 
+    /// <summary>True when <paramref name="seconds"/> is past the end of <paramref name="body"/> played once: at all while it's held <paramref name="still"/>, and while it plays, by more than the seek lets it drift, so one about to end by itself is left to.</summary>
+    public static bool Past(nint body, double seconds, bool still) => seconds >= Length(body) + (still ? 0f : Slack);
+
     /// <summary>Puts <paramref name="body"/>, and each other part's animation as long as it, at <paramref name="seconds"/>, going round when <paramref name="loops"/> and otherwise stopping at the end; while it plays, only once it's far from there.</summary>
     public static void Set(Character* character, nint body, double seconds, bool loops, bool still)
     {
