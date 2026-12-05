@@ -16,7 +16,7 @@ internal static unsafe class DragRows
     public const string Entry = "VISTA_ENTRY";
     public const string Actor = "VISTA_ACTOR";
 
-    /// <summary>A dragged row's index in its list, and whether it carries the whole selection with it.</summary>
+    /// <summary>A dragged row's index in its list, or an actor row's id, and whether it carries the whole selection with it.</summary>
     public readonly record struct Payload(int Grabbed, bool Group);
 
     // What the drop target under the cursor will do, and the frame it said so.
@@ -82,6 +82,13 @@ internal static unsafe class DragRows
             payload.Grabbed,
             payload.Group
         );
+
+    /// <summary>The payload of a row of <paramref name="type"/> being dragged, or null.</summary>
+    public static Payload? Dragged(string type)
+    {
+        var payload = ImGui.GetDragDropPayload();
+        return !payload.IsNull && payload.IsDataType(type) ? *(Payload*)payload.Data : null;
+    }
 
     /// <summary>True while a row of <paramref name="type"/> is being dragged.</summary>
     public static bool Dragging(string type)

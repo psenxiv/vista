@@ -28,13 +28,13 @@ public sealed class ActorRows
 
     public ActorRows() => places = PlaceOf;
 
-    /// <summary>Every row in the order they were added, those with no actions too.</summary>
+    /// <summary>Every row in its order on the timeline, those with no actions too.</summary>
     public IReadOnlyList<ActorRow> Rows => rows;
 
     /// <summary>The selected row, if any.</summary>
     public ActorRow? Selected => selected is { } id ? Find(id) : null;
 
-    /// <summary>One more each time a row's who, actor, placing or listing changes; not when it's laid out again or selected.</summary>
+    /// <summary>One more each time a row's who, actor, placing or listing changes, or the order; not when it's laid out again or selected.</summary>
     public int Version { get; private set; }
 
     /// <summary>The selected action of the selected row, if any.</summary>
