@@ -369,13 +369,8 @@ public class SceneJsonTests
 
         var written = JsonNode.Parse(SceneJson.Write(SceneJson.Read(file)))!.AsObject();
 
-        // Format 3 adds one empty timeline, selected; everything else is as format 2 had it.
+        // Format 3 adds the timelines, as FormatsOneAndTwoReadWithOneEmptyChoreography checks; everything else is as format 2 had it.
         Assert.Equal(3, (int)written["format"]!);
-        var timeline = Assert.Single(written["choreographies"]!.AsArray())!.AsObject();
-        Assert.Equal("Timeline 1", (string)timeline["name"]!);
-        Assert.Empty(timeline["actors"]!.AsArray());
-        Assert.Null(timeline["playlist"]);
-        Assert.Equal((string)timeline["id"]!, (string)written["selectedChoreography"]!);
         foreach (var added in (string[])["format", "choreographies", "selectedChoreography"])
             written.Remove(added);
         var before = JsonNode.Parse(file)!.AsObject();

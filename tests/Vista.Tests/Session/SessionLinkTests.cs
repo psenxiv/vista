@@ -99,13 +99,14 @@ public class SessionLinkTests
     }
 
     [Theory]
-    [InlineData("undo")]
-    [InlineData("switch track")]
-    [InlineData("view")]
-    [InlineData("delete")]
-    [InlineData("another live edit")]
-    [InlineData("preview")]
-    public void WhatEndsALiveEditEndsTheLinkKeepingWhatItDid(string ender)
+    // Point 1 of Track 1 afterwards: undo puts it back at 10; deleting it leaves the point at 20 in its place; the rest keep the link's 12.
+    [InlineData("undo", 10f)]
+    [InlineData("switch track", 12f)]
+    [InlineData("view", 12f)]
+    [InlineData("delete", 20f)]
+    [InlineData("another live edit", 12f)]
+    [InlineData("preview", 12f)]
+    public void WhatEndsALiveEditEndsTheLinkKeepingWhatItDid(string ender, float pointOneX)
     {
         var state = EditingTwoTracks();
         state.LinkPoint(1);
@@ -136,6 +137,9 @@ public class SessionLinkTests
 
         Assert.Null(state.LinkedPoint);
         Assert.NotNull(state.FollowLinked(Point(30f)));
+        if (ender == "switch track")
+            Assert.Null(state.SwitchTrack(TrackId(state, 0)));
+        Assert.Equal(pointOneX, state.Track.Points[1].Position.X, Tolerance);
     }
 
     [Theory]
