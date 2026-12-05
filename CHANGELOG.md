@@ -8,6 +8,7 @@
 - The new Timeline window, in beta, directs characters in GPose to walk, run and emote, at each other or the camera, in step with your shots.
 - The New button in the scene and playlist lists no longer cuts off its name.
 - Tracks can now sway like a handheld camera, bob like a walking one, or shake, set from any point.
+- A point can now be linked to the camera, so it follows as you fly.
 
 ## 0.16.0.1
 

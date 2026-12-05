@@ -22,6 +22,9 @@ public sealed class SessionState
     private readonly Func<SlateSettings> slateSettings;
     private bool slateUnseen;
     private EditSnapshot? liveEditStart;
+
+    // The point linked to the camera, which counts only while the live edit it began is on.
+    private int? linked;
     private CameraState? heldFrame;
     private CameraState? heldSteady;
     private Scene? playlistRowScene;
@@ -1201,12 +1204,47 @@ public sealed class SessionState
     /// <summary>True from <see cref="BeginLiveEdit"/> until the live edit ends, which an undo or leaving Edit also does.</summary>
     public bool LiveEditing => liveEditStart is not null;
 
-    /// <summary>Starts a live edit: previews change the track at once and end as one undo step. Editing only.</summary>
+    /// <summary>Starts a live edit: previews change the track at once and end as one undo step. Editing only. Ends a point's link to the camera first.</summary>
     public void BeginLiveEdit()
     {
+        if (LinkedPoint is not null)
+            EndLiveEdit();
         Transport.StopPreview();
         if (Mode == CameraMode.Editing && liveEditStart is null)
-            liveEditStart = Current;
+            (liveEditStart, linked) = (Current, null);
+    }
+
+    /// <summary>The point that follows the camera, or null; whatever ends a live edit ends it.</summary>
+    public int? LinkedPoint => liveEditStart is null ? null : linked;
+
+    /// <summary>In Edit, links point <paramref name="index"/> to the camera as one undo step, ending any other link, and gives the point's frame for the camera to start from; null when refused.</summary>
+    public CameraState? LinkPoint(int index)
+    {
+        if (Mode != CameraMode.Editing || !TrackEditing.IsPoint(Track, index))
+            return null;
+        EndLiveEdit();
+        var frame = JumpToPoint(index);
+        BeginLiveEdit();
+        linked = index;
+        return frame;
+    }
+
+    /// <summary>Moves the linked point to <paramref name="camera"/>, keeping its timing; a refused move ends the link. Returns why it was refused, or null.</summary>
+    public string? FollowLinked(ControlPoint camera)
+    {
+        if (LinkedPoint is not { } index)
+            return "No point is linked to the camera.";
+        var refusal = PreviewPoint(index, camera);
+        if (refusal is not null)
+            Unlink();
+        return refusal;
+    }
+
+    /// <summary>Ends the link, leaving the point where the camera put it, as one undo step.</summary>
+    public void Unlink()
+    {
+        if (LinkedPoint is not null)
+            EndLiveEdit();
     }
 
     /// <summary>Replaces point <paramref name="index"/> during a live edit without recording a step. Returns why it was refused, or null.</summary>

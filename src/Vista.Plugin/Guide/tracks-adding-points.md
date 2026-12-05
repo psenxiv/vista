@@ -18,6 +18,8 @@ The table in the middle of the **Vista** window lists the track's points. The nu
 - Double-click a row's number to move the camera to that point.
 - Press {key:DeleteSelectedPoints} to delete the selected points.
 
+{icon:Link} **Link to camera** on a row ties the point to the camera: fly, and the point goes with you. **Unlink from camera** leaves it where you stopped.
+
 The timing columns are covered in [Legs and holds](timing-legs-and-holds.md).
 
 ## Duplicating points

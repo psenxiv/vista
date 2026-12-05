@@ -337,6 +337,15 @@ internal sealed class GameSession
             FlyFrom(frame);
     }
 
+    /// <summary>Links point <paramref name="index"/> to the camera, flying the free-cam from it, or ends the link when it's the point linked.</summary>
+    public void ToggleLink(int index)
+    {
+        if (state.LinkedPoint == index)
+            state.Unlink();
+        else if (state.LinkPoint(index) is { } frame)
+            FlyFrom(frame);
+    }
+
     /// <summary>Puts the free-cam at point <paramref name="index"/> while editing, as a scrub release would.</summary>
     public void JumpToPoint(int index)
     {
@@ -401,7 +410,13 @@ internal sealed class GameSession
         var step = state.Transport.EditingFrame(dt, FreeCam.HasFlightInput());
         if (step.FlyFrom is { } handOff)
             FlyFrom(handOff);
-        return step.Shown ?? freeCam.Tick(dt);
+        if (step.Shown is { } shown)
+            return shown;
+        var flown = freeCam.Tick(dt);
+        // The linked point follows the free-cam only, never a frame of its own track.
+        if (state.LinkedPoint is not null && flown is { } camera)
+            state.FollowLinked(ControlPoint.FromFrame(camera));
+        return flown;
     }
 
     /// <summary>Where Live begins, holding until something plays: the Edit camera's last frame, otherwise the game camera's; null when it can't be read.</summary>

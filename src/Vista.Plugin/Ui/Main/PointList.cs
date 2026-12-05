@@ -34,6 +34,8 @@ internal sealed class PointList
     private static readonly PendingField.Range HoldRange = new(0.05f, 0f, TrackEditing.MaxSeconds);
 
     private const string EffectsMenu = "effects-menu";
+    private const string LinkToCamera = "Link to camera";
+    private const string UnlinkFromCamera = "Unlink from camera";
     private const string HandheldId = "effects-handheld";
     private const string ShakeId = "effects-shake";
     private const string WalkId = "effects-walk";
@@ -78,7 +80,7 @@ internal sealed class PointList
             if (
                 ImGui.BeginTable(
                     "point-table",
-                    8,
+                    9,
                     ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg | ImGuiTableFlags.PadOuterX,
                     new Vector2(rowsWidth, 0f)
                 )
@@ -146,7 +148,7 @@ internal sealed class PointList
         if (
             ImGui.BeginTable(
                 "point-table-header",
-                8,
+                9,
                 ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.PadOuterX,
                 new Vector2(width, 0f)
             )
@@ -158,7 +160,7 @@ internal sealed class PointList
         }
     }
 
-    /// <summary>The point table's eight columns, set up identically for the header table and the rows table so their columns line up.</summary>
+    /// <summary>The point table's nine columns, set up identically for the header table and the rows table so their columns line up.</summary>
     private static void SetupPointColumns()
     {
         ImGui.TableSetupColumn(
@@ -176,6 +178,7 @@ internal sealed class PointList
             SetupValueColumn(header);
         ImGui.TableSetupColumn("##pin", ImGuiTableColumnFlags.WidthFixed, IconButton.Width(FontAwesomeIcon.Thumbtack));
         ImGui.TableSetupColumn("##effects", ImGuiTableColumnFlags.WidthFixed, IconButton.Width(FontAwesomeIcon.Magic));
+        ImGui.TableSetupColumn("##link", ImGuiTableColumnFlags.WidthFixed, IconButton.Width(FontAwesomeIcon.Link));
         ImGui.TableSetupColumn("##delete", ImGuiTableColumnFlags.WidthStretch);
     }
 
@@ -306,6 +309,10 @@ internal sealed class PointList
         DrawEffects(track, index);
 
         ImGui.TableNextColumn();
+        PadRow();
+        DrawLink(index);
+
+        ImGui.TableNextColumn();
         DrawDeleteCell(index, rowHovered);
 
         ImGui.EndDisabled();
@@ -375,6 +382,23 @@ internal sealed class PointList
 
         if (IconButton.RowAction($"pin{index}", FontAwesomeIcon.Thumbtack, "Pin to Leg speed", rowHovered))
             Report(session.SetLegSpeed(index, TrackEditing.LegSpeed(track, index)));
+    }
+
+    /// <summary>The point's link to the camera, lit while the point follows it.</summary>
+    private void DrawLink(int index)
+    {
+        var linked = session.LinkedPoint == index;
+        ImGui.PushID(index);
+        if (
+            IconButton.Draw(
+                "link",
+                FontAwesomeIcon.Link,
+                linked ? UnlinkFromCamera : LinkToCamera,
+                linked ? UiColours.Accent : UiColours.Dim()
+            )
+        )
+            game.ToggleLink(index);
+        ImGui.PopID();
     }
 
     /// <summary>The point's wand, lit while it has effects, and the Effects menu it opens.</summary>
