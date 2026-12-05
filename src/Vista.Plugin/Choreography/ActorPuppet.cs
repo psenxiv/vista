@@ -16,6 +16,9 @@ internal sealed unsafe class ActorPuppet
     // How near, in seconds, an emote played once gets to its animation's end before it's held there: a few frames.
     private const double EndHeld = 0.06;
 
+    // How far, in seconds, before where the game ended an emote by itself it's put while dragged back through, so the seek doesn't end it again.
+    private const double GameEndMargin = 0.1;
+
     // The game's own drawing and sheathing of the weapon.
     private const ushort DrawTimeline = 1;
     private const ushort SheatheTimeline = 2;
@@ -226,12 +229,13 @@ internal sealed unsafe class ActorPuppet
         }
 
         shownAction = moment.ActionIndex;
+        var put = BeforeGameEnd(moment);
         // One played once that's at its end while its block goes on stays on its last frame, so the game never ends it.
-        var ends = AtEnd(character, moment, emote);
+        var ends = AtEnd(character, put, emote);
         SetSpeeds(character, moment, still || ends);
-        Seek(character, moment, emote, still || ends);
+        Seek(character, put, emote, still || ends);
         if (moment.Activity == Activity.Emoting)
-            emoteInto = moment.Into;
+            emoteInto = put.Into;
         HoldWeapon(character, moment, weapon ?? memory?.WeaponDrawn, still);
     }
 
@@ -257,6 +261,15 @@ internal sealed unsafe class ActorPuppet
         revived = moment.Into < gameEndsAt;
         return revived;
     }
+
+    /// <summary>The moment, with an emote dragged through after the game ended it put no later than just before where it did.</summary>
+    private ActorMoment BeforeGameEnd(ActorMoment moment) =>
+        gameEndsAt is { } end && moment.Activity == Activity.Emoting
+            ? moment with
+            {
+                Into = Math.Max(Math.Min(moment.Into, end - GameEndMargin), 0.0),
+            }
+            : moment;
 
     /// <summary>Points the actor's targets and look-at where <paramref name="gaze"/> says, saving them as they were before the first write; with none, puts back whatever was written.</summary>
     private void Look(GposeCharacter target, Character* character, GazeOrder? gaze)
