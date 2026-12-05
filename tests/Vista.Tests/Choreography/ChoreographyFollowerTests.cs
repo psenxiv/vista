@@ -144,6 +144,29 @@ public class ChoreographyFollowerTests
     }
 
     [Fact]
+    public void ChangedRowsEndAPointsLinkToTheCameraAndAreWritten()
+    {
+        state.Edit();
+        Assert.Null(state.AddToEnd(Point(0f)));
+        Assert.Null(state.AddToEnd(Point(10f)));
+        Follow();
+        Reload();
+        state.LinkPoint(1);
+        Assert.Null(state.FollowLinked(Point(12f)));
+
+        // Unchanged rows leave the link alone.
+        Assert.Equal(FollowOutcome.InStep, Follow());
+        Assert.Equal(1, state.LinkedPoint);
+
+        timeline.AddRow();
+
+        Assert.Equal(FollowOutcome.InStep, Follow());
+        Assert.Single(InScene);
+        Assert.Null(state.LinkedPoint);
+        Assert.Equal(12f, state.Track.Points[1].Position.X, 1e-4f);
+    }
+
+    [Fact]
     public void NothingIsWrittenOff()
     {
         state.Release(CameraMode.Off);

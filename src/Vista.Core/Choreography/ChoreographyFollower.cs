@@ -13,7 +13,7 @@ public sealed class ChoreographyFollower
     private int loads;
     private int version;
 
-    /// <summary>Writes changed rows into the scene once the Timeline has <paramref name="opened"/>, unless the mode or a live edit of the scene refuses it; says how they must be read from it instead when it was loaded, another choreography selected, its anchor moved or its choreographies changed since.</summary>
+    /// <summary>Writes changed rows into the scene once the Timeline has <paramref name="opened"/>, unless the mode or a live edit of the scene refuses it, ending a point's link to the camera first; says how they must be read from it instead when it was loaded, another choreography selected, its anchor moved or its choreographies changed since.</summary>
     public FollowOutcome Follow(SessionState state, ActorRows rows, bool opened)
     {
         var scene = state.Scene;
@@ -48,7 +48,11 @@ public sealed class ChoreographyFollower
 
     private void Write(SessionState state, ActorRows rows, bool opened)
     {
-        if (!opened || rows.Version == version || state.LiveEditing || state.ChoreographyRefusal is not null)
+        if (!opened || rows.Version == version || state.ChoreographyRefusal is not null)
+            return;
+        // A link can last minutes, so changed rows end it rather than wait for it.
+        state.Unlink();
+        if (state.LiveEditing)
             return;
         if (state.SetChoreographyActors(rows.Snapshot().Actors) is null)
             Followed(state, rows);
