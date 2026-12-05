@@ -40,9 +40,18 @@ internal static unsafe class DragRows
     }
 
     /// <summary>Inside a drop target: the payload once dropped, or null; while one only hovers, <paramref name="hintText"/> becomes the drag's label.</summary>
-    public static Payload? Accept(string type, string? hintText = null)
+    public static Payload? Accept(string type, string? hintText = null) => Accept(type, hintText, false, out _);
+
+    /// <summary>Inside a drop target that draws its own highlight: the payload once dropped, or null; <paramref name="over"/> is true while one hovers.</summary>
+    public static Payload? AcceptOwnHighlight(string type, out bool over) => Accept(type, null, true, out over);
+
+    private static Payload? Accept(string type, string? hintText, bool ownHighlight, out bool over)
     {
-        var payload = ImGui.AcceptDragDropPayload(type, ImGuiDragDropFlags.AcceptBeforeDelivery);
+        var flags = ImGuiDragDropFlags.AcceptBeforeDelivery;
+        if (ownHighlight)
+            flags |= ImGuiDragDropFlags.AcceptNoDrawDefaultRect;
+        var payload = ImGui.AcceptDragDropPayload(type, flags);
+        over = !payload.IsNull;
         if (payload.IsNull)
             return null;
         if (hintText is not null)
