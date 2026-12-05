@@ -1,39 +1,54 @@
 namespace Vista.Core.Choreography;
 
-/// <summary>Where the game ended the emote shown by itself while it was dragged through, and when it's started again; the game ends some emotes short of their last frame when put there.</summary>
+/// <summary>Where the game ends each emote played once by itself, learned for the session, where one held still is put so it doesn't, and when one it ended is started again; the game ends them short of their last frame.</summary>
 public sealed class GameEndWatch
 {
     /// <summary>How far, in seconds, before where the game ended an emote it's put, so the seek doesn't end it again.</summary>
     public const double Margin = 0.1;
 
-    // Where the emote was last put on a frame the game played it, since it was last started.
+    // The earliest place the game was seen to end each version.
+    private readonly Dictionary<EmoteVersion, double> ends = [];
+
+    // The emote played once that was started last, or null when what was started last is anything else.
+    private EmoteVersion? shown;
+
+    // Where it was last put on a frame the game played it, since it was started.
     private double? put;
 
-    // The earliest place the game ended it while it was dragged through.
-    private double? endsAt;
+    // True when the game has ended it since it was started.
+    private bool ended;
 
-    // True from starting it again until the game is seen playing it, so a refused start isn't retried every frame.
-    private bool revived;
-
-    /// <summary>Notes that the animation shown was started afresh, so the game hasn't played it yet.</summary>
-    public void Started() => put = null;
+    /// <summary>Notes that an animation was started afresh: <paramref name="version"/> for an emote played once, and null for anything else.</summary>
+    public void Started(EmoteVersion? version) => (shown, put, ended) = (version, null, false);
 
     /// <summary>Notes that the game plays the emote shown, put <paramref name="into"/> seconds into it.</summary>
-    public void Put(double into) => (put, revived) = (into, false);
-
-    /// <summary>Forgets where the game ended the emote, as it stops being dragged through.</summary>
-    public void Reset() => (endsAt, revived) = (null, false);
-
-    /// <summary>On a frame the emote dragged through isn't played, notes that the game ended it where it was last put, and gives true, once until it's played again, when <paramref name="into"/> is back before there.</summary>
-    public bool Revives(double into)
+    public void Put(double into)
     {
-        if (revived || put is not { } last)
-            return false;
-        endsAt = Math.Min(endsAt ?? double.PositiveInfinity, last);
-        revived = into < endsAt;
-        return revived;
+        if (shown is not null)
+            (put, ended) = (into, false);
     }
 
-    /// <summary><paramref name="into"/>, no later than <see cref="Margin"/> before where the game ended the emote, and not below 0.</summary>
-    public double Clamp(double into) => endsAt is { } end ? Math.Max(Math.Min(into, end - Margin), 0.0) : into;
+    /// <summary>On a frame the game doesn't play the emote shown, notes that it ended it where it was last put; true, once a start, when it's <paramref name="held"/> still and where it's put for <paramref name="into"/> is before there.</summary>
+    public bool Revives(double into, double length, bool held)
+    {
+        if (shown is not { } version)
+            return false;
+        if (put is { } last)
+        {
+            ends[version] = Math.Min(EndOf(version) ?? double.PositiveInfinity, last);
+            (put, ended) = (null, true);
+        }
+
+        if (!ended || !held || Hold(version, into, length) >= ends[version])
+            return false;
+        ended = false;
+        return true;
+    }
+
+    /// <summary>The earliest place the game was seen to end <paramref name="version"/>, or null.</summary>
+    public double? EndOf(EmoteVersion version) => ends.TryGetValue(version, out var end) ? end : null;
+
+    /// <summary>Where <paramref name="version"/> held still is put for <paramref name="into"/>: no later than <see cref="Margin"/> before where the game ended it, or until that's seen, before its <paramref name="length"/>; not below 0.</summary>
+    public double Hold(EmoteVersion version, double into, double length) =>
+        Math.Max(Math.Min(into, (EndOf(version) ?? length) - Margin), 0.0);
 }

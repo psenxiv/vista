@@ -66,7 +66,7 @@ internal sealed unsafe class ActorPuppet
     private int? shownAction;
     private ActorRefusal? refusal;
 
-    // Where the game ended the emote shown by itself, and when it's started again.
+    // Where the game ends each emote played once by itself, and when one it ended is started again.
     private readonly GameEndWatch gameEnd = new();
 
     // The character the hard and soft target were last set to, and when they became that.
@@ -147,7 +147,7 @@ internal sealed unsafe class ActorPuppet
         return null;
     }
 
-    /// <summary>Puts the held actor where <paramref name="moment"/> has it, looking as <paramref name="gaze"/> says, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action or what the actor does in it changes. An emote's <paramref name="opening"/> is its opening movement in seconds, as the schedule has it. An <paramref name="aimed"/> emote plays at <paramref name="aimAt"/> once the target has taken, and as with no target when that's null.</summary>
+    /// <summary>Puts the held actor where <paramref name="moment"/> has it, looking as <paramref name="gaze"/> says, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action or what the actor does in it changes. An emote's <paramref name="run"/> is how long its opening and each run take, as the schedule has it; one played once that's held still is put short of where the game ends it. An <paramref name="aimed"/> emote plays at <paramref name="aimAt"/> once the target has taken, and as with no target when that's null.</summary>
     public void Place(
         ActorMoment moment,
         GameEmote? emote,
@@ -158,7 +158,7 @@ internal sealed unsafe class ActorPuppet
         bool still,
         bool dragging,
         bool restart,
-        double opening
+        EmoteRun run
     )
     {
         Measured = null;
@@ -194,12 +194,14 @@ internal sealed unsafe class ActorPuppet
         var aim = aimed ? aimAt : null;
         var now = (moment.Activity, moment.Emote, moment.Began, aimed);
         var changed = dragging ? moment.ActionIndex != shownAction || moment.Activity != shown?.Activity : shown != now;
-        var revives = Revives(
-            character,
-            moment,
-            emote,
-            dragging && !changed && shown is { Activity: Activity.Emoting }
-        );
+        var once = PlayedOnce(moment, emote);
+        // One played once that the game no longer plays has been ended by it.
+        var revives =
+            !changed
+            && shown is { Activity: Activity.Emoting }
+            && once is not null
+            && !Plays(character, once)
+            && gameEnd.Revives(moment.Into, run.EndOf(1), still);
         var starts = restart || startWaits || shown is null || changed || revives;
         // An aimed emote about to start holds the game target on its own target, which a later flag may have changed.
         var aimsNow = starts && moment.Activity == Activity.Emoting && emote is not null && aim is not null;
@@ -213,32 +215,31 @@ internal sealed unsafe class ActorPuppet
             }
 
             startWaits = false;
-            Start(character, moment, emote, aim, opening);
+            Start(character, moment, emote, aim, run.Opening);
             shown = now;
         }
 
         shownAction = moment.ActionIndex;
-        var put = moment.Activity == Activity.Emoting ? moment with { Into = gameEnd.Clamp(moment.Into) } : moment;
+        var put =
+            still && once is not null
+                ? moment with
+                {
+                    Into = gameEnd.Hold(new EmoteVersion(once.Id, aimedPlayed), moment.Into, run.EndOf(1)),
+                }
+                : moment;
         // One played once that's at its end while its block goes on stays on its last frame, so the game never ends it.
-        var ends = AtEnd(character, put, emote, opening);
+        var ends = AtEnd(character, put, emote, run.Opening);
         SetSpeeds(character, moment, still || ends);
-        Seek(character, put, emote, still || ends, opening);
-        if (moment.Activity == Activity.Emoting && emote is not null && Plays(character, emote))
+        Seek(character, put, emote, still || ends, run.Opening);
+        // Not on a start's frame, when slot 0 can still show what played before.
+        if (!starts && once is not null && Plays(character, once))
             gameEnd.Put(put.Into);
         HoldWeapon(character, moment, weapon ?? memory?.WeaponDrawn, still);
     }
 
-    /// <summary>While the emote shown is dragged through, true when the game has ended it by itself and the playhead is back before where it did, so it's started again.</summary>
-    private bool Revives(Character* character, ActorMoment moment, GameEmote? emote, bool draggedThrough)
-    {
-        if (!draggedThrough || moment.Activity != Activity.Emoting || emote is null)
-        {
-            gameEnd.Reset();
-            return false;
-        }
-
-        return !Plays(character, emote) && gameEnd.Revives(moment.Into);
-    }
+    /// <summary>The moment's emote when it's played once, which the game ends by itself, or null.</summary>
+    private static GameEmote? PlayedOnce(ActorMoment moment, GameEmote? emote) =>
+        moment is { Activity: Activity.Emoting, Emote.Repeats: false } && emote is { Loops: false } ? emote : null;
 
     /// <summary>True while slot 0 plays the opening or main timeline of <paramref name="emote"/>'s version started last.</summary>
     private bool Plays(Character* character, GameEmote emote)
@@ -529,7 +530,7 @@ internal sealed unsafe class ActorPuppet
     {
         var aimed = aimAt is not null;
         reading.Restart(Now);
-        gameEnd.Started();
+        gameEnd.Started(PlayedOnce(moment, emote) is { } once ? new EmoteVersion(once.Id, aimed) : null);
         openingSkipped = false;
         outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
         body = null;
@@ -650,8 +651,7 @@ internal sealed unsafe class ActorPuppet
     private bool AtEnd(Character* character, ActorMoment moment, GameEmote? emote, double opening)
     {
         if (
-            moment is not { Activity: Activity.Emoting, Emote.Repeats: false }
-            || emote is not { Loops: false } played
+            PlayedOnce(moment, emote) is not { } played
             || character->Timeline.TimelineSequencer.TimelineIds[0] != MainOf(played)
             || Watched(character) is not { } watched
         )

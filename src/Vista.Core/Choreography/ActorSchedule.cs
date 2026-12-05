@@ -128,9 +128,6 @@ public sealed class ActorSchedule
         return full with { Opening = full.Opening - SkipOf(action) };
     }
 
-    /// <summary>How long emote <paramref name="action"/>'s opening movement takes in the version it plays, before anything it skips.</summary>
-    public double OpeningOf(int action) => FullRunOf(action).Opening;
-
     /// <summary>How far into emote <paramref name="action"/> it begins: what it skips, leaving at least the shortest a run counts as of its first run.</summary>
     public double SkipOf(int action) => SkipOf(action, ((EmoteAction)Actor.Actions[action]).Skip);
 
@@ -142,7 +139,8 @@ public sealed class ActorSchedule
         return double.IsFinite(seconds) ? Math.Clamp(seconds, 0.0, most) : 0.0;
     }
 
-    private EmoteRun FullRunOf(int action)
+    /// <summary>How long emote <paramref name="action"/> takes the actor in the version it plays, before anything it skips; a run under the shortest a run counts as or not finite counts as that.</summary>
+    public EmoteRun FullRunOf(int action)
     {
         var emote = (EmoteAction)Actor.Actions[action];
         var (opening, seconds) = runs(new EmoteVersion(emote.Emote, aims[action] is not null));

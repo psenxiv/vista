@@ -98,7 +98,7 @@ public class EmoteSkipTests
         // Sit opens with 0.5 s; skipping 0.3 s leaves 0.2 s of it to play, but the opening is still 0.5 s.
         var schedule = Schedule([new EmoteAction(0.0, Sit, new EmoteLength.Open()) with { Skip = 0.3 }]);
 
-        Assert.Equal(0.5, schedule.OpeningOf(0), 1e-9);
+        Assert.Equal(0.5, schedule.FullRunOf(0).Opening, 1e-9);
         Assert.Equal(0.2, schedule.RunOf(0).Opening, 1e-9);
     }
 }

@@ -368,7 +368,7 @@ internal sealed partial class ChoreographySession
                 still: dragging || !clock.Playing,
                 dragging,
                 restart,
-                moment is { Emote: not null, ActionIndex: { } emoting } ? row.Schedule.OpeningOf(emoting) : 0.0
+                moment is { Emote: not null, ActionIndex: { } emoting } ? row.Schedule.FullRunOf(emoting) : default
             );
             // One who's gone joins in again when they're back.
             actor.Asked |= !actor.Puppet.Busy;

@@ -79,7 +79,7 @@ internal sealed class ActorPuppet
         bool still,
         bool dragging,
         bool restart,
-        double opening
+        EmoteRun run
     )
     {
         if (Target is { } target)
