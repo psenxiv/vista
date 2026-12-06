@@ -510,6 +510,18 @@ public class TrackPlaybackTests
     }
 
     [Fact]
+    public void AnEffectClockThatIsNotANumberSwaysFromZero()
+    {
+        var track = Handheld(Snap(3f, 0f));
+        var playback = new TrackPlayback(track);
+
+        // Not a number would sway the frame into not-a-number; it's taken as the effects' start, 0.
+        var frame = playback.At(0.0, double.NaN, 0.5f);
+
+        Assert.Equal(Swayed(track, new TrackEvaluator(track), 0.0, 0.0), frame);
+    }
+
+    [Fact]
     public void AOnePointShotPutAtItsStartStillSways()
     {
         var track = Handheld(Snap(3f, 0f));
