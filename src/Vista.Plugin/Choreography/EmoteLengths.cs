@@ -100,17 +100,7 @@ internal sealed class EmoteLengths
         if (Files.TryGetValue((race, version), out var run))
             return run;
         var main = Read(emote.Version(version.Aimed).Main);
-        var found = new EmoteRun(Read(emote.Intro) ?? 0.0, main ?? Unknown);
-        Plugin.Log.Information(
-            "[actors] emote {Emote} {Version:l} takes race {Race} {Opening:0.00} s and then {Seconds:0.00} s a run{From:l}",
-            emote.Id,
-            version.Aimed ? "aimed" : "unaimed",
-            race,
-            found.Opening,
-            found.Seconds,
-            main is null ? ", its file not being found" : string.Empty
-        );
-        return Files[(race, version)] = found;
+        return Files[(race, version)] = new EmoteRun(Read(emote.Intro) ?? 0.0, main ?? Unknown);
     }
 
     private double? Read(ushort timeline)

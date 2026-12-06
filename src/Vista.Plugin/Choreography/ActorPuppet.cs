@@ -78,14 +78,8 @@ internal sealed unsafe class ActorPuppet
     // True while the head and eyes are pointed at a point.
     private bool lookingAtPoint;
 
-    // The gaze last written since the last put-back, as logged: the character targeted and whether a point is looked at; null when none was.
-    private (ulong? Character, bool Point)? gazeShown;
-
-    // How many frames in a row the targets had to be set again, so a game that never keeps them is logged once.
-    private int retargets;
-
-    /// <summary>After this many frames in a row of setting the targets again, the log says what they read back as.</summary>
-    private const int RetargetsLogged = 30;
+    // True once the targets or look-at have been written since the last put-back.
+    private bool gazing;
 
     // True while an aimed emote waits for its target to take before it's started, and when it began to.
     private bool startWaits;
@@ -255,7 +249,7 @@ internal sealed unsafe class ActorPuppet
             return;
         if (gaze is not { } order)
         {
-            if (gazeShown is not null && was.Gaze is { } before)
+            if (gazing && was.Gaze is { } before)
                 PutBackGaze(target, character, before, lookingAtPoint);
             return;
         }
@@ -269,15 +263,8 @@ internal sealed unsafe class ActorPuppet
             lookingAtPoint = false;
         }
 
+        gazing = true;
         var retargeted = ActorGaze.Target(character, order.Character ?? GposeCharacters.NoEntity);
-        retargets = retargeted ? retargets + 1 : 0;
-        if (retargets == RetargetsLogged)
-            Plugin.Log.Warning(
-                "[actors] index {Index}'s targets keep reading back as {Hard:X} and {Soft:X}",
-                target.Index,
-                character->TargetId.Id,
-                character->SoftTargetId.Id
-            );
         aiming =
             order.Character is not { } who ? null
             : retargeted || aiming?.Id != who ? (who, Stopwatch.GetTimestamp())
@@ -287,17 +274,6 @@ internal sealed unsafe class ActorPuppet
             ActorGaze.Look(character, point);
             lookingAtPoint = true;
         }
-
-        var kind = (order.Character, order.Point is not null);
-        if (kind == gazeShown)
-            return;
-        gazeShown = kind;
-        if (order.Character is { } id)
-            Plugin.Log.Information("[actors] index {Index} targets object {Id:X}", target.Index, id);
-        else if (order.Point is not null)
-            Plugin.Log.Information("[actors] index {Index} looks at the camera", target.Index);
-        else
-            Plugin.Log.Information("[actors] index {Index}'s targets cleared", target.Index);
     }
 
     /// <summary>Turns the head and eyes back from the point they looked at, if <paramref name="atPoint"/>, and puts the targets back as they were before the first write.</summary>
@@ -306,7 +282,7 @@ internal sealed unsafe class ActorPuppet
         if (atPoint)
             ActorGaze.LookAway(character);
         ActorGaze.PutBack(character, was);
-        (aiming, lookingAtPoint, gazeShown) = (null, false, null);
+        (aiming, lookingAtPoint, gazing) = (null, false, false);
         Plugin.Log.Information("[actors] index {Index}'s targets and look-at put back", target.Index);
     }
 
@@ -319,7 +295,6 @@ internal sealed unsafe class ActorPuppet
         if (!startWaits)
         {
             (startWaits, waitingSince) = (true, Stopwatch.GetTimestamp());
-            Plugin.Log.Information("[actors] index {Index}'s aimed emote waits for its target", target.Index);
             return true;
         }
 
@@ -335,7 +310,6 @@ internal sealed unsafe class ActorPuppet
         if (drawn is not { } wanted || character->IsWeaponDrawn == wanted)
             return;
         character->Timeline.IsWeaponDrawn = wanted;
-        Plugin.Log.Information("[actors] weapon {State:l}", wanted ? "drawn" : "sheathed");
         if (moment.Activity != Activity.Standing || still)
             return;
         var timeline = wanted ? DrawTimeline : SheatheTimeline;
@@ -363,12 +337,7 @@ internal sealed unsafe class ActorPuppet
         }
 
         var why = leaving ?? reason;
-        var (wasOverridden, wasThroughBrio, gazeWritten, atPoint) = (
-            overridden,
-            throughBrio,
-            gazeShown is not null,
-            lookingAtPoint
-        );
+        var (wasOverridden, wasThroughBrio, gazeWritten, atPoint) = (overridden, throughBrio, gazing, lookingAtPoint);
         // Forgotten first, so a fault while putting it back isn't repeated every frame.
         Clear();
         try
@@ -422,8 +391,7 @@ internal sealed unsafe class ActorPuppet
         Measured = null;
         aiming = null;
         lookingAtPoint = false;
-        gazeShown = null;
-        retargets = 0;
+        gazing = false;
         startWaits = false;
         aimedPlayed = false;
     }
@@ -734,15 +702,14 @@ internal sealed unsafe class ActorPuppet
         };
         character->EmoteController.PlayEmote(emote, &options);
         var now = character->EmoteController.EmoteId;
-        Plugin.Log.Information(
-            now == emote
-                ? "[actors] emote {Emote} played at {Target:X}: emote now {Now}, mode {Mode}"
-                : "[actors] emote {Emote} refused at {Target:X}: emote now {Now}, mode {Mode}",
-            emote,
-            target ?? GposeCharacters.NoEntity,
-            now,
-            character->Mode
-        );
+        if (now != emote)
+            Plugin.Log.Information(
+                "[actors] emote {Emote} refused at {Target:X}: emote now {Now}, mode {Mode}",
+                emote,
+                target ?? GposeCharacters.NoEntity,
+                now,
+                character->Mode
+            );
         return now == emote;
     }
 
