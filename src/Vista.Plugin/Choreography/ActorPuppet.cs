@@ -242,12 +242,9 @@ internal sealed unsafe class ActorPuppet
             HoldWeapon(character, moment, weapon ?? memory?.WeaponDrawn, still);
     }
 
-    /// <summary>The moment's emote when it's played once, which the game can end early by itself, or null; one that draws or puts away the weapon ends into an idle as it should.</summary>
+    /// <summary>The moment's emote when it's played once, which the game ends by itself, or null.</summary>
     private static GameEmote? PlayedOnce(ActorMoment moment, GameEmote? emote) =>
-        moment is { Activity: Activity.Emoting, Emote.Repeats: false }
-        && emote is { Loops: false, Weapon: WeaponChange.None }
-            ? emote
-            : null;
+        moment is { Activity: Activity.Emoting, Emote.Repeats: false } && emote is { Loops: false } ? emote : null;
 
     /// <summary>True while slot 0 plays the opening or main timeline of <paramref name="emote"/>'s version started last.</summary>
     private bool Plays(Character* character, GameEmote emote)
