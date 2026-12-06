@@ -29,8 +29,8 @@ The row under the menu bar holds the controls you use most. Everything else is i
 |---|---|---|
 | {icon:Sitemap} | **Show hierarchy** | Shows or hides the [Hierarchy](tracks.md). |
 | {icon:ListOl} | **Show playlist** | Shows or hides the [Playlist](playlist.md). |
-| {icon:Undo} | **Undo** | Undoes your last change. {key:Undo} does the same. |
-| {icon:Redo} | **Redo** | Redoes it. {key:Redo} does the same. |
+| {icon:Undo} | **Undo** | Undoes your last change to your tracks. |
+| {icon:Redo} | **Redo** | Redoes it. |
 | {icon:ChartLine} | **Timing** | Opens the **Timing** window, with the [timing graph](timing-graph.md). |
 | {icon:RulerHorizontal} | **Level camera roll** | Levels the camera's roll ({key:LevelRoll}). |
 | {icon:Camera} | **Camera** | Opens the **Camera** window. See [The Camera window](camera-window.md). |
