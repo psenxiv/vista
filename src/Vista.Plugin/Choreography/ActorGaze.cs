@@ -1,73 +1,69 @@
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>An actor's hard and soft target and its torso, head and eyes look-at: reading, writing and putting them back.</summary>
+/// <summary>An actor's hard and soft target and where its head and eyes look: reading, setting and putting them back.</summary>
 internal static unsafe class ActorGaze
 {
-    /// <summary>How many look-at params are saved and put back: torso, head and eyes.</summary>
-    private const int Saved = 3;
-
-    /// <summary>The first of the look-at params pointed at a point, the head; the eyes follow it.</summary>
+    /// <summary>The head's look-at param, the first turned to a point.</summary>
     private const int Head = 1;
+
+    /// <summary>The eyes' look-at param, the last turned to a point.</summary>
+    private const int Eyes = 2;
 
     /// <summary>Where a look-at param keeps its point, in bytes: FFXIVClientStructs has it private, sharing the place with the target id.</summary>
     private const int PointAt = 0x10;
 
-    /// <summary>The targets and look-at params as they are.</summary>
-    public static GazeMemory Read(Character* character)
-    {
-        var count = Count(character);
-        var types = new CharacterLookAtTargetParam.TargetInfoType[count];
-        var aims = new UInt128[count];
-        for (var i = 0; i < count; i++)
-        {
-            var param = Param(character, i);
-            types[i] = param->Type;
-            aims[i] = *(UInt128*)((byte*)param + PointAt);
-        }
+    /// <summary>The start of CharacterLookAtController's function that hands one look-at param a target, which FFXIVClientStructs doesn't name.</summary>
+    private const string SetTargetSignature =
+        "40 53 56 57 41 56 48 81 EC 38 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 84 24 88 00 00 00 8B 81 64 0B 00 00 49 8B F1";
 
-        return new GazeMemory(character->TargetId.Id, character->SoftTargetId.Id, types, aims);
-    }
+    // The head only turns for a target handed over by this; one written straight into the params is ignored.
+    private static readonly delegate* unmanaged<
+        CharacterLookAtController*,
+        CharacterLookAtTargetParam*,
+        uint,
+        nint,
+        byte> SetTarget = FindSetTarget();
+
+    /// <summary>The hard and soft target as they are.</summary>
+    public static GazeMemory Read(Character* character) => new(character->TargetId.Id, character->SoftTargetId.Id);
 
     /// <summary>Sets the hard and soft target to the object with <paramref name="id"/> where they aren't; true when either changed.</summary>
     public static bool Target(Character* character, ulong id) => Target(character, id, id);
 
-    /// <summary>Points the head and eyes at <paramref name="point"/>.</summary>
+    /// <summary>Turns the head and eyes to <paramref name="point"/>.</summary>
     public static void Look(Character* character, Vector3 point)
     {
-        for (var i = Head; i < Count(character); i++)
+        var target = new CharacterLookAtTargetParam { Type = CharacterLookAtTargetParam.TargetInfoType.Unk3 };
+        *(Vector3*)((byte*)&target + PointAt) = point;
+        Hand(character, &target);
+    }
+
+    /// <summary>Turns the head and eyes back from a point, as the game does when they look at no one.</summary>
+    public static void LookAway(Character* character)
+    {
+        var target = new CharacterLookAtTargetParam
         {
-            var param = Param(character, i);
-            param->Type = CharacterLookAtTargetParam.TargetInfoType.Unk3;
-            *(Vector3*)((byte*)param + PointAt) = point;
-        }
+            Type = CharacterLookAtTargetParam.TargetInfoType.GameObjectId,
+            TargetId = GposeCharacters.NoEntity,
+        };
+        Hand(character, &target);
     }
 
-    /// <summary>The head's look-at as the game has it now: its type and the point it holds, and how many params there are.</summary>
-    public static (CharacterLookAtTargetParam.TargetInfoType Type, Vector3 Point, int Count) HeadLook(
-        Character* character
-    )
-    {
-        var count = character->LookAt.Controller.ParamCount;
-        if (Count(character) <= Head)
-            return (default, default, count);
-        var param = Param(character, Head);
-        return (param->Type, *(Vector3*)((byte*)param + PointAt), count);
-    }
+    /// <summary>Puts the hard and soft target back as <paramref name="was"/> has them.</summary>
+    public static void PutBack(Character* character, GazeMemory was) => Target(character, was.Target, was.SoftTarget);
 
-    /// <summary>Puts the head and eyes' look-at back as <paramref name="was"/> has it.</summary>
-    public static void LookAsBefore(Character* character, GazeMemory was) => PutBack(character, was, Head);
-
-    /// <summary>Puts the hard and soft target back as <paramref name="was"/> has them, then the look-at params.</summary>
-    public static void PutBack(Character* character, GazeMemory was)
+    private static void Hand(Character* character, CharacterLookAtTargetParam* target)
     {
-        Target(character, was.Target, was.SoftTarget);
-        PutBack(character, was, 0);
+        if (SetTarget == null)
+            return;
+        var controller = &character->LookAt.Controller;
+        for (var param = Head; param <= Eyes && param < controller->ParamCount; param++)
+            SetTarget(controller, target, (uint)param, 0);
     }
 
     private static bool Target(Character* character, ulong hard, ulong soft)
@@ -92,20 +88,25 @@ internal static unsafe class ActorGaze
     private static bool Holds(GameObjectId now, ulong wanted) =>
         now.Id == wanted || (wanted == GposeCharacters.NoEntity && now.ObjectId is GposeCharacters.NoEntity or 0);
 
-    private static void PutBack(Character* character, GazeMemory was, int from)
+    private static delegate* unmanaged<
+        CharacterLookAtController*,
+        CharacterLookAtTargetParam*,
+        uint,
+        nint,
+        byte> FindSetTarget()
     {
-        var count = Math.Min(Count(character), was.Types.Length);
-        for (var i = from; i < count; i++)
+        try
         {
-            var param = Param(character, i);
-            param->Type = was.Types[i];
-            *(UInt128*)((byte*)param + PointAt) = was.Aims[i];
+            return (delegate* unmanaged<CharacterLookAtController*, CharacterLookAtTargetParam*, uint, nint, byte>)
+                Plugin.SigScanner.ScanText(SetTargetSignature);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(
+                "[actors] look-at function not found, so actors can't look at the camera: {Message}",
+                ex.Message
+            );
+            return null;
         }
     }
-
-    /// <summary>How many of the saved look-at params the character has.</summary>
-    private static int Count(Character* character) => Math.Clamp(character->LookAt.Controller.ParamCount, 0, Saved);
-
-    private static CharacterLookAtTargetParam* Param(Character* character, int index) =>
-        (CharacterLookAtTargetParam*)Unsafe.AsPointer(ref character->LookAt.Controller.Params[index].TargetParam);
 }
