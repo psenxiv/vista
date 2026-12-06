@@ -1,6 +1,6 @@
 # Playing the Timeline
 
-Play the Timeline to watch the actors perform. In View and Edit the camera stays yours, so you can watch from any angle.
+Play the Timeline to watch the actors perform. In View and Edit the camera stays yours unless **Play with camera** is on, so you can watch from any angle.
 
 | Key | Button | Does |
 |---|---|---|

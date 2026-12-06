@@ -24,6 +24,6 @@ The Inspector, on the right, adds actions and holds the settings of whatever is 
 | {icon:Trash} | **Delete action** or **Delete target** | Deletes the selected actions or target, or a selected actor who has none. |
 | {icon:SlidersH} | **Show inspector** | Shows or hides the Inspector. |
 
-{key:Undo} and {key:Redo} undo and redo camera and Timeline changes in the order you made them.
+{key:Undo} and {key:Redo} undo and redo changes in the Timeline and the rest of Vista in the order you made them.
 
 See [Actors](timeline-actors.md), [Actions](timeline-actions.md) and [Playing the Timeline](timeline-playing.md).

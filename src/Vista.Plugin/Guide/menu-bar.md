@@ -23,8 +23,8 @@ The menu bar along the top of the **Vista** window holds the actions and setting
 
 | Item | Does |
 |---|---|
-| **Undo** | Undoes your last change ({key:Undo}). |
-| **Redo** | Redoes it ({key:Redo}). |
+| **Undo** | Undoes your last change outside the Timeline. |
+| **Redo** | Redoes it. |
 | **Add point** | Adds a point at the camera. See [Adding points](tracks-adding-points.md). |
 | **Duplicate point** | Copies each selected point. See [Adding points](tracks-adding-points.md). |
 | **Delete selected points** | Deletes the selected points ({key:DeleteSelectedPoints}). |
