@@ -16,4 +16,4 @@ Live plays the actors with the [playlist](playlist.md). They wait at the start u
 
 With the [switchboard](switchboard.md), Live plays only the camera. Play the actors with {icon:Play} **Play** in the **Timeline** window.
 
-Once you've opened the **Timeline** window, you can close it and the actors carry on, so you can film without it on screen. Choosing Off lets go of them.
+You can close the **Timeline** window and the actors carry on, so you can film without it on screen. Choosing Off lets go of them.

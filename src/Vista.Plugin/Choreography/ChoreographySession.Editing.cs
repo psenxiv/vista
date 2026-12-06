@@ -167,7 +167,7 @@ internal sealed partial class ChoreographySession
         startShown = Dragging ? row : null;
         if (found.Listed)
             Change(() => Rows.Set(row, started));
-        else if (!ReferenceEquals(started, found.Schedule.Actor) && Change(() => Rows.Place(row, started)) && opened)
+        else if (!ReferenceEquals(started, found.Schedule.Actor) && Change(() => Rows.Place(row, started)))
             cast.TakeNow(row);
     }
 

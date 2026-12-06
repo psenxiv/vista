@@ -25,7 +25,7 @@ internal sealed partial class ChoreographySession
     private bool panelOpen;
     private bool dragging;
 
-    // False until the panel first opens: before then no actor is taken and nothing is written into the scene.
+    // False until the panel first opens: before then the rows are never written into the scene.
     private bool opened;
 
     private bool wasGposing;
@@ -331,13 +331,13 @@ internal sealed partial class ChoreographySession
             clock.Time,
             moved
         );
-        if (asks && opened && game.State.Mode != CameraMode.Off && Plugin.ClientState.IsGPosing)
+        if (asks && game.State.Mode != CameraMode.Off && Plugin.ClientState.IsGPosing)
             cast.AskAll();
         settled = true;
         moved = false;
         scrubbed = false;
 
-        if (!Dragging && opened)
+        if (!Dragging)
             cast.TakeAsked(panelOpen ? seen : null);
         for (var i = 0; i < Rows.Rows.Count && !Stopped; i++)
             Place(Rows.Rows[i], scrubbing || Dragging, restart);
