@@ -8,9 +8,6 @@ Control the switchboard from OBS, so camera cuts can follow the stream.
 ### Cutting to music
 Load an audio track, show its waveform under a playlist-wide scrubber, and snap cuts (and later individual keys) to markers dropped on it. Users cutting a video to a soundtrack could line up shots in Vista instead of fixing them in their video editor afterwards. If Vista plays the audio, OBS records it with the footage.
 
-### Starting characters with the camera
-When Live starts, unfreeze chosen actors through Brio, so the camera and their animation begin together on every take. Brio's actor speed could also give slow motion under a moving camera.
-
 ### Shaping the path
 Widen or tighten the curve through a point without adding points, as with tension or handles in Unreal, Blender and After Effects. Today the path is a Catmull-Rom spline, shaped only by where the points are.
 
