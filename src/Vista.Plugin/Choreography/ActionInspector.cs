@@ -293,7 +293,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private void DrawSpeed(Shown shown, MoveAction move)
     {
         var speed = move.Speed ?? GaitSpeeds.Default.Of(move.Gait);
-        Row(FontAwesomeIcon.TachometerAlt, "Speed", "How fast they go, in yalms per second");
+        Row(FontAwesomeIcon.TachometerAlt, "Speed", "Yalms per second");
         Field(
             shown,
             "speed",
@@ -309,7 +309,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private void DrawSetOff(Shown shown, MoveAction move)
     {
         var speed = Angles.Degrees(move.SetOffSpeed ?? ActorSchedule.SetOffSpeed);
-        Row(FontAwesomeIcon.RedoAlt, "Start turn", "How fast they turn to face their mark as they set off");
+        Row(FontAwesomeIcon.RedoAlt, "Start turn", "How fast they turn as they set off");
         Field(
             shown,
             "set-off",
@@ -329,7 +329,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         Row(
             FontAwesomeIcon.RedoAlt,
             move ? "End turn" : "Turn speed",
-            move ? "How fast they turn to their end rotation" : "How fast they turn before the emote"
+            move ? "How fast they turn on arrival" : "How fast they turn before the emote"
         );
         Field(
             shown,
@@ -349,9 +349,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         Row(
             FontAwesomeIcon.Compass,
             shown.Action is MoveAction ? "End rotation" : "Rotation",
-            shown.Action is MoveAction
-                ? "Which way they face once they arrive"
-                : "Which way they turn to face before the emote"
+            shown.Action is MoveAction ? "Facing on arrival" : "Facing before the emote"
         );
         var aimed = shown.Schedule.AimOf(shown.Index) is not null;
         var rotation = aimed ? null : shown.Action.Rotation;
@@ -375,7 +373,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>How far into the emote it begins.</summary>
     private void DrawSkip(Shown shown)
     {
-        Row(FontAwesomeIcon.HourglassStart, "Start at", "How many seconds into the emote it starts");
+        Row(FontAwesomeIcon.HourglassStart, "Start at", "Seconds into the emote");
         Field(
             shown,
             "skip",
@@ -389,7 +387,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>An emote's length: which of the three kinds, and on the line under it the number the first two have.</summary>
     private void DrawLength(Shown shown, EmoteAction emote)
     {
-        Row(FontAwesomeIcon.RulerHorizontal, "Length", "How long the emote plays");
+        Row(FontAwesomeIcon.RulerHorizontal, "Length");
         var kind = (int)LengthChoice.KindOf(emote.Length);
         if (Segments.Draw("length", kind, LengthKinds, FieldWidth) is { } chosen && chosen != kind)
             Change(
