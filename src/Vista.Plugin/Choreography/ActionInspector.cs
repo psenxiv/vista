@@ -271,8 +271,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             ImGui.TextWrapped(problem);
     }
 
-    /// <summary>Starts a field's line: its icon and name, then the cell the field goes in.</summary>
-    private static void Row(FontAwesomeIcon? icon, string label)
+    /// <summary>Starts a field's line: its icon and name, with <paramref name="tip"/> on hovering the name, then the cell the field goes in.</summary>
+    private static void Row(FontAwesomeIcon? icon, string label, string? tip = null)
     {
         ImGui.TableNextRow();
         ImGui.TableNextColumn();
@@ -285,13 +285,15 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         ImGui.TableNextColumn();
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(label);
+        if (tip is not null)
+            Tooltip.OnHover(tip);
         ImGui.TableNextColumn();
     }
 
     private void DrawSpeed(Shown shown, MoveAction move)
     {
         var speed = move.Speed ?? GaitSpeeds.Default.Of(move.Gait);
-        Row(FontAwesomeIcon.TachometerAlt, "Speed");
+        Row(FontAwesomeIcon.TachometerAlt, "Speed", "How fast they go, in yalms per second");
         Field(
             shown,
             "speed",
@@ -307,7 +309,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private void DrawSetOff(Shown shown, MoveAction move)
     {
         var speed = Angles.Degrees(move.SetOffSpeed ?? ActorSchedule.SetOffSpeed);
-        Row(FontAwesomeIcon.RedoAlt, "Start turn");
+        Row(FontAwesomeIcon.RedoAlt, "Start turn", "How fast they turn to face their mark as they set off");
         Field(
             shown,
             "set-off",
@@ -324,7 +326,11 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     {
         var move = shown.Action is MoveAction;
         var speed = Angles.Degrees(shown.Action.TurnSpeed ?? ActorSchedule.TurnSpeed);
-        Row(FontAwesomeIcon.RedoAlt, move ? "End turn" : "Turn speed");
+        Row(
+            FontAwesomeIcon.RedoAlt,
+            move ? "End turn" : "Turn speed",
+            move ? "How fast they turn to their end rotation" : "How fast they turn before the emote"
+        );
         Field(
             shown,
             "turn",
@@ -340,7 +346,13 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>The action's rotation, or dimmed, the way the actor faces without one; greyed while an emote turns to face its target instead.</summary>
     private void DrawRotation(Shown shown)
     {
-        Row(FontAwesomeIcon.Compass, shown.Action is MoveAction ? "End rotation" : "Rotation");
+        Row(
+            FontAwesomeIcon.Compass,
+            shown.Action is MoveAction ? "End rotation" : "Rotation",
+            shown.Action is MoveAction
+                ? "Which way they face once they arrive"
+                : "Which way they turn to face before the emote"
+        );
         var aimed = shown.Schedule.AimOf(shown.Index) is not null;
         var rotation = aimed ? null : shown.Action.Rotation;
         var facing = rotation ?? shown.Facing;
@@ -363,7 +375,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>How far into the emote it begins.</summary>
     private void DrawSkip(Shown shown)
     {
-        Row(FontAwesomeIcon.HourglassStart, "Start at");
+        Row(FontAwesomeIcon.HourglassStart, "Start at", "How many seconds into the emote it starts");
         Field(
             shown,
             "skip",
@@ -377,7 +389,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>An emote's length: which of the three kinds, and on the line under it the number the first two have.</summary>
     private void DrawLength(Shown shown, EmoteAction emote)
     {
-        Row(FontAwesomeIcon.RulerHorizontal, "Length");
+        Row(FontAwesomeIcon.RulerHorizontal, "Length", "How long the emote plays");
         var kind = (int)LengthChoice.KindOf(emote.Length);
         if (Segments.Draw("length", kind, LengthKinds, FieldWidth) is { } chosen && chosen != kind)
             Change(
