@@ -11,10 +11,12 @@ internal sealed partial class ChoreographySession
     public bool UndoesFirst => EditOrder.GoesFirst(history.UndoStamp, game.State.UndoStamp);
 
     /// <summary>True when the last thing undone that can be redone here is an edit of the actions, rather than of the scene.</summary>
-    public bool RedoesFirst => !game.State.LiveEditing && EditOrder.GoesFirst(history.RedoStamp, game.State.RedoStamp);
+    public bool RedoesFirst =>
+        !game.State.LiveEditChanged && EditOrder.GoesFirst(history.RedoStamp, game.State.RedoStamp);
 
     /// <summary>True when something was edited, here or in the scene, since anything that was undone.</summary>
-    public bool NothingToRedo => !game.State.LiveEditing && history.RedoStamp is null && game.State.RedoStamp is null;
+    public bool NothingToRedo =>
+        !game.State.LiveEditChanged && history.RedoStamp is null && game.State.RedoStamp is null;
 
     /// <summary>True when there's an edit of the actions to undo.</summary>
     public bool CanUndo => CanEdit && history.UndoStamp is not null;

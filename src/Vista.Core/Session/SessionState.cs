@@ -206,14 +206,14 @@ public sealed class SessionState
     /// <summary>Stamps the scene's edits, and those of whatever else is undone in one order with them.</summary>
     public EditOrder EditOrder { get; } = new();
 
-    /// <summary>When the step Undo would take was recorded or redone, later than any during a live edit; null with none and outside Edit.</summary>
+    /// <summary>When the step Undo would take was recorded or redone, later than any while a live edit has changed something; null with none and outside Edit.</summary>
     public long? UndoStamp =>
         Mode != CameraMode.Editing ? null
-        : LiveEditing ? long.MaxValue
+        : LiveEditChanged ? long.MaxValue
         : history.UndoStamp;
 
-    /// <summary>When the step Redo would take was undone; null with none, once anything was edited since, during a live edit and outside Edit.</summary>
-    public long? RedoStamp => Mode == CameraMode.Editing && !LiveEditing ? history.RedoStamp : null;
+    /// <summary>When the step Redo would take was undone; null with none, once anything was edited since, while a live edit has changed something and outside Edit.</summary>
+    public long? RedoStamp => Mode == CameraMode.Editing && !LiveEditChanged ? history.RedoStamp : null;
 
     /// <summary>True in Edit with the scene or a track anchor selected: whether <see cref="MoveAnchorTo"/> can run.</summary>
     public bool CanMoveAnchor => Mode == CameraMode.Editing && Selection.Anchor is AnchorKind.Scene or AnchorKind.Track;
@@ -1211,6 +1211,10 @@ public sealed class SessionState
 
     /// <summary>True from <see cref="BeginLiveEdit"/> until the live edit ends, which an undo or leaving Edit also does.</summary>
     public bool LiveEditing => liveEditStart is not null;
+
+    /// <summary>True while a live edit has changed the scene, so ending it would record a step.</summary>
+    public bool LiveEditChanged =>
+        liveEditStart is { } start && !ReferenceEquals(start.Scene, Scene) && !SameValues(start.Scene, Scene);
 
     /// <summary>Starts a live edit: previews change the track at once and end as one undo step. Editing only. Ends a point's link to the camera first.</summary>
     public void BeginLiveEdit()

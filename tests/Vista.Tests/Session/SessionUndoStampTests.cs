@@ -64,18 +64,32 @@ public class SessionUndoStampTests
     }
 
     [Fact]
-    public void ALiveEditInProgressLeavesNothingToRedo()
+    public void ALiveEditLeavesNothingToRedoOnceItChangesSomething()
     {
+        // The points recorded at 1, the speed at 2, and the speed undone at 3.
         var state = EditingTwoPoints();
+        state.SetTrackSpeed(3f);
         state.Undo();
-        Assert.Equal(2, state.RedoStamp);
+        Assert.Equal(3, state.RedoStamp);
 
+        // Begun but changing nothing, as a point linked to a camera that hasn't moved: the redo stays.
         state.BeginLiveEdit();
+        Assert.Equal(3, state.RedoStamp);
 
+        state.PreviewPoint(1, Point(20f));
         Assert.Null(state.RedoStamp);
-        // It changed nothing, so it ends as no step.
-        state.EndLiveEdit();
-        Assert.Equal(2, state.RedoStamp);
+    }
+
+    [Fact]
+    public void ALiveEditThatHasChangedNothingLeavesTheLastStepFirst()
+    {
+        // Recorded at 1, as a point linked to a camera that hasn't moved yet.
+        var state = EditingTwoPoints();
+        state.BeginLiveEdit();
+        StampsAre(state, undo: 1, redo: null);
+
+        state.PreviewPoint(1, Point(20f));
+        StampsAre(state, undo: long.MaxValue, redo: null);
     }
 
     [Fact]
