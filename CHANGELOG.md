@@ -1,14 +1,14 @@
 # Changelog
 
-## X.Y.Z.N
+## 0.17.0.1
 
-- Tracks and playlists no longer play slightly too slowly.
-- Only the last track in a playlist can loop now.
-- Restart is now Go to start, and Ctrl+Space keeps a paused shot paused too.
 - The new Timeline window, in beta, directs characters in GPose to walk, run and emote, at each other or the camera, in step with your shots.
-- The New button in the scene and playlist lists no longer cuts off its name.
 - Tracks can now sway like a handheld camera, bob like a walking one, or shake, set from any point.
 - A point can now be linked to the camera, so it follows as you fly.
+- Restart is now Go to start, and Ctrl+Space keeps a paused shot paused too.
+- Only the last track in a playlist can loop now.
+- Tracks and playlists no longer play slightly too slowly.
+- The New button in the scene and playlist lists no longer cuts off its name.
 
 ## 0.16.0.1
 
