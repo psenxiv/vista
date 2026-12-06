@@ -237,14 +237,17 @@ internal sealed unsafe class ActorPuppet
         // Not on a start's frame, when slot 0 can still show what played before.
         if (!starts && once is not null && Plays(character, once))
             gameEnd.Put(put.Into);
-        // An emote that draws or puts away the weapon does so itself.
-        if (emote is not { Weapon: not WeaponChange.None })
+        // An emote that draws or puts away the weapon does so itself as it plays; held or scrubbed, it skips the moment it does, so the weapon is set.
+        if (still || emote is not { Weapon: not WeaponChange.None })
             HoldWeapon(character, moment, weapon ?? memory?.WeaponDrawn, still);
     }
 
-    /// <summary>The moment's emote when it's played once, which the game ends by itself, or null.</summary>
+    /// <summary>The moment's emote when it's played once, which the game can end early by itself, or null; one that draws or puts away the weapon ends into an idle as it should.</summary>
     private static GameEmote? PlayedOnce(ActorMoment moment, GameEmote? emote) =>
-        moment is { Activity: Activity.Emoting, Emote.Repeats: false } && emote is { Loops: false } ? emote : null;
+        moment is { Activity: Activity.Emoting, Emote.Repeats: false }
+        && emote is { Loops: false, Weapon: WeaponChange.None }
+            ? emote
+            : null;
 
     /// <summary>True while slot 0 plays the opening or main timeline of <paramref name="emote"/>'s version started last.</summary>
     private bool Plays(Character* character, GameEmote emote)
