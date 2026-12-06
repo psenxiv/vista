@@ -335,6 +335,19 @@ public class SessionPreviewTests
     }
 
     [Fact]
+    public void PlayingAlongATrackLeftOutOfAPlayingPlaylistPlaysItOnceFromZero()
+    {
+        // The playlist holds only Track 2, so Track 1 isn't in it: its 10 s shot plays once from 0, 3 s in at 3 s.
+        var state = EditingTwoTracks();
+        state.AddToPlaylist([TrackId(state, 1)]);
+        var time = 3.0;
+
+        Assert.Equal(PlayOutcome.Previewed, state.PlayAlong(() => time));
+        state.Transport.AdvancePreview(0.016f);
+        Assert.Equal(3.0, state.Transport.ScrubHead, 9);
+    }
+
+    [Fact]
     public void PlayingAlongAReversedTrackHoldsItsLastPointFirst()
     {
         // Reversed, the shot plays from 10 s back to 0: at timeline 0 it shows 10, at 4 it shows 6.

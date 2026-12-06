@@ -747,6 +747,14 @@ public class ActorScheduleTests
     }
 
     [Fact]
+    public void AMarkRaisedStraightAboveTheStartFloats()
+    {
+        // A mark 1 yalm straight above the start is no distance away on the ground, so the actor is left floating.
+        var schedule = Schedule([Walk(0f, 1f, 0f, start: 0.0) with { Floats = true }]);
+        Assert.False(schedule.At(1.0).Grounded);
+    }
+
+    [Fact]
     public void AFloatingStartFloatsUntilTheActorReachesTheGround()
     {
         var schedule = new ActorSchedule(

@@ -90,6 +90,26 @@ public class EffectMotionTests
     }
 
     [Fact]
+    public void ShakeSwaysAsItsSeededNoiseSays()
+    {
+        // An empty id seeds 0, so each phase is SplitMix64's output from seed 0 (Vigna's reference): output k + 1 for
+        // phase k, >> 11, times τ/2⁵³. Shake's channels take phases 18 to 35. At clock 0 each channel is
+        // 0.5 sin φ₀ + 0.3 sin φ₁ + 0.2 sin φ₂ of its three: yaw 0.073210, pitch −0.375329, right 0.188940, up 0.178614,
+        // forward −0.099361, worked out apart from Vista's code.
+        var track = TrackEditing.SetEffects(OnePoint() with { Id = Guid.Empty }, 0, new CameraEffects(0f, 1f));
+        var frame = new CameraState(Vector3.Zero, new Vector3(0f, 0f, -10f), Vector3.UnitY, 50f);
+
+        var swayed = EffectMotion.Apply(frame, track, new TrackEvaluator(track), 0.0, 0.0);
+
+        // Looking down −z with +y up, right is +x and forward −z, each moved 0.12 yalms at most.
+        Near(new Vector3(0.0226728f, 0.0214336f, 0.0119233f), swayed.Position, 1e-6f);
+        // Yaw and pitch at most 2.5°: 0.073210 × 2.5° and −0.375329 × 2.5°.
+        var (yaw, pitch) = CameraRotation.YawPitch(swayed.Forward);
+        Assert.Equal(0.0031944f, yaw, 1e-5f);
+        Assert.Equal(-0.0163768f, pitch, 1e-5f);
+    }
+
+    [Fact]
     public void HandheldStaysWithinItsBounds()
     {
         var track = TrackEditing.SetEffects(OnePoint(), 0, new CameraEffects(1f, 0f));

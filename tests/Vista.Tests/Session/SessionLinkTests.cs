@@ -192,6 +192,46 @@ public class SessionLinkTests
     }
 
     [Fact]
+    public void LinkingEndsALiveEditInProgressAsItsOwnStep()
+    {
+        // Points at x = 0, 10, 20: point 1 dragged to 12, then point 2 linked and flown to 25.
+        var state = EditingThreePoints();
+        state.BeginLiveEdit();
+        state.PreviewPoint(1, Point(12f));
+        state.LinkPoint(2);
+        state.FollowLinked(Point(25f));
+        state.Unlink();
+
+        // One undo takes back only the link's move; the drag before it was its own step.
+        Assert.True(state.Undo());
+        Assert.Equal(20f, state.Track.Points[2].Position.X, Tolerance);
+        Assert.Equal(12f, state.Track.Points[1].Position.X, Tolerance);
+    }
+
+    [Fact]
+    public void AFollowThatIsRefusedEndsTheLinkKeepingWhereThePointWent()
+    {
+        var state = EditingThreePoints();
+        state.LinkPoint(1);
+        state.FollowLinked(Point(12f));
+
+        // A camera position that isn't a number can't be placed.
+        Assert.NotNull(state.FollowLinked(Point(float.NaN)));
+        Assert.Null(state.LinkedPoint);
+        Assert.Equal(12f, state.Track.Points[1].Position.X, Tolerance);
+    }
+
+    [Fact]
+    public void AnEditingFrameWithNoHandOffKeepsTheLink()
+    {
+        var state = EditingThreePoints();
+        state.LinkPoint(1);
+
+        Assert.Null(state.Transport.EditingFrame(0.016f, flying: false).FlyFrom);
+        Assert.Equal(1, state.LinkedPoint);
+    }
+
+    [Fact]
     public void APointCanOnlyBeLinkedInEdit()
     {
         var state = EditingThreePoints();

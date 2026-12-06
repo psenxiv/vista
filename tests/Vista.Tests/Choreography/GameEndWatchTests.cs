@@ -131,6 +131,23 @@ public class GameEndWatchTests
         Assert.False(watch.Revives(0.0, Length, held: true));
     }
 
+    [Fact]
+    public void AnEarlierEndSeenFirstIsKeptOverALaterOne()
+    {
+        var watch = Started();
+        watch.Put(1.8);
+        watch.Revives(1.95, Length, held: true);
+        watch.Started(Backflip);
+        watch.Put(1.9);
+        watch.Revives(1.95, Length, held: true);
+        watch.Started(null);
+        watch.Started(Backflip);
+
+        // Ended at 1.8 s and then at 1.9 s: the earlier 1.8 s counts, so it's held at 1.7 s.
+        Assert.Equal(1.8, watch.EndOf(Backflip)!.Value, Tolerance);
+        Assert.Equal(1.7, watch.Hold(Backflip, 1.95, Length), Tolerance);
+    }
+
     private static GameEndWatch Started()
     {
         var watch = new GameEndWatch();

@@ -1043,6 +1043,22 @@ public class ActorRowsTests
     }
 
     [Fact]
+    public void RestoringARemovedTargetAimsAtItAgain()
+    {
+        var (rows, first, second) = Aiming();
+        var snapshot = rows.Snapshot();
+        rows.Remove(second);
+
+        rows.Restore(snapshot, RunsOf);
+
+        // Facing (3, 0, 3) again: π/4 at 0.75π rad/s is a 1/3 s turn, then one aimed 2 s run, ending at 2.3333.
+        var schedule = rows.Find(first)!.Schedule;
+        Assert.Equal(new TargetRow(second), schedule.AimOf(0));
+        Assert.Equal(MathF.PI / 4f, schedule.Turned(0).Rotation, 1e-5f);
+        Assert.Equal(1.0 / 3.0 + 2.0, schedule.End, 1e-4);
+    }
+
+    [Fact]
     public void UnseenCharacterDoesntAim()
     {
         var (rows, row) = AimingAtWol();

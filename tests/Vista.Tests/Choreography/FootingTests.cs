@@ -34,6 +34,7 @@ public class FootingTests
     [Theory]
     // Moved level, it keeps what it was; raised 1 over ground at 10, it floats; lowered onto the ground, it's on it.
     [InlineData(true, 11f, 11f, true)]
+    [InlineData(false, 11f, 11f, false)]
     [InlineData(false, 10f, 10f, false)]
     [InlineData(false, 10f, 11f, true)]
     [InlineData(true, 11f, 10f, false)]

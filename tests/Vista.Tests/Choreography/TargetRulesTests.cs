@@ -18,6 +18,34 @@ public class TargetRulesTests
         new(Targeting(new Actor(Vector3.Zero, 0f, actions), (flagAt, target)), Runs, Places);
 
     [Fact]
+    public void AFlagExactlyTheLeadBeforeAnAimedEmoteHoldsFromThen()
+    {
+        // The emote starts at 0.2, and 0.2 − 0 is exactly the 0.2 s lead, so the flag already holds at 0.
+        var schedule = Laid(RowTwo, 0.2, Once(start: 0.2));
+        Assert.Equal(RowTwo, schedule.TargetAt(0.0));
+    }
+
+    [Fact]
+    public void AnAimedEmoteAlreadyStartedLeavesTheLeadToTheNext()
+    {
+        var rowThree = new TargetRow(3);
+        Vector3? places(ActorTarget target, double time) =>
+            target == RowTwo ? new Vector3(3f, 0f, 3f)
+            : target == rowThree ? new Vector3(-3f, 0f, 3f)
+            : null;
+        // Facing row 2 already (atan2(3, 3) = π/4): a 0.1 s Wave at row 2 from 0, then one at row 3 from 0.1.
+        var actor = new Actor(
+            Vector3.Zero,
+            MathF.PI / 4f,
+            [new EmoteAction(0.0, Wave, new EmoteLength.Seconds(0.1)), Once()]
+        );
+        var schedule = new ActorSchedule(Targeting(actor, (0.0, RowTwo), (0.1, rowThree)), Runs, places);
+
+        // At 0 the first emote has started, not ahead; the second, 0.1 s ahead, is within the lead, so row 3 holds.
+        Assert.Equal(rowThree, schedule.TargetAt(0.0));
+    }
+
+    [Fact]
     public void AimedEmoteTurnsToFaceTheTarget()
     {
         var schedule = Laid(RowTwo, 0.0, Once());

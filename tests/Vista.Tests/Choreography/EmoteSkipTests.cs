@@ -63,6 +63,15 @@ public class EmoteSkipTests
     }
 
     [Fact]
+    public void AnOpenEmoteAloneSkipsWithinItsFirstRun()
+    {
+        // Wave's first run is 1.5 s, so 0.5 s is within the 1.4 s it can skip, with no next action to make room for.
+        var schedule = Schedule([Open(start: 0.0)]);
+        var skipped = (EmoteAction)ActionEditing.SetSkip(schedule, 0, 0.5).Actions[0];
+        Assert.Equal(0.5, skipped.Skip, Seconds);
+    }
+
+    [Fact]
     public void AMoveCanSkipNothing()
     {
         var schedule = Schedule([Walk(0f, 0f, 4f, start: 0.0)]);
