@@ -13,4 +13,7 @@ public sealed record FollowedShot(double Start, double PassLength, int Passes, b
             return PassLength;
         return PlaybackClock.Wrap(into, PassLength);
     }
+
+    /// <summary>The effects' clock at timeline time <paramref name="time"/>: how long the shot has played, running on through its passes and past its end, as Live's does.</summary>
+    public double EffectClockAt(double time) => time - Start > 0.0 ? time - Start : 0.0;
 }

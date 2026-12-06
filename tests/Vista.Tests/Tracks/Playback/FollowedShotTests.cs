@@ -28,6 +28,20 @@ public class FollowedShotTests
         // 4 s passes from 0: 9 s is 1 s into the third pass.
         Assert.Equal(1.0, new FollowedShot(0.0, 4.0, 1, Forever: true).ClockAt(9.0), 9);
 
+    [Theory]
+    // Three 4 s passes from 1 s: nothing before 1 s, then time − 1 through the passes and on past their 12 s end.
+    [InlineData(0.0, 0.0)]
+    [InlineData(6.0, 5.0)]
+    [InlineData(20.0, 19.0)]
+    [InlineData(double.NaN, 0.0)]
+    public void TheEffectClockRunsFromTheShotsStartWithoutFolding(double time, double clock) =>
+        Assert.Equal(clock, new FollowedShot(1.0, 4.0, 3, Forever: false).EffectClockAt(time), 9);
+
+    [Fact]
+    public void AShotWithNoLengthStillRunsTheEffectClock() =>
+        // A one-point shot has passes of 0 s; 3 s after its start, the effects have run 3 s.
+        Assert.Equal(3.0, new FollowedShot(2.0, 0.0, 1, Forever: false).EffectClockAt(5.0), 9);
+
     [Fact]
     public void ATimeThatIsNotANumberIsTheStart() =>
         Assert.Equal(0.0, new FollowedShot(0.0, 4.0, 1, Forever: false).ClockAt(double.NaN));

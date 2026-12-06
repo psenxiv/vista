@@ -392,7 +392,7 @@ public class TrackPlaybackTests
     {
         var playback = new TrackPlayback(StraightTrack());
 
-        playback.At(double.NaN, 0.1f);
+        playback.At(double.NaN, double.NaN, 0.1f);
 
         Assert.Equal(0.0, playback.ShotTime, 1e-9);
     }
@@ -496,17 +496,33 @@ public class TrackPlaybackTests
     }
 
     [Fact]
-    public void AtSwaysFromTheClockItIsGiven()
+    public void AtSwaysFromTheEffectClockItIsGiven()
     {
         var track = Handheld(StraightTrack(direction: PlaybackDirection.Reverse));
         var playback = new TrackPlayback(track);
         playback.Advance(7f);
 
-        var frame = playback.At(4.0, 0.1f);
+        var frame = playback.At(4.0, 9.0, 0.1f);
 
-        // Reverse: clock 4 is shot time 10 − 4 = 6, and the sway at clock 4.
+        // Reverse: clock 4 is shot time 10 − 4 = 6, swayed at the effects' clock of 9 rather than at clock 4.
         Assert.Equal(6.0, playback.ShotTime, 1e-9);
-        Assert.Equal(Swayed(track, new TrackEvaluator(track), 6.0, 4.0), frame);
+        Assert.Equal(Swayed(track, new TrackEvaluator(track), 6.0, 9.0), frame);
+    }
+
+    [Fact]
+    public void AOnePointShotPutAtItsStartStillSways()
+    {
+        var track = Handheld(Snap(3f, 0f));
+        var evaluator = new TrackEvaluator(track);
+        var playback = new TrackPlayback(track);
+
+        // A single point with no hold has no length, so its clock stays at 0 while the effects' clock runs: 1.5, then 2.
+        var first = playback.At(0.0, 1.5, 0.5f);
+        var second = playback.At(0.0, 2.0, 0.5f);
+
+        Assert.Equal(Swayed(track, evaluator, 0.0, 1.5), first);
+        Assert.Equal(Swayed(track, evaluator, 0.0, 2.0), second);
+        Assert.NotEqual(first, second);
     }
 
     [Fact]
@@ -544,10 +560,10 @@ public class TrackPlaybackTests
     {
         var characters = GuardAt(0f);
         var playback = new TrackPlayback(WatchingGuard(smoothing: 1f, hold: 1f), characters);
-        playback.At(0.0, 0.1f);
+        playback.At(0.0, 0.0, 0.1f);
 
         GuardAt(characters, 10f);
-        var frame = playback.At(0.5, 0.5f)!.Value;
+        var frame = playback.At(0.5, 0.5, 0.5f)!.Value;
 
         // Smoothing 1 is a 0.5 s time constant, so 0.5 s moves the aim 1 − e⁻¹ = 0.63212 of the 10 yalms to Guard.
         AimsAt(new Vector3(6.3212f, 0f, -10f), frame, 3);

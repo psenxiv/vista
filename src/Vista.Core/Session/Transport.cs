@@ -116,7 +116,7 @@ public sealed class Transport
         if (preview is not { } playback)
             return null;
         var frame = following is var (shot, time)
-            ? playback.At(shot.ClockAt(time()), dt)
+            ? playback.At(shot.ClockAt(time()), shot.EffectClockAt(time()), dt)
             : playback.Advance(dt * PlaybackRate);
         previewSteady = playback.SteadyFrame;
         if (playback.IsFinished)

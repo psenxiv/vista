@@ -61,11 +61,11 @@ public sealed class TrackPlayback
         return Frame(step);
     }
 
-    /// <summary>Puts the clock at <paramref name="clock"/>, kept within the cycle, and evaluates the shot there, the smoothing moved on by <paramref name="dt"/>.</summary>
-    public CameraState? At(double clock, float dt)
+    /// <summary>Puts the clock at <paramref name="clock"/>, kept within the cycle, and the effects' clock at <paramref name="effects"/>, and evaluates the shot there, the smoothing moved on by <paramref name="dt"/>.</summary>
+    public CameraState? At(double clock, double effects, float dt)
     {
         _clock = Math.Clamp(double.IsFinite(clock) ? clock : 0.0, 0.0, Cycle);
-        effectClock = _clock;
+        effectClock = double.IsFinite(effects) ? Math.Max(effects, 0.0) : 0.0;
         IsFinished = false;
         return Frame(Math.Max(dt, 0f));
     }
