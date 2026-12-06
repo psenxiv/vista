@@ -32,8 +32,9 @@ internal static unsafe class ActorGaze
     /// <summary>The hard and soft target as they are.</summary>
     public static GazeMemory Read(Character* character) => new(character->TargetId.Id, character->SoftTargetId.Id);
 
-    /// <summary>Sets the hard and soft target to the object with <paramref name="id"/> where they aren't; true when either changed.</summary>
-    public static bool Target(Character* character, ulong id) => Target(character, id, id);
+    /// <summary>Sets the hard target to the object with <paramref name="id"/> and clears the soft target, where they aren't; true when either changed.</summary>
+    /// <remarks>The game keeps a soft target that matches the hard target as none, so setting both to one id never holds.</remarks>
+    public static bool Target(Character* character, ulong id) => Target(character, id, GposeCharacters.NoEntity);
 
     /// <summary>Turns the head and eyes to <paramref name="point"/>.</summary>
     public static void Look(Character* character, Vector3 point)
