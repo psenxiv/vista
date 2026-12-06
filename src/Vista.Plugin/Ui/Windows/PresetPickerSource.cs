@@ -25,8 +25,8 @@ internal sealed class PresetPickerSource(SceneFiles files) : IPickerSource
 
     public bool IsCurrent(PickerRow row) => false;
 
-    /// <summary>Only Edit allows adding a preset.</summary>
-    public bool PrimaryAllowed(CameraMode mode) => mode == CameraMode.Editing;
+    public bool PrimaryAllowed(CameraMode mode) =>
+        SceneActions.Allowed(SceneAction.AddPreset, targetsOpenScene: false, mode);
 
     public string? Primary(PickerRow row) => files.AddPreset(row.Name);
 

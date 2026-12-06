@@ -8,4 +8,5 @@ public enum SceneAction
     Rename,
     Duplicate,
     Delete,
+    AddPreset,
 }

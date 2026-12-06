@@ -126,7 +126,7 @@ internal sealed class MainMenu
         if (Menu.Item("Delete scene", SceneActions.Allowed(SceneAction.Delete, targetsOpenScene: true, mode)))
             deleteConfirm.Ask(files.CurrentName, undoable: false, () => Report(files.Delete()));
         ImGui.Separator();
-        if (Menu.Item("Add preset", editing))
+        if (Menu.Item("Add preset", SceneActions.Allowed(SceneAction.AddPreset, targetsOpenScene: false, mode)))
             picker.Show(FilePickerKind.Preset);
         if (Menu.Item("Save as preset", editing && Presets.CanSave(session.Track)))
             presetSave.Ask(session.Track);

@@ -8,6 +8,9 @@ public static class SceneActions
     /// <summary>Whether <paramref name="action"/> is allowed in <paramref name="mode"/>, given whether it targets the open scene.</summary>
     public static bool Allowed(SceneAction action, bool targetsOpenScene, CameraMode mode)
     {
+        // A preset is placed under the Edit camera.
+        if (action == SceneAction.AddPreset)
+            return mode == CameraMode.Editing;
         if (mode != CameraMode.Live)
             return true;
         return action switch

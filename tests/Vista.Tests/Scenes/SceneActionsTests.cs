@@ -10,9 +10,9 @@ public class SceneActionsTests
     [InlineData(CameraMode.Off)]
     [InlineData(CameraMode.View)]
     [InlineData(CameraMode.Editing)]
-    public void EveryActionIsAllowedOutsideLiveWhicheverItTargets(CameraMode mode)
+    public void EveryActionButAddingAPresetIsAllowedOutsideLiveWhicheverItTargets(CameraMode mode)
     {
-        foreach (var action in Enum.GetValues<SceneAction>())
+        foreach (var action in Enum.GetValues<SceneAction>().Where(a => a != SceneAction.AddPreset))
         {
             Assert.True(SceneActions.Allowed(action, targetsOpenScene: true, mode));
             Assert.True(SceneActions.Allowed(action, targetsOpenScene: false, mode));
@@ -42,4 +42,13 @@ public class SceneActionsTests
     [InlineData(true)]
     public void RenamingIsAlwaysAllowedInLive(bool targetsOpenScene) =>
         Assert.True(SceneActions.Allowed(SceneAction.Rename, targetsOpenScene, CameraMode.Live));
+
+    [Theory]
+    // A preset is placed under the Edit camera, so only Edit adds one.
+    [InlineData(CameraMode.Off, false)]
+    [InlineData(CameraMode.View, false)]
+    [InlineData(CameraMode.Editing, true)]
+    [InlineData(CameraMode.Live, false)]
+    public void OnlyEditAddsAPreset(CameraMode mode, bool allowed) =>
+        Assert.Equal(allowed, SceneActions.Allowed(SceneAction.AddPreset, targetsOpenScene: false, mode));
 }
