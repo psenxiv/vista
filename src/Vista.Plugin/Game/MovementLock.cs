@@ -5,10 +5,7 @@ namespace Vista.Plugin.Game;
 /// <summary>Stops the character moving, without touching input.</summary>
 internal sealed unsafe class MovementLock : IDisposable
 {
-    // Static int the game treats as a reference count: non-zero disables movement.
-    // The instruction
-    // loads a float; the counter is the next dword, so the 4 applies to the resolved
-    // address, not to the scan. Passing it to the scanner decodes mid-instruction.
+    // A static int the game treats as a reference count: non-zero stops movement. The matched instruction loads a float and the counter is the dword after it, so the 4 is added to the resolved address; passing it to the scanner would decode mid-instruction.
     private const string Signature = "F3 0F 10 05 ?? ?? ?? ?? 0F 2E C7";
     private const int CounterOffset = 4;
 

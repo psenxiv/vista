@@ -129,7 +129,7 @@ internal sealed class PlaylistPanel
             wheel.Reset();
     }
 
-    /// <summary>One entry: its number and track, a warning when its watched or followed character isn't found, click to edit its track and select it, drag to reorder or drop tracks on it, right-click several for their menu, its loop cell and its remove button, shown on hover; highlighted while Live plays it, greyed when never reached, and barred at its left when <paramref name="marked"/> says it plays the edited track.</summary>
+    /// <summary>Draws one playlist entry's row, barred at its left when it's among the <paramref name="marked"/> entries that play the edited track.</summary>
     private void DrawRow(
         Scene scene,
         PlaylistEntry entry,

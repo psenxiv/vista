@@ -322,7 +322,7 @@ internal sealed class FilePickerWindow : Window
             $"Rename {source.Noun}",
             row.Name,
             text => (source.RenameRefusal(row, text), null),
-            newName => Confirm(source.Rename(row, newName))
+            newName => Report(source.Rename(row, newName))
         );
 
     private void StartDuplicate(IPickerSource source, PickerRow row) =>
@@ -330,23 +330,20 @@ internal sealed class FilePickerWindow : Window
             $"Duplicate {source.Noun}",
             source.CopySuggestion(row),
             text => (source.DuplicateRefusal(text), null),
-            newName => Confirm(source.Duplicate(row, newName))
+            newName => Report(source.Duplicate(row, newName))
         );
 
     private void StartDelete(IPickerSource source, PickerRow row) =>
-        deleteConfirm.Ask(row.Name, source.DeleteUndoable, () => Confirm(source.Delete(row)));
+        deleteConfirm.Ask(row.Name, source.DeleteUndoable, () => Report(source.Delete(row)));
 
     private void StartNew(IPickerSource source) =>
         namePrompt.Ask(
             NewHeading(source),
             source.NewSuggestion(),
             text => (source.NewRefusal(text), null),
-            newName => Confirm(source.New(newName))
+            newName => Report(source.New(newName))
         );
 
     /// <summary>The New footer button's label and the new prompt's heading.</summary>
     private static string NewHeading(IPickerSource source) => $"New {source.Noun}";
-
-    /// <summary>Reports a refusal; a successful action relists through <see cref="SceneFiles.Changed"/>, or next frame for a source read each frame.</summary>
-    private static void Confirm(string? refusal) => Report(refusal);
 }
