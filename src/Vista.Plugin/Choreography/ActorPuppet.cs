@@ -13,6 +13,9 @@ internal sealed unsafe class ActorPuppet
 {
     private const ushort Idle = 3;
 
+    // The idle with the weapon drawn, battle/idle, which the game swaps the plain idle for while the weapon is out.
+    private const ushort BattleIdle = 34;
+
     // How near, in seconds, an emote played once gets to its animation's end before it's held there: a few frames.
     private const double EndHeld = 0.06;
 
@@ -612,13 +615,20 @@ internal sealed unsafe class ActorPuppet
                 break;
             case Activity.Emoting when emote is { Intro: not 0 } && playing == emote.Intro:
                 Measure(watched, emote, ofOpening: true, OpeningLoadedAfter);
-                if (!openingSkipped && AnimationSeek.Past(watched, into, still))
+                if (!openingSkipped && PastOpening(watched, emote, into, still, opening))
                     SkipOpening(character, emote);
                 else
                     AnimationSeek.Set(character, watched, into, loops: false, still);
                 break;
             case Activity.Emoting when emote is not null && moment.Emote is { } action && playing == MainOf(emote):
                 Measure(watched, emote, ofOpening: false, LoadedAfter);
+                // Held back within the opening, the game would show the loop's start, so the opening is played again.
+                if (still && IntroOf(emote, opening) is > 0.0 and var held && into < held)
+                {
+                    ReplayOpening(character, emote);
+                    break;
+                }
+
                 AnimationSeek.Set(
                     character,
                     watched,
@@ -681,6 +691,22 @@ internal sealed unsafe class ActorPuppet
     }
 
     /// <summary>Plays the main timeline of <paramref name="emote"/>'s version started last in the place of its opening, whose animation then counts as old.</summary>
+    /// <summary>True when a moment <paramref name="into"/> the emote is past its opening: held, against the schedule's opening, the same mark <see cref="ReplayOpening"/> goes back by, else against the animation's own length.</summary>
+    private static bool PastOpening(nint watched, GameEmote emote, double into, bool still, double opening) =>
+        still && IntroOf(emote, opening) is > 0.0 and var held
+            ? into >= held
+            : AnimationSeek.Past(watched, into, still);
+
+    /// <summary>Plays the emote's opening again, from the loop, counting the loop's animation as old.</summary>
+    private void ReplayOpening(Character* character, GameEmote emote)
+    {
+        openingSkipped = false;
+        outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
+        body = null;
+        character->Timeline.TimelineSequencer.PlayTimeline(emote.Intro);
+        observer.Started(emote.Intro);
+    }
+
     private void SkipOpening(Character* character, GameEmote emote)
     {
         openingSkipped = true;
@@ -694,8 +720,9 @@ internal sealed unsafe class ActorPuppet
     /// <summary>Plays the idle timeline, also interrupting the ending emote that leaving a looping emote's mode plays.</summary>
     private void StartIdle(Character* character)
     {
-        character->Timeline.TimelineSequencer.PlayTimeline(Idle);
-        observer.Started(Idle);
+        var idle = character->IsWeaponDrawn ? BattleIdle : Idle;
+        character->Timeline.TimelineSequencer.PlayTimeline(idle);
+        observer.Started(idle);
     }
 
     /// <summary>Plays <paramref name="timeline"/> as the base animation, which the game plays again when it ends.</summary>
