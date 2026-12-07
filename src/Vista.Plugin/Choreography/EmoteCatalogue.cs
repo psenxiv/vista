@@ -42,7 +42,7 @@ internal sealed class EmoteCatalogue
     public GameEmote? Find(uint id) => byId.GetValueOrDefault(id);
 
     /// <summary>A row's main timeline's key, or null for a row with none.</summary>
-    private static string? KeyOf(Emote row) =>
+    internal static string? KeyOf(Emote row) =>
         row.ActionTimeline[0] is { RowId: not 0, ValueNullable: { } timeline } ? timeline.Key.ExtractText() : null;
 
     /// <summary>A row as an emote played with no target, or null for one with no main timeline or one <see cref="EmoteRules"/> doesn't offer.</summary>

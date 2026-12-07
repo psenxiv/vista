@@ -2,7 +2,7 @@ using Vista.Core.Choreography;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>Selecting, adding, moving, setting and deleting actors' target flags.</summary>
+/// <summary>Selecting, adding, moving, setting and deleting actors' target flags, and selecting and moving any flag.</summary>
 internal sealed partial class ChoreographySession
 {
     private const string NobodyName = "None";
@@ -10,10 +10,10 @@ internal sealed partial class ChoreographySession
     private const string MissingName = "Missing";
 
     // The row and flag a flag's drag began from, the actor then, and the actor it last made, so that each frame moves the flag from where it was and a flag passed over isn't lost.
-    private (int Row, int Flag, Actor From, Actor Made)? flagDrag;
+    private (int Row, FlagAt Flag, Actor From, Actor Made)? flagDrag;
 
-    /// <summary>Selects a row and a target flag of it, and clears Edit's own selection.</summary>
-    public void SelectFlag(int row, int flag)
+    /// <summary>Selects a row and a flag of it, and clears Edit's own selection.</summary>
+    public void SelectFlag(int row, FlagAt flag)
     {
         flagDrag = null;
         Rows.SelectFlag(row, flag);
@@ -25,8 +25,8 @@ internal sealed partial class ChoreographySession
     {
         if (ReadyForActions() is not var (row, actor))
             return;
-        var (added, flag) = TargetEditing.Add(row.Schedule.Actor, Playhead, target);
-        if (flag < 0 || !Change(() => Rows.Set(row.Id, added, flag: flag)))
+        var (added, flag) = FlagEditing.AddTarget(row.Schedule.Actor, Playhead, target);
+        if (flag < 0 || !Change(() => Rows.Set(row.Id, added, flag: new FlagAt(FlagLane.Target, flag))))
             return;
         ClearPoints();
         actor.Asked = true;
@@ -36,11 +36,17 @@ internal sealed partial class ChoreographySession
     public void SetTarget(int row, int flag, ActorTarget target)
     {
         if (CanEdit && Rows.Find(row) is { } found)
-            Change(() => Rows.Set(row, TargetEditing.Set(found.Schedule.Actor, flag, target), flag: flag));
+            Change(() =>
+                Rows.Set(
+                    row,
+                    FlagEditing.SetTarget(found.Schedule.Actor, flag, target),
+                    flag: new FlagAt(FlagLane.Target, flag)
+                )
+            );
     }
 
     /// <summary>Moves a row's flag, by its index as its drag began, to <paramref name="time"/>, selecting it; call each frame while it's dragged.</summary>
-    public void MoveFlag(int row, int flag, double time)
+    public void MoveFlag(int row, FlagAt flag, double time)
     {
         if (!CanEdit || !Dragging || Rows.Find(row) is not { } found)
             return;
@@ -50,9 +56,9 @@ internal sealed partial class ChoreographySession
             flagDrag is { } drag && drag.Row == row && drag.Flag == flag && ReferenceEquals(now, drag.Made)
                 ? drag.From
                 : now;
-        var (moved, index) = TargetEditing.Move(from, flag, time);
+        var (moved, index) = FlagEditing.Move(from, flag, time);
         flagDrag = (row, flag, from, moved);
-        Change(() => Rows.Set(row, moved, flag: index));
+        Change(() => Rows.Set(row, moved, flag: flag with { Index = index }));
     }
 
     /// <summary>The name a target is shown by.</summary>

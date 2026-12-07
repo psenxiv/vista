@@ -11,6 +11,9 @@ public sealed record Actor(Vector3 Position, float Rotation, IReadOnlyList<Actor
     /// <summary>Who the actor looks at, changing at points in time.</summary>
     public ChangePoints<ActorTarget> Targets { get; init; } = ChangePoints<ActorTarget>.None;
 
+    /// <summary>The actor's facial expression, changing at points in time.</summary>
+    public ChangePoints<ActorExpression> Expressions { get; init; } = ChangePoints<ActorExpression>.None;
+
     /// <summary>The mark a move goes to, counting the actor's from 1, or for an emote the last one before it.</summary>
     public int MarkOf(int action)
     {

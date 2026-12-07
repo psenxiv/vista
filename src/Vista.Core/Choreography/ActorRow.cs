@@ -9,6 +9,10 @@ public sealed record ActorRow(int Id, ActorCharacter Who, ActorSchedule Schedule
     /// <summary>True when the row stays listed with no actions: its actor was put somewhere before having any, or its last was deleted.</summary>
     public bool Placed { get; init; }
 
-    /// <summary>True when the actor has actions or targets or was placed, so the row is shown.</summary>
-    public bool Listed => Placed || Schedule.Actor.Actions.Count > 0 || Schedule.Actor.Targets.Count > 0;
+    /// <summary>True when the actor has actions, targets or expressions or was placed, so the row is shown.</summary>
+    public bool Listed =>
+        Placed
+        || Schedule.Actor.Actions.Count > 0
+        || Schedule.Actor.Targets.Count > 0
+        || Schedule.Actor.Expressions.Count > 0;
 }

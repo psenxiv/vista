@@ -22,6 +22,7 @@ internal sealed partial class ChoreographySession
     private readonly List<(ActorCharacter Who, Vector3 Feet)> drawn = [];
     private readonly Func<uint, WeaponChange> weaponOf;
     private EmoteCatalogue? emotes;
+    private ExpressionCatalogue? expressions;
     private bool panelOpen;
     private bool dragging;
 
@@ -64,6 +65,9 @@ internal sealed partial class ChoreographySession
 
     /// <summary>The game's emotes, read the first time they're asked for.</summary>
     public EmoteCatalogue Emotes => emotes ??= new EmoteCatalogue();
+
+    /// <summary>The game's facial expressions, read the first time they're asked for.</summary>
+    public ExpressionCatalogue Expressions => expressions ??= new ExpressionCatalogue();
 
     /// <summary>Whether the panel is open; opening it puts everyone where the timeline has them, and closing it ends a drag and lets go of nobody.</summary>
     public bool PanelOpen

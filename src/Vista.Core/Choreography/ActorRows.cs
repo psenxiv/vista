@@ -40,8 +40,8 @@ public sealed class ActorRows
     /// <summary>The selected action of the selected row, if any.</summary>
     public int? SelectedAction { get; private set; }
 
-    /// <summary>The selected target flag of the selected row, if any.</summary>
-    public int? SelectedFlag { get; private set; }
+    /// <summary>The selected flag of the selected row, on either of its rows of flags, if any.</summary>
+    public FlagAt? SelectedFlag { get; private set; }
 
     /// <summary>Every selected action, by row and index: those Ctrl added, then the selected one.</summary>
     public IReadOnlyList<(int Row, int Action)> Picked =>
@@ -151,6 +151,7 @@ public sealed class ActorRows
                         {
                             Actions = [],
                             Targets = ChangePoints<ActorTarget>.None,
+                            Expressions = ChangePoints<ActorExpression>.None,
                         }
                     ),
                 }
@@ -248,8 +249,8 @@ public sealed class ActorRows
         SelectedAction = HasAction(row, action) ? action : null;
     }
 
-    /// <summary>Selects a row and a target flag of it, or only the row when it has no such flag.</summary>
-    public void SelectFlag(int id, int flag)
+    /// <summary>Selects a row and a flag of it, or only the row when it has no such flag.</summary>
+    public void SelectFlag(int id, FlagAt flag)
     {
         if (Find(id) is not { } row)
             return;
@@ -258,7 +259,7 @@ public sealed class ActorRows
     }
 
     /// <summary>Gives a row another actor, and selects <paramref name="flag"/> or <paramref name="action"/> when given, or keeps the selected one while there is one; a listed row left with no actions is placed, so it stays listed.</summary>
-    public void Set(int id, Actor actor, int? action = null, int? flag = null)
+    public void Set(int id, Actor actor, int? action = null, FlagAt? flag = null)
     {
         if (Find(id) is not { } row)
             return;
@@ -455,7 +456,8 @@ public sealed class ActorRows
 
     private void Replace(ActorRow row) => rows[IndexOf(row.Id)] = row;
 
-    private static bool HasFlag(ActorRow row, int flag) => flag >= 0 && flag < row.Schedule.Actor.Targets.Count;
+    private static bool HasFlag(ActorRow row, FlagAt flag) =>
+        flag.Index >= 0 && flag.Index < FlagEditing.Count(row.Schedule.Actor, flag.Lane);
 
     private static bool HasAction(ActorRow row, int action) => action >= 0 && action < row.Schedule.Blocks.Count;
 }

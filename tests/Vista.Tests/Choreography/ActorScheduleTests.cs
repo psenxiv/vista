@@ -767,4 +767,21 @@ public class ActorScheduleTests
         Assert.False(schedule.At(2.0).Grounded);
         Assert.True(schedule.At(4.0).Grounded);
     }
+
+    [Fact]
+    public void AnExpressionFlagHoldsUntilTheNext()
+    {
+        var smiling = FlagEditing.AddExpression(Schedule([]).Actor, 1.0, new ActorExpression(69)).Actor;
+        var actor = FlagEditing.AddExpression(smiling, 3.0, new ActorExpression(74)).Actor;
+        var schedule = new ActorSchedule(actor, Runs);
+
+        // Smile (69) holds from 1.0 until Sad (74) at 3.0; before the first flag the face is the game's own.
+        Assert.Equal(ActorExpression.None, schedule.ExpressionAt(0.5));
+        Assert.Equal(new ActorExpression(69), schedule.ExpressionAt(1.0));
+        Assert.Equal(new ActorExpression(69), schedule.ExpressionAt(2.9));
+        Assert.Equal(new ActorExpression(74), schedule.ExpressionAt(3.0));
+    }
+
+    [Fact]
+    public void NoExpressionFlagsGiveNoExpression() => Assert.Null(Schedule([]).ExpressionAt(5.0));
 }

@@ -93,7 +93,10 @@ public static class ChoreographyJson
             entry.Actor.Actions.Select(FromAction).ToList(),
             entry.Placed,
             entry.Actor.Floats,
-            entry.Actor.Targets.Count == 0 ? null : entry.Actor.Targets.Points.Select(FromTarget).ToList()
+            entry.Actor.Targets.Count == 0 ? null : entry.Actor.Targets.Points.Select(FromTarget).ToList(),
+            entry.Actor.Expressions.Count == 0
+                ? null
+                : entry.Actor.Expressions.Points.Select(flag => new ExpressionDto(flag.Time, flag.Value.Emote)).ToList()
         );
 
     private static ActorEntry ToEntry(ActorDto actor) =>
@@ -104,6 +107,7 @@ public static class ChoreographyJson
             {
                 Floats = actor.Floats,
                 Targets = ToTargets(actor.Targets),
+                Expressions = ToExpressions(actor.Expressions),
             }
         )
         {
@@ -188,7 +192,7 @@ public static class ChoreographyJson
 
     private static ActorTarget ToTarget(TargetDto flag)
     {
-        if (!double.IsFinite(flag.Time) || flag.Time is < 0.0 or > ActionEditing.MaxStart)
+        if (!InRange(flag.Time))
             throw new InvalidDataException("A target has a time out of range.");
         return flag switch
         {
@@ -205,6 +209,23 @@ public static class ChoreographyJson
             _ => throw new InvalidDataException("A target is missing what its kind needs."),
         };
     }
+
+    /// <summary>The flags in <paramref name="dtos"/>; throws InvalidDataException when one has a time out of range.</summary>
+    private static ChangePoints<ActorExpression> ToExpressions(IReadOnlyList<ExpressionDto?>? dtos) =>
+        dtos is null
+            ? ChangePoints<ActorExpression>.None
+            : new ChangePoints<ActorExpression>(
+                Each(
+                    dtos,
+                    flag =>
+                        InRange(flag.Time)
+                            ? new ChangePoint<ActorExpression>(flag.Time, new ActorExpression(flag.Emote))
+                            : throw new InvalidDataException("An expression has a time out of range.")
+                )
+            );
+
+    /// <summary>True when a flag's time is one a flag can have.</summary>
+    private static bool InRange(double time) => double.IsFinite(time) && time is >= 0.0 and <= ActionEditing.MaxStart;
 
     private static LengthDto FromLength(EmoteLength length) =>
         length switch
@@ -232,11 +253,15 @@ public static class ChoreographyJson
         if (!ActionEditing.InReach(position) || !float.IsFinite(rotation) || !actions.All(ActionEditing.InLimits))
             throw new InvalidDataException("An actor's start or one of their actions is out of range.");
         if (
-            (actions.Count == 0 && !entry.Placed && entry.Actor.Targets.Count == 0)
-            || !ActionEditing.StartsAllowed(actions)
+            (
+                actions.Count == 0
+                && !entry.Placed
+                && entry.Actor.Targets.Count == 0
+                && entry.Actor.Expressions.Count == 0
+            ) || !ActionEditing.StartsAllowed(actions)
         )
             throw new InvalidDataException(
-                "An actor has no actions or targets and wasn't placed, or one is missing a start of its own."
+                "An actor has no actions, targets or expressions and wasn't placed, or one is missing a start of its own."
             );
         return entry;
     }
@@ -258,7 +283,9 @@ public static class ChoreographyJson
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Placed = false,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Floats = false,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-            IReadOnlyList<TargetDto?>? Targets = null
+            IReadOnlyList<TargetDto?>? Targets = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            IReadOnlyList<ExpressionDto?>? Expressions = null
     );
 
     /// <summary>A flag where an actor's target changes, as a file holds it.</summary>
@@ -270,6 +297,9 @@ public static class ChoreographyJson
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ushort? World = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CharacterKind? Character = null
     );
+
+    /// <summary>A flag where an actor's expression changes, as a file holds it, by its Emote row id.</summary>
+    internal sealed record ExpressionDto(double Time, uint Emote);
 
     internal sealed record ActionDto(
         ActionKind Kind,

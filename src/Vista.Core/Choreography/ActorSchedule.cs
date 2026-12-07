@@ -112,6 +112,16 @@ public sealed class ActorSchedule
         return Actor.Targets.IndexAt(time) is { } index ? Actor.Targets.Points[index].Value : ActorTarget.Nobody;
     }
 
+    /// <summary>The expression holding at <paramref name="time"/>, none before the first flag; null when the actor has no expression flags.</summary>
+    public ActorExpression? ExpressionAt(double time)
+    {
+        if (Actor.Expressions.Count == 0)
+            return null;
+        return Actor.Expressions.IndexAt(time) is { } index
+            ? Actor.Expressions.Points[index].Value
+            : ActorExpression.None;
+    }
+
     /// <summary>Another actor laid out with the same runs and places.</summary>
     public ActorSchedule With(Actor actor) => new(actor, runs, places);
 

@@ -1,0 +1,89 @@
+namespace Vista.Core.Choreography;
+
+/// <summary>Edits to an actor's target and expression flags, each giving the same actor back when nothing changes.</summary>
+public static class FlagEditing
+{
+    private static readonly Lane<ActorTarget> Targets = new(
+        a => a.Targets,
+        (a, points) => a with { Targets = points },
+        ActorTarget.Nobody
+    );
+
+    private static readonly Lane<ActorExpression> Expressions = new(
+        a => a.Expressions,
+        (a, points) => a with { Expressions = points },
+        ActorExpression.None
+    );
+
+    /// <summary>Sets the target from <paramref name="time"/>, returning the actor and the flag's index, or the actor and -1 when nothing changes, as for nobody where no flag holds.</summary>
+    public static (Actor Actor, int Flag) AddTarget(Actor actor, double time, ActorTarget target) =>
+        Add(Targets, actor, time, target);
+
+    /// <summary>Sets the expression from <paramref name="time"/>, returning the actor and the flag's index, or the actor and -1 when nothing changes, as for none where no flag holds.</summary>
+    public static (Actor Actor, int Flag) AddExpression(Actor actor, double time, ActorExpression expression) =>
+        Add(Expressions, actor, time, expression);
+
+    /// <summary>Gives a target flag another target.</summary>
+    public static Actor SetTarget(Actor actor, int flag, ActorTarget target) => Set(Targets, actor, flag, target);
+
+    /// <summary>Gives an expression flag another expression.</summary>
+    public static Actor SetExpression(Actor actor, int flag, ActorExpression expression) =>
+        Set(Expressions, actor, flag, expression);
+
+    /// <summary>Moves a flag to <paramref name="time"/>, replacing any already there on its row, and returns its new index.</summary>
+    public static (Actor Actor, int Flag) Move(Actor actor, FlagAt flag, double time) =>
+        flag.Lane == FlagLane.Target
+            ? Move(Targets, actor, flag.Index, time)
+            : Move(Expressions, actor, flag.Index, time);
+
+    /// <summary>Takes a flag away.</summary>
+    public static Actor Delete(Actor actor, FlagAt flag) =>
+        flag.Lane == FlagLane.Target ? Delete(Targets, actor, flag.Index) : Delete(Expressions, actor, flag.Index);
+
+    /// <summary>How many flags an actor has on <paramref name="lane"/>.</summary>
+    public static int Count(Actor actor, FlagLane lane) =>
+        lane == FlagLane.Target ? actor.Targets.Count : actor.Expressions.Count;
+
+    private static (Actor Actor, int Flag) Add<T>(Lane<T> lane, Actor actor, double time, T value)
+        where T : notnull
+    {
+        var points = lane.Of(actor);
+        if (Equals(value, lane.None) && points.IndexAt(time) is null)
+            return (actor, -1);
+        var (added, flag) = points.Add(time, value);
+        return flag < 0 ? (actor, -1) : (lane.With(actor, added), flag);
+    }
+
+    private static (Actor Actor, int Flag) Move<T>(Lane<T> lane, Actor actor, int flag, double time)
+        where T : notnull
+    {
+        var points = lane.Of(actor);
+        if (!Has(points, flag))
+            return (actor, flag);
+        var (moved, index) = points.Move(flag, time);
+        return moved.Equals(points) ? (actor, flag) : (lane.With(actor, moved), index);
+    }
+
+    private static Actor Set<T>(Lane<T> lane, Actor actor, int flag, T value)
+        where T : notnull
+    {
+        var points = lane.Of(actor);
+        return !Has(points, flag) || Equals(points.Points[flag].Value, value)
+            ? actor
+            : lane.With(actor, points.Set(flag, value));
+    }
+
+    private static Actor Delete<T>(Lane<T> lane, Actor actor, int flag)
+        where T : notnull
+    {
+        var points = lane.Of(actor);
+        return Has(points, flag) ? lane.With(actor, points.Delete(flag)) : actor;
+    }
+
+    private static bool Has<T>(ChangePoints<T> points, int flag)
+        where T : notnull => flag >= 0 && flag < points.Count;
+
+    /// <summary>How a row's flags are read from and written to an actor, and the value that means nothing is set.</summary>
+    private sealed record Lane<T>(Func<Actor, ChangePoints<T>> Of, Func<Actor, ChangePoints<T>, Actor> With, T None)
+        where T : notnull;
+}

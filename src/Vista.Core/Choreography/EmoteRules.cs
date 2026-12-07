@@ -36,7 +36,7 @@ public static partial class EmoteRules
             : name;
         if (shown.Length == 0)
             return null;
-        if (key.StartsWith(Facial, StringComparison.Ordinal))
+        if (IsExpression(key))
             return null;
         // An idle pose has no mode of its own, but the game loops it as it does any idle.
         var loops = pose.Success || loopsMode;
@@ -48,6 +48,9 @@ public static partial class EmoteRules
             : WeaponChange.None;
         return new GameEmote(id, shown, main, intro, loops, weapon);
     }
+
+    /// <summary>True when <paramref name="key"/>, a main timeline's key, is a facial expression's.</summary>
+    public static bool IsExpression(string key) => key.StartsWith(Facial, StringComparison.Ordinal);
 
     /// <summary><paramref name="emote"/>, whose main timeline's key is <paramref name="key"/>, as played with no target: the row and main timeline <paramref name="find"/> gives for its version for no target, when it has one.</summary>
     public static GameEmote WithoutTarget(GameEmote emote, string key, Func<string, (uint Row, ushort Main)?> find) =>

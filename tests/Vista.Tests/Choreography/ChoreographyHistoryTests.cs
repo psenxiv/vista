@@ -102,9 +102,9 @@ public class ChoreographyHistoryTests
     {
         var row = rows.Add(Someone, Schedule([]));
         rows.Select(row);
-        var (added, flag) = TargetEditing.Add(rows.Find(row)!.Schedule.Actor, 2.0, ActorTarget.Camera);
+        var (added, flag) = FlagEditing.AddTarget(rows.Find(row)!.Schedule.Actor, 2.0, ActorTarget.Camera);
 
-        history.Change(() => rows.Set(row, added, flag: flag));
+        history.Change(() => rows.Set(row, added, flag: new FlagAt(FlagLane.Target, flag)));
         Assert.True(rows.Find(row)!.Listed);
         Assert.True(Undo());
 
@@ -120,7 +120,7 @@ public class ChoreographyHistoryTests
         history.Change(() => StartsAt(row, 1.0));
 
         history.Change(() =>
-            rows.Set(row, TargetEditing.Add(rows.Find(row)!.Schedule.Actor, 2.0, ActorTarget.Camera).Actor)
+            rows.Set(row, FlagEditing.AddTarget(rows.Find(row)!.Schedule.Actor, 2.0, ActorTarget.Camera).Actor)
         );
 
         Assert.Equal(1, rows.Find(row)!.Schedule.Actor.Targets.Count);

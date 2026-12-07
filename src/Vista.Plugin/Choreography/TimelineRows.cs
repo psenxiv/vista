@@ -81,12 +81,16 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         (row, flag) =>
         {
             if (flag is { } chosen)
-                choreography.SelectFlag(row, chosen);
+                choreography.SelectFlag(row, new FlagAt(FlagLane.Target, chosen));
             else
                 choreography.SelectRow(row);
         },
-        row => choreography.Rows.Selected?.Id == row ? choreography.Rows.SelectedFlag : null,
-        choreography.MoveFlag
+        row =>
+            choreography.Rows.Selected?.Id == row
+            && choreography.Rows.SelectedFlag is { Lane: FlagLane.Target, Index: var index }
+                ? index
+                : null,
+        (row, flag, time) => choreography.MoveFlag(row, new FlagAt(FlagLane.Target, flag), time)
     );
     private readonly HashSet<int> folded = [];
 

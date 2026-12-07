@@ -27,6 +27,12 @@ public class EmoteRulesTests
     public void AFacialExpressionIsntOffered() =>
         Assert.Null(Read(name: "Smile", key: "facial/pose/smile", intro: 0, loopsMode: false));
 
+    [Theory]
+    [InlineData("facial/pose/smile", true)]
+    [InlineData("emote/laugh", false)]
+    public void AnExpressionIsTellableByItsKey(string key, bool expression) =>
+        Assert.Equal(expression, EmoteRules.IsExpression(key));
+
     [Fact]
     public void AnEmoteWithNoNameIsntOffered() =>
         Assert.Null(Read(name: "", key: "emote/hello", intro: 0, loopsMode: false));

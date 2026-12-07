@@ -226,6 +226,63 @@ public class ChoreographyJsonTests
     }
 
     [Fact]
+    public void ExpressionsRoundTrip()
+    {
+        var actor = WithFlags() with
+        {
+            Expressions = new ChangePoints<ActorExpression>([
+                new ChangePoint<ActorExpression>(1.5, new ActorExpression(69)),
+                new ChangePoint<ActorExpression>(4.0, ActorExpression.None),
+            ]),
+        };
+
+        var read = Read(SceneJson.Write(SceneWith([new ActorEntry(1, Someone, actor)])));
+
+        Assert.Equal(actor.Expressions, read[0].Actor.Expressions);
+    }
+
+    [Fact]
+    public void AnUnknownExpressionIsKept()
+    {
+        var read = Read(WithExpression("""{ "time": 1, "emote": 999999 }"""));
+
+        var written = Read(SceneJson.Write(SceneWith(read)));
+
+        Assert.Equal(new ActorExpression(999999), written[0].Actor.Expressions.Points[0].Value);
+    }
+
+    [Fact]
+    public void AFileWithoutExpressionsLoadsWithNone()
+    {
+        var read = Read(File);
+
+        Assert.All(read, entry => Assert.Equal(0, entry.Actor.Expressions.Count));
+        Assert.DoesNotContain("\"expressions\"", SceneJson.Write(SceneWith(read)), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AnActorWithOnlyExpressionsLoads()
+    {
+        var root = JsonNode.Parse(File)!;
+        var actor = root["choreographies"]![0]!["actors"]![0]!;
+        actor["actions"] = new JsonArray();
+        actor["expressions"] = new JsonArray(JsonNode.Parse("""{ "time": 1, "emote": 69 }"""));
+
+        Assert.Equal(1, Read(root.ToJsonString())[0].Actor.Expressions.Count);
+    }
+
+    [Fact]
+    public void AnExpressionTimeOutOfRangeIsRefused() => Refused(WithExpression("""{ "time": -1, "emote": 69 }"""));
+
+    /// <summary><see cref="File"/> with its first actor given the one expression flag <paramref name="flag"/>.</summary>
+    private static string WithExpression(string flag)
+    {
+        var root = JsonNode.Parse(File)!;
+        root["choreographies"]![0]!["actors"]![0]!["expressions"] = new JsonArray(JsonNode.Parse(flag));
+        return root.ToJsonString();
+    }
+
+    [Fact]
     public void AChoreographyOfNobodyIsReadBack() => Assert.Empty(Read(SceneJson.Write(SceneWith([]))));
 
     /// <summary>A new scene whose one choreography has <paramref name="actors"/>.</summary>

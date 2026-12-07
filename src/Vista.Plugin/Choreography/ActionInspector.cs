@@ -83,7 +83,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         DrawCharacter(row, acting);
         if (row is null)
             return;
-        if (choreography.Rows.SelectedFlag is { } flag)
+        if (choreography.Rows.SelectedFlag is { Lane: FlagLane.Target, Index: var flag })
             DrawFlag(row, flag);
         else if (action is { } index)
             using (ImRaii.Disabled(!choreography.CanEdit))

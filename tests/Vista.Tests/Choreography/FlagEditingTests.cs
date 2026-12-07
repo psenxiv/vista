@@ -1,0 +1,220 @@
+using System.Numerics;
+using Vista.Core.Choreography;
+using Xunit;
+
+namespace Vista.Tests.Choreography;
+
+public class FlagEditingTests
+{
+    private static Actor Standing(params ChangePoint<ActorTarget>[] flags) =>
+        new(Vector3.Zero, 0f, []) { Targets = new ChangePoints<ActorTarget>(flags) };
+
+    // Flags at 1.0 (nobody), 2.0 (the camera) and 3.0 (row 5).
+    private static Actor Three() =>
+        Standing(
+            new ChangePoint<ActorTarget>(1.0, ActorTarget.Nobody),
+            new ChangePoint<ActorTarget>(2.0, ActorTarget.Camera),
+            new ChangePoint<ActorTarget>(3.0, new TargetRow(5))
+        );
+
+    private static FlagAt Target(int index) => new(FlagLane.Target, index);
+
+    // A camera flag and a Smile (69) flag, both at 1.0.
+    private static Actor BothLanes() =>
+        Standing(new ChangePoint<ActorTarget>(1.0, ActorTarget.Camera)) with
+        {
+            Expressions = new ChangePoints<ActorExpression>([
+                new ChangePoint<ActorExpression>(1.0, new ActorExpression(69)),
+            ]),
+        };
+
+    [Fact]
+    public void AddPutsAFlagAtTheTime()
+    {
+        var (actor, flag) = FlagEditing.AddTarget(Standing(), 2.0, new TargetRow(7));
+
+        Assert.Equal(0, flag);
+        Assert.Equal([new ChangePoint<ActorTarget>(2.0, new TargetRow(7))], actor.Targets.Points);
+    }
+
+    [Fact]
+    public void AddOfTheTargetAlreadyHoldingChangesNothing()
+    {
+        var before = Standing(new ChangePoint<ActorTarget>(2.0, new TargetRow(7)));
+
+        var (actor, flag) = FlagEditing.AddTarget(before, 4.0, new TargetRow(7));
+
+        Assert.Same(before, actor);
+        Assert.Equal(-1, flag);
+    }
+
+    [Fact]
+    public void AddOfNobodyWhereNoFlagHoldsChangesNothing()
+    {
+        var none = Standing();
+        var three = Three();
+
+        Assert.Equal((none, -1), FlagEditing.AddTarget(none, 2.0, ActorTarget.Nobody));
+        Assert.Equal((three, -1), FlagEditing.AddTarget(three, 0.5, ActorTarget.Nobody));
+    }
+
+    [Fact]
+    public void AddOfNobodyWhereAnotherHoldsPutsAFlagThere()
+    {
+        var (actor, flag) = FlagEditing.AddTarget(Three(), 2.5, ActorTarget.Nobody);
+
+        // The camera holds from 2.0 to 3.0, so nobody goes in between, third.
+        Assert.Equal(2, flag);
+        Assert.Equal(
+            [
+                new ChangePoint<ActorTarget>(1.0, ActorTarget.Nobody),
+                new ChangePoint<ActorTarget>(2.0, ActorTarget.Camera),
+                new ChangePoint<ActorTarget>(2.5, ActorTarget.Nobody),
+                new ChangePoint<ActorTarget>(3.0, new TargetRow(5)),
+            ],
+            actor.Targets.Points
+        );
+    }
+
+    [Fact]
+    public void MoveChangesOnlyTheTimeOfTheFlagAskedFor()
+    {
+        var (actor, flag) = FlagEditing.Move(Three(), Target(1), 2.5);
+
+        // The camera's flag goes from 2.0 to 2.5, still between the other two.
+        Assert.Equal(1, flag);
+        Assert.Equal(
+            [
+                new ChangePoint<ActorTarget>(1.0, ActorTarget.Nobody),
+                new ChangePoint<ActorTarget>(2.5, ActorTarget.Camera),
+                new ChangePoint<ActorTarget>(3.0, new TargetRow(5)),
+            ],
+            actor.Targets.Points
+        );
+    }
+
+    [Fact]
+    public void MoveOfAFlagThatIsNotThereOrToItsOwnTimeChangesNothing()
+    {
+        var before = Three();
+
+        Assert.Same(before, FlagEditing.Move(before, Target(3), 1.0).Actor);
+        Assert.Same(before, FlagEditing.Move(before, Target(1), 2.0).Actor);
+    }
+
+    [Fact]
+    public void SetChangesOnlyTheTargetOfTheFlagAskedFor()
+    {
+        var actor = FlagEditing.SetTarget(Three(), 0, new TargetRow(9));
+
+        Assert.Equal(
+            [
+                new ChangePoint<ActorTarget>(1.0, new TargetRow(9)),
+                new ChangePoint<ActorTarget>(2.0, ActorTarget.Camera),
+                new ChangePoint<ActorTarget>(3.0, new TargetRow(5)),
+            ],
+            actor.Targets.Points
+        );
+    }
+
+    [Fact]
+    public void SetOfTheSameTargetOrAFlagThatIsNotThereChangesNothing()
+    {
+        var before = Three();
+
+        Assert.Same(before, FlagEditing.SetTarget(before, 1, ActorTarget.Camera));
+        Assert.Same(before, FlagEditing.SetTarget(before, 3, ActorTarget.Camera));
+    }
+
+    [Fact]
+    public void DeleteTakesOnlyTheFlagAskedFor()
+    {
+        var actor = FlagEditing.Delete(Three(), Target(1));
+
+        Assert.Equal(
+            [
+                new ChangePoint<ActorTarget>(1.0, ActorTarget.Nobody),
+                new ChangePoint<ActorTarget>(3.0, new TargetRow(5)),
+            ],
+            actor.Targets.Points
+        );
+    }
+
+    [Fact]
+    public void DeleteOfTheLastFlagLeavesNone()
+    {
+        var actor = FlagEditing.Delete(Standing(new ChangePoint<ActorTarget>(1.0, ActorTarget.Camera)), Target(0));
+
+        Assert.Equal(0, actor.Targets.Count);
+    }
+
+    [Fact]
+    public void DeleteOfAFlagThatIsNotThereChangesNothing()
+    {
+        var before = Three();
+
+        Assert.Same(before, FlagEditing.Delete(before, Target(-1)));
+        Assert.Same(before, FlagEditing.Delete(before, Target(3)));
+    }
+
+    [Fact]
+    public void AddingNoExpressionWhereNoneHoldsChangesNothing()
+    {
+        var before = Standing();
+
+        var (actor, flag) = FlagEditing.AddExpression(before, 2.0, ActorExpression.None);
+
+        Assert.Same(before, actor);
+        Assert.Equal(-1, flag);
+    }
+
+    [Fact]
+    public void AddingAnExpressionPutsAFlagOnItsOwnLane()
+    {
+        var (actor, flag) = FlagEditing.AddExpression(Three(), 2.0, new ActorExpression(69));
+
+        // The expression lane had no flags, so Smile is its first; the targets keep their three.
+        Assert.Equal(0, flag);
+        Assert.Equal([new ChangePoint<ActorExpression>(2.0, new ActorExpression(69))], actor.Expressions.Points);
+        Assert.Equal(Three().Targets, actor.Targets);
+    }
+
+    [Fact]
+    public void SettingAnExpressionChangesOnlyThatFlag()
+    {
+        var actor = FlagEditing.SetExpression(BothLanes(), 0, new ActorExpression(74));
+
+        Assert.Equal([new ChangePoint<ActorExpression>(1.0, new ActorExpression(74))], actor.Expressions.Points);
+        Assert.Equal(BothLanes().Targets, actor.Targets);
+    }
+
+    [Fact]
+    public void MovingAnExpressionFlagLeavesTargetsAlone()
+    {
+        var before = BothLanes();
+
+        var (actor, flag) = FlagEditing.Move(before, new FlagAt(FlagLane.Expression, 0), 4.0);
+
+        Assert.Equal(0, flag);
+        Assert.Equal(before.Targets, actor.Targets);
+        Assert.Equal([new ChangePoint<ActorExpression>(4.0, new ActorExpression(69))], actor.Expressions.Points);
+    }
+
+    [Fact]
+    public void DeletingByLaneTakesOnlyThatLanesFlag()
+    {
+        var actor = FlagEditing.Delete(BothLanes(), Target(0));
+
+        Assert.Equal(0, actor.Targets.Count);
+        Assert.Equal([new ChangePoint<ActorExpression>(1.0, new ActorExpression(69))], actor.Expressions.Points);
+    }
+
+    [Fact]
+    public void CountIsOfTheLaneAskedFor()
+    {
+        var actor = BothLanes() with { Targets = Three().Targets };
+
+        Assert.Equal(3, FlagEditing.Count(actor, FlagLane.Target));
+        Assert.Equal(1, FlagEditing.Count(actor, FlagLane.Expression));
+    }
+}

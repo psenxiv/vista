@@ -131,6 +131,54 @@ public class ActorRowsTests
             ),
         };
 
+    private static Actor Smiling() =>
+        new(Vector3.Zero, 0f, [])
+        {
+            Expressions = new ChangePoints<ActorExpression>([
+                new ChangePoint<ActorExpression>(1.0, new ActorExpression(69)),
+            ]),
+        };
+
+    [Fact]
+    public void AnActorWithOnlyExpressionsIsListed()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Empty());
+
+        rows.Set(id, Smiling());
+
+        Assert.True(rows.Find(id)!.Listed);
+    }
+
+    [Fact]
+    public void SelectingAnExpressionFlagSelectsItsLane()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Empty());
+        rows.Set(id, Smiling());
+
+        rows.SelectFlag(id, new FlagAt(FlagLane.Expression, 0));
+        Assert.Equal(new FlagAt(FlagLane.Expression, 0), rows.SelectedFlag);
+
+        // The row has no targets, so target flag 0 isn't there.
+        rows.SelectFlag(id, new FlagAt(FlagLane.Target, 0));
+        Assert.Null(rows.SelectedFlag);
+    }
+
+    [Fact]
+    public void RestoringKeepsTheSelectedFlagsLane()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Empty());
+        rows.Set(id, Flagged(1) with { Expressions = Smiling().Expressions });
+        rows.SelectFlag(id, new FlagAt(FlagLane.Expression, 0));
+        var before = rows.Snapshot();
+
+        rows.Restore(before, RunsOf);
+
+        Assert.Equal(new FlagAt(FlagLane.Expression, 0), rows.SelectedFlag);
+    }
+
     [Fact]
     public void ARowWithOnlyFlagsIsListed()
     {
@@ -151,10 +199,10 @@ public class ActorRowsTests
         rows.Set(id, Two().Actor with { Targets = Flagged(2).Targets });
         rows.SelectAction(id, 1);
 
-        rows.SelectFlag(id, 1);
+        rows.SelectFlag(id, new FlagAt(FlagLane.Target, 1));
 
         SelectedIs(rows, id);
-        Assert.Equal(1, rows.SelectedFlag);
+        Assert.Equal(new FlagAt(FlagLane.Target, 1), rows.SelectedFlag);
     }
 
     [Fact]
@@ -163,7 +211,7 @@ public class ActorRowsTests
         var rows = new ActorRows();
         var id = rows.Add(Someone, Two());
         rows.Set(id, Two().Actor with { Targets = Flagged(2).Targets });
-        rows.SelectFlag(id, 1);
+        rows.SelectFlag(id, new FlagAt(FlagLane.Target, 1));
 
         rows.SelectAction(id, 0);
 
@@ -177,12 +225,12 @@ public class ActorRowsTests
         var rows = new ActorRows();
         var id = rows.Add(Someone, Empty());
         rows.Set(id, Flagged(1));
-        rows.SelectFlag(id, 0);
+        rows.SelectFlag(id, new FlagAt(FlagLane.Target, 0));
 
-        rows.SelectFlag(id, 1);
+        rows.SelectFlag(id, new FlagAt(FlagLane.Target, 1));
         Assert.Null(rows.SelectedFlag);
 
-        rows.SelectFlag(id, 0);
+        rows.SelectFlag(id, new FlagAt(FlagLane.Target, 0));
         rows.Select(id);
         Assert.Null(rows.SelectedFlag);
     }
@@ -193,9 +241,9 @@ public class ActorRowsTests
         var rows = new ActorRows();
         var id = rows.Add(Someone, Empty());
 
-        rows.Set(id, Flagged(2), flag: 1);
+        rows.Set(id, Flagged(2), flag: new FlagAt(FlagLane.Target, 1));
 
-        Assert.Equal(1, rows.SelectedFlag);
+        Assert.Equal(new FlagAt(FlagLane.Target, 1), rows.SelectedFlag);
     }
 
     [Fact]
@@ -203,7 +251,7 @@ public class ActorRowsTests
     {
         var rows = new ActorRows();
         var id = rows.Add(Someone, Empty());
-        rows.Set(id, Flagged(2), flag: 1);
+        rows.Set(id, Flagged(2), flag: new FlagAt(FlagLane.Target, 1));
 
         rows.Set(id, Flagged(1));
 
@@ -218,7 +266,7 @@ public class ActorRowsTests
         var id = rows.Add(Someone, Empty());
         rows.Set(id, Flagged(1));
         var before = rows.Snapshot() with { Row = id };
-        rows.Set(id, Flagged(2), flag: 1);
+        rows.Set(id, Flagged(2), flag: new FlagAt(FlagLane.Target, 1));
 
         rows.Restore(before, RunsOf);
 
@@ -231,12 +279,12 @@ public class ActorRowsTests
     {
         var rows = new ActorRows();
         var id = rows.Add(Someone, Empty());
-        rows.Set(id, Flagged(2), flag: 0);
+        rows.Set(id, Flagged(2), flag: new FlagAt(FlagLane.Target, 0));
         var before = rows.Snapshot();
 
         rows.Restore(before, RunsOf);
 
-        Assert.Equal(0, rows.SelectedFlag);
+        Assert.Equal(new FlagAt(FlagLane.Target, 0), rows.SelectedFlag);
     }
 
     [Fact]
@@ -247,6 +295,14 @@ public class ActorRowsTests
 
         Assert.True(one.SameActions(one with { }));
         Assert.False(one.SameActions(two));
+    }
+
+    [Fact]
+    public void EntriesThatOnlyDifferInExpressionsAreNotTheSame()
+    {
+        var plain = new ActorEntry(1, Someone, Smiling() with { Expressions = ChangePoints<ActorExpression>.None });
+
+        Assert.False(plain.SameActions(plain with { Actor = Smiling() }));
     }
 
     [Fact]
@@ -1212,7 +1268,7 @@ public class ActorRowsTests
         var (first, second) = (rows.Add(Someone, Empty()), rows.Add(Someone, Empty()));
         rows.Set(first, Flagged(1));
         rows.Set(second, Flagged(1));
-        rows.SelectFlag(first, 0);
+        rows.SelectFlag(first, new FlagAt(FlagLane.Target, 0));
 
         rows.Restore(rows.Snapshot() with { Row = second, ActionIndex = null }, RunsOf);
 
