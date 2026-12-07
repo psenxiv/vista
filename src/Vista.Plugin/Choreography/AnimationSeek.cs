@@ -89,6 +89,27 @@ internal static unsafe class AnimationSeek
         }
     }
 
+    /// <summary>Sets playing at <paramref name="speed"/> each of the body's animations left frozen, which the game can do though the slot plays. True when one of them wasn't among <paramref name="heldStill"/>.</summary>
+    public static bool Unfreeze(Character* character, float speed, IReadOnlySet<nint> heldStill)
+    {
+        if (SkeletonOf(character) is not { } skeleton)
+            return false;
+        var animated = Animated(skeleton, 0);
+        var unexpected = false;
+        for (var index = 0; index < Count(animated); index++)
+        {
+            if (Control(animated, index) is not { } at)
+                continue;
+            var control = (hkaDefaultAnimationControl*)at;
+            if (control->PlaybackSpeed != 0f)
+                continue;
+            control->PlaybackSpeed = speed;
+            unexpected |= !heldStill.Contains(at);
+        }
+
+        return unexpected;
+    }
+
     /// <summary>Every animation the body has, including those on their way out.</summary>
     public static HashSet<nint> Bodies(Character* character) => Bodies(character, []);
 

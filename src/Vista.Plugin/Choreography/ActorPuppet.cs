@@ -61,6 +61,10 @@ internal sealed unsafe class ActorPuppet
     // The timeline slot 0 played when last looked at, and the body's animations then.
     private ushort lastPlaying;
     private readonly HashSet<nint> seen = [];
+
+    // The body's animations when it was last held still, which are frozen as it plays on, and whether one the game froze while it played was logged.
+    private readonly HashSet<nint> heldStill = [];
+    private bool frozenLogged;
     private ActorObserver observer = new(0);
     private bool overridden;
     private bool throughBrio;
@@ -133,6 +137,8 @@ internal sealed unsafe class ActorPuppet
         leaving = null;
         observer = new ActorObserver(target.Index);
         shown = null;
+        heldStill.Clear();
+        frozenLogged = false;
         ground = null;
         brio.Retry();
         Refuse(null);
@@ -222,6 +228,7 @@ internal sealed unsafe class ActorPuppet
         // One played once that's at its end while its block goes on stays on its last frame, so the game never ends it.
         var ends = AtEnd(character, put, emote, run.Opening);
         SetSpeeds(character, moment, still || ends);
+        Unfreeze(target, character, moment, still || ends);
         Seek(character, put, emote, still || ends, run.Opening);
         // Not on a start's frame, when slot 0 can still show what played before.
         if (!starts && once is not null && Plays(character, once))
@@ -355,7 +362,7 @@ internal sealed unsafe class ActorPuppet
         finally
         {
             // Last and whatever else failed, so the actor is never left standing still.
-            // A slot at the overall speed goes to what that is now, which GPose's slow motion may have changed since.
+            // A slot at the overall speed goes to what that is now, which another plugin may have changed since.
             for (var slot = 0; slot < Slots; slot++)
             {
                 var remembered = was.SlotSpeeds[slot];
@@ -716,12 +723,35 @@ internal sealed unsafe class ActorPuppet
     /// <summary>Holds the animation still, or plays it at its speed. The game recomputes speeds each update, so this is written each frame, after any play call.</summary>
     private static void SetSpeeds(Character* character, ActorMoment moment, bool still)
     {
-        var speed = moment.Activity is Activity.Walking or Activity.Running ? moment.Pace : 1f;
+        var speed = PaceOf(moment);
         for (var slot = 0; slot < Slots; slot++)
         {
             var slotSpeed = slot == 0 ? speed : 1f;
             character->Timeline.TimelineSequencer.SetSlotSpeed((uint)slot, still ? 0f : slotSpeed);
         }
+    }
+
+    /// <summary>How fast slot 0 plays while the actor isn't held still.</summary>
+    private static float PaceOf(ActorMoment moment) =>
+        moment.Activity is Activity.Walking or Activity.Running ? moment.Pace : 1f;
+
+    /// <summary>Sets playing the body's animations left frozen while the actor plays, logging the first the game froze as it played.</summary>
+    private void Unfreeze(GposeCharacter target, Character* character, ActorMoment moment, bool still)
+    {
+        if (still)
+        {
+            AnimationSeek.Bodies(character, heldStill);
+            return;
+        }
+
+        if (!AnimationSeek.Unfreeze(character, PaceOf(moment), heldStill) || frozenLogged)
+            return;
+        frozenLogged = true;
+        Plugin.Log.Warning(
+            "[actors] index {Index}: the game left its animation frozen while {Activity}; set it playing",
+            target.Index,
+            moment.Activity
+        );
     }
 
     /// <summary>Puts the character back as <paramref name="memory"/> has it but for its speeds, or to idle where that can't be done exactly.</summary>

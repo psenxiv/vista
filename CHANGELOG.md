@@ -1,5 +1,9 @@
 # Changelog
 
+## X.Y.Z.N
+
+- Characters no longer sometimes walk and emote like a slideshow.
+
 ## 0.17.0.1
 
 - The new Timeline window, in beta, directs characters in GPose to walk, run and emote, at each other or the camera, in step with your shots.
