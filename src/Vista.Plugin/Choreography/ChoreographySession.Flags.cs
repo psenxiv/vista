@@ -5,7 +5,7 @@ namespace Vista.Plugin.Choreography;
 /// <summary>Selecting, adding, setting and moving flags on either row.</summary>
 internal sealed partial class ChoreographySession
 {
-    private const string NobodyName = "None";
+    private const string NoneName = "None";
     private const string MissingName = "Missing";
 
     // The row and flag a flag's drag began from, the actor then, and the actor it last made, so that each frame moves the flag from where it was and a flag passed over isn't lost.

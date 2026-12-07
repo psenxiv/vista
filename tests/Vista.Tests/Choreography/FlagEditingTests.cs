@@ -1,6 +1,7 @@
 using System.Numerics;
 using Vista.Core.Choreography;
 using Xunit;
+using static Vista.Tests.Choreography.ChoreographyFixtures;
 
 namespace Vista.Tests.Choreography;
 
@@ -23,9 +24,7 @@ public class FlagEditingTests
     private static Actor BothLanes() =>
         Standing(new ChangePoint<ActorTarget>(1.0, ActorTarget.Camera)) with
         {
-            Expressions = new ChangePoints<ActorExpression>([
-                new ChangePoint<ActorExpression>(1.0, new ActorExpression(69)),
-            ]),
+            Expressions = new ChangePoints<ActorExpression>([new ChangePoint<ActorExpression>(1.0, Smile)]),
         };
 
     [Fact]
@@ -171,20 +170,20 @@ public class FlagEditingTests
     [Fact]
     public void AddingAnExpressionPutsAFlagOnItsOwnLane()
     {
-        var (actor, flag) = FlagEditing.AddExpression(Three(), 2.0, new ActorExpression(69));
+        var (actor, flag) = FlagEditing.AddExpression(Three(), 2.0, Smile);
 
         // The expression lane had no flags, so Smile is its first; the targets keep their three.
         Assert.Equal(0, flag);
-        Assert.Equal([new ChangePoint<ActorExpression>(2.0, new ActorExpression(69))], actor.Expressions.Points);
+        Assert.Equal([new ChangePoint<ActorExpression>(2.0, Smile)], actor.Expressions.Points);
         Assert.Equal(Three().Targets, actor.Targets);
     }
 
     [Fact]
     public void SettingAnExpressionChangesOnlyThatFlag()
     {
-        var actor = FlagEditing.SetExpression(BothLanes(), 0, new ActorExpression(74));
+        var actor = FlagEditing.SetExpression(BothLanes(), 0, Sad);
 
-        Assert.Equal([new ChangePoint<ActorExpression>(1.0, new ActorExpression(74))], actor.Expressions.Points);
+        Assert.Equal([new ChangePoint<ActorExpression>(1.0, Sad)], actor.Expressions.Points);
         Assert.Equal(BothLanes().Targets, actor.Targets);
     }
 
@@ -197,7 +196,7 @@ public class FlagEditingTests
 
         Assert.Equal(0, flag);
         Assert.Equal(before.Targets, actor.Targets);
-        Assert.Equal([new ChangePoint<ActorExpression>(4.0, new ActorExpression(69))], actor.Expressions.Points);
+        Assert.Equal([new ChangePoint<ActorExpression>(4.0, Smile)], actor.Expressions.Points);
     }
 
     [Fact]
@@ -206,7 +205,7 @@ public class FlagEditingTests
         var actor = FlagEditing.Delete(BothLanes(), Target(0));
 
         Assert.Equal(0, actor.Targets.Count);
-        Assert.Equal([new ChangePoint<ActorExpression>(1.0, new ActorExpression(69))], actor.Expressions.Points);
+        Assert.Equal([new ChangePoint<ActorExpression>(1.0, Smile)], actor.Expressions.Points);
     }
 
     [Fact]

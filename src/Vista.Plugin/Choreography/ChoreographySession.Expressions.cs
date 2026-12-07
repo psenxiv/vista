@@ -19,5 +19,5 @@ internal sealed partial class ChoreographySession
 
     /// <summary>The name an expression is shown by: None for none, and Missing for one the game no longer has.</summary>
     public string ExpressionName(ActorExpression expression) =>
-        expression == ActorExpression.None ? NobodyName : Expressions.Find(expression.Emote)?.Name ?? MissingName;
+        expression == ActorExpression.None ? NoneName : Expressions.Find(expression.Emote)?.Name ?? MissingName;
 }

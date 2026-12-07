@@ -22,6 +22,6 @@ internal sealed partial class ChoreographySession
             TargetCamera => CameraName,
             TargetRow { Row: var row } => Rows.Find(row) is null ? MissingName : NameOf(row),
             TargetCharacter { Who: var who } => who.Name,
-            _ => NobodyName,
+            _ => NoneName,
         };
 }

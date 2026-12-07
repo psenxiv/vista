@@ -231,7 +231,7 @@ public class ChoreographyJsonTests
         var actor = WithFlags() with
         {
             Expressions = new ChangePoints<ActorExpression>([
-                new ChangePoint<ActorExpression>(1.5, new ActorExpression(69)),
+                new ChangePoint<ActorExpression>(1.5, Smile),
                 new ChangePoint<ActorExpression>(4.0, ActorExpression.None),
             ]),
         };

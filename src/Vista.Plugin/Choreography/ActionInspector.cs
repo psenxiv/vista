@@ -63,6 +63,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
 
     private string expressionSearch = string.Empty;
 
+    // The expressions found for the search text, kept while the list is open.
+    private (string Text, IReadOnlyList<ActorExpression> Found)? expressionFound;
+
     // What was selected at the last draw.
     private (int? Row, int? ActionIndex) last;
 
@@ -231,11 +234,18 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         using var combo = ImRaii.Combo("##expression", choreography.ExpressionName(shown), ImGuiComboFlags.HeightLarge);
         if (!combo)
+        {
+            expressionFound = null;
             return;
+        }
         var entered = SearchBox.Draw(ref expressionSearch, ImGuiInputTextFlags.EnterReturnsTrue);
         var text = expressionSearch.Trim();
-        var every = choreography.Expressions.Search(string.Empty).Select(e => new ActorExpression(e.Id)).ToArray();
-        var found = EmoteSearch.Of(ActorExpression.None, every, choreography.ExpressionName, text);
+        if (expressionFound is not { } cached || cached.Text != text)
+        {
+            var every = choreography.Expressions.Search(string.Empty).Select(e => new ActorExpression(e.Id)).ToArray();
+            expressionFound = (text, EmoteSearch.Of(ActorExpression.None, every, choreography.ExpressionName, text));
+        }
+        var found = expressionFound.Value.Found;
         if (found.Count == 0)
             SearchBox.Nothing("No matches");
         ActorExpression? picked = null;

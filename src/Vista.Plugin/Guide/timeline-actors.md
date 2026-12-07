@@ -27,7 +27,7 @@ Their head and eyes follow the target, and an emote aimed at a character turns t
 
 ## Expressions
 
-An expression is a face an actor holds, such as a smile or a wince. Under an actor's actions, a second row of flags sets their expression from each flag on, over whatever their body is doing. An expression wins over an emote's own face, and **None** hands the face back to the game.
+An expression is a face an actor holds, such as a smile or a smirk. Under an actor's actions, a row of flags sets their expression from each flag on, over whatever their body is doing. An expression wins over an emote's own face, and **None** hands the face back to the game.
 
 **Expression** in the Inspector sets the expression from the playhead on, or changes the selected flag's.
 

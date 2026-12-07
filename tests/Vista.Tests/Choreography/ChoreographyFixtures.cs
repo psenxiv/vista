@@ -16,6 +16,12 @@ internal static class ChoreographyFixtures
     internal const uint Wave = 16;
     internal const uint Sit = 50;
 
+    /// <summary>The game's Smile expression, emote 69.</summary>
+    internal static readonly ActorExpression Smile = new(69);
+
+    /// <summary>The game's Sad expression, emote 74.</summary>
+    internal static readonly ActorExpression Sad = new(74);
+
     /// <summary>The fixtures' actions' turn speed: a whole turn a second, so a quarter turn takes 0.25 s. It eases in and out, as 3x² − 2x³, so halfway through it is half done.</summary>
     internal const float Turn = MathF.Tau;
 

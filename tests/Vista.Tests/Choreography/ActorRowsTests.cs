@@ -134,9 +134,7 @@ public class ActorRowsTests
     private static Actor Smiling() =>
         new(Vector3.Zero, 0f, [])
         {
-            Expressions = new ChangePoints<ActorExpression>([
-                new ChangePoint<ActorExpression>(1.0, new ActorExpression(69)),
-            ]),
+            Expressions = new ChangePoints<ActorExpression>([new ChangePoint<ActorExpression>(1.0, Smile)]),
         };
 
     [Fact]

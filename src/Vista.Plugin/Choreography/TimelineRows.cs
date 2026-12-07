@@ -28,9 +28,6 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     /// <summary>The fewest actors' rows there's room for.</summary>
     private const int LeastRows = 2;
 
-    /// <summary>How many rows of flags an actor can have under their actions.</summary>
-    private static readonly int FlagRows = Enum.GetValues<FlagLane>().Length;
-
     /// <summary>The closest, in pixels, two of the ruler's labels are.</summary>
     private const float LabelGap = 60f;
 
@@ -104,7 +101,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     /// <summary>The least height it's drawn at.</summary>
     public static float LeastHeight =>
-        Layout.Scaled(RulerHeight + ShotsHeight) + (Layout.Scaled(RowHeight + (FlagHeight * FlagRows)) * LeastRows);
+        Layout.Scaled(RulerHeight + ShotsHeight) + (Layout.Scaled(RowHeight + FlagHeight) * LeastRows);
 
     private float Length => (float)choreography.End.Seconds;
 
