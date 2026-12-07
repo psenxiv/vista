@@ -95,6 +95,9 @@ internal sealed unsafe class ActorPuppet
     // True once the emote started last was moved on from its opening, which is done once a start so the game and Vista don't switch it back and forth.
     private bool openingSkipped;
 
+    // True while an expression is shown, from its first frame until the face is handed back.
+    private bool faceShown;
+
     // Where the ground was last looked for, and what was found.
     private (Vector3 At, float? Height)? ground;
 
@@ -139,18 +142,20 @@ internal sealed unsafe class ActorPuppet
         shown = null;
         heldStill.Clear();
         frozenLogged = false;
+        faceShown = false;
         ground = null;
         brio.Retry();
         Refuse(null);
         return null;
     }
 
-    /// <summary>Puts the held actor where <paramref name="moment"/> has it, looking as <paramref name="gaze"/> says, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action or what the actor does in it changes. An emote's <paramref name="run"/> is how long its opening and each run take, as the schedule has it; one played once that's held still is put short of where the game ends it. An <paramref name="aimed"/> emote plays at <paramref name="aimAt"/> once the target has taken, and as with no target when that's null.</summary>
+    /// <summary>Puts the held actor where <paramref name="moment"/> has it, looking as <paramref name="gaze"/> says, wearing <paramref name="face"/> or with null the game's own face, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action or what the actor does in it changes. An emote's <paramref name="run"/> is how long its opening and each run take, as the schedule has it; one played once that's held still is put short of where the game ends it. An <paramref name="aimed"/> emote plays at <paramref name="aimAt"/> once the target has taken, and as with no target when that's null.</summary>
     public void Place(
         ActorMoment moment,
         GameEmote? emote,
         bool aimed,
         GazeOrder? gaze,
+        GameExpression? face,
         ulong? aimAt,
         bool? weapon,
         bool still,
@@ -209,6 +214,7 @@ internal sealed unsafe class ActorPuppet
             if (aimsNow && aim is { } id && WaitsForAim(target, id))
             {
                 SetSpeeds(character, moment, still: true);
+                Face(character, face);
                 return;
             }
 
@@ -229,6 +235,7 @@ internal sealed unsafe class ActorPuppet
         var ends = AtEnd(character, put, emote, run.Opening);
         SetSpeeds(character, moment, still || ends);
         Unfreeze(target, character, moment, still || ends);
+        Face(character, face);
         Seek(character, put, emote, still || ends, run.Opening);
         // Not on a start's frame, when slot 0 can still show what played before.
         if (!starts && once is not null && Plays(character, once))
@@ -247,6 +254,24 @@ internal sealed unsafe class ActorPuppet
     {
         var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
         return playing == MainOf(emote) || (emote.Intro != 0 && playing == emote.Intro);
+    }
+
+    /// <summary>Shows <paramref name="face"/> whenever the facial slot doesn't, holding it there, or with none hands back the face shown last.</summary>
+    private void Face(Character* character, GameExpression? face)
+    {
+        if (face is not null)
+        {
+            if (!ActorFace.Shows(character, face.Timeline))
+                ActorFace.Show(character, face.Timeline);
+            // The game plays an expression for 5 s, then goes back to its own face.
+            character->Timeline.TimelineSequencer.SetSlotSpeed(ActorFace.Slot, 0f);
+            faceShown = true;
+        }
+        else if (faceShown)
+        {
+            ActorFace.Release(character);
+            faceShown = false;
+        }
     }
 
     /// <summary>Points the actor's targets and look-at where <paramref name="gaze"/> says, saving them as they were before the first write; with none, puts back whatever was written.</summary>
@@ -344,7 +369,13 @@ internal sealed unsafe class ActorPuppet
         }
 
         var why = leaving ?? reason;
-        var (wasOverridden, wasThroughBrio, gazeWritten, atPoint) = (overridden, throughBrio, gazing, lookingAtPoint);
+        var (wasOverridden, wasThroughBrio, gazeWritten, atPoint, faced) = (
+            overridden,
+            throughBrio,
+            gazing,
+            lookingAtPoint,
+            faceShown
+        );
         // Forgotten first, so a fault while putting it back isn't repeated every frame.
         Clear();
         try
@@ -370,6 +401,9 @@ internal sealed unsafe class ActorPuppet
                 var speed = remembered == was.OverallSpeed ? overall : remembered;
                 character->Timeline.TimelineSequencer.SetSlotSpeed((uint)slot, speed);
             }
+
+            if (faced)
+                ActorFace.Release(character);
         }
 
         Plugin.Log.Information("[actors] let go of index {Index}: {Reason:l}", target.Index, why);
@@ -399,6 +433,7 @@ internal sealed unsafe class ActorPuppet
         aiming = null;
         lookingAtPoint = false;
         gazing = false;
+        faceShown = false;
         startWaits = false;
         aimedPlayed = false;
     }

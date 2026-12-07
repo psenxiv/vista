@@ -129,7 +129,8 @@ internal static unsafe class AnimationSeek
         return found;
     }
 
-    private static nint? SkeletonOf(Character* character)
+    /// <summary>The character's drawn skeleton, or null when it has none.</summary>
+    public static nint? SkeletonOf(Character* character)
     {
         var drawn = character->DrawObject;
         if (drawn == null || drawn->Object.GetObjectType() != ObjectType.CharacterBase)
@@ -140,15 +141,19 @@ internal static unsafe class AnimationSeek
             : (nint)skeleton;
     }
 
-    /// <summary>A part's animated skeleton, or null.</summary>
-    private static hkaAnimatedSkeleton* Animated(nint skeleton, int part) =>
-        ((RenderSkeleton*)skeleton)->PartialSkeletons[part].GetHavokAnimatedSkeleton(0);
+    /// <summary>How many parts the skeleton has, the body being part 0.</summary>
+    public static int Parts(nint skeleton) => ((RenderSkeleton*)skeleton)->PartialSkeletonCount;
 
-    private static int Count(hkaAnimatedSkeleton* animated) =>
+    /// <summary>A part's animated skeleton on <paramref name="layer"/>, 0 or 1, or null.</summary>
+    public static hkaAnimatedSkeleton* Animated(nint skeleton, int part, int layer = 0) =>
+        ((RenderSkeleton*)skeleton)->PartialSkeletons[part].GetHavokAnimatedSkeleton(layer);
+
+    /// <summary>How many animations an animated skeleton has, 0 when it's null.</summary>
+    public static int Count(hkaAnimatedSkeleton* animated) =>
         animated == null || animated->AnimationControls.Data == null ? 0 : animated->AnimationControls.Length;
 
     /// <summary>A part's animation that isn't on its way out, or null.</summary>
-    private static nint? Control(hkaAnimatedSkeleton* animated, int index)
+    public static nint? Control(hkaAnimatedSkeleton* animated, int index)
     {
         if (index >= Count(animated))
             return null;

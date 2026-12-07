@@ -360,6 +360,7 @@ internal sealed partial class ChoreographySession
             var emote = moment.Emote is { } action ? Emotes.Find(action.Emote) : null;
             var weapon = Weapon.At(row.Schedule, time, weaponOf);
             var gaze = GazeOf(row.Schedule.TargetAt(time));
+            var face = row.Schedule.ExpressionAt(time) is { Emote: not 0 } e ? Expressions.Find(e.Emote) : null;
             var aim = moment.ActionIndex is { } index ? row.Schedule.AimOf(index) : null;
             var aimAt = aim is null ? null : GazeOf(aim)?.Character;
             actor.Puppet.Place(
@@ -367,6 +368,7 @@ internal sealed partial class ChoreographySession
                 emote,
                 aimed: aim is not null,
                 gaze,
+                face,
                 aimAt,
                 weapon,
                 still: dragging || !clock.Playing,
