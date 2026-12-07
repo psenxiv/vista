@@ -31,6 +31,9 @@ internal static class ChoreographyFixtures
         : version.Emote == Sit ? new EmoteRun(0.5, 2.0)
         : new EmoteRun(0.0, 1.5);
 
+    /// <summary>A run of Wave as <see cref="Runs"/> has it: 1.5 s with no opening.</summary>
+    internal static readonly EmoteRun WaveRun = new(0.0, 1.5);
+
     /// <summary>Wol, a player of race 101, last seen at index 201.</summary>
     internal static readonly ActorCharacter Someone = new("Wol", 74, CharacterKind.Player, 101, 201);
 

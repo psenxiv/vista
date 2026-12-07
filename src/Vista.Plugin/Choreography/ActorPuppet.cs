@@ -249,9 +249,9 @@ internal sealed unsafe class ActorPuppet
             HoldWeapon(character, moment, weapon ?? memory?.WeaponDrawn, still);
     }
 
-    /// <summary>The moment's emote when it's played once, which the game ends by itself, or null.</summary>
+    /// <summary>The moment's emote when it doesn't loop, so the game plays it once and ends it by itself, or null.</summary>
     private static GameEmote? PlayedOnce(ActorMoment moment, GameEmote? emote) =>
-        moment is { Activity: Activity.Emoting, Emote.Repeats: false } && emote is { Loops: false } ? emote : null;
+        moment.Activity == Activity.Emoting && emote is { Loops: false } ? emote : null;
 
     /// <summary>True while slot 0 plays the opening or main timeline of <paramref name="emote"/>'s version started last.</summary>
     private bool Plays(Character* character, GameEmote emote)
@@ -267,8 +267,8 @@ internal sealed unsafe class ActorPuppet
         {
             if (faceFaded || !ActorFace.Shows(character, face.Timeline))
                 ActorFace.Show(character, face.Timeline);
-            faceFaded = false;
-            faceShown |= ActorFace.Hold(character);
+            if (ActorFace.Hold(character))
+                (faceShown, faceFaded) = (true, false);
         }
         else if (faceShown)
         {
@@ -601,7 +601,7 @@ internal sealed unsafe class ActorPuppet
                 else
                     AnimationSeek.Set(character, watched, into, loops: false, still);
                 break;
-            case Activity.Emoting when emote is not null && moment.Emote is { } action && playing == MainOf(emote):
+            case Activity.Emoting when emote is not null && playing == MainOf(emote):
                 Measure(watched, emote, ofOpening: false, LoadedAfter);
                 // Held back within the opening, the game would show the loop's start, so the opening is played again.
                 if (still && IntroOf(emote, opening) is > 0.0 and var held && into < held)
@@ -614,7 +614,7 @@ internal sealed unsafe class ActorPuppet
                     character,
                     watched,
                     Math.Max(into - IntroOf(emote, opening), 0.0),
-                    action.Repeats || emote.Loops,
+                    emote.Loops,
                     still
                 );
                 break;
@@ -671,7 +671,6 @@ internal sealed unsafe class ActorPuppet
             Measured = new EmoteMeasure(emote.Id, aimedPlayed, ofOpening, length);
     }
 
-    /// <summary>Plays the main timeline of <paramref name="emote"/>'s version started last in the place of its opening, whose animation then counts as old.</summary>
     /// <summary>True when a moment <paramref name="into"/> the emote is past its opening: held, against the schedule's opening, the same mark <see cref="ReplayOpening"/> goes back by, else against the animation's own length.</summary>
     private static bool PastOpening(nint watched, GameEmote emote, double into, bool still, double opening) =>
         still && IntroOf(emote, opening) is > 0.0 and var held
@@ -688,6 +687,7 @@ internal sealed unsafe class ActorPuppet
         observer.Started(emote.Intro);
     }
 
+    /// <summary>Plays the main timeline of <paramref name="emote"/>'s version started last in the place of its opening, whose animation then counts as old.</summary>
     private void SkipOpening(Character* character, GameEmote emote)
     {
         openingSkipped = true;
