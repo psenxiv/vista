@@ -25,6 +25,12 @@ A target is who an actor looks at and aims their emotes at: another actor, any c
 
 Their head and eyes follow the target, and an emote aimed at a character turns them to face that character, like a thrown snowball. **Target** in the Inspector sets the target from the playhead on, or changes the selected flag's.
 
+## Expressions
+
+An expression is a face an actor holds, such as a smile or a wince. Another row of flags sets their expression from each flag until the next, over whatever their body is doing. An expression wins over an emote's own face, and **None** hands the face back to the game.
+
+**Expression** in the Inspector sets the expression from the playhead on, or changes the selected flag's.
+
 ## Next time
 
 Vista finds each actor's character again by name. Someone it can't find shows as (missing). **Give their actions to**, in the character list, hands their actions to another character.

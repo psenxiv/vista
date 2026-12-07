@@ -45,7 +45,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private const float HeadHeight = 13f;
     private const float PlayheadThickness = 1.5f;
 
-    // The chevron beside an actor's name that folds the rows under their action row, and how far up from that row's foot its ticks name a target.
+    // The chevron beside an actor's name that folds the rows under their action row, and how far up from that row's foot its ticks name a flag's value.
     private const float FoldWidth = 22f;
     private const float FoldIconSize = 11f;
     private const float BandReach = 6f;
@@ -57,8 +57,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     private const string ReorderHint = "Alt + drag to reorder";
     private const string TargetRowName = "Target";
-    private const string HideTargets = "Hide targets";
-    private const string ShowTargets = "Show targets";
+    private const string ExpressionRowName = "Expression";
 
     // The playlist row while the scene uses its switchboard, which Live plays in its place.
     private const string BoardRowName = "Switchboard";
@@ -76,26 +75,15 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private readonly ViewZoom<int> zoom = new();
     private readonly PlayheadFollow follow = new();
     private readonly ActionDrag drag = new(choreography);
-    private readonly ChangeRow targetRow = new(
-        choreography,
-        (row, flag) =>
-        {
-            if (flag is { } chosen)
-                choreography.SelectFlag(row, new FlagAt(FlagLane.Target, chosen));
-            else
-                choreography.SelectRow(row);
-        },
-        row =>
-            choreography.Rows.Selected?.Id == row
-            && choreography.Rows.SelectedFlag is { Lane: FlagLane.Target, Index: var index }
-                ? index
-                : null,
-        (row, flag, time) => choreography.MoveFlag(row, new FlagAt(FlagLane.Target, flag), time)
-    );
+    private readonly ChangeRow targetRow = FlagRow(choreography, FlagLane.Target);
+    private readonly ChangeRow expressionRow = FlagRow(choreography, FlagLane.Expression);
     private readonly HashSet<int> folded = [];
 
     /// <summary>The label a target's flag shows.</summary>
     private readonly Func<ActorTarget, string> targetName = choreography.TargetName;
+
+    /// <summary>The label an expression's flag shows.</summary>
+    private readonly Func<ActorExpression, string> expressionName = choreography.ExpressionName;
 
     private readonly List<DrawnBlock> extents = [];
     private readonly List<double> cuts = [];
@@ -119,12 +107,41 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     private float Length => (float)choreography.End.Seconds;
 
+    /// <summary>Where the rows were laid out when a flag on either row was pressed, or null with none held.</summary>
+    private TimelineRow? FlagLaid => targetRow.Laid ?? expressionRow.Laid;
+
     /// <summary>Ends what the mouse holds, since a closed window never reports it let go.</summary>
     public void Close()
     {
         drag.End();
-        targetRow.End();
+        EndFlags();
         scrubbing = false;
+    }
+
+    /// <summary>A row of flags on <paramref name="lane"/>, selecting, showing as selected and moving only that lane's flags.</summary>
+    private static ChangeRow FlagRow(ChoreographySession choreography, FlagLane lane) =>
+        new(
+            choreography,
+            (row, flag) =>
+            {
+                if (flag is { } chosen)
+                    choreography.SelectFlag(row, new FlagAt(lane, chosen));
+                else
+                    choreography.SelectRow(row);
+            },
+            row =>
+                choreography.Rows.Selected?.Id == row
+                && choreography.Rows.SelectedFlag is { } selected
+                && selected.Lane == lane
+                    ? selected.Index
+                    : null,
+            (row, flag, time) => choreography.MoveFlag(row, new FlagAt(lane, flag), time)
+        );
+
+    private void EndFlags()
+    {
+        targetRow.End();
+        expressionRow.End();
     }
 
     /// <summary>Folds the rows under an actor's action row away, or back out if they are.</summary>
@@ -144,7 +161,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
         var corner = ImGui.GetCursorScreenPos();
         var size = ImGui.GetContentRegionAvail();
-        var row = drag.Laid ?? targetRow.Laid ?? Lay(corner, size.X);
+        var row = drag.Laid ?? FlagLaid ?? Lay(corner, size.X);
 
         DrawRuler(row);
         DrawPlaylist(row, corner.X);
@@ -154,7 +171,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
         {
             drag.End();
-            targetRow.End();
+            EndFlags();
         }
 
         DrawHead(row, corner.Y, rowsTop);
@@ -338,7 +355,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             ImGui.SetTooltip(ReorderHint);
         else if (drag.Skip is { } skip)
             ImGui.SetTooltip(FormattableString.Invariant($"Starts {skip:0.00} s in"));
-        else if (targetRow.Moved is { } time)
+        else if ((targetRow.Moved ?? expressionRow.Moved) is { } time)
             ImGui.SetTooltip(Units.Seconds(time));
         if (TimelineLock.Of(game.State.Mode, Plugin.ClientState.IsGPosing) is { } locked)
             DrawLock(row, top, height, locked);
@@ -402,8 +419,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var colour = ActorColours.Of(actor.Id);
         var height = Layout.Scaled(RowHeight);
         var (left, top) = (ImGui.GetCursorScreenPos().X, ImGui.GetCursorScreenPos().Y);
-        var targets = actor.Schedule.Actor.Targets;
-        var under = targets.Count > 0;
+        var (targets, expressions) = (actor.Schedule.Actor.Targets, actor.Schedule.Actor.Expressions);
+        var under = targets.Count > 0 || expressions.Count > 0;
         var shut = under && folded.Contains(actor.Id);
         var grip = DrawGrip(actor, height);
         ImGui.SameLine(0f, 0f);
@@ -411,7 +428,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         if (under)
         {
             ImGui.SameLine(0f, 0f);
-            DrawFold(actor.Id, shut, height);
+            DrawFold(actor.Id, shut, height, FoldName(targets.Count > 0, expressions.Count > 0));
         }
 
         ImGui.SameLine(0f, 0f);
@@ -425,13 +442,16 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                 var strip = new ActionStrip(row, min.Y, max.Y, colour, selected);
                 DrawActions(strip, row, actor);
                 if (shut)
+                {
                     ChangeRow.Ticks(strip, targets);
+                    ChangeRow.Ticks(strip, expressions);
+                }
             }
 
         var mouse = ImGui.GetMousePos();
         var hit = ImGui.IsItemHovered() ? row.Hit(Extents(actor.Schedule), mouse.X) : null;
         if (shut && drag.Laid is null && ImGui.IsItemHovered() && mouse.Y >= max.Y - Layout.Scaled(BandReach))
-            if (targetRow.LabelAt(row, targets, targetName, mouse.X) is { } name)
+            if (FoldedLabel(row, actor.Schedule.Actor, mouse.X) is { } name)
                 ImGui.SetTooltip(name);
         if (ImGui.IsItemClicked())
             Press(row, actor, hit);
@@ -439,8 +459,20 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             drag.Continue(ImGui.IsItemActive(), EndOf);
         if (drag.Laid is null ? hit is { RightEdge: true } or { LeftEdge: true } && choreography.CanEdit : drag.OnEdge)
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
-        if (under && !shut)
-            DrawTargets(row, actor, selected, problem, colour);
+        if (!shut && targets.Count > 0)
+            DrawFlags(row, actor.Id, TargetRowName, selected, problem, colour, targetRow, targets, targetName);
+        if (!shut && expressions.Count > 0)
+            DrawFlags(
+                row,
+                actor.Id,
+                ExpressionRowName,
+                selected,
+                problem,
+                colour,
+                expressionRow,
+                expressions,
+                expressionName
+            );
         var bottom = ImGui.GetItemRectMax().Y;
         ImGui
             .GetWindowDrawList()
@@ -507,13 +539,24 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         return over;
     }
 
-    /// <summary>The chevron beside an actor's name that folds the rows under their action row away and back.</summary>
-    private void DrawFold(int actor, bool shut, float height)
+    /// <summary>The label of a folded target or expression flag's tick at <paramref name="x"/>, or null where none is.</summary>
+    private string? FoldedLabel(TimelineRow row, Actor actor, float x) =>
+        targetRow.LabelAt(row, actor.Targets, targetName, x)
+        ?? expressionRow.LabelAt(row, actor.Expressions, expressionName, x);
+
+    /// <summary>What the fold's tooltip calls the rows it hides and shows.</summary>
+    private static string FoldName(bool targets, bool expressions) =>
+        targets && expressions ? "targets and expressions"
+        : targets ? "targets"
+        : "expressions";
+
+    /// <summary>The chevron beside an actor's name that folds the rows under their action row, which it calls <paramref name="rows"/>, away and back.</summary>
+    private void DrawFold(int actor, bool shut, float height, string rows)
     {
         ImGui.InvisibleButton("fold", new Vector2(Layout.Scaled(FoldWidth), height));
         if (ImGui.IsItemClicked())
             Fold(actor);
-        Tooltip.OnHover(shut ? ShowTargets : HideTargets);
+        Tooltip.OnHover(shut ? $"Show {rows}" : $"Hide {rows}");
         if (!ImGui.IsItemVisible())
             return;
         var icon = (shut ? FontAwesomeIcon.ChevronRight : FontAwesomeIcon.ChevronDown).ToIconString();
@@ -524,26 +567,38 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         ImGui.GetWindowDrawList().AddText(UiBuilder.IconFont, size, Vector2.Round(centre - (drawn / 2f)), colour, icon);
     }
 
-    /// <summary>An actor's target row under their actions.</summary>
-    private void DrawTargets(TimelineRow row, ActorRow actor, bool selected, string? problem, uint colour)
+    /// <summary>One of an actor's rows of flags under their actions, called <paramref name="name"/>.</summary>
+    private void DrawFlags<T>(
+        TimelineRow row,
+        int actor,
+        string name,
+        bool selected,
+        string? problem,
+        uint colour,
+        ChangeRow flags,
+        ChangePoints<T> points,
+        Func<T, string> label
+    )
+        where T : notnull
     {
+        using var id = ImRaii.PushId(name);
         var height = Layout.Scaled(FlagHeight);
-        ImGui.InvisibleButton("target", new Vector2(row.Left - ImGui.GetCursorScreenPos().X, height));
+        ImGui.InvisibleButton("name", new Vector2(row.Left - ImGui.GetCursorScreenPos().X, height));
         if (ImGui.IsItemClicked())
-            Select(actor.Id, null);
+            Select(actor, null);
         var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         if (ImGui.IsItemVisible())
-            DrawTargetName(min, max with { X = row.Left + row.Width }, selected, ImGui.IsItemHovered(), colour);
+            DrawFlagsName(min, max with { X = row.Left + row.Width }, name, selected, ImGui.IsItemHovered(), colour);
         ImGui.SameLine(0f, 0f);
         using (WindowStyle.Dimmed(problem is not null))
-            targetRow.Draw(row, actor.Id, actor.Schedule.Actor.Targets, targetName, colour, selected, height);
+            flags.Draw(row, actor, points, label, colour, selected, height);
         // Selected here, so the list stays where it's scrolled to.
         if (ImGui.IsItemClicked())
-            (revealed, shown) = (actor.Id, (actor.Id, null));
+            (revealed, shown) = (actor, (actor, null));
     }
 
-    /// <summary>The target row's highlight and selected bar, as its actor's row has, and what the row is.</summary>
-    private static void DrawTargetName(Vector2 min, Vector2 max, bool selected, bool hovered, uint colour)
+    /// <summary>A flag row's highlight and selected bar, as its actor's row has, and its <paramref name="name"/>.</summary>
+    private static void DrawFlagsName(Vector2 min, Vector2 max, string name, bool selected, bool hovered, uint colour)
     {
         var list = ImGui.GetWindowDrawList();
         if (selected || hovered)
@@ -554,7 +609,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         list.AddText(
             new Vector2(min.X + Layout.Scaled(GripWidth + NameLeft), top),
             ImGui.GetColorU32(UiColours.Muted()),
-            TargetRowName
+            name
         );
     }
 
@@ -796,7 +851,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private void Zoom(TimelineRow row, float top, float bottom)
     {
         var (min, max) = (new Vector2(row.Left, top), new Vector2(row.Left + row.Width, bottom));
-        if (drag.Laid is not null || targetRow.Laid is not null || scrubbing || !IconButton.RowHovered(min, max))
+        if (drag.Laid is not null || FlagLaid is not null || scrubbing || !IconButton.RowHovered(min, max))
             return;
         zoom.Zoom((float)row.Time(ImGui.GetMousePos().X), ImGui.GetIO().MouseWheel, Length);
         var slid = ImGui.GetIO().MouseDelta.X;

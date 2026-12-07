@@ -10,7 +10,7 @@ using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>The selected block's fields, the selected flag's target, or the selected actor's character and what can be done with them, one to a line.</summary>
+/// <summary>The selected block's fields, the selected flag's target or expression, or the selected actor's character and what can be done with them, one to a line.</summary>
 internal sealed class ActionInspector(ChoreographySession choreography)
 {
     private const string SpeedFormat = Units.YalmsPerSecondField + " y/s";
@@ -20,6 +20,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private const string SelectCharacter = "Select a character";
     private const string GiveActionsTo = "Give their actions to";
     private const string AimedRotation = "Turns to face the target";
+    private const string TargetLabel = "Target";
+    private const string ExpressionLabel = "Expression";
 
     /// <summary>The kinds of length's labels, in <see cref="EmoteLengthKind"/>'s order.</summary>
     // In LengthChoice's order of kinds.
@@ -61,6 +63,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
 
     private readonly PendingEdit<float> pending = new(() => choreography.CanEdit);
 
+    private string expressionSearch = string.Empty;
+
     // What was selected at the last draw.
     private (int? Row, int? ActionIndex) last;
 
@@ -83,7 +87,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         DrawCharacter(row, acting);
         if (row is null)
             return;
-        if (choreography.Rows.SelectedFlag is { Lane: FlagLane.Target, Index: var flag })
+        if (choreography.Rows.SelectedFlag is { } flag)
             DrawFlag(row, flag);
         else if (action is { } index)
             using (ImRaii.Disabled(!choreography.CanEdit))
@@ -124,8 +128,16 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         if (!choreography.IsMissing(row.Id))
             DrawProblem(choreography.ProblemOf(row.Id));
         var targets = row.Schedule.Actor.Targets;
-        var holding = targets.IndexAt(choreography.Playhead) is { } at ? targets.Points[at].Value : ActorTarget.Nobody;
-        DrawTarget(row, holding, choreography.AddTarget);
+        var target = targets.IndexAt(choreography.Playhead) is { } at ? targets.Points[at].Value : ActorTarget.Nobody;
+        var expression = row.Schedule.ExpressionAt(choreography.Playhead) ?? ActorExpression.None;
+        using (var table = ImRaii.Table("flags", 3, ImGuiTableFlags.SizingFixedFit))
+            if (table)
+            {
+                SetUpColumns();
+                DrawTarget(row, target, choreography.AddTarget);
+                DrawExpression(expression, choreography.AddExpression);
+            }
+
         DrawPlaceOnGround();
         using (ImRaii.Disabled(!choreography.CanBringStartToCamera))
             if (Layout.TextButton("Move start to camera", ImGui.GetContentRegionAvail().X))
@@ -151,22 +163,34 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 choreography.Reassign(row.Id, actor);
     }
 
-    /// <summary>A target flag's time and the target it sets.</summary>
-    private void DrawFlag(ActorRow row, int flag)
+    /// <summary>A flag's time and the target or expression it sets.</summary>
+    private void DrawFlag(ActorRow row, FlagAt flag)
     {
-        var point = row.Schedule.Actor.Targets.Points[flag];
-        Title(row.Id, $"Target at {Units.Seconds(point.Time)}");
-        DrawTarget(row, point.Value, target => choreography.SetTarget(row.Id, flag, target));
+        var actor = row.Schedule.Actor;
+        var targets = flag.Lane == FlagLane.Target;
+        var time = targets ? actor.Targets.Points[flag.Index].Time : actor.Expressions.Points[flag.Index].Time;
+        Title(row.Id, $"{(targets ? TargetLabel : ExpressionLabel)} at {Units.Seconds(time)}");
+        using var table = ImRaii.Table("flag", 3, ImGuiTableFlags.SizingFixedFit);
+        if (!table)
+            return;
+        SetUpColumns();
+        if (targets)
+            DrawTarget(
+                row,
+                actor.Targets.Points[flag.Index].Value,
+                target => choreography.SetTarget(row.Id, flag.Index, target)
+            );
+        else
+            DrawExpression(
+                actor.Expressions.Points[flag.Index].Value,
+                expression => choreography.SetExpression(row.Id, flag.Index, expression)
+            );
     }
 
     /// <summary>The target shown, as a list of nobody, the camera, the timeline's other actors and GPose's characters not on it, giving <paramref name="pick"/> the one picked.</summary>
     private void DrawTarget(ActorRow row, ActorTarget shown, Action<ActorTarget> pick)
     {
-        using var table = ImRaii.Table("target", 3, ImGuiTableFlags.SizingFixedFit);
-        if (!table)
-            return;
-        SetUpColumns();
-        Row(FontAwesomeIcon.Crosshairs, "Target");
+        Row(FontAwesomeIcon.Crosshairs, TargetLabel);
         using var disabled = ImRaii.Disabled(!choreography.CanEdit);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         using var combo = ImRaii.Combo("##target", choreography.TargetName(shown));
@@ -189,6 +213,38 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                     $"{actor.Name} ({actor.Index})",
                     shown
                 );
+        if (picked is not null)
+            pick(picked);
+    }
+
+    /// <summary>The expression shown, as a search over none and the game's expressions, giving <paramref name="pick"/> the one picked; Enter picks the first found.</summary>
+    private void DrawExpression(ActorExpression shown, Action<ActorExpression> pick)
+    {
+        Row(FontAwesomeIcon.Smile, ExpressionLabel);
+        using var disabled = ImRaii.Disabled(!choreography.CanEdit);
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
+        using var combo = ImRaii.Combo("##expression", choreography.ExpressionName(shown), ImGuiComboFlags.HeightLarge);
+        if (!combo)
+            return;
+        var entered = SearchBox.Draw(ref expressionSearch, ImGuiInputTextFlags.EnterReturnsTrue);
+        var text = expressionSearch.Trim();
+        var none = choreography.ExpressionName(ActorExpression.None);
+        var found = choreography.Expressions.Search(text);
+        var offersNone = EmoteSearch.Of([none], name => name, text).Count > 0;
+        if (!offersNone && found.Count == 0)
+            SearchBox.Nothing("No matches");
+        ActorExpression? picked = null;
+        if (entered && text.Length > 0 && (offersNone || found.Count > 0))
+        {
+            picked = offersNone ? ActorExpression.None : new ActorExpression(found[0].Id);
+            ImGui.CloseCurrentPopup();
+        }
+
+        if (offersNone && ImGui.Selectable($"{none}###none", shown == ActorExpression.None))
+            picked = ActorExpression.None;
+        foreach (var expression in found)
+            if (ImGui.Selectable($"{expression.Name}###{expression.Id}", shown.Emote == expression.Id))
+                picked = new ActorExpression(expression.Id);
         if (picked is not null)
             pick(picked);
     }

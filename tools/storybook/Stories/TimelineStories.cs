@@ -46,7 +46,8 @@ internal abstract class TimelineStory : Story
         Func<TimelineStory, int, ActorAction[]> actions,
         Staging? staging = null,
         Scene? scene = null,
-        Func<int, ChangePoints<ActorTarget>>? targets = null
+        Func<int, ChangePoints<ActorTarget>>? targets = null,
+        Func<TimelineStory, int, ChangePoints<ActorExpression>>? expressions = null
     )
     {
         this.staging = staging ?? new Staging(HomeOf, NameOf, Ground.Hill, 16f);
@@ -66,7 +67,14 @@ internal abstract class TimelineStory : Story
 
         var entries = Enumerable
             .Range(0, characters)
-            .Select(i => Entry(i, actions(this, i), targets?.Invoke(i) ?? ChangePoints<ActorTarget>.None));
+            .Select(i =>
+                Entry(
+                    i,
+                    actions(this, i),
+                    targets?.Invoke(i) ?? ChangePoints<ActorTarget>.None,
+                    expressions?.Invoke(this, i) ?? ChangePoints<ActorExpression>.None
+                )
+            );
         Game.State.SetChoreographyActors([.. entries.Where(entry => entry.Actor.Actions.Count > 0)]);
         window.OnOpen();
         // The rows are read from the scene on the first update, so the stories can select in them.
@@ -141,6 +149,9 @@ internal abstract class TimelineStory : Story
     protected EmoteAction Does(string emote, EmoteLength length, float? facing = null, double? start = null) =>
         new(start, IdOf(emote), length, facing);
 
+    /// <summary>The game's expression called <paramref name="name"/>.</summary>
+    protected ActorExpression Face(string name) => new(Session.Expressions.Search(name)[0].Id);
+
     private uint IdOf(string emote)
     {
         ids ??= Session.Emotes.Search(string.Empty).ToDictionary(e => e.Name, e => e.Id);
@@ -167,7 +178,12 @@ internal abstract class TimelineStory : Story
 
     private static Vector3 HomeOf(int i) => new(-9f + (i % 8 * 2.6f), 0f, -6f + (i / 8 * 2.5f));
 
-    private ActorEntry Entry(int i, ActorAction[] actions, ChangePoints<ActorTarget> targets) =>
+    private ActorEntry Entry(
+        int i,
+        ActorAction[] actions,
+        ChangePoints<ActorTarget> targets,
+        ChangePoints<ActorExpression> expressions
+    ) =>
         new(
             i + 1,
             new ActorCharacter(
@@ -177,15 +193,20 @@ internal abstract class TimelineStory : Story
                 Races[i % Races.Length],
                 FirstIndex + i
             ),
-            new Actor(staging.Home(i), 0f, actions) { Targets = targets }
+            new Actor(staging.Home(i), 0f, actions) { Targets = targets, Expressions = expressions }
         );
 }
 
-/// <summary>Two actors, the first looking at the second, waving at them, then at no one, then at the camera and bowing.</summary>
+/// <summary>Two actors, the first looking at the second, waving at them, then at no one, then at the camera and bowing, smiling and then wincing; the second frowning as they walk.</summary>
 internal class TimelineWithTargets : TimelineStory
 {
     public TimelineWithTargets()
-        : base(2, (story, i) => Cast((TimelineWithTargets)story, i), targets: TargetsOf) => Session.SelectRow(1);
+        : base(
+            2,
+            (story, i) => Cast((TimelineWithTargets)story, i),
+            targets: TargetsOf,
+            expressions: (story, i) => ExpressionsOf((TimelineWithTargets)story, i)
+        ) => Session.SelectRow(1);
 
     public override string Name => "Timeline/Targets";
 
@@ -206,13 +227,29 @@ internal class TimelineWithTargets : TimelineStory
                 new(11.5, ActorTarget.Camera),
             ])
             : ChangePoints<ActorTarget>.None;
+
+    private static ChangePoints<ActorExpression> ExpressionsOf(TimelineWithTargets s, int i) =>
+        i == 0
+            ? new([
+                new ChangePoint<ActorExpression>(1.5, s.Face("Smile")),
+                new(9.0, s.Face("Ouch")),
+                new(13.0, ActorExpression.None),
+            ])
+            : new([new ChangePoint<ActorExpression>(0.5, s.Face("Furrow"))]);
 }
 
 internal sealed class TimelineWithAFlagSelected : TimelineWithTargets
 {
-    public TimelineWithAFlagSelected() => Session.SelectFlag(1, 2);
+    public TimelineWithAFlagSelected() => Session.SelectFlag(1, new FlagAt(FlagLane.Target, 2));
 
     public override string Name => "Timeline/Targets, a flag selected";
+}
+
+internal sealed class TimelineWithAnExpressionSelected : TimelineWithTargets
+{
+    public TimelineWithAnExpressionSelected() => Session.SelectFlag(1, new FlagAt(FlagLane.Expression, 1));
+
+    public override string Name => "Timeline/Targets, an expression selected";
 }
 
 internal sealed class TimelineWithTargetsFolded : TimelineWithTargets
