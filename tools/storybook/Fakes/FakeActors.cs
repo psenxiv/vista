@@ -74,6 +74,7 @@ internal sealed class ActorPuppet
         GameEmote? emote,
         bool aimed,
         GazeOrder? gaze,
+        GameExpression? face,
         ulong? aimAt,
         bool? weapon,
         bool still,
