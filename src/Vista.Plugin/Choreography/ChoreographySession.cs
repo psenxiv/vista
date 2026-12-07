@@ -358,6 +358,12 @@ internal sealed partial class ChoreographySession
             var time = row.Id == startShown ? 0.0 : clock.Time;
             var moment = row.Schedule.At(time);
             var emote = moment.Emote is { } action ? Emotes.Find(action.Emote) : null;
+            var run = moment is { Emote: not null, ActionIndex: { } emoting }
+                ? row.Schedule.FullRunOf(emoting)
+                : default;
+            // The game plays an emote that doesn't loop once, so one played again is played afresh each run.
+            if (emote is { Loops: false })
+                moment = moment.InItsRun(run);
             var weapon = Weapon.At(row.Schedule, time, weaponOf);
             var gaze = GazeOf(row.Schedule.TargetAt(time));
             var face = row.Schedule.ExpressionAt(time) is { Emote: not 0 } e ? Expressions.Find(e.Emote) : null;
@@ -374,7 +380,7 @@ internal sealed partial class ChoreographySession
                 still: dragging || !clock.Playing,
                 dragging,
                 restart,
-                moment is { Emote: not null, ActionIndex: { } emoting } ? row.Schedule.FullRunOf(emoting) : default
+                run
             );
             // One who's gone joins in again when they're back.
             actor.Asked |= !actor.Puppet.Busy;

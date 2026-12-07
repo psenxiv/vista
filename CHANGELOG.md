@@ -4,6 +4,7 @@
 
 - Characters no longer sometimes walk and emote like a slideshow.
 - The Timeline can now set characters' facial expressions.
+- Emotes set to play more than once now play every time.
 
 ## 0.17.0.1
 

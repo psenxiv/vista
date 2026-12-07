@@ -534,10 +534,6 @@ internal sealed unsafe class ActorPuppet
             case Activity.Running:
                 StartBase(character, Run);
                 break;
-            case Activity.Emoting when emote is not null && moment.Emote is { Repeats: true } && !emote.Loops:
-                aimedPlayed = aimed;
-                StartBase(character, emote.Version(aimed).Main);
-                break;
             case Activity.Emoting when emote is not null:
                 aimedPlayed = aimed;
                 var (row, main) = emote.Version(aimed);

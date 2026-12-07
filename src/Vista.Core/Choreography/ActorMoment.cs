@@ -13,4 +13,19 @@ public readonly record struct ActorMoment(
     double Into,
     float Pace,
     bool Grounded = true
-);
+)
+{
+    /// <summary>The moment as a single play of the run of its emote under way, for an emote played again by playing it afresh each run.</summary>
+    public ActorMoment InItsRun(EmoteRun run)
+    {
+        if (Activity != Activity.Emoting || Emote is not { Repeats: true } action)
+            return this;
+        var shift = run.RunAt(Into) * run.Seconds;
+        return this with
+        {
+            Emote = action with { Length = new EmoteLength.Times(1) },
+            Began = Began + shift,
+            Into = Into - shift,
+        };
+    }
+}
