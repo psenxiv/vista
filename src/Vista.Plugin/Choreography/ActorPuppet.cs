@@ -392,7 +392,7 @@ internal sealed unsafe class ActorPuppet
         }
         finally
         {
-            // Last and whatever else failed, so the actor is never left standing still.
+            // Whatever else failed, so the actor is never left standing still.
             // A slot at the overall speed goes to what that is now, which another plugin may have changed since.
             for (var slot = 0; slot < Slots; slot++)
             {
@@ -401,6 +401,7 @@ internal sealed unsafe class ActorPuppet
                 var speed = remembered == was.OverallSpeed ? overall : remembered;
                 character->Timeline.TimelineSequencer.SetSlotSpeed((uint)slot, speed);
             }
+
             if (faced)
                 ActorFace.Release(character);
         }
