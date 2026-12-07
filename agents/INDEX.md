@@ -73,6 +73,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Choreography/LengthChoice`: which kind an emote's length is, and the length it starts with when another kind is chosen for it.
 - `Choreography/ActionEditing`: the limits of an action's speed, turn speed and length, holding an action to them, and whether it's within them.
 - `Choreography/EmoteSearch`: emotes by name as it's typed, the best matches first.
+- `Choreography/Catalogue`: the game's emotes or expressions by id and by name, the first of each name kept, with a cached search by name.
 - `Display/ActiveFrame` and `FrameGuides`: the custom frame's and the guides' defaults and ranges, and clamping to them.
 - `Display/SettingRange`: a saved setting kept in its range, or its default when it isn't finite.
 - `Session/SlateLimits`: the count-in's and the flash's default and range, clamping to it, and the whole number nearest a field's value.
