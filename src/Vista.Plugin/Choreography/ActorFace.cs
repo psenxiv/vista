@@ -18,6 +18,9 @@ internal static unsafe class ActorFace
     /// <summary>Animations this short or shorter, in seconds, are an expression's single-frame pose.</summary>
     private const float PoseLength = 0.05f;
 
+    /// <summary>How long, in seconds, a released expression takes to fade from the face.</summary>
+    private const float FadeSeconds = 0.3f;
+
     /// <summary>True when the facial slot plays <paramref name="timeline"/>.</summary>
     public static bool Shows(Character* character, ushort timeline) =>
         FaceOf(character) is not null && character->Timeline.TimelineSequencer.TimelineIds[Slot] == timeline;
@@ -39,11 +42,24 @@ internal static unsafe class ActorFace
         return true;
     }
 
-    /// <summary>Puts each expression's pose on the face at its end, so the game goes on to its own face at its next update while the facial slot plays.</summary>
+    /// <summary>Fades each expression's pose from the face, which the game otherwise leaves there once its timeline is stopped.</summary>
     public static void Release(Character* character)
     {
         if (FaceOf(character) is not { } skeleton)
             return;
+        foreach (var pose in Poses(skeleton))
+        {
+            var control = (hkaDefaultAnimationControl*)pose;
+            control->EaseStatus = hkaDefaultAnimationControl.EaseStatusEnum.EasingOut;
+            control->EaseT = 0f;
+            control->EaseInvDuration = 1f / FadeSeconds;
+        }
+    }
+
+    /// <summary>The expression poses on the face that aren't on their way out.</summary>
+    private static List<nint> Poses(nint skeleton)
+    {
+        var found = new List<nint>();
         for (var part = FirstFacePart; part < AnimationSeek.Parts(skeleton); part++)
         {
             for (var layer = 0; layer < Layers; layer++)
@@ -51,14 +67,16 @@ internal static unsafe class ActorFace
                 var animated = AnimationSeek.Animated(skeleton, part, layer);
                 for (var index = 0; index < AnimationSeek.Count(animated); index++)
                 {
-                    if (AnimationSeek.Control(animated, index) is not { } at)
-                        continue;
-                    var length = AnimationSeek.Length(at);
-                    if (length is > 0f and <= PoseLength)
-                        ((hkaDefaultAnimationControl*)at)->hkaAnimationControl.LocalTime = length;
+                    if (
+                        AnimationSeek.Control(animated, index) is { } at
+                        && AnimationSeek.Length(at) is > 0f and <= PoseLength
+                    )
+                        found.Add(at);
                 }
             }
         }
+
+        return found;
     }
 
     /// <summary>The character's drawn skeleton when it has a part besides the body, or null.</summary>

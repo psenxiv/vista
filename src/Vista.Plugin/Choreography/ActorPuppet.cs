@@ -98,6 +98,9 @@ internal sealed unsafe class ActorPuppet
     // True while an expression is shown, from its first frame until the face is handed back.
     private bool faceShown;
 
+    // True when the next expression wanted is played afresh: on taking hold, and once one has been faded, since the facial slot still names it.
+    private bool faceFaded;
+
     // Where the ground was last looked for, and what was found.
     private (Vector3 At, float? Height)? ground;
 
@@ -143,6 +146,7 @@ internal sealed unsafe class ActorPuppet
         heldStill.Clear();
         frozenLogged = false;
         faceShown = false;
+        faceFaded = true;
         ground = null;
         brio.Retry();
         Refuse(null);
@@ -261,16 +265,16 @@ internal sealed unsafe class ActorPuppet
     {
         if (face is not null)
         {
-            if (!ActorFace.Shows(character, face.Timeline))
+            if (faceFaded || !ActorFace.Shows(character, face.Timeline))
                 ActorFace.Show(character, face.Timeline);
+            faceFaded = false;
             faceShown |= ActorFace.Hold(character);
         }
         else if (faceShown)
         {
-            // Playing for this frame even while held still, so the game goes on to its own face.
-            character->Timeline.TimelineSequencer.SetSlotSpeed(ActorFace.Slot, 1f);
             ActorFace.Release(character);
             faceShown = false;
+            faceFaded = true;
         }
     }
 
