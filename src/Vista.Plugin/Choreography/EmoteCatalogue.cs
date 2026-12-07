@@ -7,10 +7,7 @@ namespace Vista.Plugin.Choreography;
 /// <summary>Every emote the game has that moves the whole body, by name.</summary>
 internal sealed class EmoteCatalogue
 {
-    private readonly Dictionary<uint, GameEmote> byId;
-    private readonly GameEmote[] byName;
-    private string searched = string.Empty;
-    private IReadOnlyList<GameEmote> found;
+    private readonly Catalogue<GameEmote> emotes;
 
     /// <summary>Reads the game's emotes.</summary>
     public EmoteCatalogue()
@@ -20,26 +17,18 @@ internal sealed class EmoteCatalogue
         foreach (var row in rows)
             if (KeyOf(row) is { } key)
                 byKey.TryAdd(key, (row.RowId, (ushort)row.ActionTimeline[0].RowId));
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        byId = rows.Select(row => Read(row, byKey))
-            .OfType<GameEmote>()
-            .Where(emote => names.Add(emote.Name))
-            .ToDictionary(emote => emote.Id);
-        byName = [.. byId.Values.OrderBy(emote => emote.Name, StringComparer.CurrentCultureIgnoreCase)];
-        found = byName;
+        emotes = new Catalogue<GameEmote>(
+            rows.Select(row => Read(row, byKey)).OfType<GameEmote>(),
+            emote => emote.Id,
+            emote => emote.Name
+        );
     }
 
     /// <summary>The emotes whose names contain <paramref name="text"/>, ignoring case, the best matches first and then by name.</summary>
-    public IReadOnlyList<GameEmote> Search(string text)
-    {
-        if (text != searched)
-            found = EmoteSearch.Of(byName, emote => emote.Name, text);
-        searched = text;
-        return found;
-    }
+    public IReadOnlyList<GameEmote> Search(string text) => emotes.Search(text);
 
     /// <summary>The emote with <paramref name="id"/>, if there is one.</summary>
-    public GameEmote? Find(uint id) => byId.GetValueOrDefault(id);
+    public GameEmote? Find(uint id) => emotes.Find(id);
 
     /// <summary>A row's main timeline's key, or null for a row with none.</summary>
     internal static string? KeyOf(Emote row) =>

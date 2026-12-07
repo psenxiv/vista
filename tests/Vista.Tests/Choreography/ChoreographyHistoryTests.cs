@@ -114,6 +114,22 @@ public class ChoreographyHistoryTests
     }
 
     [Fact]
+    public void UndoingANewActorsFirstExpressionFlagTakesItAway()
+    {
+        var row = rows.Add(Someone, Schedule([]));
+        rows.Select(row);
+        var (added, flag) = FlagEditing.AddExpression(rows.Find(row)!.Schedule.Actor, 2.0, new ActorExpression(69));
+
+        history.Change(() => rows.Set(row, added, flag: new FlagAt(FlagLane.Expression, flag)));
+        Assert.True(rows.Find(row)!.Listed);
+        Assert.True(Undo());
+
+        var after = rows.Find(row)!;
+        Assert.Equal(0, after.Schedule.Actor.Expressions.Count);
+        Assert.False(after.Listed);
+    }
+
+    [Fact]
     public void UndoingAFlagTakesItAway()
     {
         var row = timeline.AddRow();

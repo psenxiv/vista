@@ -217,4 +217,15 @@ public class FlagEditingTests
         Assert.Equal(3, FlagEditing.Count(actor, FlagLane.Target));
         Assert.Equal(1, FlagEditing.Count(actor, FlagLane.Expression));
     }
+
+    [Fact]
+    public void ALaneThatIsNotThereIsRefused()
+    {
+        // FlagLane has two values, 0 and 1, so 2 is none of them.
+        var lane = (FlagLane)2;
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => FlagEditing.Count(BothLanes(), lane));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FlagEditing.Delete(BothLanes(), new FlagAt(lane, 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FlagEditing.Move(BothLanes(), new FlagAt(lane, 0), 2.0));
+    }
 }

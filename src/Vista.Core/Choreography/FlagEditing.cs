@@ -32,17 +32,28 @@ public static class FlagEditing
 
     /// <summary>Moves a flag to <paramref name="time"/>, replacing any already there on its row, and returns its new index.</summary>
     public static (Actor Actor, int Flag) Move(Actor actor, FlagAt flag, double time) =>
-        flag.Lane == FlagLane.Target
-            ? Move(Targets, actor, flag.Index, time)
-            : Move(Expressions, actor, flag.Index, time);
+        On(flag.Lane, lane => Move(lane, actor, flag.Index, time), lane => Move(lane, actor, flag.Index, time));
 
     /// <summary>Takes a flag away.</summary>
     public static Actor Delete(Actor actor, FlagAt flag) =>
-        flag.Lane == FlagLane.Target ? Delete(Targets, actor, flag.Index) : Delete(Expressions, actor, flag.Index);
+        On(flag.Lane, lane => Delete(lane, actor, flag.Index), lane => Delete(lane, actor, flag.Index));
 
     /// <summary>How many flags an actor has on <paramref name="lane"/>.</summary>
     public static int Count(Actor actor, FlagLane lane) =>
-        lane == FlagLane.Target ? actor.Targets.Count : actor.Expressions.Count;
+        On(lane, targets => targets.Of(actor).Count, expressions => expressions.Of(actor).Count);
+
+    /// <summary>What <paramref name="targets"/> or <paramref name="expressions"/> gives for its row, whichever <paramref name="lane"/> is.</summary>
+    private static TResult On<TResult>(
+        FlagLane lane,
+        Func<Lane<ActorTarget>, TResult> targets,
+        Func<Lane<ActorExpression>, TResult> expressions
+    ) =>
+        lane switch
+        {
+            FlagLane.Target => targets(Targets),
+            FlagLane.Expression => expressions(Expressions),
+            _ => throw new ArgumentOutOfRangeException(nameof(lane), lane, "There's no such row of flags."),
+        };
 
     private static (Actor Actor, int Flag) Add<T>(Lane<T> lane, Actor actor, double time, T value)
         where T : notnull

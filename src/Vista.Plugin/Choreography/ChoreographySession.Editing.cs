@@ -16,7 +16,7 @@ internal sealed partial class ChoreographySession
     public bool ShowsGizmo(ActorRow row) =>
         CanPlace(row) && !(Rows.SelectedAction is { } action && row.Schedule.AimOf(action) is not null);
 
-    /// <summary>True when Delete does something: a target flag or an action is selected, or a placed row with none.</summary>
+    /// <summary>True when Delete does something: a flag or an action is selected, or a placed row with none.</summary>
     public bool CanDelete =>
         Rows.Selected is { } row
         && CanEdit
@@ -124,7 +124,7 @@ internal sealed partial class ChoreographySession
         (actor.Lengths, actor.Asked) = (lengths, true);
     }
 
-    /// <summary>Deletes the selected target flag, or else the selected actions, leaving none selected.</summary>
+    /// <summary>Deletes the selected flag, or else the selected actions, leaving none selected.</summary>
     public void DeleteSelected()
     {
         Dragging = false;
