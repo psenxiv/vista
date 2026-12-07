@@ -15,26 +15,35 @@ internal static unsafe class ActorFace
     /// <summary>How many animated layers a part has.</summary>
     private const int Layers = 2;
 
-    /// <summary>The longest, in seconds, a face animation is to be an expression's pose, which is a single frame of 0.033 s.</summary>
+    /// <summary>Animations this short or shorter, in seconds, are an expression's single-frame pose.</summary>
     private const float PoseLength = 0.05f;
 
     /// <summary>True when the facial slot plays <paramref name="timeline"/>.</summary>
     public static bool Shows(Character* character, ushort timeline) =>
-        HasFace(character) && character->Timeline.TimelineSequencer.TimelineIds[Slot] == timeline;
+        FaceOf(character) is not null && character->Timeline.TimelineSequencer.TimelineIds[Slot] == timeline;
 
     /// <summary>Plays <paramref name="timeline"/>, an expression's, in the facial slot.</summary>
     public static void Show(Character* character, ushort timeline)
     {
-        if (HasFace(character))
+        if (FaceOf(character) is not null)
             character->Timeline.TimelineSequencer.PlayTimeline(timeline);
     }
 
-    /// <summary>Sets the facial slot playing and puts each expression's pose on the face at its end, so the game goes on to its own face at its next update.</summary>
+    /// <summary>Holds the facial slot still. True when the character has a face to hold.</summary>
+    public static bool Hold(Character* character)
+    {
+        if (FaceOf(character) is null)
+            return false;
+        // The game plays an expression for 5 s, then goes back to its own face.
+        character->Timeline.TimelineSequencer.SetSlotSpeed(Slot, 0f);
+        return true;
+    }
+
+    /// <summary>Puts each expression's pose on the face at its end, so the game goes on to its own face at its next update while the facial slot plays.</summary>
     public static void Release(Character* character)
     {
-        if (AnimationSeek.SkeletonOf(character) is not { } skeleton || AnimationSeek.Parts(skeleton) <= FirstFacePart)
+        if (FaceOf(character) is not { } skeleton)
             return;
-        character->Timeline.TimelineSequencer.SetSlotSpeed(Slot, 1f);
         for (var part = FirstFacePart; part < AnimationSeek.Parts(skeleton); part++)
         {
             for (var layer = 0; layer < Layers; layer++)
@@ -52,7 +61,9 @@ internal static unsafe class ActorFace
         }
     }
 
-    /// <summary>True when the character has a drawn skeleton with a part besides the body.</summary>
-    private static bool HasFace(Character* character) =>
-        AnimationSeek.SkeletonOf(character) is { } skeleton && AnimationSeek.Parts(skeleton) > FirstFacePart;
+    /// <summary>The character's drawn skeleton when it has a part besides the body, or null.</summary>
+    private static nint? FaceOf(Character* character) =>
+        AnimationSeek.SkeletonOf(character) is { } skeleton && AnimationSeek.Parts(skeleton) > FirstFacePart
+            ? skeleton
+            : null;
 }
