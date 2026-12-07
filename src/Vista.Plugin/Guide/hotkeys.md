@@ -22,5 +22,5 @@
 | `Ctrl` while dragging a timing key | Move every later key with it, lengthening or shortening the track |
 | `Ctrl` + click | Add to the selection, or remove from it |
 | `Shift` + click | Add everything from the last click to this one |
-| {key:DeleteSelectedPoints} | Delete the selected points, or the Timeline's selected actions or target |
+| {key:DeleteSelectedPoints} | Delete the selected points, or the Timeline's selected actions, target or expression |
 | {key:Undo} / {key:Redo} | Undo / redo |

@@ -14,4 +14,8 @@ public static class EmoteSearch
                     : 2
                 ),
         ];
+
+    /// <summary>Those of <paramref name="first"/> and <paramref name="rest"/> whose name contains <paramref name="text"/>, ranked together as <see cref="Of{T}(IReadOnlyList{T}, Func{T, string}, string)"/> ranks them, <paramref name="first"/> leading only among equal matches.</summary>
+    public static IReadOnlyList<T> Of<T>(T first, IReadOnlyList<T> rest, Func<T, string> name, string text) =>
+        Of([first, .. rest], name, text);
 }

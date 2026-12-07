@@ -20,4 +20,14 @@ public class EmoteSearchTests
     [Fact]
     public void TheExactNameComesBeforeOneGivenFirstThatStartsWithIt() =>
         Assert.Equal(["Dance", "Dance Off"], EmoteSearch.Of(["Dance Off", "Dance"], name => name, "dance"));
+
+    [Theory]
+    // "o": Ouch starts with it, None only contains it. "e": Endure starts with it; None and Smile contain it, None given first.
+    // "": everything starts with it, so the order given, None first. "none": None alone.
+    [InlineData("o", new[] { "Ouch", "None" })]
+    [InlineData("e", new[] { "Endure", "None", "Smile" })]
+    [InlineData("", new[] { "None", "Ouch", "Endure", "Smile" })]
+    [InlineData("none", new[] { "None" })]
+    public void OneGivenFirstIsRankedWithTheRest(string text, string[] found) =>
+        Assert.Equal(found, EmoteSearch.Of("None", ["Ouch", "Endure", "Smile"], name => name, text));
 }

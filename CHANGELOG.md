@@ -3,7 +3,7 @@
 ## X.Y.Z.N
 
 - Characters no longer sometimes walk and emote like a slideshow.
-- The Timeline can now set characters' facial expressions, held from each flag until the next.
+- The Timeline can now set characters' facial expressions.
 
 ## 0.17.0.1
 

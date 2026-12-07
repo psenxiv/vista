@@ -28,6 +28,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     /// <summary>The fewest actors' rows there's room for.</summary>
     private const int LeastRows = 2;
 
+    /// <summary>How many rows of flags an actor can have under their actions.</summary>
+    private static readonly int FlagRows = Enum.GetValues<FlagLane>().Length;
+
     /// <summary>The closest, in pixels, two of the ruler's labels are.</summary>
     private const float LabelGap = 60f;
 
@@ -56,8 +59,6 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private const float DropOutline = 2f;
 
     private const string ReorderHint = "Alt + drag to reorder";
-    private const string TargetRowName = "Target";
-    private const string ExpressionRowName = "Expression";
 
     // The playlist row while the scene uses its switchboard, which Live plays in its place.
     private const string BoardRowName = "Switchboard";
@@ -103,7 +104,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     /// <summary>The least height it's drawn at.</summary>
     public static float LeastHeight =>
-        Layout.Scaled(RulerHeight + ShotsHeight) + (Layout.Scaled(RowHeight + FlagHeight) * LeastRows);
+        Layout.Scaled(RulerHeight + ShotsHeight) + (Layout.Scaled(RowHeight + (FlagHeight * FlagRows)) * LeastRows);
 
     private float Length => (float)choreography.End.Seconds;
 
@@ -428,7 +429,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         if (under)
         {
             ImGui.SameLine(0f, 0f);
-            DrawFold(actor.Id, shut, height, FoldName(targets.Count > 0, expressions.Count > 0));
+            DrawFold(actor.Id, shut, height, actor.Schedule.Actor);
         }
 
         ImGui.SameLine(0f, 0f);
@@ -460,12 +461,12 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         if (drag.Laid is null ? hit is { RightEdge: true } or { LeftEdge: true } && choreography.CanEdit : drag.OnEdge)
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
         if (!shut && targets.Count > 0)
-            DrawFlags(row, actor.Id, TargetRowName, selected, problem, colour, targetRow, targets, targetName);
+            DrawFlags(row, actor.Id, FlagLane.Target, selected, problem, colour, targetRow, targets, targetName);
         if (!shut && expressions.Count > 0)
             DrawFlags(
                 row,
                 actor.Id,
-                ExpressionRowName,
+                FlagLane.Expression,
                 selected,
                 problem,
                 colour,
@@ -544,19 +545,23 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         targetRow.LabelAt(row, actor.Targets, targetName, x)
         ?? expressionRow.LabelAt(row, actor.Expressions, expressionName, x);
 
-    /// <summary>What the fold's tooltip calls the rows it hides and shows.</summary>
-    private static string FoldName(bool targets, bool expressions) =>
-        targets && expressions ? "targets and expressions"
-        : targets ? "targets"
-        : "expressions";
+    /// <summary>What the fold's tooltip calls the rows of flags <paramref name="actor"/> has.</summary>
+    private static string FoldName(Actor actor) =>
+        string.Join(
+            " and ",
+            Enum.GetValues<FlagLane>()
+                .Where(lane => FlagEditing.Count(actor, lane) > 0)
+                .Select(lane => FlagLaneNames.Of(lane).ToLowerInvariant() + "s")
+        );
 
-    /// <summary>The chevron beside an actor's name that folds the rows under their action row, which it calls <paramref name="rows"/>, away and back.</summary>
-    private void DrawFold(int actor, bool shut, float height, string rows)
+    /// <summary>The chevron beside an actor's name that folds the rows of flags <paramref name="flags"/> has under their action row away and back.</summary>
+    private void DrawFold(int actor, bool shut, float height, Actor flags)
     {
         ImGui.InvisibleButton("fold", new Vector2(Layout.Scaled(FoldWidth), height));
         if (ImGui.IsItemClicked())
             Fold(actor);
-        Tooltip.OnHover(shut ? $"Show {rows}" : $"Hide {rows}");
+        if (Tooltip.Hovered())
+            ImGui.SetTooltip($"{(shut ? "Show" : "Hide")} {FoldName(flags)}");
         if (!ImGui.IsItemVisible())
             return;
         var icon = (shut ? FontAwesomeIcon.ChevronRight : FontAwesomeIcon.ChevronDown).ToIconString();
@@ -567,11 +572,11 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         ImGui.GetWindowDrawList().AddText(UiBuilder.IconFont, size, Vector2.Round(centre - (drawn / 2f)), colour, icon);
     }
 
-    /// <summary>One of an actor's rows of flags under their actions, called <paramref name="name"/>.</summary>
+    /// <summary>One of an actor's rows of flags under their actions, on <paramref name="lane"/>.</summary>
     private void DrawFlags<T>(
         TimelineRow row,
         int actor,
-        string name,
+        FlagLane lane,
         bool selected,
         string? problem,
         uint colour,
@@ -581,6 +586,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     )
         where T : notnull
     {
+        var name = FlagLaneNames.Of(lane);
         using var id = ImRaii.PushId(name);
         var height = Layout.Scaled(FlagHeight);
         ImGui.InvisibleButton("name", new Vector2(row.Left - ImGui.GetCursorScreenPos().X, height));

@@ -72,7 +72,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Choreography/TimelineLength`: the shortest timeline, its end from its rows, and when two times on it are the same.
 - `Choreography/LengthChoice`: which kind an emote's length is, and the length it starts with when another kind is chosen for it.
 - `Choreography/ActionEditing`: the limits of an action's speed, turn speed and length, holding an action to them, and whether it's within them.
-- `Choreography/EmoteSearch`: emotes by name as it's typed, the best matches first.
+- `Choreography/EmoteSearch`: emotes by name as it's typed, the best matches first, with one given first ranked among them.
 - `Choreography/Catalogue`: the game's emotes or expressions by id and by name, the first of each name kept, with a cached search by name.
 - `Display/ActiveFrame` and `FrameGuides`: the custom frame's and the guides' defaults and ranges, and clamping to them.
 - `Display/SettingRange`: a saved setting kept in its range, or its default when it isn't finite.
@@ -82,6 +82,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Names
 
 - `Scenes/SceneNames`: checking scene, preset, track, slot, playlist and choreography names, and suggesting the next free name or a copy's name.
+- `Choreography/FlagLaneNames` (plugin): what each row of flags under an actor's actions is called.
 
 ### File listings
 

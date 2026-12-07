@@ -156,12 +156,9 @@ internal sealed class TimelineWindow : Window
                     "timeline-delete",
                     FontAwesomeIcon.Trash,
                     Tip(
-                        choreography.Rows.SelectedFlag?.Lane switch
-                        {
-                            FlagLane.Target => "Delete target",
-                            FlagLane.Expression => "Delete expression",
-                            _ => "Delete action",
-                        },
+                        choreography.Rows.SelectedFlag is { } flag
+                            ? $"Delete {FlagLaneNames.Of(flag.Lane).ToLowerInvariant()}"
+                            : "Delete action",
                         HotkeyTable.DeleteSelectedPoints
                     ),
                     danger: true
