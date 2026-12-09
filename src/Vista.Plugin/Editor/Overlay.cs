@@ -21,6 +21,12 @@ internal sealed class Overlay
     /// <summary>How thick the overlay's lines and rings are, and the Timing window's key rings.</summary>
     public const float LineThickness = 1.5f;
 
+    // A dashed arrow's dashes, the gaps between them, and its head's length and width, in pixels.
+    private const float ArrowDash = 8f;
+    private const float ArrowGap = 6f;
+    private const float ArrowHeadLength = 12f;
+    private const float ArrowHeadWidth = 10f;
+
     /// <summary>How thick a selected item's lines and rings are.</summary>
     public const float SelectedLineThickness = 2.5f;
 
@@ -352,6 +358,29 @@ internal sealed class Overlay
     {
         if (ScreenProjection.ProjectSegment(from, to, view.ViewProjection, view.Size, view.Near) is { } s)
             list.AddLine(view.Origin + s.Start, view.Origin + s.End, colour, thickness);
+    }
+
+    /// <summary>Draws a dashed line from <paramref name="from"/> to <paramref name="to"/> ending in an arrowhead, clipped as <see cref="DrawEdge"/> clips.</summary>
+    public static void DrawArrow(
+        ImDrawListPtr list,
+        EditorView view,
+        Vector3 from,
+        Vector3 to,
+        uint colour,
+        float thickness
+    )
+    {
+        if (ScreenProjection.ProjectSegment(from, to, view.ViewProjection, view.Size, view.Near) is not { } s)
+            return;
+        var (start, end) = (view.Origin + s.Start, view.Origin + s.End);
+        if (ArrowLine.Head(start, end, ArrowHeadLength, ArrowHeadWidth) is { } head)
+        {
+            list.AddTriangleFilled(head.Tip, head.Left, head.Right, colour);
+            end = (head.Left + head.Right) / 2f;
+        }
+
+        foreach (var (dashStart, dashEnd) in ArrowLine.Dashes(start, end, ArrowDash, ArrowGap))
+            list.AddLine(dashStart, dashEnd, colour, thickness);
     }
 
     private static void DrawLabels(

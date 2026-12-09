@@ -167,12 +167,12 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         }
     }
 
-    /// <summary>A faint line from where the row's actor is at the playhead to where their target is, if they have one with a place.</summary>
+    /// <summary>A faint dashed arrow from where the row's actor is at the playhead to where their target is, if they have one with a place.</summary>
     private void DrawTargetLine(ImDrawListPtr list, EditorView view, ActorRow row, uint colour)
     {
         var time = choreography.Playhead;
         if (PlaceOf(row.Schedule.TargetAt(time), time) is { } place)
-            Overlay.DrawEdge(
+            Overlay.DrawArrow(
                 list,
                 view,
                 row.Schedule.At(time).Position,
