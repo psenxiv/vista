@@ -64,10 +64,10 @@ internal sealed unsafe class ActorPuppet
 
     // The body's animations when it was last held still, which are frozen as it plays on, and whether one the game froze while it played was logged.
     private readonly HashSet<nint> heldStill = [];
+    private bool frozenLogged;
 
     // The body's animations seen stopped last frame while playing, which are frozen if they still are.
     private readonly HashSet<nint> stopped = [];
-    private bool frozenLogged;
     private ActorObserver observer = new(0);
     private bool overridden;
     private bool throughBrio;

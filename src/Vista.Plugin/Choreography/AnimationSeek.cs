@@ -12,11 +12,11 @@ internal static unsafe class AnimationSeek
     /// <summary>How far, in seconds, a playing animation may be from its moment before it's moved, so that the seek doesn't fight the game's own playing.</summary>
     private const float Slack = 0.1f;
 
-    /// <summary>The body's animations found stopped this frame, kept between calls so as not to allocate.</summary>
-    private static readonly List<nint> Stopped = [];
-
     /// <summary>How close, in seconds, another part's animation must be in length to the body's to be the same one.</summary>
     private const float SameLength = 0.05f;
+
+    /// <summary>The body's animations found stopped this frame, kept between calls so as not to allocate.</summary>
+    private static readonly List<nint> Stopped = [];
 
     /// <summary>How long one of the body's animations is.</summary>
     public static float Length(nint body) => Duration((hkaDefaultAnimationControl*)body);
@@ -92,7 +92,7 @@ internal static unsafe class AnimationSeek
         }
     }
 
-    /// <summary>Sets playing at <paramref name="speed"/> each of the body's animations that was in <paramref name="frozen"/> and is still stopped, filling <paramref name="frozen"/> with those newly stopped. True when one set playing wasn't among <paramref name="heldStill"/>.</summary>
+    /// <summary>Sets playing at <paramref name="speed"/> each body animation stopped two frames running, as <paramref name="frozen"/> keeps them; true when one wasn't among <paramref name="heldStill"/>.</summary>
     /// <remarks>The game starts every animation stopped and gives it its speed a frame later, so only one still stopped after that is frozen.</remarks>
     public static bool Unfreeze(Character* character, float speed, IReadOnlySet<nint> heldStill, HashSet<nint> frozen)
     {
@@ -115,6 +115,8 @@ internal static unsafe class AnimationSeek
                 }
 
                 control->PlaybackSpeed = speed;
+                // Kept, so one the game stops again is set playing again the next frame.
+                Stopped.Add(at);
                 unexpected |= !heldStill.Contains(at);
             }
         }
