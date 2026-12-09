@@ -16,9 +16,6 @@ internal sealed unsafe class ActorPuppet
     // The idle with the weapon drawn, battle/idle, which the game swaps the plain idle for while the weapon is out.
     private const ushort BattleIdle = 34;
 
-    // How near, in seconds, an emote played once gets to its animation's end before it's held there: a few frames.
-    private const double EndHeld = 0.06;
-
     // The game's own drawing and sheathing of the weapon.
     private const ushort DrawTimeline = 1;
     private const ushort SheatheTimeline = 2;
@@ -76,8 +73,8 @@ internal sealed unsafe class ActorPuppet
     private int? shownAction;
     private ActorRefusal? refusal;
 
-    // Where the game ends each emote played once by itself, and when one it ended is started again.
-    private readonly GameEndWatch gameEnd = new();
+    // When an emote played once that the game ended is started again.
+    private readonly EndReplay endReplay = new();
 
     // The character the hard and soft target were last set to, and when they became that.
     private (ulong Id, long Since)? aiming;
@@ -157,7 +154,7 @@ internal sealed unsafe class ActorPuppet
         return null;
     }
 
-    /// <summary>Puts the held actor where <paramref name="moment"/> has it, looking as <paramref name="gaze"/> says, wearing <paramref name="face"/> or with null the game's own face, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action or what the actor does in it changes. An emote's <paramref name="run"/> is how long its opening and each run take, as the schedule has it; one played once that's held still is put short of where the game ends it. An <paramref name="aimed"/> emote plays at <paramref name="aimAt"/> once the target has taken, and as with no target when that's null.</summary>
+    /// <summary>Puts the held actor where <paramref name="moment"/> has it, looking as <paramref name="gaze"/> says, wearing <paramref name="face"/> or with null the game's own face, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action or what the actor does in it changes. An emote's <paramref name="run"/> is how long its opening and each run take, as the schedule has it; one played once that's held still is put short of where the game ends it, and started again once if the game ended it. An <paramref name="aimed"/> emote plays at <paramref name="aimAt"/> once the target has taken, and as with no target when that's null.</summary>
     public void Place(
         ActorMoment moment,
         GameEmote? emote,
@@ -206,19 +203,18 @@ internal sealed unsafe class ActorPuppet
         var now = (moment.Activity, moment.Emote, moment.Began, aimed);
         var changed = dragging ? moment.ActionIndex != shownAction || moment.Activity != shown?.Activity : shown != now;
         var once = PlayedOnce(moment, emote);
+        var fresh = restart || shown is null || changed;
         // One played once that the game no longer plays has been ended by it.
-        var revives =
-            !changed
-            && shown is { Activity: Activity.Emoting }
-            && once is not null
-            && !Plays(character, once)
-            && gameEnd.Revives(moment.Into, run.EndOf(1), still);
-        var starts = restart || startWaits || shown is null || changed || revives;
+        var replays = !fresh && once is not null && endReplay.Replays(still, Plays(character, once));
+        var starts = fresh || startWaits || replays;
         // An aimed emote about to start holds the game target on its own target, which a later flag may have changed.
         var aimsNow = starts && moment.Activity == Activity.Emoting && emote is not null && aim is not null;
         Look(target, character, aimsNow ? new GazeOrder(aim, null) : gaze);
         if (starts)
         {
+            // A start that only ends a wait for the target was noted when the wait began.
+            if (fresh || replays)
+                endReplay.Started(replays);
             if (aimsNow && aim is { } id && WaitsForAim(target, id))
             {
                 SetSpeeds(character, moment, still: true);
@@ -232,22 +228,14 @@ internal sealed unsafe class ActorPuppet
         }
 
         shownAction = moment.ActionIndex;
-        var put =
-            still && once is not null
-                ? moment with
-                {
-                    Into = gameEnd.Hold(new EmoteVersion(once.Id, aimedPlayed), moment.Into, run.EndOf(1)),
-                }
-                : moment;
-        // One played once that's at its end while its block goes on stays on its last frame, so the game never ends it.
-        var ends = AtEnd(character, put, emote, run.Opening);
-        SetSpeeds(character, moment, still || ends);
-        Unfreeze(target, character, moment, still || ends);
+        var put = still && once is not null ? moment with { Into = GameEnd.Hold(moment.Into, run) } : moment;
+        SetSpeeds(character, moment, still);
+        Unfreeze(target, character, moment, still);
         Face(character, face);
-        Seek(character, put, emote, still || ends, run.Opening);
+        Seek(character, put, emote, still, run.Opening);
         // Not on a start's frame, when slot 0 can still show what played before.
         if (!starts && once is not null && Plays(character, once))
-            gameEnd.Put(put.Into);
+            endReplay.Saw();
         // An emote that draws or puts away the weapon does so itself as it plays; held or scrubbed, it skips the moment it does, so the weapon is set.
         if (still || emote is not { Weapon: not WeaponChange.None })
             HoldWeapon(character, moment, weapon ?? memory?.WeaponDrawn, still);
@@ -524,7 +512,6 @@ internal sealed unsafe class ActorPuppet
     {
         var aimed = aimAt is not null;
         reading.Restart(Now);
-        gameEnd.Started(PlayedOnce(moment, emote) is { } once ? new EmoteVersion(once.Id, aimed) : null);
         openingSkipped = false;
         outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
         body = null;
@@ -648,18 +635,6 @@ internal sealed unsafe class ActorPuppet
         if (body is not { } held || !AnimationSeek.Has(character, held))
             (body, trusted) = (AnimationSeek.Body(character), false);
         return body;
-    }
-
-    /// <summary>True when an emote played once is within a few frames of the end of the animation the game plays for it.</summary>
-    private bool AtEnd(Character* character, ActorMoment moment, GameEmote? emote, double opening)
-    {
-        if (
-            PlayedOnce(moment, emote) is not { } played
-            || character->Timeline.TimelineSequencer.TimelineIds[0] != MainOf(played)
-            || Watched(character) is not { } watched
-        )
-            return false;
-        return moment.Into - IntroOf(played, opening) >= AnimationSeek.Length(watched) - EndHeld;
     }
 
     /// <summary>The main timeline of the version of <paramref name="emote"/> started last.</summary>
