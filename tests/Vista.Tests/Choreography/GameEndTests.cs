@@ -26,7 +26,7 @@ public class GameEndTests
         Assert.Equal(0.0, GameEnd.Hold(-1.0, Laugh), Tolerance);
 
     [Fact]
-    public void OneShorterThanTheGamesLeadIsHeldAtItsBeginning() =>
+    public void OneShorterThanItsLeadAndMarginIsHeldAtItsBeginning() =>
         // 0.3 − 0.4 − 0.1 = −0.2 s, below the beginning, so 0.
         Assert.Equal(0.0, GameEnd.Hold(0.2, new EmoteRun(0.0, 0.3)), Tolerance);
 

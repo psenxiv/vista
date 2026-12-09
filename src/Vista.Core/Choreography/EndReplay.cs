@@ -9,7 +9,7 @@ public sealed class EndReplay
     // True when it was last started as a replay.
     private bool replayed;
 
-    /// <summary>Notes a start, which is a <paramref name="replay"/> or a fresh one that allows another.</summary>
+    /// <summary>Notes a start, and whether it's a replay.</summary>
     public void Started(bool replay) => (seen, replayed) = (false, replay);
 
     /// <summary>Notes that the game plays it, on a frame other than its start's.</summary>
