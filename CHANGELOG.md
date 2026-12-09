@@ -5,6 +5,7 @@
 - Characters no longer sometimes walk and emote like a slideshow.
 - The Timeline can now set characters' facial expressions.
 - Emotes set to play more than once now play every time.
+- The line to who a character looks at is now a dashed arrow.
 
 ## 0.17.0.1
 
