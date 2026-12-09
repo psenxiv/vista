@@ -64,6 +64,9 @@ internal sealed unsafe class ActorPuppet
 
     // The body's animations when it was last held still, which are frozen as it plays on, and whether one the game froze while it played was logged.
     private readonly HashSet<nint> heldStill = [];
+
+    // The body's animations seen stopped last frame while playing, which are frozen if they still are.
+    private readonly HashSet<nint> stopped = [];
     private bool frozenLogged;
     private ActorObserver observer = new(0);
     private bool overridden;
@@ -144,6 +147,7 @@ internal sealed unsafe class ActorPuppet
         observer = new ActorObserver(target.Index);
         shown = null;
         heldStill.Clear();
+        stopped.Clear();
         frozenLogged = false;
         faceShown = false;
         faceFaded = true;
@@ -776,10 +780,11 @@ internal sealed unsafe class ActorPuppet
         if (still)
         {
             AnimationSeek.Bodies(character, heldStill);
+            stopped.Clear();
             return;
         }
 
-        if (!AnimationSeek.Unfreeze(character, PaceOf(moment), heldStill) || frozenLogged)
+        if (!AnimationSeek.Unfreeze(character, PaceOf(moment), heldStill, stopped) || frozenLogged)
             return;
         frozenLogged = true;
         Plugin.Log.Warning(

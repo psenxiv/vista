@@ -12,6 +12,9 @@ internal static unsafe class AnimationSeek
     /// <summary>How far, in seconds, a playing animation may be from its moment before it's moved, so that the seek doesn't fight the game's own playing.</summary>
     private const float Slack = 0.1f;
 
+    /// <summary>The body's animations found stopped this frame, kept between calls so as not to allocate.</summary>
+    private static readonly List<nint> Stopped = [];
+
     /// <summary>How close, in seconds, another part's animation must be in length to the body's to be the same one.</summary>
     private const float SameLength = 0.05f;
 
@@ -89,24 +92,35 @@ internal static unsafe class AnimationSeek
         }
     }
 
-    /// <summary>Sets playing at <paramref name="speed"/> each of the body's animations left frozen, which the game can do though the slot plays. True when one of them wasn't among <paramref name="heldStill"/>.</summary>
-    public static bool Unfreeze(Character* character, float speed, IReadOnlySet<nint> heldStill)
+    /// <summary>Sets playing at <paramref name="speed"/> each of the body's animations that was in <paramref name="frozen"/> and is still stopped, filling <paramref name="frozen"/> with those newly stopped. True when one set playing wasn't among <paramref name="heldStill"/>.</summary>
+    /// <remarks>The game starts every animation stopped and gives it its speed a frame later, so only one still stopped after that is frozen.</remarks>
+    public static bool Unfreeze(Character* character, float speed, IReadOnlySet<nint> heldStill, HashSet<nint> frozen)
     {
-        if (SkeletonOf(character) is not { } skeleton)
-            return false;
-        var animated = Animated(skeleton, 0);
+        Stopped.Clear();
         var unexpected = false;
-        for (var index = 0; index < Count(animated); index++)
+        if (SkeletonOf(character) is { } skeleton)
         {
-            if (Control(animated, index) is not { } at)
-                continue;
-            var control = (hkaDefaultAnimationControl*)at;
-            if (control->PlaybackSpeed != 0f)
-                continue;
-            control->PlaybackSpeed = speed;
-            unexpected |= !heldStill.Contains(at);
+            var animated = Animated(skeleton, 0);
+            for (var index = 0; index < Count(animated); index++)
+            {
+                if (Control(animated, index) is not { } at)
+                    continue;
+                var control = (hkaDefaultAnimationControl*)at;
+                if (control->PlaybackSpeed != 0f)
+                    continue;
+                if (!frozen.Contains(at))
+                {
+                    Stopped.Add(at);
+                    continue;
+                }
+
+                control->PlaybackSpeed = speed;
+                unexpected |= !heldStill.Contains(at);
+            }
         }
 
+        frozen.Clear();
+        frozen.UnionWith(Stopped);
         return unexpected;
     }
 
