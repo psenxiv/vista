@@ -7,6 +7,7 @@
 - Emotes set to play more than once now play every time.
 - The line to who a character looks at is now a dashed arrow.
 - Letting go of the Timeline's playhead no longer starts characters' emotes again.
+- Editing an emote while it plays no longer starts it again.
 
 ## 0.17.0.1
 

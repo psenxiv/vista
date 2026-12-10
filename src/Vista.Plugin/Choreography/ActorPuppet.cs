@@ -66,7 +66,7 @@ internal sealed unsafe class ActorPuppet
     private bool overridden;
     private bool throughBrio;
     private string? leaving;
-    private (Activity Activity, EmoteAction? Emote, double Began, bool Aimed)? shown;
+    private AnimationKey? shown;
     private int? shownAction;
     private ActorRefusal? refusal;
 
@@ -188,7 +188,7 @@ internal sealed unsafe class ActorPuppet
         observer.Wrote(position);
 
         var aim = aimed ? aimAt : null;
-        var now = (moment.Activity, moment.Emote, moment.Began, aimed);
+        var now = direction.Key;
         var changed = dragging ? moment.ActionIndex != shownAction || moment.Activity != shown?.Activity : shown != now;
         var once = PlayedOnce(moment, emote);
         var fresh = restart || shown is null || changed;
