@@ -32,9 +32,6 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     /// <summary>How many animation slots are held still: base, upper body, facial and add.</summary>
     internal const int Slots = 4;
 
-    /// <summary>How many times a start sits the character down for an emote played seated before it plays it as they are.</summary>
-    private const int SitDowns = 2;
-
     private readonly LengthReading reading = new();
 
     // The body's animations when one was last started, by Vista or by the game going on to an emote's loop, which it shows for a frame or more until the new one loads.
@@ -246,25 +243,25 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     /// <summary>Puts the character as an emote starts from: standing, or for one played in a seat, seated in it and holding the pose the direction has; false when it was first sat down, and the emote waits for that.</summary>
     private bool Seat(Character* character, ActorDirection direction)
     {
-        if (direction is not { Seated.Kind: { } kind, Hold: { } hold })
-        {
-            StandNormally(character, 0);
-            return true;
-        }
-
+        var kind = direction.Seated?.Kind;
         var sitting =
-            character->Mode == CharacterModes.InPositionLoop && character->ModeParam == EmoteRules.ModeOf(kind);
-        // The sit itself is started again whole, through standing, which the game shows seated with no sit-down.
-        var sits = direction.Emote?.Id == hold.Sit.Id;
-        if (sitting && !sits)
-        {
-            Pose(character, kind, hold.Pose);
+            kind is { } on
+            && character->Mode == CharacterModes.InPositionLoop
+            && character->ModeParam == EmoteRules.ModeOf(on);
+        var start = SeatStarting.Of(direction, sitting, sitDowns);
+        if (start is not (SeatStart.Pose or SeatStart.PoseUnseated))
+            StandNormally(character, 0);
+        if (start == SeatStart.Stand || kind is not { } seat || direction.Hold is not { } hold)
             return true;
-        }
-
-        if (!sits && sitDowns >= SitDowns)
+        switch (start)
         {
-            if (!unseatedLogged)
+            case SeatStart.Resit:
+                Pose(character, seat, 0);
+                return true;
+            case SeatStart.SitDown:
+                // The game refuses a seat's pose or seated version to a character that isn't seated.
+                return !SitDown(character, seat, hold.Sit);
+            case SeatStart.PoseUnseated when !unseatedLogged:
                 Plugin.Log.Warning(
                     "[actors] index {Index}: sat down {Times} times but not seated, mode {Mode} {Param}; emote {Emote} played as it is",
                     target.Index,
@@ -273,20 +270,12 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
                     character->ModeParam,
                     direction.Emote?.Id ?? 0
                 );
-            unseatedLogged = true;
-            Pose(character, kind, hold.Pose);
-            return true;
+                unseatedLogged = true;
+                break;
         }
 
-        StandNormally(character, 0);
-        if (sits)
-        {
-            Pose(character, kind, 0);
-            return true;
-        }
-
-        // The game refuses a seat's pose or seated version to a character that isn't seated.
-        return !SitDown(character, kind, hold.Sit);
+        Pose(character, seat, hold.Pose);
+        return true;
     }
 
     /// <summary>Seats the character in <paramref name="sit"/>, past its opening, for an emote that starts once the sit's loop has loaded; false when the game refused it.</summary>
