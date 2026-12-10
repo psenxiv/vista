@@ -106,6 +106,15 @@ public class SeatTests
         Assert.True(SeatPlace.MinDepth < 0f && 0f < SeatPlace.MaxDepth);
     }
 
+    [Theory]
+    // The chair's poses are 95 and 96: pose 0 is the sit's own loop, 1 and 2 the poses, and 3 is past the game's count, so the sit.
+    [InlineData(0, Sit)]
+    [InlineData(1, ChairPose1)]
+    [InlineData(2, ChairPose2)]
+    [InlineData(3, Sit)]
+    [InlineData(-1, Sit)]
+    public void APoseIsHeldByItsEmoteOrTheSit(int pose, uint emote) => Assert.Equal(emote, ChairSeat.EmoteFor(pose));
+
     private static readonly Gen<(Vector3 Mark, float Rotation, SeatKind Kind, float Height, float Depth)> AnySeat =
         Gen.Select(
             Gen.Float[-30f, 30f],

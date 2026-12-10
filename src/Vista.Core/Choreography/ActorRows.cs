@@ -96,12 +96,17 @@ public sealed class ActorRows
             RelayAimingAt(id, row.Who, who);
     }
 
-    /// <summary>Gives a row's actor to another character, whose emotes take as long as <paramref name="runs"/> says.</summary>
-    public void Reassign(int id, ActorCharacter who, Func<EmoteVersion, EmoteRun> runs)
+    /// <summary>Gives a row's actor to another character, whose emotes take as long as <paramref name="runs"/> says and are known by <paramref name="emotes"/>.</summary>
+    public void Reassign(
+        int id,
+        ActorCharacter who,
+        Func<EmoteVersion, EmoteRun> runs,
+        Func<uint, GameEmote?>? emotes = null
+    )
     {
         if (Find(id) is not { } row)
             return;
-        Replace(row with { Who = who, Casting = ++lastCasting, Schedule = row.Schedule.With(runs) });
+        Replace(row with { Who = who, Casting = ++lastCasting, Schedule = row.Schedule.With(runs, emotes) });
         Version++;
         RelayAimingAt(id, row.Who, who);
     }
@@ -137,10 +142,14 @@ public sealed class ActorRows
             SelectedAction
         );
 
-    /// <summary>Puts the listed rows and the selection back as they were; a row that's gone is laid out with <paramref name="runs"/>.</summary>
-    public void Restore(ChoreographySnapshot snapshot, Func<ActorEntry, Func<EmoteVersion, EmoteRun>> runs)
+    /// <summary>Puts the listed rows and the selection back as they were; a row that's gone is laid out with <paramref name="runs"/> and <paramref name="emotes"/>.</summary>
+    public void Restore(
+        ChoreographySnapshot snapshot,
+        Func<ActorEntry, Func<EmoteVersion, EmoteRun>> runs,
+        Func<uint, GameEmote?>? emotes = null
+    )
     {
-        var restored = snapshot.Actors.Select(entry => Restored(entry, runs)).ToList();
+        var restored = snapshot.Actors.Select(entry => Restored(entry, runs, emotes)).ToList();
         // A row that was selected with no actions stays, unless it was placed since.
         if (snapshot.Row is { } kept && restored.All(r => r.Id != kept) && Find(kept) is { Placed: false } unlisted)
             restored.Add(
@@ -300,12 +309,12 @@ public sealed class ActorRows
         RelayAimingAt(id, row.Who);
     }
 
-    /// <summary>Lays a row's actor out again with other lengths for their emotes' runs.</summary>
-    public void Relay(int id, Func<EmoteVersion, EmoteRun> runs)
+    /// <summary>Lays a row's actor out again with other lengths for their emotes' runs, known by <paramref name="emotes"/>.</summary>
+    public void Relay(int id, Func<EmoteVersion, EmoteRun> runs, Func<uint, GameEmote?>? emotes = null)
     {
         if (Find(id) is not { } row)
             return;
-        Replace(row with { Schedule = row.Schedule.With(runs) });
+        Replace(row with { Schedule = row.Schedule.With(runs, emotes) });
         RelayAimingAt(id, row.Who);
     }
 
@@ -438,10 +447,14 @@ public sealed class ActorRows
     private int? KeptAction(int id) => id == selected ? SelectedAction : null;
 
     /// <summary>The row of <paramref name="entry"/>, its schedule kept when its actor and their character are the same.</summary>
-    private ActorRow Restored(ActorEntry entry, Func<ActorEntry, Func<EmoteVersion, EmoteRun>> runs)
+    private ActorRow Restored(
+        ActorEntry entry,
+        Func<ActorEntry, Func<EmoteVersion, EmoteRun>> runs,
+        Func<uint, GameEmote?>? emotes
+    )
     {
         if (Find(entry.Id) is not { } row || row.Casting != entry.Casting)
-            return new ActorRow(entry.Id, entry.Who, new ActorSchedule(entry.Actor, runs(entry), places))
+            return new ActorRow(entry.Id, entry.Who, new ActorSchedule(entry.Actor, runs(entry), places, emotes))
             {
                 Casting = entry.Casting,
                 Placed = entry.Placed,

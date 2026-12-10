@@ -129,12 +129,12 @@ internal sealed partial class ChoreographySession
         if (follower.Switched(game.State))
         {
             // Emptied first, so that no row of the last one is kept for one of the same id.
-            Rows.Restore(new ChoreographySnapshot([], null, null), RunsOf);
+            Rows.Restore(new ChoreographySnapshot([], null, null), RunsOf, Emotes.Find);
             cast.Recast(rows.Actors);
             moved = true;
         }
 
-        Rows.Restore(rows, RunsOf);
+        Rows.Restore(rows, RunsOf, Emotes.Find);
         follower.Followed(game.State, Rows);
         // Not through the setter, which would follow the scene again.
         if (dragging)

@@ -26,9 +26,40 @@ public class CatalogueTests
         var catalogue = Four();
 
         Assert.Equal(new Item(2, "Dance"), catalogue.Find(2));
-        // Row 3 was a second Wave, so it wasn't kept.
-        Assert.Null(catalogue.Find(3));
+        // Row 3 is a second Wave, left out of searches but still found by its id.
+        Assert.Equal(new Item(3, "Wave"), catalogue.Find(3));
         Assert.Null(catalogue.Find(9));
+    }
+
+    [Fact]
+    public void OnlyOfferedOnesAreSearchedButAllAreFound()
+    {
+        // Stand Up 51 and 53 share a name and neither is offered; Wave is.
+        var catalogue = new Catalogue<Item>(
+            [new Item(51, "Stand Up"), new Item(53, "Stand Up"), new Item(16, "Wave")],
+            i => i.Id,
+            i => i.Name,
+            i => i.Id == 16
+        );
+
+        Assert.Equal([new Item(16, "Wave")], catalogue.Search(""));
+        Assert.Empty(catalogue.Search("Stand"));
+        Assert.Equal(new Item(51, "Stand Up"), catalogue.Find(51));
+        Assert.Equal(new Item(53, "Stand Up"), catalogue.Find(53));
+    }
+
+    [Fact]
+    public void ANameIsKeptForTheFirstOfferedOne()
+    {
+        // The first Wave (1) isn't offered, so the second (3) is the Wave searched.
+        var catalogue = new Catalogue<Item>(
+            [new Item(1, "Wave"), new Item(3, "Wave")],
+            i => i.Id,
+            i => i.Name,
+            i => i.Id != 1
+        );
+
+        Assert.Equal([new Item(3, "Wave")], catalogue.Search("wave"));
     }
 
     [Fact]

@@ -16,6 +16,31 @@ public sealed record GameEmote(
     /// <summary>The main timeline of the version aimed at a target, whose row is <see cref="Id"/>.</summary>
     public ushort AimedMain { get; init; } = Main;
 
+    /// <summary>False for an emote known but not offered to pick, such as a seat's own.</summary>
+    public bool Offered { get; init; } = true;
+
+    /// <summary>The main timeline of the chair version of the version for no target, 0 for none.</summary>
+    public ushort ChairMain { get; init; }
+
+    /// <summary>The main timeline of the ground version of the version for no target, 0 for none.</summary>
+    public ushort GroundMain { get; init; }
+
+    /// <summary>The main timeline of the chair version of the version aimed at a target, 0 for none.</summary>
+    public ushort AimedChairMain { get; init; }
+
+    /// <summary>The main timeline of the ground version of the version aimed at a target, 0 for none.</summary>
+    public ushort AimedGroundMain { get; init; }
+
+    /// <summary>The main timeline of the version seated on <paramref name="kind"/>, aimed at a target or not, 0 for none.</summary>
+    public ushort SeatedMain(SeatKind kind, bool aimed) =>
+        (kind, aimed) switch
+        {
+            (SeatKind.Chair, false) => ChairMain,
+            (SeatKind.Chair, true) => AimedChairMain,
+            (_, false) => GroundMain,
+            _ => AimedGroundMain,
+        };
+
     /// <summary>The row and main timeline of the version aimed at a target, or of the version for no target.</summary>
     public (uint Row, ushort Main) Version(bool aimed) => aimed ? (Id, AimedMain) : (Plays, Main);
 }

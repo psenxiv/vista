@@ -1,26 +1,32 @@
 namespace Vista.Core.Choreography;
 
-/// <summary>Things the game has, by id and by name, the first of each name kept, found by name as it's typed.</summary>
+/// <summary>Things the game has, each found by id, and those offered found by name as it's typed, the first offered of each name kept.</summary>
 public sealed class Catalogue<T>
     where T : class
 {
-    private readonly Dictionary<uint, T> byId;
+    private readonly Dictionary<uint, T> byId = [];
     private readonly T[] byName;
     private readonly Func<T, string> name;
     private string searched = string.Empty;
     private IReadOnlyList<T> found;
 
-    /// <summary>Holds <paramref name="items"/>, keeping only the first of each name.</summary>
-    public Catalogue(IEnumerable<T> items, Func<T, uint> id, Func<T, string> name)
+    /// <summary>Holds <paramref name="items"/>, searching only those <paramref name="offered"/> picks, every one unless given, and only the first of each name among them.</summary>
+    public Catalogue(IEnumerable<T> items, Func<T, uint> id, Func<T, string> name, Func<T, bool>? offered = null)
     {
         this.name = name;
+        var all = items.ToArray();
+        foreach (var item in all)
+            byId.TryAdd(id(item), item);
         var names = new HashSet<string>(StringComparer.Ordinal);
-        byName = [.. items.Where(item => names.Add(name(item))).OrderBy(name, StringComparer.CurrentCultureIgnoreCase)];
-        byId = byName.ToDictionary(id);
+        byName =
+        [
+            .. all.Where(item => (offered?.Invoke(item) ?? true) && names.Add(name(item)))
+                .OrderBy(name, StringComparer.CurrentCultureIgnoreCase),
+        ];
         found = byName;
     }
 
-    /// <summary>Those whose names contain <paramref name="text"/>, ignoring case, the best matches first and then by name.</summary>
+    /// <summary>The offered ones whose names contain <paramref name="text"/>, ignoring case, the best matches first and then by name.</summary>
     public IReadOnlyList<T> Search(string text)
     {
         if (text != searched)
@@ -29,6 +35,6 @@ public sealed class Catalogue<T>
         return found;
     }
 
-    /// <summary>The one with <paramref name="id"/>, if there is one.</summary>
+    /// <summary>The one with <paramref name="id"/>, if there is one, offered or not.</summary>
     public T? Find(uint id) => byId.GetValueOrDefault(id);
 }

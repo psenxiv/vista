@@ -40,7 +40,17 @@ public class EmoteRulesTests
     [Fact]
     public void AnEmoteInAModeThatCantBeLeftIsntOffered() =>
         Assert.Null(
-            EmoteRules.Read(1, "Ride", "emote/ride", 600, 0, modeAllowed: false, loopsMode: false, drawsWeapon: false)
+            EmoteRules.Read(
+                1,
+                "Ride",
+                "emote/ride",
+                600,
+                0,
+                mode: 0,
+                modeAllowed: false,
+                loopsMode: false,
+                drawsWeapon: false
+            )
         );
 
     [Theory]
@@ -63,9 +73,7 @@ public class EmoteRulesTests
     [InlineData("emote/pose03")]
     [InlineData("emote/pose_loop")]
     [InlineData("other/pose03_loop")]
-    // Seated (s_), on the ground (j_) and lying (l_) poses aren't offered yet.
-    [InlineData("emote/s_pose01_loop")]
-    [InlineData("emote/j_pose01_loop")]
+    // Lying poses (l_) aren't a seat's.
     [InlineData("emote/l_pose01_loop")]
     public void AnythingElseKeepsItsOwnName(string key) =>
         Assert.Equal("Pose", Read(name: "Pose", key: key, intro: 0, loopsMode: false)?.Name);
@@ -79,7 +87,9 @@ public class EmoteRulesTests
     public void TheWeaponIsDrawnOrPutAway(bool draws, string key, WeaponChange weapon) =>
         Assert.Equal(
             weapon,
-            EmoteRules.Read(1, "Some", key, 600, 0, modeAllowed: true, loopsMode: false, drawsWeapon: draws)?.Weapon
+            EmoteRules
+                .Read(1, "Some", key, 600, 0, mode: 0, modeAllowed: true, loopsMode: false, drawsWeapon: draws)
+                ?.Weapon
         );
 
     [Fact]
@@ -95,7 +105,7 @@ public class EmoteRulesTests
             key =>
             {
                 asked = key;
-                return (268, 8105);
+                return (268, 8105, 0, 0);
             }
         );
         Assert.Equal("emote_sp/sp53_no_target", asked);
@@ -116,7 +126,7 @@ public class EmoteRulesTests
     {
         // Made-up values: Snowball row 86 with main 600 at a target, and its no-target row 87 with main 601.
         var snowball = new GameEmote(86, "Snowball", 600, 0, false);
-        var played = EmoteRules.WithoutTarget(snowball, "emote/snowball", _ => (87, 601));
+        var played = EmoteRules.WithoutTarget(snowball, "emote/snowball", _ => (87, 601, 0, 0));
         Assert.Equal(87u, played.Plays);
         Assert.Equal((ushort)601, played.Main);
         Assert.Equal((ushort)600, played.AimedMain);
@@ -132,6 +142,112 @@ public class EmoteRulesTests
         Assert.Equal((16u, (ushort)600), wave.Version(aimed: false));
     }
 
-    private static GameEmote? Read(string name, string key, ushort intro, bool loopsMode) =>
-        EmoteRules.Read(1, name, key, 600, intro, modeAllowed: true, loopsMode, drawsWeapon: false);
+    [Theory]
+    // The game's Sit (mode 2) and Sit on Ground (mode 1), and their Stand Ups, are known but not offered.
+    [InlineData(2u)]
+    [InlineData(1u)]
+    public void AnEmoteInASeatsModeIsKnownButNotOffered(uint mode)
+    {
+        var sit = Read(name: "Sit", key: "emote/sit", intro: 601, loopsMode: true, mode: mode);
+
+        Assert.NotNull(sit);
+        Assert.Equal("Sit", sit.Name);
+        Assert.False(sit.Offered);
+    }
+
+    [Theory]
+    [InlineData(0u)]
+    // Mode 3 is lying down, not a seat.
+    [InlineData(3u)]
+    public void AnEmoteInAnotherModeIsOffered(uint mode) =>
+        Assert.True(Read(name: "Wave", key: "emote/hello", intro: 0, loopsMode: false, mode: mode)?.Offered);
+
+    [Theory]
+    [InlineData("emote/s_pose01_loop", SeatKind.Chair, 1)]
+    [InlineData("emote/s_pose04_loop", SeatKind.Chair, 4)]
+    [InlineData("emote/j_pose03_loop", SeatKind.Ground, 3)]
+    public void ASeatedPoseIsTellableByItsKey(string key, SeatKind kind, int number) =>
+        Assert.Equal((kind, number), EmoteRules.SeatPose(key));
+
+    [Theory]
+    [InlineData("emote/pose01_loop")]
+    [InlineData("emote/l_pose01_loop")]
+    [InlineData("emote/s_pose01")]
+    [InlineData("emote/s_pose_loop")]
+    [InlineData("other/s_pose01_loop")]
+    public void AnythingElseIsntASeatedPose(string key) => Assert.Null(EmoteRules.SeatPose(key));
+
+    [Fact]
+    public void ANamelessSeatedPoseIsKnownByANameOfItsOwnButNotOffered()
+    {
+        // The game's chair pose 2 (emote 96) and ground pose 2 (emote 98) have no names, an opening and a looping mode.
+        var chair = Read(name: "", key: "emote/s_pose02_loop", intro: 601, loopsMode: true, mode: 2);
+        var ground = Read(name: "", key: "emote/j_pose02_loop", intro: 601, loopsMode: true, mode: 1);
+
+        Assert.NotNull(chair);
+        Assert.NotNull(ground);
+        Assert.False(chair.Offered);
+        Assert.False(ground.Offered);
+        Assert.NotEqual("", chair.Name);
+        Assert.NotEqual(chair.Name, ground.Name);
+        Assert.NotEqual(
+            chair.Name,
+            Read(name: "", key: "emote/s_pose01_loop", intro: 601, loopsMode: true, mode: 2)?.Name
+        );
+    }
+
+    [Fact]
+    public void AnEmoteHasNoSeatedVersionUnlessGivenOne()
+    {
+        var wave = new GameEmote(16, "Wave", 600, 0, false);
+
+        Assert.Equal((ushort)0, wave.SeatedMain(SeatKind.Chair, aimed: false));
+        Assert.Equal((ushort)0, wave.SeatedMain(SeatKind.Ground, aimed: true));
+    }
+
+    [Fact]
+    public void ASeatedVersionIsTheKindsAimedOrNot()
+    {
+        // Made-up mains: 701 and 702 for the chair and the ground with no target, 801 and 802 aimed.
+        var cheer = new GameEmote(16, "Cheer", 600, 0, false)
+        {
+            ChairMain = 701,
+            GroundMain = 702,
+            AimedChairMain = 801,
+            AimedGroundMain = 802,
+        };
+
+        Assert.Equal((ushort)701, cheer.SeatedMain(SeatKind.Chair, aimed: false));
+        Assert.Equal((ushort)702, cheer.SeatedMain(SeatKind.Ground, aimed: false));
+        Assert.Equal((ushort)801, cheer.SeatedMain(SeatKind.Chair, aimed: true));
+        Assert.Equal((ushort)802, cheer.SeatedMain(SeatKind.Ground, aimed: true));
+    }
+
+    [Fact]
+    public void WithoutTargetTakesTheSeatedVersionsOfTheVersionForNoTarget()
+    {
+        // Made-up values: Snowball row 86 with chair and ground mains 610 and 620, its no-target row 87 with 611 and 621.
+        var snowball = new GameEmote(86, "Snowball", 600, 0, false)
+        {
+            ChairMain = 610,
+            GroundMain = 620,
+            AimedChairMain = 610,
+            AimedGroundMain = 620,
+        };
+
+        var played = EmoteRules.WithoutTarget(snowball, "emote/snowball", _ => (87, 601, 611, 621));
+
+        Assert.Equal((ushort)611, played.SeatedMain(SeatKind.Chair, aimed: false));
+        Assert.Equal((ushort)621, played.SeatedMain(SeatKind.Ground, aimed: false));
+        Assert.Equal((ushort)610, played.SeatedMain(SeatKind.Chair, aimed: true));
+        Assert.Equal((ushort)620, played.SeatedMain(SeatKind.Ground, aimed: true));
+    }
+
+    [Theory]
+    [InlineData(SeatKind.Chair, 2u)]
+    [InlineData(SeatKind.Ground, 1u)]
+    public void EachKindOfSeatHasItsMode(SeatKind kind, uint mode) => Assert.Equal(mode, EmoteRules.ModeOf(kind));
+
+    private static GameEmote? Read(string name, string key, ushort intro, bool loopsMode, uint mode = 0) =>
+        EmoteRules.Read(1, name, key, 600, intro, mode, modeAllowed: true, loopsMode, drawsWeapon: false);
 }

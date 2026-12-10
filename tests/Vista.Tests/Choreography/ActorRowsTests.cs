@@ -1305,4 +1305,37 @@ public class ActorRowsTests
         // Facing Wol's row at (-3, 0, 3) again: atan2(-3, 3) = -π/4.
         Assert.Equal(-MathF.PI / 4f, rows.Find(row)!.Schedule.Turned(0).Rotation, 1e-5f);
     }
+
+    /// <summary>Wave in a chair from 0, laid out with no emotes to know it by.</summary>
+    private static ActorSchedule ChairWave() =>
+        new(Sitting(new Actor(Vector3.Zero, 0f, [Waves(1)]), (0.0, OnChair)), SeatedRuns);
+
+    [Fact]
+    public void RelayingAndReassigningTakeTheEmotes()
+    {
+        var rows = new ActorRows();
+        var relaid = rows.Add(Someone, ChairWave());
+        var reassigned = rows.Add(Someone, ChairWave());
+
+        rows.Relay(relaid, SeatedRuns, SeatedEmotes);
+        rows.Reassign(reassigned, Someone with { Name = "Other" }, SeatedRuns, SeatedEmotes);
+
+        // Known now, Wave plays its 2.5 s chair version, not its 1.5 s standing one.
+        BlockIs(rows.Find(relaid)!.Schedule, 0, 0.0, 2.5);
+        BlockIs(rows.Find(reassigned)!.Schedule, 0, 0.0, 2.5);
+    }
+
+    [Fact]
+    public void ARowRestoredAfreshTakesTheEmotes()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, ChairWave());
+        var snapshot = rows.Snapshot();
+        rows.Remove(id);
+
+        rows.Restore(snapshot, _ => SeatedRuns, SeatedEmotes);
+
+        // Wave's 2.5 s chair version.
+        BlockIs(rows.Find(id)!.Schedule, 0, 0.0, 2.5);
+    }
 }

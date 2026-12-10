@@ -64,6 +64,9 @@ internal sealed partial class ChoreographySession
     /// <summary>The game's emotes, read the first time they're asked for.</summary>
     public EmoteCatalogue Emotes => emotes ??= new EmoteCatalogue();
 
+    /// <summary>The sit, stand-up and poses of <paramref name="kind"/>, or null when the game has none.</summary>
+    public SeatEmotes? Seats(SeatKind kind) => Emotes.Seats(kind);
+
     /// <summary>The game's facial expressions, read the first time they're asked for.</summary>
     public ExpressionCatalogue Expressions => expressions ??= new ExpressionCatalogue();
 
@@ -354,7 +357,7 @@ internal sealed partial class ChoreographySession
         {
             // One whose start is dragged stands at it, to show where they begin.
             var time = row.Id == startShown ? 0.0 : clock.Time;
-            var direction = ActorDirection.At(row.Schedule, time, Emotes.Find);
+            var direction = ActorDirection.At(row.Schedule, time, Emotes.Find, Seats);
             var gaze = GazeOf(direction.Gaze);
             var face = direction.Face is { } id ? Expressions.Find(id) : null;
             var aimAt = direction.Aim is null ? null : GazeOf(direction.Aim)?.Character;
@@ -364,7 +367,7 @@ internal sealed partial class ChoreographySession
             if (actor.Puppet.Measured is { } measure)
                 actor.Lengths?.Saw(measure);
             if (!Dragging && actor.Lengths is { Changed: true } lengths)
-                Rows.Relay(row.Id, lengths.Runs());
+                Rows.Relay(row.Id, lengths.Runs(), Emotes.Find);
         }
         catch (Exception ex)
         {

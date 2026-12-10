@@ -40,6 +40,77 @@ internal static class ChoreographyFixtures
     /// <summary>A run of Wave as <see cref="Runs"/> has it: 1.5 s with no opening.</summary>
     internal static readonly EmoteRun WaveRun = new(0.0, 1.5);
 
+    /// <summary>The game's Stand Up from a chair, emote 51.</summary>
+    internal const uint StandUp = 51;
+
+    /// <summary>The game's Sit on Ground, emote 52.</summary>
+    internal const uint SitOnGround = 52;
+
+    /// <summary>The game's Stand Up from the ground, emote 53.</summary>
+    internal const uint GroundStandUp = 53;
+
+    /// <summary>The game's first two chair poses, emotes 95 and 96, and its first ground pose, emote 97.</summary>
+    internal const uint ChairPose1 = 95;
+
+    internal const uint ChairPose2 = 96;
+    internal const uint GroundPose1 = 97;
+
+    /// <summary>An offered emote with no seated version.</summary>
+    internal const uint Bow = 7;
+
+    /// <summary>A chair's emotes: Sit, Stand Up, and two poses.</summary>
+    internal static readonly SeatEmotes ChairSeat = new(Sit, StandUp, [ChairPose1, ChairPose2]);
+
+    /// <summary>The ground's emotes: Sit on Ground, its Stand Up, and one pose.</summary>
+    internal static readonly SeatEmotes GroundSeat = new(SitOnGround, GroundStandUp, [GroundPose1]);
+
+    /// <summary>Each kind's emotes: <see cref="ChairSeat"/> and <see cref="GroundSeat"/>.</summary>
+    internal static SeatEmotes? Seats(SeatKind kind) => kind == SeatKind.Chair ? ChairSeat : GroundSeat;
+
+    /// <summary>No kind's emotes known.</summary>
+    internal static readonly Func<SeatKind, SeatEmotes?> NoSeats = _ => null;
+
+    /// <summary>As <see cref="Runs"/>, and: any seated version runs 2.5 s with no opening; Sit on Ground opens 1 s and runs 3 s; a stand-up opens 0.25 s and runs 1 s; a pose opens 0.75 s and runs 3 s.</summary>
+    internal static EmoteRun SeatedRuns(EmoteVersion version) =>
+        version switch
+        {
+            { Seat: not null } => new EmoteRun(0.0, 2.5),
+            { Emote: SitOnGround } => new EmoteRun(1.0, 3.0),
+            { Emote: StandUp or GroundStandUp } => new EmoteRun(0.25, 1.0),
+            { Emote: ChairPose1 or ChairPose2 or GroundPose1 } => new EmoteRun(0.75, 3.0),
+            _ => Runs(version),
+        };
+
+    /// <summary>Wave, with a chair version (aimed too) and no ground version; Bow, with neither; and the seats' own emotes, not offered.</summary>
+    internal static GameEmote? SeatedEmotes(uint id) =>
+        id switch
+        {
+            Wave => new GameEmote(Wave, "Wave", 100, 0, Loops: false) { ChairMain = 110, AimedChairMain = 111 },
+            Bow => new GameEmote(Bow, "Bow", 130, 0, Loops: false),
+            Sit => new GameEmote(Sit, "Sit", 643, 642, Loops: true) { Offered = false },
+            StandUp => new GameEmote(StandUp, "Stand Up", 651, 0, Loops: false) { Offered = false },
+            SitOnGround => new GameEmote(SitOnGround, "Sit on Ground", 654, 653, Loops: true) { Offered = false },
+            GroundStandUp => new GameEmote(GroundStandUp, "Stand Up", 661, 0, Loops: false) { Offered = false },
+            ChairPose1 or ChairPose2 or GroundPose1 => new GameEmote(id, $"Pose {id}", 700, 701, Loops: true)
+            {
+                Offered = false,
+            },
+            _ => null,
+        };
+
+    /// <summary><paramref name="actor"/> laid out with <see cref="SeatedRuns"/> and <see cref="SeatedEmotes"/>, its targets at <paramref name="places"/>.</summary>
+    internal static ActorSchedule Seated(Actor actor, TargetPlaces? places = null) =>
+        new(actor, SeatedRuns, places, SeatedEmotes);
+
+    /// <summary><paramref name="actor"/> with a sitting flag at each of <paramref name="flags"/>.</summary>
+    internal static Actor Sitting(Actor actor, params (double Time, ActorSitting Sitting)[] flags) =>
+        actor with
+        {
+            Sitting = new ChangePoints<ActorSitting>(
+                flags.Select(f => new ChangePoint<ActorSitting>(f.Time, f.Sitting))
+            ),
+        };
+
     /// <summary>Wol, a player of race 101, last seen at index 201.</summary>
     internal static readonly ActorCharacter Someone = new("Wol", 74, CharacterKind.Player, 101, 201);
 

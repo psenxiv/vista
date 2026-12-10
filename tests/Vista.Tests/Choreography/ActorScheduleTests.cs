@@ -809,4 +809,115 @@ public class ActorScheduleTests
         Assert.True(OnGround.Seated);
         Assert.False(ActorSitting.Standing.Seated);
     }
+
+    [Fact]
+    public void AnEmoteStartedInAChairPlaysItsChairVersion()
+    {
+        var schedule = Seated(Sitting(new Actor(Vector3.Zero, 0f, [Waves(2)]), (0.0, OnChair)));
+
+        // Wave has a chair version, whose runs are 2.5 s with no opening: two of them end at 5.0.
+        Assert.Equal(new EmoteVersion(Wave, false, SeatKind.Chair), schedule.VersionOf(0));
+        Assert.Equal(new EmoteRun(0.0, 2.5), schedule.FullRunOf(0));
+        BlockIs(schedule, 0, 0.0, 5.0);
+    }
+
+    [Fact]
+    public void AFlagAtAnEmotesVeryStartSeatsIt()
+    {
+        var schedule = Seated(Sitting(new Actor(Vector3.Zero, 0f, [Waves(1, start: 1.0)]), (1.0, OnChair)));
+
+        // The chair holds from 1.0, when Wave starts, so it plays its chair version: one 2.5 s run, ending at 3.5.
+        Assert.Equal(SeatKind.Chair, schedule.VersionOf(0).Seat);
+        BlockIs(schedule, 0, 1.0, 3.5);
+    }
+
+    [Fact]
+    public void AnEmoteWithNoVersionForTheKindPlaysStanding()
+    {
+        var schedule = Seated(Sitting(new Actor(Vector3.Zero, 0f, [Waves(1), Once(start: 2.0)]), (0.0, OnGround)));
+
+        // Wave has no ground version, so it's the standing one: 1.5 s.
+        Assert.Equal(new EmoteVersion(Wave, false), schedule.VersionOf(0));
+        BlockIs(schedule, 0, 0.0, 1.5);
+    }
+
+    [Fact]
+    public void AnEmoteNotOfferedPlaysAsItAlwaysHas()
+    {
+        var sit = new EmoteAction(null, Sit, new EmoteLength.Times(1));
+        var schedule = Seated(Sitting(new Actor(Vector3.Zero, 0f, [sit]), (0.0, OnChair)));
+
+        // Sit isn't offered, so a block of it is its own version: 0.5 s of opening and a 2 s run.
+        Assert.Equal(new EmoteVersion(Sit, false), schedule.VersionOf(0));
+        BlockIs(schedule, 0, 0.0, 2.5);
+    }
+
+    [Fact]
+    public void AnEmoteStandsWithNoEmotesToKnowItBy()
+    {
+        var actor = Sitting(new Actor(Vector3.Zero, 0f, [Waves(1)]), (0.0, OnChair));
+        var schedule = new ActorSchedule(actor, SeatedRuns);
+
+        // Without the game's emotes nothing plays seated: Wave's standing run of 1.5 s.
+        Assert.Null(schedule.VersionOf(0).Seat);
+        BlockIs(schedule, 0, 0.0, 1.5);
+    }
+
+    [Fact]
+    public void ASeatedEmoteIsntTurnedToItsTarget()
+    {
+        var actor = Targeting(Sitting(new Actor(Vector3.Zero, 0f, [Waves(1)]), (0.0, OnChair)), (0.0, RowTwo));
+        var schedule = Seated(actor, RowTwoAt(new Vector3(3f, 0f, 3f)));
+
+        // Row 2 is π/4 to the left, but seated there's no turn: the aimed chair version acts at 0 facing 0 and runs 2.5 s.
+        Assert.Equal(new EmoteVersion(Wave, true, SeatKind.Chair), schedule.VersionOf(0));
+        Assert.Equal(RowTwo, schedule.AimOf(0));
+        Assert.Equal(0.0, schedule.Blocks[0].Acts, Seconds);
+        Faces(schedule, 1.0, 0f);
+        BlockIs(schedule, 0, 0.0, 2.5);
+    }
+
+    [Fact]
+    public void ASeatedEmoteStillTurnsToItsOwnRotation()
+    {
+        var schedule = Seated(Sitting(new Actor(Vector3.Zero, 0f, [Waves(1, QuarterTurn)]), (0.0, OnChair)));
+
+        // A quarter turn at a whole turn a second takes 0.25 s; then one 2.5 s chair run, ending at 2.75.
+        Assert.Equal(0.25, schedule.Blocks[0].Acts, Seconds);
+        Shows(schedule, 0.1, Activity.TurningLeft, 0.0);
+        Faces(schedule, 1.0, QuarterTurn);
+        BlockIs(schedule, 0, 0.0, 2.75);
+    }
+
+    [Fact]
+    public void AFlagInsideASeatedEmoteLeavesItsVersionAndLength()
+    {
+        var schedule = Seated(Sitting(new Actor(Vector3.Zero, 0f, [Waves(2)]), (0.0, OnChair), (1.0, OnGround)));
+
+        // Decided at its start in the chair: two 2.5 s chair runs, to 5.0, though the ground holds from 1.0.
+        Assert.Equal(SeatKind.Chair, schedule.VersionOf(0).Seat);
+        BlockIs(schedule, 0, 0.0, 5.0);
+    }
+
+    [Fact]
+    public void AVersionsRunIsHeldAsAnActionsIs()
+    {
+        var schedule = new ActorSchedule(Schedule([]).Actor, _ => new EmoteRun(-1.0, 0.0));
+
+        // An opening below 0 is none, and a run under a tenth of a second is a tenth.
+        Assert.Equal(new EmoteRun(0.0, 0.1), schedule.RunOf(new EmoteVersion(Sit, false)));
+        // Sit opens 0.5 s and runs 2 s.
+        Assert.Equal(new EmoteRun(0.5, 2.0), Seated(Schedule([]).Actor).RunOf(new EmoteVersion(Sit, false)));
+    }
+
+    [Fact]
+    public void WithAndPlainKeepTheEmotes()
+    {
+        var seated = Seated(Targeting(Sitting(Schedule([]).Actor, (0.0, OnChair)), (0.0, ActorTarget.Nobody)));
+        var actor = seated.Actor with { Actions = [Waves(1)] };
+
+        // Both still play Wave's 2.5 s chair version.
+        BlockIs(seated.With(actor), 0, 0.0, 2.5);
+        BlockIs(seated.With(actor).Plain, 0, 0.0, 2.5);
+    }
 }

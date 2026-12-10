@@ -31,7 +31,7 @@ public class ActorDirectionTests
         new(Targeting(new Actor(Vector3.Zero, 0f, actions), (0.0, RowTwo)), Runs, RowTwoAt(at));
 
     private static ActorDirection At(ActorSchedule schedule, double time) =>
-        ActorDirection.At(schedule, time, FindEmote);
+        ActorDirection.At(schedule, time, FindEmote, Seats);
 
     /// <summary>Asserts every part of <paramref name="key"/>.</summary>
     private static void AssertKey(
@@ -74,7 +74,7 @@ public class ActorDirectionTests
     [Fact]
     public void AnEmoteMissingFromTheCatalogueIsLeftWhole()
     {
-        var direction = ActorDirection.At(Schedule([Waves(3)]), 2.0, _ => null);
+        var direction = ActorDirection.At(Schedule([Waves(3)]), 2.0, _ => null, Seats);
 
         // Without the game's emote it isn't known to play once, so it stays one animation from 0, 2.0 in.
         Assert.Null(direction.Emote);
@@ -113,7 +113,7 @@ public class ActorDirectionTests
 
         // Draw acts at 0, so by 0.5 it has drawn the weapon; missing from the catalogue it changes nothing, so it's as it was.
         Assert.True(At(schedule, 0.5).WeaponDrawn);
-        Assert.Null(ActorDirection.At(schedule, 0.5, _ => null).WeaponDrawn);
+        Assert.Null(ActorDirection.At(schedule, 0.5, _ => null, Seats).WeaponDrawn);
     }
 
     [Fact]

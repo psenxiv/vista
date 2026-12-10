@@ -19,17 +19,26 @@ public sealed class ActorSchedule
 
     private readonly Func<EmoteVersion, EmoteRun> runs;
     private readonly TargetPlaces? places;
+    private readonly Func<uint, GameEmote?>? emotes;
     private readonly ActorTarget?[] aims;
+    private readonly SeatKind?[] seats;
     private readonly IReadOnlyList<Stretch> stretches;
     private ActorSchedule? plain;
 
-    /// <summary>Lays out <paramref name="actor"/>'s actions, with how long their emotes take from <paramref name="runs"/> and where their targets are from <paramref name="places"/>; refuses an action joined to an open emote.</summary>
-    public ActorSchedule(Actor actor, Func<EmoteVersion, EmoteRun> runs, TargetPlaces? places = null)
+    /// <summary>Lays out <paramref name="actor"/>'s actions, with how long their emotes take from <paramref name="runs"/>, where their targets are from <paramref name="places"/>, and the game's emotes from <paramref name="emotes"/>, without which none plays seated; refuses an action joined to an open emote.</summary>
+    public ActorSchedule(
+        Actor actor,
+        Func<EmoteVersion, EmoteRun> runs,
+        TargetPlaces? places = null,
+        Func<uint, GameEmote?>? emotes = null
+    )
     {
         Actor = actor;
         this.runs = runs;
         this.places = places;
+        this.emotes = emotes;
         aims = new ActorTarget?[actor.Actions.Count];
+        seats = new SeatKind?[actor.Actions.Count];
         var layout = new Layout(actor.Position, actor.Rotation, !actor.Floats);
         var blocks = new List<ActionSpan>();
         for (var i = 0; i < actor.Actions.Count; i++)
@@ -42,7 +51,9 @@ public sealed class ActorSchedule
             {
                 var aim = AimFrom(start, layout.Position);
                 aims[i] = aim?.Target;
-                layout.Turn(i, aim is { } aimed ? aimed.Facing : emote.Rotation, turnsAt);
+                seats[i] = SeatOf(emote, start, aim is not null);
+                // Seated, the actor doesn't turn to the target.
+                layout.Turn(i, aim is { } aimed && seats[i] is null ? aimed.Facing : emote.Rotation, turnsAt);
                 acts = layout.Time;
                 var next = i + 1 < actor.Actions.Count ? actor.Actions[i + 1] : null;
                 var until = EndOf(i, layout.Time, next);
@@ -93,7 +104,7 @@ public sealed class ActorSchedule
         plain ??=
             Actor.Targets.Count == 0
                 ? this
-                : new ActorSchedule(Actor with { Targets = ChangePoints<ActorTarget>.None }, runs);
+                : new ActorSchedule(Actor with { Targets = ChangePoints<ActorTarget>.None }, runs, null, emotes);
 
     /// <summary>The target emote <paramref name="action"/> is aimed at, or null when it isn't, or isn't an emote.</summary>
     public ActorTarget? AimOf(int action) => aims[action];
@@ -124,14 +135,32 @@ public sealed class ActorSchedule
         return Actor.Sitting.IndexAt(time) is { } index ? Actor.Sitting.Points[index].Value : ActorSitting.Standing;
     }
 
-    /// <summary>Another actor laid out with the same runs and places.</summary>
-    public ActorSchedule With(Actor actor) => new(actor, runs, places);
+    /// <summary>Another actor laid out with the same runs, places and emotes.</summary>
+    public ActorSchedule With(Actor actor) => new(actor, runs, places, emotes);
 
-    /// <summary>The same actor laid out with other lengths for their emotes' runs.</summary>
-    internal ActorSchedule With(Func<EmoteVersion, EmoteRun> runs) => new(Actor, runs, places);
+    /// <summary>The same actor laid out with other lengths for their emotes' runs, and other emotes to know them by.</summary>
+    internal ActorSchedule With(Func<EmoteVersion, EmoteRun> runs, Func<uint, GameEmote?>? emotes) =>
+        new(Actor, runs, places, emotes);
 
     /// <summary>The same actor laid out with their targets at other places.</summary>
-    internal ActorSchedule With(TargetPlaces places) => new(Actor, runs, places);
+    internal ActorSchedule With(TargetPlaces places) => new(Actor, runs, places, emotes);
+
+    /// <summary>True when the game's emotes were given, so emotes can play seated.</summary>
+    internal bool KnowsEmotes => emotes is not null;
+
+    /// <summary>The version emote <paramref name="action"/> plays: aimed or not, and seated or standing.</summary>
+    public EmoteVersion VersionOf(int action) =>
+        new(((EmoteAction)Actor.Actions[action]).Emote, aims[action] is not null, seats[action]);
+
+    /// <summary>How long <paramref name="version"/> takes the actor, as for an emote that isn't an action; a run under the shortest a run counts as or not finite counts as that.</summary>
+    public EmoteRun RunOf(EmoteVersion version)
+    {
+        var (opening, seconds) = runs(version);
+        return new EmoteRun(
+            double.IsFinite(opening) ? Math.Max(opening, 0.0) : 0.0,
+            double.IsFinite(seconds) ? Math.Max(seconds, MinRun) : MinRun
+        );
+    }
 
     /// <summary>How long emote <paramref name="action"/> takes the actor, in the version it plays, its opening shorter by what it skips; a run under the shortest a run counts as or not finite counts as that; the opening is below 0 when the skip goes past it.</summary>
     public EmoteRun RunOf(int action)
@@ -152,15 +181,7 @@ public sealed class ActorSchedule
     }
 
     /// <summary>How long emote <paramref name="action"/> takes the actor in the version it plays, before anything it skips; a run under the shortest a run counts as or not finite counts as that.</summary>
-    public EmoteRun FullRunOf(int action)
-    {
-        var emote = (EmoteAction)Actor.Actions[action];
-        var (opening, seconds) = runs(new EmoteVersion(emote.Emote, aims[action] is not null));
-        return new EmoteRun(
-            double.IsFinite(opening) ? Math.Max(opening, 0.0) : 0.0,
-            double.IsFinite(seconds) ? Math.Max(seconds, MinRun) : MinRun
-        );
-    }
+    public EmoteRun FullRunOf(int action) => RunOf(VersionOf(action));
 
     /// <summary>The actor with an action's turn done: as an emote begins, or as a move ends.</summary>
     public ActorMoment Turned(int action) =>
@@ -192,6 +213,15 @@ public sealed class ActorSchedule
             return null;
         return (target, Vectors.SignedAngle(Vector3.UnitZ, offset with { Y = 0f }, Vector3.UnitY));
     }
+
+    /// <summary>The kind of seat <paramref name="emote"/>, starting at <paramref name="start"/> and aimed or not, plays seated on: the sitting's then, when it's offered and has a version for it; null to play standing.</summary>
+    private SeatKind? SeatOf(EmoteAction emote, double start, bool aimed) =>
+        emotes is not null
+        && SittingAt(start) is { Kind: { } kind }
+        && emotes(emote.Emote) is { Offered: true } game
+        && game.SeatedMain(kind, aimed) != 0
+            ? kind
+            : null;
 
     /// <summary>When emote <paramref name="action"/> ends, its turn done at <paramref name="turned"/> and <paramref name="next"/> the action after it.</summary>
     private double EndOf(int action, double turned, ActorAction? next)

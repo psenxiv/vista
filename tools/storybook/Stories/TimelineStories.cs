@@ -152,9 +152,14 @@ internal abstract class TimelineStory : Story
     /// <summary>The game's expression called <paramref name="name"/>.</summary>
     protected ActorExpression Face(string name) => new(Session.Expressions.Search(name)[0].Id);
 
+    /// <summary>The offered emote called <paramref name="emote"/>, or a seat's sit, which old blocks still play.</summary>
     private uint IdOf(string emote)
     {
-        ids ??= Session.Emotes.Search(string.Empty).ToDictionary(e => e.Name, e => e.Id);
+        var sits = Enum.GetValues<SeatKind>().Select(kind => Session.Seats(kind)?.Sit).OfType<uint>();
+        ids ??= Session
+            .Emotes.Search(string.Empty)
+            .Concat(sits.Select(Session.Emotes.Find).OfType<GameEmote>())
+            .ToDictionary(e => e.Name, e => e.Id);
         return ids[emote];
     }
 
