@@ -144,21 +144,19 @@ internal sealed unsafe class ActorPuppet
         return null;
     }
 
-    /// <summary>Puts the held actor where <paramref name="moment"/> has it, looking as <paramref name="gaze"/> says, wearing <paramref name="face"/> or with null the game's own face, its animation started afresh when that changed or on <paramref name="restart"/>, and held while <paramref name="still"/>; while <paramref name="dragging"/> it's started only as the action or what the actor does in it changes. An emote's <paramref name="run"/> is how long its opening and each run take, as the schedule has it; one played once that's held still is put short of where the game ends it, and started again once if the game ended it. An <paramref name="aimed"/> emote plays at <paramref name="aimAt"/>, or as with no target when that's null.</summary>
+    /// <summary>Puts the held actor where <paramref name="direction"/> has it, looking as <paramref name="gaze"/> says, wearing <paramref name="face"/> or with null the game's own face, an aimed emote at <paramref name="aimAt"/>, held while <paramref name="still"/>, and started afresh as its animation changes or on <paramref name="restart"/>, but while <paramref name="dragging"/> only as the action or what the actor does in it changes.</summary>
     public void Place(
-        ActorMoment moment,
-        GameEmote? emote,
-        bool aimed,
+        ActorDirection direction,
         GazeOrder? gaze,
         GameExpression? face,
         ulong? aimAt,
-        bool? weapon,
         bool still,
         bool dragging,
-        bool restart,
-        EmoteRun run
+        bool restart
     )
     {
+        var (moment, emote, run, weapon) = (direction.Moment, direction.Emote, direction.Run, direction.WeaponDrawn);
+        var aimed = direction.Aim is not null;
         Measured = null;
         if (!Holds || actor is not { } target)
             return;

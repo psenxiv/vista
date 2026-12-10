@@ -20,7 +20,6 @@ internal sealed partial class ChoreographySession
     private readonly List<SeenCharacter> seen = [];
     private readonly List<(GposeCharacter Actor, Vector3 Feet)> shown = [];
     private readonly List<(ActorCharacter Who, Vector3 Feet)> drawn = [];
-    private readonly Func<uint, WeaponChange> weaponOf;
     private EmoteCatalogue? emotes;
     private ExpressionCatalogue? expressions;
     private bool panelOpen;
@@ -48,7 +47,6 @@ internal sealed partial class ChoreographySession
         this.game = game;
         this.faults = faults;
         cast = new ActorCast(Rows, faults);
-        weaponOf = id => Emotes.Find(id)?.Weapon ?? WeaponChange.None;
         history = new ChoreographyHistory(
             () => ChoreographyStep.Of(game.State.Scene, Rows.Snapshot()),
             RestoreStep,
@@ -356,32 +354,11 @@ internal sealed partial class ChoreographySession
         {
             // One whose start is dragged stands at it, to show where they begin.
             var time = row.Id == startShown ? 0.0 : clock.Time;
-            var moment = row.Schedule.At(time);
-            var emote = moment.Emote is { } action ? Emotes.Find(action.Emote) : null;
-            var run = moment is { Emote: not null, ActionIndex: { } emoting }
-                ? row.Schedule.FullRunOf(emoting)
-                : default;
-            // The game plays an emote that doesn't loop once, so one played again is played afresh each run.
-            if (emote is { Loops: false })
-                moment = moment.InItsRun(run);
-            var weapon = Weapon.At(row.Schedule, time, weaponOf);
-            var gaze = GazeOf(row.Schedule.TargetAt(time));
-            var face = row.Schedule.ExpressionAt(time) is { Emote: not 0 } e ? Expressions.Find(e.Emote) : null;
-            var aim = moment.ActionIndex is { } index ? row.Schedule.AimOf(index) : null;
-            var aimAt = aim is null ? null : GazeOf(aim)?.Character;
-            actor.Puppet.Place(
-                moment,
-                emote,
-                aimed: aim is not null,
-                gaze,
-                face,
-                aimAt,
-                weapon,
-                still: dragging || !clock.Playing,
-                dragging,
-                restart,
-                run
-            );
+            var direction = ActorDirection.At(row.Schedule, time, Emotes.Find);
+            var gaze = GazeOf(direction.Gaze);
+            var face = direction.Face is { } id ? Expressions.Find(id) : null;
+            var aimAt = direction.Aim is null ? null : GazeOf(direction.Aim)?.Character;
+            actor.Puppet.Place(direction, gaze, face, aimAt, still: dragging || !clock.Playing, dragging, restart);
             // One who's gone joins in again when they're back.
             actor.Asked |= !actor.Puppet.Busy;
             if (actor.Puppet.Measured is { } measure)
