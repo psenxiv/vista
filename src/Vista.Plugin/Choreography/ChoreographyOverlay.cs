@@ -17,6 +17,10 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     private const float MarkRadius = 0.3f;
     private const float MarkArrow = 0.7f;
 
+    // The selected sitting flag's seat: its radius in yalms, and how strongly its line to the mark is drawn.
+    private const float SeatRadius = 0.18f;
+    private const float SeatLine = 0.5f;
+
     // Twenty actors' marks add up, so those that aren't selected are rougher.
     private const int SelectedSides = 24;
     private const int OtherSides = 8;
@@ -103,7 +107,11 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         var actions = row.Schedule.Actor.Actions;
         var at = row.Schedule.Actor.Position;
         if (isSelected)
+        {
             DrawTargetLine(list, view, row, own);
+            DrawSeat(list, view, row, own);
+        }
+
         DrawStart(list, view, row, at, isSelected && selected is null, colour);
         var mark = 0;
         var emotes = 0f;
@@ -165,6 +173,23 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
                     thickness
                 );
         }
+    }
+
+    /// <summary>The selected sitting flag's seat as a ring, with a faint line to the actor's mark at the flag's time.</summary>
+    private void DrawSeat(ImDrawListPtr list, EditorView view, ActorRow row, uint colour)
+    {
+        if (choreography.SeatOf(row) is not { } seat)
+            return;
+        Overlay.DrawEdge(list, view, seat.Mark, seat.Point, UiColours.Faded(colour, SeatLine), Overlay.LineThickness);
+        Overlay.DrawRing(
+            list,
+            view,
+            seat.Point,
+            SeatRadius,
+            EditorColours.Selected,
+            Overlay.SelectedLineThickness,
+            SelectedSides
+        );
     }
 
     /// <summary>A faint dashed arrow from where the row's actor is at the playhead to where their target is, if they have one with a place.</summary>

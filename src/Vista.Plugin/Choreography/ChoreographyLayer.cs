@@ -18,6 +18,7 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
 
     private readonly ChoreographyOverlay overlay = new(choreography);
     private readonly ActionGizmo gizmo = new(choreography, points);
+    private readonly SeatGizmo seatGizmo = new(choreography);
     private readonly DoubleClick ground = new();
     private ActorHit? aimed;
 
@@ -36,7 +37,7 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
     public bool Switched { get; private set; }
 
     /// <summary>True when the cursor was over the gizmo, or dragging it, at the last draw.</summary>
-    public bool GizmoHot => gizmo.Hot;
+    public bool GizmoHot => gizmo.Hot || seatGizmo.Hot;
 
     /// <summary>What the timeline offers keys now; nothing while it's closed or actions can't be edited.</summary>
     public TimelineKeys Keys =>
@@ -93,10 +94,18 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
     }
 
     /// <summary>Draws the gizmo into the current window. Call inside the editor window.</summary>
-    public void DrawGizmo(EditorView view) => gizmo.Draw(view);
+    public void DrawGizmo(EditorView view)
+    {
+        gizmo.Draw(view);
+        seatGizmo.Draw(view);
+    }
 
     /// <summary>Ends a drag of the gizmo, for when it isn't drawn. Call while drawing.</summary>
-    public void CancelGizmo() => gizmo.Cancel();
+    public void CancelGizmo()
+    {
+        gizmo.Cancel();
+        seatGizmo.Cancel();
+    }
 
     /// <summary>The marker of what's an actor's under <paramref name="cursor"/>, if anything; while a marker is <paramref name="held"/>, a click stays with what it was pressed on.</summary>
     public int? Hover(Vector2 cursor, bool held)

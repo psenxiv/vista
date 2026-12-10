@@ -12,9 +12,11 @@ internal sealed partial class ChoreographySession
     /// <summary>True when a row's start can be moved: it's listed, or where its actor stands has been read.</summary>
     public bool CanPlace(ActorRow row) => row.Listed || cast.Of(row.Id) is { Lengths: not null };
 
-    /// <summary>True when the gizmo goes on the selected row: it can be placed, and the selected action isn't an emote turning to face its target.</summary>
+    /// <summary>True when the gizmo goes on the selected row: it can be placed, no seat is selected, and the selected action isn't an emote turning to face its target.</summary>
     public bool ShowsGizmo(ActorRow row) =>
-        CanPlace(row) && !(Rows.SelectedAction is { } action && row.Schedule.AimOf(action) is not null);
+        CanPlace(row)
+        && SeatOf(row) is null
+        && !(Rows.SelectedAction is { } action && row.Schedule.AimOf(action) is not null);
 
     /// <summary>True when Delete does something: a flag or an action is selected, or a placed row with none.</summary>
     public bool CanDelete =>

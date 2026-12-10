@@ -31,6 +31,20 @@ An expression is a face an actor holds, such as a smile or a smirk. Under an act
 
 **Expression** in the Inspector sets the expression from the playhead on, or changes the selected flag's.
 
+## Sitting
+
+An actor can sit in a chair or on the ground, and stand up again. Under an actor's actions, a row of flags sets whether they sit from each flag on. Their emotes play seated while they sit.
+
+**Sitting** in the Inspector sets it from the playhead on, or changes the selected flag's. For a seat the Inspector also shows these.
+
+| Control | Does |
+|---|---|
+| **Pose** | Picks the sit's own pose, or one of its alternates. |
+| **Seat height** | Raises or lowers the seat. |
+| **Seat depth** | Moves the seat back or forward from where the actor stands. |
+
+A selected sitting flag shows its seat in the world, with a line to where the actor stands, and the seat's gizmo sets its height and depth.
+
 ## Next time
 
 Vista finds each actor's character again by name. Someone it can't find shows as (missing). **Give their actions to**, in the character list, hands their actions to another character.

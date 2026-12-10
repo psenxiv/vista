@@ -47,7 +47,8 @@ internal abstract class TimelineStory : Story
         Staging? staging = null,
         Scene? scene = null,
         Func<int, ChangePoints<ActorTarget>>? targets = null,
-        Func<TimelineStory, int, ChangePoints<ActorExpression>>? expressions = null
+        Func<TimelineStory, int, ChangePoints<ActorExpression>>? expressions = null,
+        Func<int, ChangePoints<ActorSitting>>? sitting = null
     )
     {
         this.staging = staging ?? new Staging(HomeOf, NameOf, Ground.Hill, 16f);
@@ -72,7 +73,8 @@ internal abstract class TimelineStory : Story
                     i,
                     actions(this, i),
                     targets?.Invoke(i) ?? ChangePoints<ActorTarget>.None,
-                    expressions?.Invoke(this, i) ?? ChangePoints<ActorExpression>.None
+                    expressions?.Invoke(this, i) ?? ChangePoints<ActorExpression>.None,
+                    sitting?.Invoke(i) ?? ChangePoints<ActorSitting>.None
                 )
             );
         Game.State.SetChoreographyActors([.. entries.Where(entry => entry.Actor.Actions.Count > 0)]);
@@ -187,7 +189,8 @@ internal abstract class TimelineStory : Story
         int i,
         ActorAction[] actions,
         ChangePoints<ActorTarget> targets,
-        ChangePoints<ActorExpression> expressions
+        ChangePoints<ActorExpression> expressions,
+        ChangePoints<ActorSitting> sitting
     ) =>
         new(
             i + 1,
@@ -198,7 +201,12 @@ internal abstract class TimelineStory : Story
                 Races[i % Races.Length],
                 FirstIndex + i
             ),
-            new Actor(staging.Home(i), 0f, actions) { Targets = targets, Expressions = expressions }
+            new Actor(staging.Home(i), 0f, actions)
+            {
+                Targets = targets,
+                Expressions = expressions,
+                Sitting = sitting,
+            }
         );
 }
 
@@ -241,6 +249,44 @@ internal class TimelineWithTargets : TimelineStory
                 new(13.0, ActorExpression.None),
             ])
             : new([new ChangePoint<ActorExpression>(0.5, s.Face("Furrow"))]);
+}
+
+/// <summary>Two actors, the first sitting in a chair, then on the ground in an alternate pose with a higher seat, then standing; the second with a smile.</summary>
+internal class TimelineWithSitting : TimelineStory
+{
+    public TimelineWithSitting()
+        : base(
+            2,
+            (story, i) => Cast((TimelineWithSitting)story, i),
+            expressions: (story, i) =>
+                i == 0
+                    ? ChangePoints<ActorExpression>.None
+                    : new([new ChangePoint<ActorExpression>(0.5, ((TimelineWithSitting)story).Face("Furrow"))]),
+            sitting: SittingOf
+        ) => Session.SelectRow(1);
+
+    public override string Name => "Timeline/Sitting";
+
+    private static ActorAction[] Cast(TimelineWithSitting s, int i) =>
+        i == 0
+            ? [s.Does("Wave", new EmoteLength.Times(2), start: 3.0)]
+            : [new MoveAction(1.0, World.OnGround(-2f, 4f), Gait.Walk)];
+
+    private static ChangePoints<ActorSitting> SittingOf(int i) =>
+        i == 0
+            ? new([
+                new ChangePoint<ActorSitting>(1.0, new ActorSitting(SeatKind.Chair)),
+                new(8.0, new ActorSitting(SeatKind.Ground, 2, 0.15f, 0.1f)),
+                new(14.0, ActorSitting.Standing),
+            ])
+            : ChangePoints<ActorSitting>.None;
+}
+
+internal sealed class TimelineWithASeatSelected : TimelineWithSitting
+{
+    public TimelineWithASeatSelected() => Session.SelectFlag(1, new FlagAt(FlagLane.Sitting, 1));
+
+    public override string Name => "Timeline/Sitting, a seat selected";
 }
 
 internal sealed class TimelineWithAFlagSelected : TimelineWithTargets

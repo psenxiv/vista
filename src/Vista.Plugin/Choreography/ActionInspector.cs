@@ -10,7 +10,7 @@ using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>The selected block's fields, the selected flag's target or expression, or the selected actor's character and what can be done with them, one to a line.</summary>
+/// <summary>The selected block's fields, the selected flag's target, expression or sitting, or the selected actor's character and what can be done with them, one to a line.</summary>
 internal sealed class ActionInspector(ChoreographySession choreography)
 {
     private const string SpeedFormat = Units.YalmsPerSecondField + " y/s";
@@ -49,6 +49,10 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         (float)ActionEditing.MaxSeconds
     );
 
+    private static readonly PendingField.Range SeatHeightRange = new(0.01f, SeatPlace.MinHeight, SeatPlace.MaxHeight);
+
+    private static readonly PendingField.Range SeatDepthRange = new(0.01f, SeatPlace.MinDepth, SeatPlace.MaxDepth);
+
     private static readonly PendingField.Range SkipRange = new(0.02f, 0f, (float)ActionEditing.MaxSeconds);
 
     /// <summary>The room kept after every field for its reset or clear button, so the fields end in line whether it shows or not.</summary>
@@ -67,7 +71,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private (string Text, IReadOnlyList<ActorExpression> Found)? expressionFound;
 
     // What was selected at the last draw.
-    private (int? Row, int? ActionIndex) last;
+    private (int? Row, int? ActionIndex, FlagAt? Flag) last;
 
     /// <summary>Applies a field still held, since a closed window never reports it let go.</summary>
     public void Close()
@@ -80,9 +84,10 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     {
         var row = choreography.Rows.Selected;
         var action = choreography.Rows.SelectedAction;
-        if (last != (row?.Id, action))
+        var selectedFlag = choreography.Rows.SelectedFlag;
+        if (last != (row?.Id, action, selectedFlag))
             pending.Commit();
-        last = (row?.Id, action);
+        last = (row?.Id, action, selectedFlag);
 
         var acting = row is not null && choreography.Rows.SelectedFlag is null && action is null;
         DrawCharacter(row, acting);
@@ -131,12 +136,14 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         var targets = row.Schedule.Actor.Targets;
         var target = targets.IndexAt(choreography.Playhead) is { } at ? targets.Points[at].Value : ActorTarget.Nobody;
         var expression = row.Schedule.ExpressionAt(choreography.Playhead) ?? ActorExpression.None;
+        var sitting = row.Schedule.SittingAt(choreography.Playhead) ?? ActorSitting.Standing;
         using (var table = ImRaii.Table("flags", 3, ImGuiTableFlags.SizingFixedFit))
             if (table)
             {
                 SetUpColumns();
                 DrawTarget(row, target, choreography.AddTarget);
                 DrawExpression(expression, choreography.AddExpression);
+                DrawSitting(sitting.Kind, kind => choreography.AddSitting(new ActorSitting(kind)));
             }
 
         DrawPlaceOnGround();
@@ -171,7 +178,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         var time = flag.Lane switch
         {
             FlagLane.Target => actor.Targets.Points[index].Time,
-            _ => actor.Expressions.Points[index].Time,
+            FlagLane.Expression => actor.Expressions.Points[index].Time,
+            FlagLane.Sitting => actor.Sitting.Points[index].Time,
+            _ => throw new ArgumentOutOfRangeException(nameof(flag), flag, "There's no such row of flags."),
         };
         Title(row.Id, $"{FlagLaneNames.Of(flag.Lane)} at {Units.Seconds(time)}");
         using var table = ImRaii.Table("flag", 3, ImGuiTableFlags.SizingFixedFit);
@@ -193,6 +202,11 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                     expression => choreography.SetExpression(row.Id, index, expression)
                 );
                 break;
+            case FlagLane.Sitting:
+                DrawSeat(row, index);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(flag), flag, "There's no such row of flags.");
         }
     }
 
@@ -264,6 +278,110 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             pick(picked);
     }
 
+    /// <summary>The sitting shown, as a list of standing, a chair and the ground, giving <paramref name="pick"/> the kind picked.</summary>
+    private void DrawSitting(SeatKind? shown, Action<SeatKind?> pick)
+    {
+        Row(FontAwesomeIcon.Chair, FlagLaneNames.Of(FlagLane.Sitting));
+        using var disabled = ImRaii.Disabled(!choreography.CanEdit);
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
+        using var combo = ImRaii.Combo("##sitting", ChoreographySession.SittingName(new ActorSitting(shown)));
+        if (!combo)
+            return;
+        foreach (var kind in Kinds)
+            if (
+                ImGui.Selectable(ChoreographySession.SittingName(new ActorSitting(kind)), kind == shown)
+                && kind != shown
+            )
+                pick(kind);
+    }
+
+    /// <summary>A sitting flag's kind and, for a seat, its pose, height and depth.</summary>
+    private void DrawSeat(ActorRow row, int index)
+    {
+        var shown = row.Schedule.Actor.Sitting.Points[index].Value;
+        DrawSitting(
+            shown.Kind,
+            kind =>
+                choreography.SetSitting(
+                    row.Id,
+                    index,
+                    shown with
+                    {
+                        Kind = kind,
+                        Pose = shown.Kind == kind ? shown.Pose : 0,
+                    }
+                )
+        );
+        if (shown.Kind is not { } seat)
+            return;
+        DrawPose(shown, seat, pose => Seat(row.Id, index, now => now with { Pose = pose }));
+        SeatField(
+            row.Id,
+            index,
+            "Seat height",
+            "height",
+            FontAwesomeIcon.ArrowsAltV,
+            shown.Height,
+            SeatHeightRange,
+            (now, v) => now with { Height = v }
+        );
+        SeatField(
+            row.Id,
+            index,
+            "Seat depth",
+            "depth",
+            FontAwesomeIcon.ArrowsAltH,
+            shown.Depth,
+            SeatDepthRange,
+            (now, v) => now with { Depth = v }
+        );
+    }
+
+    /// <summary>The pose shown, as a list of the sit's own and its alternates by number, giving <paramref name="pick"/> the one picked.</summary>
+    private void DrawPose(ActorSitting shown, SeatKind kind, Action<int> pick)
+    {
+        Row(FontAwesomeIcon.Child, "Pose");
+        using var disabled = ImRaii.Disabled(!choreography.CanEdit);
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
+        using var combo = ImRaii.Combo("##pose", ChoreographySession.PoseName(shown.Pose));
+        if (!combo)
+            return;
+        for (var pose = 0; pose <= choreography.PoseCount(kind); pose++)
+            if (ImGui.Selectable(ChoreographySession.PoseName(pose), pose == shown.Pose) && pose != shown.Pose)
+                pick(pose);
+    }
+
+    /// <summary>A seat's height or depth as a drag field in yalms, applying the value as the sitting is when the field is let go.</summary>
+    private void SeatField(
+        int row,
+        int index,
+        string label,
+        string name,
+        FontAwesomeIcon icon,
+        float current,
+        PendingField.Range range,
+        Func<ActorSitting, float, ActorSitting> change
+    )
+    {
+        Row(icon, label);
+        using var disabled = ImRaii.Disabled(!choreography.CanEdit);
+        pending.Draw(
+            $"{name}-{row}-{index}",
+            current,
+            Units.YalmsUnitField,
+            FieldWidth,
+            range,
+            value => Seat(row, index, now => change(now, value))
+        );
+    }
+
+    /// <summary>Changes a sitting flag as it is now, unless it's gone since it was shown.</summary>
+    private void Seat(int row, int index, Func<ActorSitting, ActorSitting> change)
+    {
+        if (choreography.Rows.Find(row)?.Schedule.Actor.Sitting is { } flags && index < flags.Count)
+            choreography.SetSitting(row, index, change(flags.Points[index].Value));
+    }
+
     /// <summary>True when <paramref name="who"/> is the selected row's actor or a listed row's.</summary>
     private bool OnTimeline(ActorRow selected, ActorCharacter who)
     {
@@ -288,6 +406,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         if (ImGui.Selectable(name, target == shown))
             picked = target;
     }
+
+    private static readonly SeatKind?[] Kinds = [null, SeatKind.Chair, SeatKind.Ground];
 
     private static void SetUpColumns()
     {

@@ -75,6 +75,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private readonly ActionDrag drag = new(choreography);
     private readonly ChangeRow targetRow = FlagRow(choreography, FlagLane.Target);
     private readonly ChangeRow expressionRow = FlagRow(choreography, FlagLane.Expression);
+    private readonly ChangeRow sittingRow = FlagRow(choreography, FlagLane.Sitting);
     private readonly HashSet<int> folded = [];
 
     /// <summary>The label a target's flag shows.</summary>
@@ -82,6 +83,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     /// <summary>The label an expression's flag shows.</summary>
     private readonly Func<ActorExpression, string> expressionName = choreography.ExpressionName;
+
+    /// <summary>The label a sitting's flag shows.</summary>
+    private readonly Func<ActorSitting, string> sittingName = ChoreographySession.SittingName;
 
     private readonly List<DrawnBlock> extents = [];
     private readonly List<double> cuts = [];
@@ -105,8 +109,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     private float Length => (float)choreography.End.Seconds;
 
-    /// <summary>Where the rows were laid out when a flag on either row was pressed, or null with none held.</summary>
-    private TimelineRow? FlagLaid => targetRow.Laid ?? expressionRow.Laid;
+    /// <summary>Where the rows were laid out when a flag on any row was pressed, or null with none held.</summary>
+    private TimelineRow? FlagLaid => targetRow.Laid ?? expressionRow.Laid ?? sittingRow.Laid;
 
     /// <summary>Ends what the mouse holds, since a closed window never reports it let go.</summary>
     public void Close()
@@ -140,6 +144,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     {
         targetRow.End();
         expressionRow.End();
+        sittingRow.End();
     }
 
     /// <summary>Folds the rows under an actor's action row away, or back out if they are.</summary>
@@ -353,7 +358,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             ImGui.SetTooltip(ReorderHint);
         else if (drag.Skip is { } skip)
             ImGui.SetTooltip(FormattableString.Invariant($"Starts {skip:0.00} s in"));
-        else if ((targetRow.Moved ?? expressionRow.Moved) is { } time)
+        else if ((targetRow.Moved ?? expressionRow.Moved ?? sittingRow.Moved) is { } time)
             ImGui.SetTooltip(Units.Seconds(time));
         if (TimelineLock.Of(game.State.Mode, Plugin.ClientState.IsGPosing) is { } locked)
             DrawLock(row, top, height, locked);
@@ -417,8 +422,12 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var colour = ActorColours.Of(actor.Id);
         var height = Layout.Scaled(RowHeight);
         var (left, top) = (ImGui.GetCursorScreenPos().X, ImGui.GetCursorScreenPos().Y);
-        var (targets, expressions) = (actor.Schedule.Actor.Targets, actor.Schedule.Actor.Expressions);
-        var under = targets.Count > 0 || expressions.Count > 0;
+        var (targets, expressions, sittings) = (
+            actor.Schedule.Actor.Targets,
+            actor.Schedule.Actor.Expressions,
+            actor.Schedule.Actor.Sitting
+        );
+        var under = targets.Count > 0 || expressions.Count > 0 || sittings.Count > 0;
         var shut = under && folded.Contains(actor.Id);
         var grip = DrawGrip(actor, height);
         ImGui.SameLine(0f, 0f);
@@ -443,6 +452,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                 {
                     ChangeRow.Ticks(strip, targets);
                     ChangeRow.Ticks(strip, expressions);
+                    ChangeRow.Ticks(strip, sittings);
                 }
             }
 
@@ -471,6 +481,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                 expressions,
                 expressionName
             );
+        if (!shut && sittings.Count > 0)
+            DrawFlags(row, actor.Id, FlagLane.Sitting, selected, problem, colour, sittingRow, sittings, sittingName);
         var bottom = ImGui.GetItemRectMax().Y;
         ImGui
             .GetWindowDrawList()
@@ -537,10 +549,11 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         return over;
     }
 
-    /// <summary>The label of a folded target or expression flag's tick at <paramref name="x"/>, or null where none is.</summary>
+    /// <summary>The label of a folded flag's tick at <paramref name="x"/>, or null where none is.</summary>
     private string? FoldedLabel(TimelineRow row, Actor actor, float x) =>
         targetRow.LabelAt(row, actor.Targets, targetName, x)
-        ?? expressionRow.LabelAt(row, actor.Expressions, expressionName, x);
+        ?? expressionRow.LabelAt(row, actor.Expressions, expressionName, x)
+        ?? sittingRow.LabelAt(row, actor.Sitting, sittingName, x);
 
     /// <summary>What the fold's tooltip calls the rows of flags <paramref name="actor"/> has.</summary>
     private static string FoldName(Actor actor) =>
