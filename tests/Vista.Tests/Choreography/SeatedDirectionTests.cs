@@ -256,6 +256,55 @@ public class SeatedDirectionTests
         Near(new Vector3(0f, 0f, 4f), sitting.Moment.Position, 0.0001f);
     }
 
+    private static double SeatShows(ActorSchedule schedule, int flag) =>
+        ActorDirection.SeatShows(schedule, flag, SeatedEmotes, Seats);
+
+    [Fact]
+    public void WithNothingUnderWayTheSeatShowsAtItsFlag() =>
+        // The chair's sit stands in from the flag at 1.0.
+        Assert.Equal(1.0, SeatShows(Laid([], (1.0, OnChair)), 0), Seconds);
+
+    [Fact]
+    public void AFlagInsideAWalkShowsItsSeatWhereTheWalkEnds()
+    {
+        var schedule = Laid([Walk(0f, 0f, 4f)], (1.0, OnChair));
+
+        // 4 yalms at 2 a second walks from 0 to 2.0, so the seat shows then, at the walk's mark.
+        var shows = SeatShows(schedule, 0);
+        Assert.Equal(2.0, shows, Seconds);
+        Near(new Vector3(0f, 0f, 4f), schedule.At(shows).Position, 0.0001f);
+    }
+
+    [Fact]
+    public void AFlagInsideAWalkWaitsForAStandingEmoteJoinedToIt()
+    {
+        var bow = new EmoteAction(null, Bow, new EmoteLength.Times(1));
+        var schedule = Laid([Walk(0f, 0f, 4f), bow], (1.0, OnChair));
+
+        // The walk ends at 2.0; Bow, with no chair version, follows standing for 1.5 s to 3.5, and the sit comes after it.
+        Assert.Equal(3.5, SeatShows(schedule, 0), Seconds);
+    }
+
+    [Fact]
+    public void AFlagCuttingAnEmoteShowsItsSeatAtTheFlag() =>
+        // Four 1.5 s standing runs of Wave from 0 to 6.0, cut by the chair at 2.0.
+        Assert.Equal(2.0, SeatShows(Laid([Waves(4)], (2.0, OnChair)), 0), Seconds);
+
+    [Fact]
+    public void AFlagInsideAnEmotesTurnShowsItsSeatAsTheTurnEnds() =>
+        // A quarter turn at a whole turn a second runs from 0 to 0.25 whatever the flag at 0.1 says; Wave after it is cut.
+        Assert.Equal(0.25, SeatShows(Laid([Waves(1, QuarterTurn)], (0.1, OnChair)), 0), Seconds);
+
+    [Fact]
+    public void AFlagWhoseSeatNeverShowsKeepsItsTime()
+    {
+        var schedule = Laid([Walk(0f, 0f, 4f)], (1.0, OnChair), (1.5, OnGround));
+
+        // The walk to 2.0 outlasts both flags, so the ground is the first seat shown, and the chair's flag keeps its 1.0.
+        Assert.Equal(1.0, SeatShows(schedule, 0), Seconds);
+        Assert.Equal(2.0, SeatShows(schedule, 1), Seconds);
+    }
+
     [Fact]
     public void AnEmotesTurnIsntCutByAFlag()
     {

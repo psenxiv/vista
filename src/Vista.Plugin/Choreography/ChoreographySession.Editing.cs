@@ -15,7 +15,7 @@ internal sealed partial class ChoreographySession
     /// <summary>True when the gizmo goes on the selected row: it can be placed, no seat is selected, and the selected action isn't an emote turning to face its target.</summary>
     public bool ShowsGizmo(ActorRow row) =>
         CanPlace(row)
-        && SeatOf(row) is null
+        && SeatFlagOf(row) is null
         && !(Rows.SelectedAction is { } action && row.Schedule.AimOf(action) is not null);
 
     /// <summary>True when Delete does something: a flag or an action is selected, or a placed row with none.</summary>

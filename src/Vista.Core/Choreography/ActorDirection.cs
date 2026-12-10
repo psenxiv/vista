@@ -84,6 +84,28 @@ public readonly record struct ActorDirection(
             && (now.Emote != shown?.Emote || now.Began != shown?.Began);
     }
 
+    /// <summary>When sitting flag <paramref name="flag"/>'s seat first shows: at the flag, or once what's under way then stops playing; the flag's time when another seat shows first.</summary>
+    public static double SeatShows(
+        ActorSchedule schedule,
+        int flag,
+        Func<uint, GameEmote?> emotes,
+        Func<SeatKind, SeatEmotes?> seats
+    )
+    {
+        var point = schedule.Actor.Sitting.Points[flag];
+        // The seat can only begin to show where something stops: at a flag, or as a block turns, acts or ends.
+        var times = schedule
+            .Blocks.SelectMany(block => new[] { block.Start, block.Acts, block.End })
+            .Concat(schedule.Actor.Sitting.Points.Select(p => p.Time))
+            .Where(time => time > point.Time)
+            .Order()
+            .Prepend(point.Time);
+        foreach (var time in times)
+            if (At(schedule, time, emotes, seats) is { StandsUp: false, Seated: { } seat })
+                return seat == point.Value ? time : point.Time;
+        return point.Time;
+    }
+
     /// <summary>What the sitting row makes of <paramref name="moment"/>: the action under way unless a flag cut it, or else the seat's own emote standing in for none, a stand-up, or standing.</summary>
     private static Seating Seat(
         ActorSchedule schedule,

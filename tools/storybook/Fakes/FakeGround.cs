@@ -1,4 +1,5 @@
 using System.Numerics;
+using Vista.Core.Choreography;
 
 namespace Vista.Plugin.Game;
 
@@ -14,6 +15,12 @@ internal static class Ground
         MathF.Abs(HeightAt(point) - point.Y) <= reach ? HeightAt(point) : null;
 
     public static float? Near(Vector3 point, float reach) => Within(point, reach) ?? Below(point);
+
+    public static Vector3 Footed(Vector3 point) =>
+        point with
+        {
+            Y = Footing.Height(point.Y, Within(point, Footing.Reach)),
+        };
 
     public static float HeightAt(Vector3 point) => Shape(new Vector2(point.X, point.Z));
 

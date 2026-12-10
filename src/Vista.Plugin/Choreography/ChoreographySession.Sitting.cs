@@ -1,5 +1,6 @@
 using System.Numerics;
 using Vista.Core.Choreography;
+using Vista.Plugin.Game;
 
 namespace Vista.Plugin.Choreography;
 
@@ -26,23 +27,29 @@ internal sealed partial class ChoreographySession
     /// <summary>How many alternate poses a sit of <paramref name="kind"/> has.</summary>
     public int PoseCount(SeatKind kind) => Seats(kind)?.Poses.Count ?? 0;
 
-    /// <summary>The selected flag of <paramref name="row"/> when it seats the actor, with where its mark is at its time; null otherwise.</summary>
+    /// <summary>The selected flag of <paramref name="row"/> when it seats the actor, with where the actor's mark is as its seat first shows; null otherwise.</summary>
     public SelectedSeat? SeatOf(ActorRow row)
     {
         if (
-            Rows.SelectedFlag is not { Lane: FlagLane.Sitting, Index: var index }
-            || Rows.Selected != row
-            || index >= row.Schedule.Actor.Sitting.Count
+            SeatFlagOf(row) is not { } index
+            || row.Schedule.Actor.Sitting.Points[index].Value is not { Kind: { } kind } seat
         )
             return null;
-        var flag = row.Schedule.Actor.Sitting.Points[index];
-        if (flag.Value is not { Kind: { } kind } seat)
-            return null;
-        var mark = row.Schedule.At(flag.Time);
-        return new SelectedSeat(index, seat, kind, mark.Position, mark.Rotation);
+        var mark = row.Schedule.At(ActorDirection.SeatShows(row.Schedule, index, Emotes.Find, Seats));
+        var at = mark.Grounded ? Ground.Footed(mark.Position) : mark.Position;
+        return new SelectedSeat(index, seat, kind, at, mark.Rotation);
     }
 
-    /// <summary>A selected sitting flag's seat: its index, value and kind, and the actor's place at its time.</summary>
+    /// <summary>The index of the selected flag of <paramref name="row"/> when it seats the actor; null otherwise.</summary>
+    private int? SeatFlagOf(ActorRow row) =>
+        Rows.SelectedFlag is { Lane: FlagLane.Sitting, Index: var index }
+        && Rows.Selected == row
+        && index < row.Schedule.Actor.Sitting.Count
+        && row.Schedule.Actor.Sitting.Points[index].Value.Seated
+            ? index
+            : null;
+
+    /// <summary>A selected sitting flag's seat: its index, value and kind, and the actor's place as it first shows.</summary>
     public readonly record struct SelectedSeat(
         int Index,
         ActorSitting Seat,

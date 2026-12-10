@@ -1,5 +1,6 @@
 using System.Numerics;
 using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
+using Vista.Core.Choreography;
 
 namespace Vista.Plugin.Game;
 
@@ -26,6 +27,13 @@ internal static class Ground
         )
             ? hit.Point.Y
             : null;
+
+    /// <summary>Where an actor at <paramref name="point"/> stands: on the ground within <see cref="Footing.Reach"/> of it, else at the point.</summary>
+    public static Vector3 Footed(Vector3 point) =>
+        point with
+        {
+            Y = Footing.Height(point.Y, Within(point, Footing.Reach)),
+        };
 
     /// <summary>The ground's height near <paramref name="point"/>: within <paramref name="reach"/> above or below it, else straight down.</summary>
     public static float? Near(Vector3 point, float reach) => Within(point, reach) ?? Below(point);

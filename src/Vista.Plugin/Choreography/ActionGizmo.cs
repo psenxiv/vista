@@ -104,7 +104,7 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
             choreography.Edit(
                 row.Id,
                 moved
-                    ? ActionEditing.SetMark(row.Schedule, action, floats ? to : OnGround(to), floats)
+                    ? ActionEditing.SetMark(row.Schedule, action, floats ? to : Ground.Footed(to), floats)
                     : row.Schedule.Actor
             );
         else
@@ -145,12 +145,6 @@ internal sealed class ActionGizmo(ChoreographySession choreography, PointGizmo p
     /// <summary>Whether the start, or the move <paramref name="action"/>'s mark, is held at its height.</summary>
     private static bool Floated(Actor actor, int? action) =>
         action is { } index ? actor.Actions[index] is MoveAction { Floats: true } : actor.Floats;
-
-    private static Vector3 OnGround(Vector3 mark) =>
-        mark with
-        {
-            Y = Footing.Height(mark.Y, Ground.Within(mark, Footing.Reach)),
-        };
 
     /// <summary>A drag: the row, the action and the gizmo as they were when it began, and the actor it last gave the row.</summary>
     private sealed record Drag(ActorRow Row, int? ActionIndex, ActorHandle From, bool Rotate, bool Local)

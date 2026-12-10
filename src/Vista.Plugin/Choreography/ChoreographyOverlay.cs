@@ -175,7 +175,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         }
     }
 
-    /// <summary>The selected sitting flag's seat as a ring, with a faint line to the actor's mark at the flag's time.</summary>
+    /// <summary>The selected sitting flag's seat as a ring, with a faint line to the actor's mark where it first shows.</summary>
     private void DrawSeat(ImDrawListPtr list, EditorView view, ActorRow row, uint colour)
     {
         if (choreography.SeatOf(row) is not { } seat)
