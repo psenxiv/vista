@@ -1,0 +1,4 @@
+namespace Vista.Core.Choreography;
+
+/// <summary>Which animation an actor shows: what they do, the emote id while emoting, whether it's the aimed version, and when it began; it's started afresh when this changes.</summary>
+public readonly record struct AnimationKey(Activity Activity, uint? Emote, bool Aimed, double Began);
