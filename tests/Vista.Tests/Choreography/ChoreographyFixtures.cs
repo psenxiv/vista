@@ -80,6 +80,12 @@ internal static class ChoreographyFixtures
     internal static EmoteAction Once(float? rotation = null, double? start = null) =>
         new(start, Wave, new EmoteLength.Times(1), rotation);
 
+    /// <summary>Timeline row 2 as a target.</summary>
+    internal static readonly TargetRow RowTwo = new(2);
+
+    /// <summary>Row 2 stands at <paramref name="at"/>; nothing else has a place.</summary>
+    internal static TargetPlaces RowTwoAt(Vector3 at) => (target, _) => target == RowTwo ? at : null;
+
     /// <summary><paramref name="actor"/> with a target flag at each of <paramref name="flags"/>.</summary>
     internal static Actor Targeting(Actor actor, params (double Time, ActorTarget Target)[] flags) =>
         actor with

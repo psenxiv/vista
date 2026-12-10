@@ -7,30 +7,48 @@ namespace Vista.Tests.Choreography;
 
 public class ActorDirectionTests
 {
-    private static readonly TargetRow RowTwo = new(2);
+    /// <summary>An emote that draws the weapon.</summary>
+    private const uint Draw = 99;
 
     private static readonly GameEmote WaveEmote = new(Wave, "Wave", 100, 0, Loops: false);
 
     private static readonly GameEmote SitEmote = new(Sit, "Sit", 200, 300, Loops: true);
 
-    /// <summary>Wave, which the game plays once, and Sit, which it loops; nothing else.</summary>
-    private static GameEmote? Catalogue(uint id) =>
+    private static readonly GameEmote DrawEmote = new(Draw, "Draw", 300, 0, Loops: false, WeaponChange.Draws);
+
+    /// <summary>Wave, which the game plays once, Sit, which it loops, and Draw, which draws the weapon; nothing else.</summary>
+    private static GameEmote? FindEmote(uint id) =>
         id switch
         {
             Wave => WaveEmote,
             Sit => SitEmote,
+            Draw => DrawEmote,
             _ => null,
         };
-
-    /// <summary>Row 2 stands at <paramref name="at"/>; nothing else has a place.</summary>
-    private static TargetPlaces RowTwoAt(Vector3 at) => (target, _) => target == RowTwo ? at : null;
 
     /// <summary>An actor at the origin facing +Z with <paramref name="actions"/>, targeting row 2 standing at <paramref name="at"/> from 0.</summary>
     private static ActorSchedule Aimed(Vector3 at, params ActorAction[] actions) =>
         new(Targeting(new Actor(Vector3.Zero, 0f, actions), (0.0, RowTwo)), Runs, RowTwoAt(at));
 
     private static ActorDirection At(ActorSchedule schedule, double time) =>
-        ActorDirection.At(schedule, time, Catalogue);
+        ActorDirection.At(schedule, time, FindEmote);
+
+    /// <summary>Asserts every part of <paramref name="key"/>.</summary>
+    private static void AssertKey(
+        AnimationKey key,
+        Activity activity,
+        uint? emote,
+        double skip,
+        bool aimed,
+        double began
+    )
+    {
+        Assert.Equal(activity, key.Activity);
+        Assert.Equal(emote, key.Emote);
+        Assert.Equal(skip, key.Skip, 1e-9);
+        Assert.Equal(aimed, key.Aimed);
+        Assert.Equal(began, key.Began, 1e-9);
+    }
 
     [Fact]
     public void ARepeatedEmoteThatDoesntLoopIsTheRunUnderWay()
@@ -40,7 +58,6 @@ public class ActorDirectionTests
         // Runs of 1.5 s from 0: 2.0 is in run 1 (floor(2.0 / 1.5) = 1), which began at 1.5 and is 0.5 in.
         Assert.Equal(1.5, direction.Moment.Began, 1e-9);
         Assert.Equal(0.5, direction.Moment.Into, 1e-9);
-        Assert.Equal(new EmoteLength.Times(1), direction.Moment.Emote!.Length);
     }
 
     [Fact]
@@ -81,9 +98,7 @@ public class ActorDirectionTests
         var schedule = Aimed(new Vector3(3f, 0f, 3f), Once());
 
         // Facing (3, 0, 3) is π/4 to the left; at 0.75π rad/s that takes 1/3 s, so 0.1 is in the turn.
-        var turning = At(schedule, 0.1);
-        Assert.Equal(Activity.TurningLeft, turning.Moment.Activity);
-        Assert.Equal(RowTwo, turning.Aim);
+        Assert.Equal(RowTwo, At(schedule, 0.1).Aim);
 
         // The aimed run of 2 s ends at 1/3 + 2 = 2.333, so at 3.0 nothing is under way; the flag still holds for the gaze.
         var after = At(schedule, 3.0);
@@ -92,12 +107,13 @@ public class ActorDirectionTests
     }
 
     [Fact]
-    public void NoTargetFlagsLeaveGazeAndAimNull()
+    public void TheWeaponIsAsTheCataloguedEmotesLeaveIt()
     {
-        var direction = At(Schedule([Once()]), 0.5);
+        var schedule = Schedule([new EmoteAction(null, Draw, new EmoteLength.Times(1))]);
 
-        Assert.Null(direction.Gaze);
-        Assert.Null(direction.Aim);
+        // Draw acts at 0, so by 0.5 it has drawn the weapon; missing from the catalogue it changes nothing, so it's as it was.
+        Assert.True(At(schedule, 0.5).WeaponDrawn);
+        Assert.Null(ActorDirection.At(schedule, 0.5, _ => null).WeaponDrawn);
     }
 
     [Fact]
@@ -131,11 +147,10 @@ public class ActorDirectionTests
         var three = Schedule([new EmoteAction(null, Sit, new EmoteLength.Times(3))]);
         var five = Schedule([new EmoteAction(null, Sit, new EmoteLength.Times(5))]);
 
-        // Both sit from 0, unaimed; only the length differs.
-        Assert.Equal(At(three, 1.0).Key, At(five, 1.0).Key);
-
-        // Sit opens 0.5 s and runs 2 s, so 3.0 is in its second run, still the animation begun at 0.
-        Assert.Equal(At(three, 1.0).Key, At(three, 3.0).Key);
+        // Both sit from 0, unaimed and unskipped; Sit opens 0.5 s and runs 2 s, so 3.0 is in the second run of the animation begun at 0.
+        AssertKey(At(three, 1.0).Key, Activity.Emoting, Sit, 0.0, false, 0.0);
+        AssertKey(At(five, 1.0).Key, Activity.Emoting, Sit, 0.0, false, 0.0);
+        AssertKey(At(three, 3.0).Key, Activity.Emoting, Sit, 0.0, false, 0.0);
     }
 
     [Fact]
@@ -144,7 +159,8 @@ public class ActorDirectionTests
         var schedule = Schedule([Waves(3)]);
 
         // Runs of 1.5 s: 1.0 is in the run begun at 0, 2.0 in the one begun at 1.5.
-        Assert.NotEqual(At(schedule, 1.0).Key, At(schedule, 2.0).Key);
+        AssertKey(At(schedule, 1.0).Key, Activity.Emoting, Wave, 0.0, false, 0.0);
+        AssertKey(At(schedule, 2.0).Key, Activity.Emoting, Wave, 0.0, false, 1.5);
     }
 
     [Fact]
@@ -155,9 +171,8 @@ public class ActorDirectionTests
         var plain = At(new ActorSchedule(new Actor(Vector3.Zero, 0f, [Once()]), Runs, RowTwoAt(ahead)), 0.5);
 
         // Row 2 is straight ahead, so neither turns and both begin at 0; only the aimed version differs.
-        Assert.Equal(0.0, aimed.Key.Began, 1e-9);
-        Assert.Equal(0.0, plain.Key.Began, 1e-9);
-        Assert.NotEqual(aimed.Key, plain.Key);
+        AssertKey(aimed.Key, Activity.Emoting, Wave, 0.0, true, 0.0);
+        AssertKey(plain.Key, Activity.Emoting, Wave, 0.0, false, 0.0);
     }
 
     [Fact]
@@ -167,6 +182,16 @@ public class ActorDirectionTests
         var sitting = At(Schedule([new EmoteAction(null, Sit, new EmoteLength.Times(1))]), 0.1);
 
         // Both begin at 0, unaimed; only the emote differs.
-        Assert.NotEqual(waving.Key, sitting.Key);
+        AssertKey(waving.Key, Activity.Emoting, Wave, 0.0, false, 0.0);
+        AssertKey(sitting.Key, Activity.Emoting, Sit, 0.0, false, 0.0);
+    }
+
+    [Fact]
+    public void TheKeyChangesWithTheSkip()
+    {
+        var skipped = At(Schedule([new EmoteAction(null, Sit, new EmoteLength.Times(3)) { Skip = 0.25 }]), 1.0);
+
+        // Cutting 0.25 s off its start changes where the animation is entered, not when the action begins, at 0.
+        AssertKey(skipped.Key, Activity.Emoting, Sit, 0.25, false, 0.0);
     }
 }

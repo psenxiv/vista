@@ -7,11 +7,8 @@ namespace Vista.Tests.Choreography;
 
 public class TargetRulesTests
 {
-    private static readonly TargetRow RowTwo = new(2);
-
     /// <summary>Row 2 stands at (3, 0, 3); nothing else has a place.</summary>
-    private static Vector3? Places(ActorTarget target, double time) =>
-        target == RowTwo ? new Vector3(3f, 0f, 3f) : null;
+    private static readonly TargetPlaces Places = RowTwoAt(new Vector3(3f, 0f, 3f));
 
     /// <summary>An actor at the origin facing +Z with <paramref name="actions"/>, targeting <paramref name="target"/> from <paramref name="flagAt"/>.</summary>
     private static ActorSchedule Laid(ActorTarget target, double flagAt, params ActorAction[] actions) =>

@@ -12,7 +12,8 @@ public readonly record struct ActorDirection(
 )
 {
     /// <summary>Which animation is shown, started afresh when it changes.</summary>
-    public AnimationKey Key => new(Moment.Activity, Moment.Emote?.Emote, Aim is not null, Moment.Began);
+    public AnimationKey Key =>
+        new(Moment.Activity, Moment.Emote?.Emote, Moment.Emote?.Skip ?? 0.0, Aim is not null, Moment.Began);
 
     /// <summary>What an actor with <paramref name="schedule"/> does at <paramref name="time"/>, their emotes found in <paramref name="emotes"/>.</summary>
     public static ActorDirection At(ActorSchedule schedule, double time, Func<uint, GameEmote?> emotes)
