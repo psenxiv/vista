@@ -1,5 +1,3 @@
-using System.Numerics;
-using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using Vista.Core.Camera;
 using Vista.Core.Choreography;
 
@@ -86,15 +84,15 @@ internal sealed unsafe class ActorPuppet
         held.Place.Put(character, moment, first: !held.Body.Shown);
 
         var aim = aimed ? aimAt : null;
-        var starts = held.Body.Starts(character, direction, still, dragging, restart);
+        var (starts, replays) = held.Body.Starting(character, direction, still, dragging, restart);
         // An aimed emote about to start holds the game target on its own target, which a later flag may have changed.
         var aimsNow = starts && moment.Activity == Activity.Emoting && emote is not null && aim is not null;
         held.Gaze.Look(character, aimsNow ? new GazeOrder(aim, null) : gaze);
         if (starts)
-            held.Body.Start(character, direction, aim);
+            held.Body.Start(character, direction, aim, replays);
 
         held.Face.Show(character, face);
-        Measured = held.Body.Animate(character, direction, still, held.Face.Held, held.Memory);
+        Measured = held.Body.Animate(character, direction, starts, still, held.Face.Held, held.Memory);
     }
 
     /// <summary>Puts the held actor back as it was and lets go of it. One that can't be written to now is tried again at the next call; one that's gone is forgotten.</summary>
@@ -123,20 +121,14 @@ internal sealed unsafe class ActorPuppet
         try
         {
             held.Gaze.PutBack(character);
-            PutBack(character, was);
+            PuppetPlace.Move(character, was.Position, was.Rotation, was.DefaultPosition, was.DefaultRotation);
+            PuppetBody.PutBack(character, was);
             held.Place.PutBack(character, was);
         }
         finally
         {
             // Whatever else failed, so the actor is never left standing still.
-            // A slot at the overall speed goes to what that is now, which another plugin may have changed since.
-            for (var slot = 0; slot < PuppetBody.Slots; slot++)
-            {
-                var remembered = was.SlotSpeeds[slot];
-                var overall = character->Timeline.OverallSpeed;
-                var speed = remembered == was.OverallSpeed ? overall : remembered;
-                character->Timeline.TimelineSequencer.SetSlotSpeed((uint)slot, speed);
-            }
+            PuppetBody.PutBackSpeeds(character, was);
 
             held.Face.Release(character);
         }
@@ -172,41 +164,5 @@ internal sealed unsafe class ActorPuppet
         if (why is { } now && why != held.Refusal)
             Plugin.Log.Information("[actors] not writing to index {Index}: {Why:l}", held.Target.Index, now.Why);
         held.Refusal = why;
-    }
-
-    /// <summary>Puts the character back as <paramref name="memory"/> has it but for its speeds, or to idle where that can't be done exactly.</summary>
-    private static void PutBack(Character* character, ActorMemory memory)
-    {
-        PuppetPlace.Move(character, memory.Position, memory.Rotation, memory.DefaultPosition, memory.DefaultRotation);
-        character->Timeline.IsWeaponDrawn = memory.WeaponDrawn;
-        if (!GposeCharacters.Allowed(character->Mode))
-        {
-            // Left in place it would play again once the mode ends.
-            character->Timeline.BaseOverride = memory.BaseOverride;
-            Plugin.Log.Information("[actors] left its animation alone: it's in mode {Mode}", character->Mode);
-            return;
-        }
-
-        PuppetBody.StandNormally(character, memory.BaseOverride);
-        // An idle pose chosen with /cpose is an emote too, in the normal mode, whose pose isn't always set.
-        var looped = memory.Mode is CharacterModes.EmoteLoop or CharacterModes.InPositionLoop or CharacterModes.Normal;
-        var replayed = looped && memory.Emote != 0 && PuppetBody.PlayEmote(character, memory.Emote);
-        if (!replayed)
-        {
-            // Again, since an emote that was refused can have changed the mode.
-            PuppetBody.StandNormally(character, memory.BaseOverride);
-            if (memory.Mode == CharacterModes.AnimLock)
-                character->SetMode(CharacterModes.AnimLock, memory.ModeParam);
-            character->Timeline.TimelineSequencer.PlayTimeline(
-                memory.BaseOverride == 0 ? PuppetBody.Idle : memory.BaseOverride
-            );
-        }
-
-        // Leaving a looping emote's mode can reset the draw offset; the model takes it up when it's next moved.
-        if ((Vector3)character->DrawOffset != memory.DrawOffset)
-        {
-            character->DrawOffset = memory.DrawOffset;
-            character->SetPosition(memory.Position.X, memory.Position.Y, memory.Position.Z);
-        }
     }
 }

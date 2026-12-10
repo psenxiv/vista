@@ -1,3 +1,4 @@
+using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using Vista.Core.Choreography;
@@ -8,7 +9,7 @@ namespace Vista.Plugin.Choreography;
 /// <summary>A held actor's body animation: starting it, putting it as far through as the moment is, reading its length, its speeds and the weapon.</summary>
 internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver observer)
 {
-    internal const ushort Idle = 3;
+    private const ushort Idle = 3;
 
     // The idle with the weapon drawn, battle/idle, which the game swaps the plain idle for while the weapon is out.
     private const ushort BattleIdle = 34;
@@ -64,10 +65,6 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     // True once the emote started last was moved on from its opening, which is done once a start so the game and Vista don't switch it back and forth.
     private bool openingSkipped;
 
-    // Whether this frame starts the animation, and does so because the game ended one played once.
-    private bool starts;
-    private bool replays;
-
     // How long the emote's animation was seen to be this frame, when that's newly known.
     private EmoteMeasure? measured;
 
@@ -80,8 +77,14 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     /// <summary>Forgets the animation started, for an actor that went missing.</summary>
     public void Lose() => shown = null;
 
-    /// <summary>True when the moment's animation is started this frame: as it changes, on <paramref name="restart"/>, or once the game ended one played once; while <paramref name="dragging"/>, only as the action or what the actor does in it changes.</summary>
-    public bool Starts(Character* character, ActorDirection direction, bool still, bool dragging, bool restart)
+    /// <summary>Whether the moment's animation is started this frame: as it changes, on <paramref name="restart"/>, or once the game ended one played once, which is a replay; while <paramref name="dragging"/>, only as the action or what the actor does in it changes.</summary>
+    public (bool Starts, bool Replays) Starting(
+        Character* character,
+        ActorDirection direction,
+        bool still,
+        bool dragging,
+        bool restart
+    )
     {
         var (moment, emote) = (direction.Moment, direction.Emote);
         var now = direction.Key;
@@ -89,23 +92,23 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
         var once = PlayedOnce(moment, emote);
         var fresh = restart || shown is null || changed;
         // One played once that the game no longer plays has been ended by it.
-        replays = !fresh && once is not null && endReplay.Replays(still, Plays(character, once));
-        starts = fresh || replays;
-        return starts;
+        var replays = !fresh && once is not null && endReplay.Replays(still, Plays(character, once));
+        return (fresh || replays, replays);
     }
 
-    /// <summary>Starts the moment's animation, an aimed emote at <paramref name="aimAt"/>.</summary>
-    public void Start(Character* character, ActorDirection direction, ulong? aimAt)
+    /// <summary>Starts the moment's animation, an aimed emote at <paramref name="aimAt"/>, as a replay when <paramref name="replays"/>.</summary>
+    public void Start(Character* character, ActorDirection direction, ulong? aimAt, bool replays)
     {
         endReplay.Started(replays);
         Start(character, direction.Moment, direction.Emote, aimAt, direction.Run.Opening);
         shown = direction.Key;
     }
 
-    /// <summary>Puts the animation as far through as the moment is, held while <paramref name="still"/> and the face held while <paramref name="faceHeld"/>, with the weapon as it should be. Returns the emote's length when that's newly known.</summary>
+    /// <summary>Puts the animation as far through as the moment is, started this frame when <paramref name="started"/>, held while <paramref name="still"/> and the face held while <paramref name="faceHeld"/>, with the weapon as it should be. Returns the emote's length when that's newly known.</summary>
     public EmoteMeasure? Animate(
         Character* character,
         ActorDirection direction,
+        bool started,
         bool still,
         bool faceHeld,
         ActorMemory memory
@@ -120,7 +123,7 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
         Unfreeze(character, moment, still);
         Seek(character, put, emote, still, run.Opening);
         // Not on a start's frame, when slot 0 can still show what played before.
-        if (!starts && once is not null && Plays(character, once))
+        if (!started && once is not null && Plays(character, once))
             endReplay.Saw();
         // An emote that draws or puts away the weapon does so itself as it plays; held or scrubbed, it skips the moment it does, so the weapon is set.
         if (still || emote is not { Weapon: not WeaponChange.None })
@@ -342,7 +345,7 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     }
 
     /// <summary>Puts the character in its normal mode with <paramref name="baseOverride"/> as its base animation.</summary>
-    internal static void StandNormally(Character* character, ushort baseOverride)
+    private static void StandNormally(Character* character, ushort baseOverride)
     {
         if (character->Mode != CharacterModes.Normal)
             character->SetMode(CharacterModes.Normal, 0);
@@ -350,7 +353,7 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     }
 
     /// <summary>Plays an emote with no log message, at the object with <paramref name="target"/> or at none. True when the game took it; its own return value doesn't say.</summary>
-    internal static bool PlayEmote(Character* character, uint emote, ulong? target = null)
+    private static bool PlayEmote(Character* character, uint emote, ulong? target = null)
     {
         // Targeting 0 sets a soft target, and other flags turn the character or log a message.
         var table = EmoteController.PlayEmoteOption.StaticVirtualTablePointer;
@@ -414,5 +417,50 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
             target.Index,
             moment.Activity
         );
+    }
+
+    /// <summary>Puts the character's weapon, mode and animation back as <paramref name="memory"/> has them, or to idle where that can't be done exactly.</summary>
+    internal static void PutBack(Character* character, ActorMemory memory)
+    {
+        character->Timeline.IsWeaponDrawn = memory.WeaponDrawn;
+        if (!GposeCharacters.Allowed(character->Mode))
+        {
+            // Left in place it would play again once the mode ends.
+            character->Timeline.BaseOverride = memory.BaseOverride;
+            Plugin.Log.Information("[actors] left its animation alone: it's in mode {Mode}", character->Mode);
+            return;
+        }
+
+        StandNormally(character, memory.BaseOverride);
+        // An idle pose chosen with /cpose is an emote too, in the normal mode, whose pose isn't always set.
+        var looped = memory.Mode is CharacterModes.EmoteLoop or CharacterModes.InPositionLoop or CharacterModes.Normal;
+        var replayed = looped && memory.Emote != 0 && PlayEmote(character, memory.Emote);
+        if (!replayed)
+        {
+            // Again, since an emote that was refused can have changed the mode.
+            StandNormally(character, memory.BaseOverride);
+            if (memory.Mode == CharacterModes.AnimLock)
+                character->SetMode(CharacterModes.AnimLock, memory.ModeParam);
+            character->Timeline.TimelineSequencer.PlayTimeline(memory.BaseOverride == 0 ? Idle : memory.BaseOverride);
+        }
+
+        // Leaving a looping emote's mode can reset the draw offset; the model takes it up when it's next moved.
+        if ((Vector3)character->DrawOffset != memory.DrawOffset)
+        {
+            character->DrawOffset = memory.DrawOffset;
+            character->SetPosition(memory.Position.X, memory.Position.Y, memory.Position.Z);
+        }
+    }
+
+    /// <summary>Puts each held slot's speed back as <paramref name="memory"/> has it; one at the overall speed goes to what that is now, which another plugin may have changed since.</summary>
+    internal static void PutBackSpeeds(Character* character, ActorMemory memory)
+    {
+        for (var slot = 0; slot < Slots; slot++)
+        {
+            var remembered = memory.SlotSpeeds[slot];
+            var overall = character->Timeline.OverallSpeed;
+            var speed = remembered == memory.OverallSpeed ? overall : remembered;
+            character->Timeline.TimelineSequencer.SetSlotSpeed((uint)slot, speed);
+        }
     }
 }

@@ -2,7 +2,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Character;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>Where a held actor looks: its targets and look-at, saved before the first write and put back.</summary>
+/// <summary>Where a held actor looks: its targets, saved before the first write and put back, and the point its head and eyes turn to.</summary>
 internal sealed unsafe class PuppetGaze(GposeCharacter target)
 {
     // True while the head and eyes are pointed at a point.
@@ -11,7 +11,7 @@ internal sealed unsafe class PuppetGaze(GposeCharacter target)
     // True once the targets or look-at have been written since the last put-back.
     private bool gazing;
 
-    // The targets and look-at before the first write to any of them, or null while none was made.
+    // The targets before the first write to them, or null while none was made.
     private GazeMemory? saved;
 
     /// <summary>Points the actor's targets and look-at where <paramref name="gaze"/> says, saving them as they were before the first write; with none, puts back whatever was written.</summary>
