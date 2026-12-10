@@ -40,12 +40,14 @@ internal static unsafe class ActorFace
             return;
         var before = Poses(skeleton);
         character->Timeline.TimelineSequencer.PlayTimeline(timeline);
+        if (before.Any(pose => Weight(pose) >= FullWeight))
+            return;
         // The game shows the expression the facial slot played last at full weight at once, rather than blending it in.
         foreach (var pose in Poses(skeleton))
         {
-            var control = ((AnimationController*)pose)->HavokAnimationControl;
-            if (before.Contains(pose) || control->MasterWeight < FullWeight)
+            if (before.Contains(pose) || Weight(pose) < FullWeight)
                 continue;
+            var control = ((AnimationController*)pose)->HavokAnimationControl;
             control->EaseStatus = hkaDefaultAnimationControl.EaseStatusEnum.EasingIn;
             control->EaseT = 0f;
             control->EaseInvDuration = 1f / BlendSeconds;
@@ -65,10 +67,9 @@ internal static unsafe class ActorFace
     private static HashSet<nint> Poses(nint skeleton)
     {
         var found = new HashSet<nint>();
-        var render = (RenderSkeleton*)skeleton;
-        for (var part = FirstFacePart; part < render->PartialSkeletonCount; part++)
+        for (var part = FirstFacePart; part < AnimationSeek.Parts(skeleton); part++)
         {
-            foreach (var pointer in render->PartialSkeletons[part].AnimationControllers)
+            foreach (var pointer in ((RenderSkeleton*)skeleton)->PartialSkeletons[part].AnimationControllers)
             {
                 AnimationController* controller = pointer.Value;
                 if (
@@ -82,6 +83,10 @@ internal static unsafe class ActorFace
 
         return found;
     }
+
+    /// <summary>How strongly the pose under <paramref name="controller"/> shows, from 0 to 1.</summary>
+    private static float Weight(nint controller) =>
+        ((AnimationController*)controller)->HavokAnimationControl->MasterWeight;
 
     /// <summary>The character's drawn skeleton when it has a part besides the body, or null.</summary>
     private static nint? FaceOf(Character* character) =>

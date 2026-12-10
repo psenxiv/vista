@@ -160,16 +160,16 @@ internal static unsafe class AnimationSeek
     /// <summary>How many parts the skeleton has, the body being part 0.</summary>
     public static int Parts(nint skeleton) => ((RenderSkeleton*)skeleton)->PartialSkeletonCount;
 
-    /// <summary>A part's animated skeleton on <paramref name="layer"/>, 0 or 1, or null.</summary>
-    public static hkaAnimatedSkeleton* Animated(nint skeleton, int part, int layer = 0) =>
-        ((RenderSkeleton*)skeleton)->PartialSkeletons[part].GetHavokAnimatedSkeleton(layer);
+    /// <summary>A part's animated skeleton, or null.</summary>
+    private static hkaAnimatedSkeleton* Animated(nint skeleton, int part) =>
+        ((RenderSkeleton*)skeleton)->PartialSkeletons[part].GetHavokAnimatedSkeleton(0);
 
     /// <summary>How many animations an animated skeleton has, 0 when it's null.</summary>
-    public static int Count(hkaAnimatedSkeleton* animated) =>
+    private static int Count(hkaAnimatedSkeleton* animated) =>
         animated == null || animated->AnimationControls.Data == null ? 0 : animated->AnimationControls.Length;
 
     /// <summary>A part's animation that isn't on its way out, or null.</summary>
-    public static nint? Control(hkaAnimatedSkeleton* animated, int index) =>
+    private static nint? Control(hkaAnimatedSkeleton* animated, int index) =>
         index < Count(animated) ? Control(animated->AnimationControls[index].Value) : null;
 
     /// <summary><paramref name="control"/> when it has an animation and isn't on its way out, or null.</summary>
