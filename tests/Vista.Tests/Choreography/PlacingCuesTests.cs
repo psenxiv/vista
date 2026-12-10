@@ -65,16 +65,16 @@ public class PlacingCuesTests
     }
 
     [Fact]
-    public void AScrubEndingRestarts()
+    public void AScrubEndingCuesNothing()
     {
         var cues = new PlacingCues();
         Scrub(cues, 2.0);
-        // Let go, paused at the same time: only the scrub's end restarts; nothing asks.
-        Assert.Equal((true, false, false), Paused(cues, 2.0));
+        // Let go, paused at the same time: playing didn't begin and the playhead didn't jump, so nothing restarts or asks.
+        Assert.Equal((false, false, false), Paused(cues, 2.0));
     }
 
     [Fact]
-    public void AScrubEndingIntoPlayingRestartsWithoutAsking()
+    public void AScrubEndingIntoPlayingCuesNothing()
     {
         var cues = new PlacingCues();
         // A scrub of a playing clock: playing isn't seen to go on while it's scrubbed.
@@ -82,8 +82,8 @@ public class PlacingCuesTests
             (false, true, true),
             cues.Next(settled: true, scrubbed: true, liveScrubbing: false, playing: true, time: 2.0, moved: false)
         );
-        // Let go while playing: the scrub ended, and playing had been true the frame before, so it didn't begin.
-        Assert.Equal((true, false, false), Playing(cues, 2.0));
+        // Let go while playing: playing had been true the frame before, so it didn't begin, and nothing restarts or asks.
+        Assert.Equal((false, false, false), Playing(cues, 2.0));
     }
 
     [Fact]

@@ -6,6 +6,7 @@
 - The Timeline can now set characters' facial expressions.
 - Emotes set to play more than once now play every time.
 - The line to who a character looks at is now a dashed arrow.
+- Letting go of the playhead no longer starts characters' emotes again.
 
 ## 0.17.0.1
 

@@ -22,7 +22,7 @@ public sealed class PlacingCues
         var began = plays && !wasPlaying;
         var wentBack = plays && time < lastTime;
         var scrubs = scrubbing && (!wasScrubbing || time != lastTime);
-        var restart = began || wentBack || (moved && !scrubbing) || (wasScrubbing && !scrubbing);
+        var restart = began || wentBack || (moved && !scrubbing);
         var asks = began || wentBack || moved || scrubs;
         (wasPlaying, wasScrubbing, lastTime) = (playing, scrubbing, time);
         return (restart, asks, scrubbing);
