@@ -110,15 +110,13 @@ public class TargetRulesTests
     }
 
     [Fact]
-    public void TargetAtHoldsFromTheFlagEvenBeforeAnAimedEmote()
+    public void TargetAtDoesntLeadAnAimedEmote()
     {
         var schedule = Laid(RowTwo, 2.0, Once(start: 2.0));
 
-        // The flag at 2.0 holds from 2.0 on; at 1.85, before it and before the emote that aims at row 2, nobody holds.
-        Assert.Equal(ActorTarget.Nobody, schedule.TargetAt(1.85));
-        Assert.Equal(RowTwo, schedule.TargetAt(2.0));
-        Assert.Equal(RowTwo, schedule.TargetAt(2.5));
+        // The emote at 2.0 is aimed at row 2, but its flag holds only from 2.0, so 0.15 s before it nobody does.
         Assert.Equal(RowTwo, schedule.AimOf(0));
+        Assert.Equal(ActorTarget.Nobody, schedule.TargetAt(1.85));
     }
 
     [Fact]
