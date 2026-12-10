@@ -28,9 +28,6 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     /// <summary>How long, in seconds, an animation is given to load before its length is read.</summary>
     private const double LoadedAfter = 0.5;
 
-    /// <summary>The same for an emote's opening movement, which can be over sooner.</summary>
-    private const double OpeningLoadedAfter = 0.1;
-
     /// <summary>How many animation slots are held still: base, upper body, facial and add.</summary>
     internal const int Slots = 4;
 
@@ -222,6 +219,16 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     {
         var into = moment.Into;
         var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
+        // The game goes on to the loop before the opening's animation ends, even held there, so the opening lasts until it did.
+        if (
+            !openingSkipped
+            && emote is { Intro: not 0 }
+            && playing == MainOf(emote)
+            && lastPlaying == emote.Intro
+            && body is { } opened
+            && trusted
+        )
+            measured = new EmoteMeasure(emote.Id, aimedPlayed, Opening: true, AnimationSeek.Time(opened));
         reading.See(playing, Now);
         if (Watched(character) is not { } watched)
             return;
@@ -234,18 +241,17 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
                 AnimationSeek.Set(character, watched, into, loops: true, still);
                 break;
             case Activity.Emoting when emote is { Intro: not 0 } && playing == emote.Intro:
-                Measure(watched, emote, ofOpening: true, OpeningLoadedAfter);
                 if (!openingSkipped && PastOpening(watched, emote, into, still, opening))
                     SkipOpening(character, emote);
                 else
                     AnimationSeek.Set(character, watched, into, loops: false, still);
                 break;
             case Activity.Emoting when emote is not null && playing == MainOf(emote):
-                Measure(watched, emote, ofOpening: false, LoadedAfter);
+                Measure(watched, emote);
                 // Held back within the opening, the game would show the loop's start, so the opening is played again.
                 if (still && IntroOf(emote, opening) is > 0.0 and var held && into < held)
                 {
-                    ReplayOpening(character, emote);
+                    ReplayOpening(character, moment, emote, opening);
                     break;
                 }
 
@@ -291,11 +297,11 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     /// <summary>How long an emote's opening movement is: 0 when it has none, and otherwise its <paramref name="opening"/> as the schedule has it.</summary>
     private static double IntroOf(GameEmote emote, double opening) => emote.Intro == 0 ? 0.0 : opening;
 
-    /// <summary>Reports how long the animation started last is, once that's believed; <paramref name="ofOpening"/> when it's the emote's opening movement.</summary>
-    private void Measure(nint watched, GameEmote emote, bool ofOpening, double after)
+    /// <summary>Reports how long the emote's main animation is, once that's believed.</summary>
+    private void Measure(nint watched, GameEmote emote)
     {
-        if (reading.Read(trusted ? AnimationSeek.Length(watched) : null, after, Now) is { } length)
-            measured = new EmoteMeasure(emote.Id, aimedPlayed, ofOpening, length);
+        if (reading.Read(trusted ? AnimationSeek.Length(watched) : null, LoadedAfter, Now) is { } length)
+            measured = new EmoteMeasure(emote.Id, aimedPlayed, Opening: false, length);
     }
 
     /// <summary>True when a moment <paramref name="into"/> the emote is past its opening: held, against the schedule's opening, the same mark <see cref="ReplayOpening"/> goes back by, else against the animation's own length.</summary>
@@ -304,9 +310,16 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
             ? into >= held
             : AnimationSeek.Past(watched, into, still);
 
-    /// <summary>Plays the emote's opening again, from the loop, counting the loop's animation as old.</summary>
-    private void ReplayOpening(Character* character, GameEmote emote)
+    /// <summary>Plays the emote's opening again, from the loop, counting the loop's animation as old; a seated one is started again whole.</summary>
+    private void ReplayOpening(Character* character, ActorMoment moment, GameEmote emote, double opening)
     {
+        // Played by itself on a seated character, the opening makes the game end the emote two seconds later.
+        if (character->Mode == CharacterModes.InPositionLoop && !aimedPlayed)
+        {
+            Start(character, moment, emote, null, opening);
+            return;
+        }
+
         openingSkipped = false;
         outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
         body = null;

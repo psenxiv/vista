@@ -21,6 +21,9 @@ internal static unsafe class AnimationSeek
     /// <summary>How long one of the body's animations is.</summary>
     public static float Length(nint body) => Duration((hkaDefaultAnimationControl*)body);
 
+    /// <summary>How far through one of the body's animations is, in seconds.</summary>
+    public static float Time(nint body) => ((hkaDefaultAnimationControl*)body)->hkaAnimationControl.LocalTime;
+
     /// <summary>The body's first animation that isn't on its way out, or null while none plays.</summary>
     public static nint? Body(Character* character) => Body(character, null);
 
