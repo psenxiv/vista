@@ -92,8 +92,24 @@ public readonly record struct ActorDirection(
                 return Standing(moment, began, time);
             var held = seat.EmoteFor(flag.Value.Pose);
             var heldRun = schedule.RunOf(new EmoteVersion(held, false));
+            var sameKind = from.Kind == kind;
+            // Sitting down into a pose, the sit's opening plays first and the pose's movement follows it.
+            if (!resumed && !sameKind && held != seat.Sit)
+            {
+                var sitRun = schedule.RunOf(new EmoteVersion(seat.Sit, false));
+                var sat = flag.Time + sitRun.Opening;
+                if (time < sat)
+                    return new Seating(
+                        StandIn(moment, seat.Sit, new EmoteLength.Open(), began, 0.0, time),
+                        sitRun,
+                        schedule.SittingAt(time),
+                        false
+                    );
+                began = sat;
+            }
+
             // The sit's only opening sits down, so within its kind it starts past it.
-            var skip = resumed || (held == seat.Sit && from.Kind == kind) ? heldRun.Opening : 0.0;
+            var skip = resumed || (held == seat.Sit && sameKind) ? heldRun.Opening : 0.0;
             var holding = StandIn(moment, held, new EmoteLength.Open(), began, skip, time);
             return new Seating(holding, heldRun, schedule.SittingAt(time), false);
         }
@@ -124,18 +140,20 @@ public readonly record struct ActorDirection(
         return null;
     }
 
-    /// <summary>When the first flag changing the seat or pose inside action <paramref name="action"/>'s block cuts it, or null for none, or for an action other than an offered emote.</summary>
+    /// <summary>When the first flag changing the seat or pose inside action <paramref name="action"/>'s block cuts it, a Standing flag only when it plays seated; null for none, or for an action other than an offered emote.</summary>
     private static double? CutOf(ActorSchedule schedule, int action, Func<uint, GameEmote?> emotes)
     {
         if (schedule.Actor.Actions[action] is not EmoteAction emote || emotes(emote.Emote) is not { Offered: true })
             return null;
         var block = schedule.Blocks[action];
         var flags = schedule.Actor.Sitting.Points;
+        var seated = schedule.VersionOf(action).Seat is not null;
         for (var i = 0; i < flags.Count; i++)
             if (
                 flags[i].Time > block.Start + TimelineLength.SameSeconds
                 && flags[i].Time < block.End
                 && Changes(flags, i)
+                && (seated || flags[i].Value.Seated)
             )
                 return flags[i].Time;
         return null;
@@ -177,24 +195,22 @@ public readonly record struct ActorDirection(
             Pace = 1f,
         };
 
-    /// <summary>The actor standing with nothing playing: <paramref name="moment"/> between actions, or from <paramref name="began"/> in a block that was cut.</summary>
+    /// <summary>The actor where <paramref name="moment"/> has them, standing with nothing playing since <paramref name="began"/>, whether or not a cut block goes on.</summary>
     private static Seating Standing(ActorMoment moment, double began, double time) =>
-        moment.ActionIndex is null
-            ? new Seating(moment, default, null, false)
-            : new Seating(
-                moment with
-                {
-                    Activity = Activity.Standing,
-                    Emote = null,
-                    ActionIndex = null,
-                    Began = began,
-                    Into = time - began,
-                    Pace = 1f,
-                },
-                default,
-                null,
-                false
-            );
+        new(
+            moment with
+            {
+                Activity = Activity.Standing,
+                Emote = null,
+                ActionIndex = null,
+                Began = began,
+                Into = time - began,
+                Pace = 1f,
+            },
+            default,
+            null,
+            false
+        );
 
     /// <summary>The moment and run the sitting row leaves, the seat under it, and whether it's a stand-up.</summary>
     private readonly record struct Seating(ActorMoment Moment, EmoteRun Run, ActorSitting? Seated, bool StandsUp);

@@ -67,14 +67,31 @@ public class SeatedDirectionTests
     }
 
     [Fact]
-    public void APoseIsHeldByItsOwnEmoteFromTheFlag()
+    public void SittingDownIntoAPosePlaysTheSitsOpeningAndThenThePose()
     {
-        var direction = At(Laid([], (0.0, Chair(pose: 1))), 0.5);
+        var schedule = Laid([], (0.0, Chair(pose: 1)));
 
-        // Chair pose 1 is emote 95, opening 0.75 s and running 3 s, played from its start.
-        StandsIn(direction, ChairPose1, began: 0.0, into: 0.5);
-        Assert.Equal(new EmoteRun(0.75, 3.0), direction.Run);
-        Assert.Equal(Chair(pose: 1), direction.Seated);
+        // From standing, the sit plays its 0.5 s opening from the flag at 0, 0.25 s in at 0.25.
+        var sitting = At(schedule, 0.25);
+        StandsIn(sitting, Sit, began: 0.0, into: 0.25);
+        Assert.Equal(new EmoteRun(0.5, 2.0), sitting.Run);
+        Assert.Equal(Chair(pose: 1), sitting.Seated);
+
+        // Then chair pose 1, emote 95, opening 0.75 s and running 3 s, from its start at 0.5: 0.5 s in at 1.0.
+        var posing = At(schedule, 1.0);
+        StandsIn(posing, ChairPose1, began: 0.5, into: 0.5);
+        Assert.Equal(new EmoteRun(0.75, 3.0), posing.Run);
+        Assert.Equal(Chair(pose: 1), posing.Seated);
+    }
+
+    [Fact]
+    public void ChangingKindIntoAPosePlaysTheNewSitsOpeningAndThenThePose()
+    {
+        var schedule = Laid([], (0.0, OnChair), (3.0, new ActorSitting(SeatKind.Ground, 1)));
+
+        // Sit on Ground opens 1 s from the flag at 3.0, so 0.5 s in at 3.5; ground pose 1 (emote 97) follows at 4.0, 0.5 s in at 4.5.
+        StandsIn(At(schedule, 3.5), SitOnGround, began: 3.0, into: 0.5);
+        StandsIn(At(schedule, 4.5), GroundPose1, began: 4.0, into: 0.5);
     }
 
     [Fact]
@@ -250,8 +267,11 @@ public class SeatedDirectionTests
         Assert.Equal(seat, rising.Seated);
         Assert.Equal(new EmoteRun(0.25, 1.0), rising.Run);
         Assert.Equal(new EmoteLength.Times(1), rising.Moment.Emote!.Length);
+        Assert.False(rising.Moment.Emote.Repeats);
 
-        // Its 0.25 s opening and 1 s run end at 4.25; then the actor stands.
+        // Though the game loops it, it's played once: 1.2 s in at 4.2, not wrapped to a second run; its 0.25 s opening and 1 s run end at 4.25, then the actor stands.
+        Assert.True(rising.Emote!.Loops);
+        StandsIn(At(schedule, 4.2), standUp, began: 3.0, into: 1.2);
         Stands(At(schedule, 4.3));
     }
 
@@ -267,6 +287,28 @@ public class SeatedDirectionTests
         Stands(standing);
         Assert.Equal(3.25, standing.Moment.Began, Seconds);
         Assert.Equal(0.75, standing.Moment.Into, Seconds);
+
+        // Past the block's end at 10.0 the actor still stands from 3.25, so nothing starts afresh.
+        Assert.Equal(standing.Key, At(schedule, 11.0).Key);
+        Assert.Equal(7.75, At(schedule, 11.0).Moment.Into, Seconds);
+    }
+
+    [Fact]
+    public void AStandingFlagDoesntCutAnEmotePlayingStanding()
+    {
+        var bow = new EmoteAction(1.0, Bow, new EmoteLength.Times(1));
+        var schedule = Laid([bow], (0.0, OnChair), (2.0, ActorSitting.Standing));
+
+        // Bow has no chair version, so it plays standing from 1.0 to 2.5, and the Standing flag at 2.0 doesn't cut it.
+        var bowing = At(schedule, 2.2);
+        Plays(bowing, 0, Bow);
+        Assert.Null(bowing.Seated);
+        Assert.False(bowing.StandsUp);
+
+        // The body already stands, so no stand-up follows it: the actor stands from Bow's end at 2.5.
+        var standing = At(schedule, 3.0);
+        Stands(standing);
+        Assert.Equal(2.5, standing.Moment.Began, Seconds);
     }
 
     [Fact]

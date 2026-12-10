@@ -81,16 +81,16 @@ internal static class ChoreographyFixtures
             _ => Runs(version),
         };
 
-    /// <summary>Wave, with a chair version (aimed too) and no ground version; Bow, with neither; and the seats' own emotes, not offered.</summary>
+    /// <summary>Wave, with a chair version (aimed too) and no ground version; Bow, with neither; and the seats' own emotes, not offered and looping, as their modes make them.</summary>
     internal static GameEmote? SeatedEmotes(uint id) =>
         id switch
         {
             Wave => new GameEmote(Wave, "Wave", 100, 0, Loops: false) { ChairMain = 110, AimedChairMain = 111 },
             Bow => new GameEmote(Bow, "Bow", 130, 0, Loops: false),
             Sit => new GameEmote(Sit, "Sit", 643, 642, Loops: true) { Offered = false },
-            StandUp => new GameEmote(StandUp, "Stand Up", 651, 0, Loops: false) { Offered = false },
+            StandUp => new GameEmote(StandUp, "Stand Up", 651, 0, Loops: true) { Offered = false },
             SitOnGround => new GameEmote(SitOnGround, "Sit on Ground", 654, 653, Loops: true) { Offered = false },
-            GroundStandUp => new GameEmote(GroundStandUp, "Stand Up", 661, 0, Loops: false) { Offered = false },
+            GroundStandUp => new GameEmote(GroundStandUp, "Stand Up", 661, 0, Loops: true) { Offered = false },
             ChairPose1 or ChairPose2 or GroundPose1 => new GameEmote(id, $"Pose {id}", 700, 701, Loops: true)
             {
                 Offered = false,
