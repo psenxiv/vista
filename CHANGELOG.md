@@ -2,7 +2,7 @@
 
 ## X.Y.Z.N
 
-- Added sitting to the Timeline, in a chair or on the ground, in place of the Sit and Sit on Ground emotes.
+- Added sitting to the Timeline, replacing the Sit and Sit on Ground emotes.
 - Added facial expressions to the Timeline.
 - Added the weapon-drawn idle pose to the Timeline's emotes.
 - Changed the line to who a character looks at to a dashed arrow.

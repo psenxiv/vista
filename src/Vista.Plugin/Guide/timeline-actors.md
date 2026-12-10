@@ -33,13 +33,13 @@ An expression is a face an actor holds, such as a smile or a smirk. Under an act
 
 ## Sitting
 
-An actor can sit in a chair or on the ground, and stand up again. Under an actor's actions, a row of flags sets whether they sit from each flag on. Their emotes play seated while they sit.
+An actor can sit in a chair or on the ground, and stand up again. Under an actor's actions, a row of flags sets whether they sit from each flag on. An actor's emotes play seated while they sit. An emote with no seated version, or a walk or a turn, stands them up for as long as it lasts.
 
 **Sitting** in the Inspector sets it from the playhead on, or changes the selected flag's. For a seat the Inspector also shows these.
 
 | Control | Does |
 |---|---|
-| **Pose** | Picks the sit's own pose, or one of its alternates. |
+| **Pose** | Picks the default pose or one of the sit's other poses. |
 | **Seat height** | Raises or lowers the seat. |
 | **Seat depth** | Moves the seat back or forward from where the actor stands. |
 
