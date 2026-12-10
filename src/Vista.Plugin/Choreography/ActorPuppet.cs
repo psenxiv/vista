@@ -39,75 +39,23 @@ internal sealed unsafe class ActorPuppet
     /// <summary>How many animation slots are held still: base, upper body, facial and add.</summary>
     private const int Slots = 4;
 
-    private GposeCharacter? actor;
-    private ActorMemory? memory;
     private readonly BrioBridge brio = new();
-
-    private readonly LengthReading reading = new();
-
-    // The body's animations when one was last started, by Vista or by the game going on to an emote's loop, which it shows for a frame or more until the new one loads.
-    private (HashSet<nint> Controls, long At)? outgoing;
-
-    // The body's animation read and moved, and whether it's known to be the one started last rather than the first found.
-    private nint? body;
-    private bool trusted;
-
-    // The timeline slot 0 played when last looked at, and the body's animations then.
-    private ushort lastPlaying;
-    private readonly HashSet<nint> seen = [];
-
-    // The body's animations when it was last held still, which are frozen as it plays on, and whether one the game froze while it played was logged.
-    private readonly HashSet<nint> heldStill = [];
-    private bool frozenLogged;
-
-    // The body's animations seen stopped last frame while playing, which are frozen if they still are.
-    private readonly HashSet<nint> stopped = [];
-    private ActorObserver observer = new(0);
-    private bool overridden;
-    private bool throughBrio;
-    private string? leaving;
-    private AnimationKey? shown;
-    private int? shownAction;
-    private ActorRefusal? refusal;
-
-    // When an emote played once that the game ended is started again.
-    private readonly EndReplay endReplay = new();
-
-    // True while the head and eyes are pointed at a point.
-    private bool lookingAtPoint;
-
-    // True once the targets or look-at have been written since the last put-back.
-    private bool gazing;
-
-    // Whether the emote started last plays its aimed version.
-    private bool aimedPlayed;
-
-    // True once the emote started last was moved on from its opening, which is done once a start so the game and Vista don't switch it back and forth.
-    private bool openingSkipped;
-
-    // True while an expression is shown, from its first frame until the face is handed back.
-    private bool faceShown;
-
-    // True when the next expression wanted is played afresh: on taking hold, and once one has been faded, since the facial slot still names it.
-    private bool faceFaded;
-
-    // Where the ground was last looked for, and what was found.
-    private (Vector3 At, float? Height)? ground;
+    private PuppetHold? hold;
 
     /// <summary>The time now in seconds, as the length is read by.</summary>
     private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
     /// <summary>The actor held, until it's been let go.</summary>
-    public GposeCharacter? Target => actor;
+    public GposeCharacter? Target => hold?.Target;
 
     /// <summary>True while an actor is held, from its first write until it's been let go.</summary>
-    public bool Busy => memory is not null;
+    public bool Busy => hold is not null;
 
     /// <summary>True while an actor is held and is written to.</summary>
-    public bool Holds => Busy && leaving is null;
+    public bool Holds => hold is { Leaving: null };
 
     /// <summary>Why the held actor wasn't written to this frame, or null.</summary>
-    public string? Problem => refusal?.Problem;
+    public string? Problem => hold?.Refusal?.Problem;
 
     /// <summary>How long an emote's animation was seen to be as of the last placing, when that's newly known.</summary>
     public EmoteMeasure? Measured { get; private set; }
@@ -128,17 +76,7 @@ internal sealed unsafe class ActorPuppet
         );
         var was = ActorMemory.Of(character, Slots);
         Plugin.Log.Information("[actors] it was: {State:l}", was.Text);
-        actor = target;
-        memory = was;
-        leaving = null;
-        observer = new ActorObserver(target.Index);
-        shown = null;
-        heldStill.Clear();
-        stopped.Clear();
-        frozenLogged = false;
-        faceShown = false;
-        faceFaded = true;
-        ground = null;
+        hold = new PuppetHold(target, was);
         brio.Retry();
         Refuse(null);
         return null;
@@ -158,12 +96,13 @@ internal sealed unsafe class ActorPuppet
         var (moment, emote, run, weapon) = (direction.Moment, direction.Emote, direction.Run, direction.WeaponDrawn);
         var aimed = direction.Aim is not null;
         Measured = null;
-        if (!Holds || actor is not { } target)
+        if (hold is not { Leaving: null } held)
             return;
+        var target = held.Target;
         if (!GposeCharacters.TryFind(target, out var character, out var refused))
         {
             // Whatever is there when it's back starts afresh.
-            shown = null;
+            held.Shown = null;
             if (refused.Gone)
                 Forget(refused.Why);
             else
@@ -178,45 +117,47 @@ internal sealed unsafe class ActorPuppet
         }
 
         Refuse(null);
-        observer.Read(character);
-        var position = moment.Grounded ? OnGround(moment.Position) : moment.Position;
+        held.Observer.Read(character);
+        var position = moment.Grounded ? OnGround(held, moment.Position) : moment.Position;
         // A plugin holding the actor throws SetPosition away, which shows only when there's somewhere to move from.
-        if (throughBrio || shown is null)
+        if (held.ThroughBrio || held.Shown is null)
             character->Position = position + Vector3.UnitY;
         Move(character, position, moment.Rotation, position, moment.Rotation);
-        Insist(target, character, position, moment.Rotation);
-        observer.Wrote(position);
+        Insist(held, character, position, moment.Rotation);
+        held.Observer.Wrote(position);
 
         var aim = aimed ? aimAt : null;
         var now = direction.Key;
-        var changed = dragging ? moment.ActionIndex != shownAction || moment.Activity != shown?.Activity : shown != now;
+        var changed = dragging
+            ? moment.ActionIndex != held.ShownAction || moment.Activity != held.Shown?.Activity
+            : held.Shown != now;
         var once = PlayedOnce(moment, emote);
-        var fresh = restart || shown is null || changed;
+        var fresh = restart || held.Shown is null || changed;
         // One played once that the game no longer plays has been ended by it.
-        var replays = !fresh && once is not null && endReplay.Replays(still, Plays(character, once));
+        var replays = !fresh && once is not null && held.Replay.Replays(still, Plays(held, character, once));
         var starts = fresh || replays;
         // An aimed emote about to start holds the game target on its own target, which a later flag may have changed.
         var aimsNow = starts && moment.Activity == Activity.Emoting && emote is not null && aim is not null;
-        Look(target, character, aimsNow ? new GazeOrder(aim, null) : gaze);
+        Look(held, character, aimsNow ? new GazeOrder(aim, null) : gaze);
         if (starts)
         {
-            endReplay.Started(replays);
-            Start(character, moment, emote, aim, run.Opening);
-            shown = now;
+            held.Replay.Started(replays);
+            Start(held, character, moment, emote, aim, run.Opening);
+            held.Shown = now;
         }
 
-        shownAction = moment.ActionIndex;
+        held.ShownAction = moment.ActionIndex;
         var put = still && once is not null ? moment with { Into = GameEnd.Hold(moment.Into, run) } : moment;
-        Face(character, face);
-        SetSpeeds(character, moment, still, faceShown);
-        Unfreeze(target, character, moment, still);
-        Seek(character, put, emote, still, run.Opening);
+        Face(held, character, face);
+        SetSpeeds(character, moment, still, held.FaceShown);
+        Unfreeze(held, character, moment, still);
+        Seek(held, character, put, emote, still, run.Opening);
         // Not on a start's frame, when slot 0 can still show what played before.
-        if (!starts && once is not null && Plays(character, once))
-            endReplay.Saw();
+        if (!starts && once is not null && Plays(held, character, once))
+            held.Replay.Saw();
         // An emote that draws or puts away the weapon does so itself as it plays; held or scrubbed, it skips the moment it does, so the weapon is set.
         if (still || emote is not { Weapon: not WeaponChange.None })
-            HoldWeapon(character, moment, weapon ?? memory?.WeaponDrawn, still);
+            HoldWeapon(held, character, moment, weapon ?? held.Memory.WeaponDrawn, still);
     }
 
     /// <summary>The moment's emote when it doesn't loop, so the game plays it once and ends it by itself, or null.</summary>
@@ -224,72 +165,71 @@ internal sealed unsafe class ActorPuppet
         moment.Activity == Activity.Emoting && emote is { Loops: false } ? emote : null;
 
     /// <summary>True while slot 0 plays the opening or main timeline of <paramref name="emote"/>'s version started last.</summary>
-    private bool Plays(Character* character, GameEmote emote)
+    private static bool Plays(PuppetHold held, Character* character, GameEmote emote)
     {
         var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
-        return playing == MainOf(emote) || (emote.Intro != 0 && playing == emote.Intro);
+        return playing == MainOf(held, emote) || (emote.Intro != 0 && playing == emote.Intro);
     }
 
     /// <summary>Shows <paramref name="face"/> whenever the facial slot doesn't, or with none hands back the face shown last.</summary>
-    private void Face(Character* character, GameExpression? face)
+    private static void Face(PuppetHold held, Character* character, GameExpression? face)
     {
         if (face is not null)
         {
-            if (faceFaded || !ActorFace.Shows(character, face.Timeline))
+            if (held.FaceFaded || !ActorFace.Shows(character, face.Timeline))
                 ActorFace.Show(character, face.Timeline);
             if (ActorFace.Has(character))
-                (faceShown, faceFaded) = (true, false);
+                (held.FaceShown, held.FaceFaded) = (true, false);
         }
-        else if (faceShown)
+        else if (held.FaceShown)
         {
             ActorFace.Release(character);
-            faceShown = false;
-            faceFaded = true;
+            held.FaceShown = false;
+            held.FaceFaded = true;
         }
     }
 
     /// <summary>Points the actor's targets and look-at where <paramref name="gaze"/> says, saving them as they were before the first write; with none, puts back whatever was written.</summary>
-    private void Look(GposeCharacter target, Character* character, GazeOrder? gaze)
+    private static void Look(PuppetHold held, Character* character, GazeOrder? gaze)
     {
-        if (memory is not { } was)
-            return;
+        var was = held.Memory;
         if (gaze is not { } order)
         {
-            if (gazing && was.Gaze is { } before)
-                PutBackGaze(target, character, before, lookingAtPoint);
+            if (held.Gazing && was.Gaze is { } before)
+                PutBackGaze(held, character, before, held.LookingAtPoint);
             return;
         }
 
         if (was.Gaze is null)
-            memory = was with { Gaze = ActorGaze.Read(character) };
+            held.Memory = was with { Gaze = ActorGaze.Read(character) };
 
-        if (order.Point is null && lookingAtPoint)
+        if (order.Point is null && held.LookingAtPoint)
         {
             ActorGaze.LookAway(character);
-            lookingAtPoint = false;
+            held.LookingAtPoint = false;
         }
 
-        gazing = true;
+        held.Gazing = true;
         ActorGaze.Target(character, order.Character ?? GposeCharacters.NoEntity);
         if (order.Point is { } point)
         {
             ActorGaze.Look(character, point);
-            lookingAtPoint = true;
+            held.LookingAtPoint = true;
         }
     }
 
     /// <summary>Turns the head and eyes back from the point they looked at, if <paramref name="atPoint"/>, and puts the targets back as they were before the first write.</summary>
-    private void PutBackGaze(GposeCharacter target, Character* character, GazeMemory was, bool atPoint)
+    private static void PutBackGaze(PuppetHold held, Character* character, GazeMemory was, bool atPoint)
     {
         if (atPoint)
             ActorGaze.LookAway(character);
         ActorGaze.PutBack(character, was);
-        (lookingAtPoint, gazing) = (false, false);
-        Plugin.Log.Information("[actors] index {Index}'s targets and look-at put back", target.Index);
+        (held.LookingAtPoint, held.Gazing) = (false, false);
+        Plugin.Log.Information("[actors] index {Index}'s targets and look-at put back", held.Target.Index);
     }
 
     /// <summary>Draws or sheathes the weapon when it isn't as it should be, standing and playing as the game does it, and otherwise at once.</summary>
-    private void HoldWeapon(Character* character, ActorMoment moment, bool? drawn, bool still)
+    private static void HoldWeapon(PuppetHold held, Character* character, ActorMoment moment, bool? drawn, bool still)
     {
         if (drawn is not { } wanted || character->IsWeaponDrawn == wanted)
             return;
@@ -298,14 +238,15 @@ internal sealed unsafe class ActorPuppet
             return;
         var timeline = wanted ? DrawTimeline : SheatheTimeline;
         character->Timeline.TimelineSequencer.PlayTimeline(timeline);
-        observer.Started(timeline);
+        held.Observer.Started(timeline);
     }
 
     /// <summary>Puts the held actor back as it was and lets go of it. One that can't be written to now is tried again at the next call; one that's gone is forgotten.</summary>
     public void LetGo(string reason)
     {
-        if (actor is not { } target || memory is not { } was)
+        if (hold is not { } held)
             return;
+        var (target, was) = (held.Target, held.Memory);
         if (!GposeCharacters.TryFind(target, out var character, out var refused, anyMode: true))
         {
             if (refused.Gone)
@@ -314,26 +255,26 @@ internal sealed unsafe class ActorPuppet
                 return;
             }
 
-            if (leaving is null)
+            if (held.Leaving is null)
                 Plugin.Log.Information("[actors] letting go waits ({Reason:l}): {Why:l}", reason, refused.Why);
-            leaving ??= reason;
+            held.Leaving ??= reason;
             return;
         }
 
-        var why = leaving ?? reason;
+        var why = held.Leaving ?? reason;
         var (wasOverridden, wasThroughBrio, gazeWritten, atPoint, faced) = (
-            overridden,
-            throughBrio,
-            gazing,
-            lookingAtPoint,
-            faceShown
+            held.Overridden,
+            held.ThroughBrio,
+            held.Gazing,
+            held.LookingAtPoint,
+            held.FaceShown
         );
         // Forgotten first, so a fault while putting it back isn't repeated every frame.
         Clear();
         try
         {
             if (gazeWritten && was.Gaze is { } gaze)
-                PutBackGaze(target, character, gaze, atPoint);
+                PutBackGaze(held, character, gaze, atPoint);
             PutBack(character, was);
             if (wasOverridden)
             {
@@ -365,42 +306,37 @@ internal sealed unsafe class ActorPuppet
     /// <summary>Forgets the held actor and how it was, writing nothing.</summary>
     public void Forget(string reason)
     {
-        if (actor is not { } held)
+        if (hold is not { } held)
             return;
-        Plugin.Log.Information("[actors] forgot index {Index}, nothing put back: {Reason:l}", held.Index, reason);
+        Plugin.Log.Information(
+            "[actors] forgot index {Index}, nothing put back: {Reason:l}",
+            held.Target.Index,
+            reason
+        );
         Clear();
     }
 
     private void Clear()
     {
-        actor = null;
-        memory = null;
-        leaving = null;
-        shown = null;
-        ground = null;
-        overridden = false;
-        throughBrio = false;
-        refusal = null;
+        hold = null;
         Measured = null;
-        lookingAtPoint = false;
-        gazing = false;
-        faceShown = false;
-        aimedPlayed = false;
     }
 
     /// <summary>Keeps why nothing is written, logging it as it changes.</summary>
     private void Refuse(ActorRefusal? why)
     {
-        if (why is { } now && why != refusal && actor is { } held)
-            Plugin.Log.Information("[actors] not writing to index {Index}: {Why:l}", held.Index, now.Why);
-        refusal = why;
+        if (hold is not { } held)
+            return;
+        if (why is { } now && why != held.Refusal)
+            Plugin.Log.Information("[actors] not writing to index {Index}: {Why:l}", held.Target.Index, now.Why);
+        held.Refusal = why;
     }
 
     /// <summary>The position on the ground under it, looked for again only once it has moved, or while none was found.</summary>
-    private Vector3 OnGround(Vector3 position)
+    private static Vector3 OnGround(PuppetHold held, Vector3 position)
     {
-        if (ground is not { Height: not null } known || Vector3.Distance(known.At, position) > GroundMoved)
-            ground = known = (position, Ground.Within(position, Footing.Reach));
+        if (held.Ground is not { Height: not null } known || Vector3.Distance(known.At, position) > GroundMoved)
+            held.Ground = known = (position, Ground.Within(position, Footing.Reach));
         return position with { Y = Footing.Height(position.Y, known.Height) };
     }
 
@@ -420,30 +356,31 @@ internal sealed unsafe class ActorPuppet
     }
 
     /// <summary>Puts the actor and its model there when another plugin kept them from going: Brio answers for an actor it has moved, and Ktisis can keep a model from following.</summary>
-    private void Insist(GposeCharacter target, Character* character, Vector3 position, float rotation)
+    private void Insist(PuppetHold held, Character* character, Vector3 position, float rotation)
     {
+        var target = held.Target;
         var expected = position + (Vector3)character->DrawOffset;
         var refused = Vector3.Distance(character->Position, position) > SeenPlace.Held;
-        if (throughBrio && !refused)
+        if (held.ThroughBrio && !refused)
         {
             Plugin.Log.Information("[actors] Brio no longer holds index {Index}", target.Index);
-            (overridden, throughBrio) = (false, false);
+            (held.Overridden, held.ThroughBrio) = (false, false);
         }
 
-        if (!refused && !overridden && !SeenPlace.Apart(character->DrawObject->Object.Position, expected))
+        if (!refused && !held.Overridden && !SeenPlace.Apart(character->DrawObject->Object.Position, expected))
             return;
 
-        if (!overridden)
+        if (!held.Overridden)
             Plugin.Log.Information(
                 "[actors] something else holds the {What:l}, so it's put there directly",
                 refused ? "actor" : "model"
             );
-        overridden = true;
+        held.Overridden = true;
         // Only an actor Brio has already moved goes through it, since its call makes it hold the actor from then on.
-        throughBrio |= refused;
+        held.ThroughBrio |= refused;
         character->Position = position;
         character->Rotation = rotation;
-        SetModel(target, character, expected, Turning.ModelRotation(rotation), throughBrio);
+        SetModel(target, character, expected, Turning.ModelRotation(rotation), held.ThroughBrio);
     }
 
     /// <summary>Puts the model there, through Brio when asked and it's there, so that it doesn't put the model back.</summary>
@@ -462,29 +399,36 @@ internal sealed unsafe class ActorPuppet
     }
 
     /// <summary>Starts the moment's animation at its first frame, interrupting whatever plays; an emote in its aimed version at <paramref name="aimAt"/>, or with none, its version for no target, and at its main animation when the moment is past its <paramref name="opening"/>.</summary>
-    private void Start(Character* character, ActorMoment moment, GameEmote? emote, ulong? aimAt, double opening)
+    private static void Start(
+        PuppetHold held,
+        Character* character,
+        ActorMoment moment,
+        GameEmote? emote,
+        ulong? aimAt,
+        double opening
+    )
     {
         var aimed = aimAt is not null;
-        reading.Restart(Now);
-        openingSkipped = false;
-        outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
-        body = null;
+        held.Reading.Restart(Now);
+        held.OpeningSkipped = false;
+        held.Outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
+        held.Body = null;
         switch (moment.Activity)
         {
             case Activity.TurningLeft:
-                StartBase(character, TurnLeft);
+                StartBase(held, character, TurnLeft);
                 break;
             case Activity.TurningRight:
-                StartBase(character, TurnRight);
+                StartBase(held, character, TurnRight);
                 break;
             case Activity.Walking:
-                StartBase(character, Walk);
+                StartBase(held, character, Walk);
                 break;
             case Activity.Running:
-                StartBase(character, Run);
+                StartBase(held, character, Run);
                 break;
             case Activity.Emoting when emote is not null:
-                aimedPlayed = aimed;
+                held.AimedPlayed = aimed;
                 var (row, main) = emote.Version(aimed);
                 StandNormally(character, 0);
                 var earlier = character->EmoteController.EmoteId;
@@ -493,11 +437,11 @@ internal sealed unsafe class ActorPuppet
                 // The game may play another in its place, but one refused leaves what was there.
                 if (now == 0 || (!played && now == earlier))
                 {
-                    StartIdle(character);
+                    StartIdle(held, character);
                     break;
                 }
 
-                observer.Started(main, emote.Intro);
+                held.Observer.Started(main, emote.Intro);
                 // An opening read as none is left to play, so the game moves on by itself and its length can be measured.
                 if (
                     played
@@ -505,31 +449,38 @@ internal sealed unsafe class ActorPuppet
                     && IntroOf(emote, opening) is > 0.0 and var intro
                     && moment.Into >= intro
                 )
-                    SkipOpening(character, emote);
+                    SkipOpening(held, character, emote);
                 break;
             default:
-                var endedItself = EndedItself(character);
+                var endedItself = EndedItself(held, character);
                 StandNormally(character, 0);
                 if (!endedItself)
-                    StartIdle(character);
+                    StartIdle(held, character);
                 break;
         }
     }
 
     /// <summary>True when the game has ended the emote shown last and gone back to standing by itself, so starting the idle again would restart it.</summary>
-    private bool EndedItself(Character* character) =>
-        shown is { Activity: Activity.Emoting }
+    private static bool EndedItself(PuppetHold held, Character* character) =>
+        held.Shown is { Activity: Activity.Emoting }
         && character->Mode == CharacterModes.Normal
         && character->EmoteController.EmoteId == 0
         && character->Timeline.BaseOverride == 0;
 
     /// <summary>Puts the animation as far through as the moment is into it, when the game plays what was started. An emote that begins with a movement of its own is put past it by its <paramref name="opening"/> as the schedule has it.</summary>
-    private void Seek(Character* character, ActorMoment moment, GameEmote? emote, bool still, double opening)
+    private void Seek(
+        PuppetHold state,
+        Character* character,
+        ActorMoment moment,
+        GameEmote? emote,
+        bool still,
+        double opening
+    )
     {
         var into = moment.Into;
         var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
-        reading.See(playing, Now);
-        if (Watched(character) is not { } watched)
+        state.Reading.See(playing, Now);
+        if (Watched(state, character) is not { } watched)
             return;
         switch (moment.Activity)
         {
@@ -540,18 +491,18 @@ internal sealed unsafe class ActorPuppet
                 AnimationSeek.Set(character, watched, into, loops: true, still);
                 break;
             case Activity.Emoting when emote is { Intro: not 0 } && playing == emote.Intro:
-                Measure(watched, emote, ofOpening: true, OpeningLoadedAfter);
-                if (!openingSkipped && PastOpening(watched, emote, into, still, opening))
-                    SkipOpening(character, emote);
+                Measure(state, watched, emote, ofOpening: true, OpeningLoadedAfter);
+                if (!state.OpeningSkipped && PastOpening(watched, emote, into, still, opening))
+                    SkipOpening(state, character, emote);
                 else
                     AnimationSeek.Set(character, watched, into, loops: false, still);
                 break;
-            case Activity.Emoting when emote is not null && playing == MainOf(emote):
-                Measure(watched, emote, ofOpening: false, LoadedAfter);
+            case Activity.Emoting when emote is not null && playing == MainOf(state, emote):
+                Measure(state, watched, emote, ofOpening: false, LoadedAfter);
                 // Held back within the opening, the game would show the loop's start, so the opening is played again.
                 if (still && IntroOf(emote, opening) is > 0.0 and var held && into < held)
                 {
-                    ReplayOpening(character, emote);
+                    ReplayOpening(state, character, emote);
                     break;
                 }
 
@@ -567,41 +518,41 @@ internal sealed unsafe class ActorPuppet
     }
 
     /// <summary>The body's animation to read and move: the one that loaded after the last start, or after the game went on to another, kept while it's there; null while that's loading.</summary>
-    private nint? Watched(Character* character)
+    private static nint? Watched(PuppetHold state, Character* character)
     {
         var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
         // The game may load the new animation in the update that changed slot 0, so what was there before that counts as old.
-        if (playing != lastPlaying && outgoing is null)
-            (outgoing, body) = ((new HashSet<nint>(seen), Stopwatch.GetTimestamp()), null);
-        lastPlaying = playing;
-        AnimationSeek.Bodies(character, seen);
+        if (playing != state.LastPlaying && state.Outgoing is null)
+            (state.Outgoing, state.Body) = ((new HashSet<nint>(state.Seen), Stopwatch.GetTimestamp()), null);
+        state.LastPlaying = playing;
+        AnimationSeek.Bodies(character, state.Seen);
 
-        if (outgoing is { } before)
+        if (state.Outgoing is { } before)
         {
             if (AnimationSeek.Body(character, before.Controls) is { } fresh)
-                (body, trusted, outgoing) = (fresh, true, null);
+                (state.Body, state.Trusted, state.Outgoing) = (fresh, true, null);
             else if (Stopwatch.GetElapsedTime(before.At).TotalSeconds <= LoadWait)
                 return null;
             else
-                (body, trusted, outgoing) = (AnimationSeek.Body(character), false, null);
+                (state.Body, state.Trusted, state.Outgoing) = (AnimationSeek.Body(character), false, null);
         }
 
-        if (body is not { } held || !AnimationSeek.Has(character, held))
-            (body, trusted) = (AnimationSeek.Body(character), false);
-        return body;
+        if (state.Body is not { } held || !AnimationSeek.Has(character, held))
+            (state.Body, state.Trusted) = (AnimationSeek.Body(character), false);
+        return state.Body;
     }
 
     /// <summary>The main timeline of the version of <paramref name="emote"/> started last.</summary>
-    private ushort MainOf(GameEmote emote) => emote.Version(aimedPlayed).Main;
+    private static ushort MainOf(PuppetHold held, GameEmote emote) => emote.Version(held.AimedPlayed).Main;
 
     /// <summary>How long an emote's opening movement is: 0 when it has none, and otherwise its <paramref name="opening"/> as the schedule has it.</summary>
     private static double IntroOf(GameEmote emote, double opening) => emote.Intro == 0 ? 0.0 : opening;
 
     /// <summary>Reports how long the animation started last is, once that's believed; <paramref name="ofOpening"/> when it's the emote's opening movement.</summary>
-    private void Measure(nint watched, GameEmote emote, bool ofOpening, double after)
+    private void Measure(PuppetHold held, nint watched, GameEmote emote, bool ofOpening, double after)
     {
-        if (reading.Read(trusted ? AnimationSeek.Length(watched) : null, after, Now) is { } length)
-            Measured = new EmoteMeasure(emote.Id, aimedPlayed, ofOpening, length);
+        if (held.Reading.Read(held.Trusted ? AnimationSeek.Length(watched) : null, after, Now) is { } length)
+            Measured = new EmoteMeasure(emote.Id, held.AimedPlayed, ofOpening, length);
     }
 
     /// <summary>True when a moment <paramref name="into"/> the emote is past its opening: held, against the schedule's opening, the same mark <see cref="ReplayOpening"/> goes back by, else against the animation's own length.</summary>
@@ -611,43 +562,43 @@ internal sealed unsafe class ActorPuppet
             : AnimationSeek.Past(watched, into, still);
 
     /// <summary>Plays the emote's opening again, from the loop, counting the loop's animation as old.</summary>
-    private void ReplayOpening(Character* character, GameEmote emote)
+    private static void ReplayOpening(PuppetHold held, Character* character, GameEmote emote)
     {
-        openingSkipped = false;
-        outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
-        body = null;
+        held.OpeningSkipped = false;
+        held.Outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
+        held.Body = null;
         character->Timeline.TimelineSequencer.PlayTimeline(emote.Intro);
-        observer.Started(emote.Intro);
+        held.Observer.Started(emote.Intro);
     }
 
     /// <summary>Plays the main timeline of <paramref name="emote"/>'s version started last in the place of its opening, whose animation then counts as old.</summary>
-    private void SkipOpening(Character* character, GameEmote emote)
+    private static void SkipOpening(PuppetHold held, Character* character, GameEmote emote)
     {
-        openingSkipped = true;
-        outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
-        body = null;
-        var main = MainOf(emote);
+        held.OpeningSkipped = true;
+        held.Outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
+        held.Body = null;
+        var main = MainOf(held, emote);
         character->Timeline.TimelineSequencer.PlayTimeline(main);
-        observer.Started(main);
+        held.Observer.Started(main);
     }
 
     /// <summary>Plays the idle timeline, also interrupting the ending emote that leaving a looping emote's mode plays.</summary>
-    private void StartIdle(Character* character)
+    private static void StartIdle(PuppetHold held, Character* character)
     {
         var idle = character->IsWeaponDrawn ? BattleIdle : Idle;
         character->Timeline.TimelineSequencer.PlayTimeline(idle);
-        observer.Started(idle);
+        held.Observer.Started(idle);
     }
 
     /// <summary>Plays <paramref name="timeline"/> as the base animation, which the game plays again when it ends.</summary>
-    private void StartBase(Character* character, ushort timeline)
+    private static void StartBase(PuppetHold held, Character* character, ushort timeline)
     {
         if (character->Mode != CharacterModes.AnimLock)
             character->SetMode(CharacterModes.AnimLock, 0);
         character->Timeline.BaseOverride = timeline;
         // Setting the base animation doesn't restart one that's already set.
         character->Timeline.TimelineSequencer.PlayTimeline(timeline);
-        observer.Started(timeline);
+        held.Observer.Started(timeline);
     }
 
     /// <summary>Puts the character in its normal mode with <paramref name="baseOverride"/> as its base animation.</summary>
@@ -706,21 +657,21 @@ internal sealed unsafe class ActorPuppet
         moment.Activity is Activity.Walking or Activity.Running ? moment.Pace : 1f;
 
     /// <summary>Sets playing the body's animations left frozen while the actor plays, logging the first the game froze as it played.</summary>
-    private void Unfreeze(GposeCharacter target, Character* character, ActorMoment moment, bool still)
+    private static void Unfreeze(PuppetHold held, Character* character, ActorMoment moment, bool still)
     {
         if (still)
         {
-            AnimationSeek.Bodies(character, heldStill);
-            stopped.Clear();
+            AnimationSeek.Bodies(character, held.HeldStill);
+            held.Stopped.Clear();
             return;
         }
 
-        if (!AnimationSeek.Unfreeze(character, PaceOf(moment), heldStill, stopped) || frozenLogged)
+        if (!AnimationSeek.Unfreeze(character, PaceOf(moment), held.HeldStill, held.Stopped) || held.FrozenLogged)
             return;
-        frozenLogged = true;
+        held.FrozenLogged = true;
         Plugin.Log.Warning(
             "[actors] index {Index}: the game left its animation frozen while {Activity}; set it playing",
-            target.Index,
+            held.Target.Index,
             moment.Activity
         );
     }
