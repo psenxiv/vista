@@ -33,6 +33,27 @@ public class TurningTests
     }
 
     [Fact]
+    public void ADrawOffsetTurnsWithTheActor()
+    {
+        // Turning (0, y, z) by r about +Y gives (z·sin r, y, z·cos r). The game's chair sit, measured in game on an actor
+        // at r = −0.3255391: (0, −0.5, 0.42) was drawn at (0.42·sin r, −0.5, 0.42·cos r) = (−0.1343, −0.5, 0.3979).
+        var offset = Turning.DrawOffset(new Vector3(0f, -0.5f, 0.42f), -0.3255391f);
+        Assert.Equal(-0.1343f, offset.X, 0.001f);
+        Assert.Equal(-0.5f, offset.Y, 0.001f);
+        Assert.Equal(0.3979f, offset.Z, 0.001f);
+    }
+
+    [Fact]
+    public void ADrawOffsetIsUnturnedAtNoRotation()
+    {
+        // sin 0 = 0 and cos 0 = 1, so the offset is as given.
+        var offset = Turning.DrawOffset(new Vector3(0f, -0.5f, 0.42f), 0f);
+        Assert.Equal(0f, offset.X, 0.001f);
+        Assert.Equal(-0.5f, offset.Y, 0.001f);
+        Assert.Equal(0.42f, offset.Z, 0.001f);
+    }
+
+    [Fact]
     public void AModelsFacingIsWrappedToHalfATurn()
     {
         // Three quarters about +Y is (0, sin 3π/4, 0, cos 3π/4) = (0, √½, 0, −√½): 2·atan2(√½, −√½) is 3π/2, which wraps to −π/2.

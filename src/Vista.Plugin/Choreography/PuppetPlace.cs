@@ -65,7 +65,7 @@ internal sealed unsafe class PuppetPlace(GposeCharacter target, ActorObserver ob
     /// <summary>Puts the actor and its model there when another plugin kept them from going: Brio answers for an actor it has moved, and Ktisis can keep a model from following.</summary>
     private void Insist(Character* character, Vector3 position, float rotation)
     {
-        var expected = position + (Vector3)character->DrawOffset;
+        var expected = position + Turning.DrawOffset(character->DrawOffset, rotation);
         var refused = Vector3.Distance(character->Position, position) > SeenPlace.Held;
         if (throughBrio && !refused)
         {

@@ -28,6 +28,10 @@ public static class Turning
     /// <summary>A model's rotation that faces the way an actor with <paramref name="rotation"/> does.</summary>
     public static Quaternion ModelRotation(float rotation) => Quaternion.CreateFromAxisAngle(Vector3.UnitY, rotation);
 
+    /// <summary>A draw offset as the game applies it to the model of an actor with <paramref name="rotation"/>: turned with them about the vertical.</summary>
+    public static Vector3 DrawOffset(Vector3 offset, float rotation) =>
+        Vector3.Transform(offset, ModelRotation(rotation));
+
     /// <summary>The signed angle to turn through, the short way, left for half a turn, or 0 when the rotations count as the same.</summary>
     public static float Sweep(float from, float to)
     {

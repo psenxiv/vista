@@ -59,7 +59,7 @@ internal static unsafe class GposeCharacters
         return SeenPlace.Of(
             character->Position,
             character->Rotation,
-            (Vector3)model.Position - (Vector3)character->DrawOffset,
+            (Vector3)model.Position - Turning.DrawOffset(character->DrawOffset, character->Rotation),
             Turning.FacingOf(model.Rotation)
         );
     }
