@@ -556,13 +556,14 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         ?? sittingRow.LabelAt(row, actor.Sitting, sittingName, x);
 
     /// <summary>What the fold's tooltip calls the rows of flags <paramref name="actor"/> has.</summary>
-    private static string FoldName(Actor actor) =>
-        string.Join(
-            " and ",
-            Enum.GetValues<FlagLane>()
-                .Where(lane => FlagEditing.Count(actor, lane) > 0)
-                .Select(lane => FlagLaneNames.Of(lane).ToLowerInvariant() + "s")
-        );
+    private static string FoldName(Actor actor)
+    {
+        var names = Enum.GetValues<FlagLane>()
+            .Where(lane => FlagEditing.Count(actor, lane) > 0)
+            .Select(FlagLaneNames.Together)
+            .ToList();
+        return names.Count > 1 ? $"{string.Join(", ", names[..^1])} and {names[^1]}" : string.Concat(names);
+    }
 
     /// <summary>The chevron beside an actor's name that folds the rows of flags <paramref name="flags"/> has under their action row away and back.</summary>
     private void DrawFold(int actor, bool shut, float height, Actor flags)

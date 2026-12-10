@@ -14,4 +14,8 @@ internal static class FlagLaneNames
             FlagLane.Sitting => "Sitting",
             _ => throw new ArgumentOutOfRangeException(nameof(lane), lane, "There's no such row of flags."),
         };
+
+    /// <summary>What <paramref name="lane"/>'s flags are called together, as the fold's tooltip lists them.</summary>
+    public static string Together(FlagLane lane) =>
+        lane == FlagLane.Sitting ? "sitting" : Of(lane).ToLowerInvariant() + "s";
 }
