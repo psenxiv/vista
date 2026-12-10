@@ -70,11 +70,12 @@ internal static class ChoreographyFixtures
     /// <summary>No kind's emotes known.</summary>
     internal static readonly Func<SeatKind, SeatEmotes?> NoSeats = _ => null;
 
-    /// <summary>As <see cref="Runs"/>, and: any seated version runs 2.5 s with no opening; Sit on Ground opens 1 s and runs 3 s; a stand-up opens 0.25 s and runs 1 s; a pose opens 0.75 s and runs 3 s.</summary>
+    /// <summary>As <see cref="Runs"/>, and: any seated version runs 2.5 s with no opening; unaimed, Sit on Ground opens 1 s and runs 3 s, a stand-up opens 0.25 s and runs 1 s, and a pose opens 0.75 s and runs 3 s.</summary>
     internal static EmoteRun SeatedRuns(EmoteVersion version) =>
         version switch
         {
             { Seat: not null } => new EmoteRun(0.0, 2.5),
+            { Aimed: true } => Runs(version),
             { Emote: SitOnGround } => new EmoteRun(1.0, 3.0),
             { Emote: StandUp or GroundStandUp } => new EmoteRun(0.25, 1.0),
             { Emote: ChairPose1 or ChairPose2 or GroundPose1 } => new EmoteRun(0.75, 3.0),

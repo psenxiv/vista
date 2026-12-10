@@ -315,16 +315,26 @@ public class ChoreographyJsonTests
     [InlineData("""{ "time": 1, "kind": "Chair", "pose": 0, "height": -0.6, "depth": 0 }""")]
     [InlineData("""{ "time": 1, "kind": "Ground", "pose": 0, "height": 0, "depth": 1.1 }""")]
     [InlineData("""{ "time": 1, "kind": "Ground", "pose": 0, "height": 0, "depth": -0.6 }""")]
-    [InlineData("""{ "time": 1, "kind": "Chair", "pose": 0, "height": "NaN", "depth": 0 }""")]
     [InlineData("""{ "time": 1, "kind": "Chair", "pose": -1, "height": 0, "depth": 0 }""")]
-    [InlineData("""{ "time": 1, "kind": "Sofa", "pose": 0, "height": 0, "depth": 0 }""")]
     [InlineData("""{ "time": -1, "kind": "Chair", "pose": 0, "height": 0, "depth": 0 }""")]
     public void ASittingOutOfRangeIsRefused(string flag)
     {
+        var refused = Assert.Throws<InvalidDataException>(() => SceneJson.Read(WithSitting(flag)));
+
+        Assert.Equal("A sitting has a value out of range.", refused.Message);
+    }
+
+    [Theory]
+    [InlineData("""{ "time": 1, "kind": "Chair", "pose": 0, "height": "NaN", "depth": 0 }""")]
+    [InlineData("""{ "time": 1, "kind": "Sofa", "pose": 0, "height": 0, "depth": 0 }""")]
+    public void ASittingThatIsntANumberOrAKindIsRefused(string flag) => Refused(WithSitting(flag));
+
+    /// <summary><see cref="File"/> with its first actor's sitting the one flag <paramref name="flag"/>.</summary>
+    private static string WithSitting(string flag)
+    {
         var root = JsonNode.Parse(File)!;
         root["choreographies"]![0]!["actors"]![0]!["sitting"] = new JsonArray(JsonNode.Parse(flag));
-
-        Refused(root.ToJsonString());
+        return root.ToJsonString();
     }
 
     [Fact]
@@ -534,6 +544,17 @@ public class ChoreographyJsonTests
     [InlineData("actions", "[]")]
     [InlineData("id", "2")]
     public void AMalformedValueIsRefused(string path, string value) => Refused(With(path, value));
+
+    [Fact]
+    public void AnActorWithNothingThatWasntPlacedIsRefusedSayingSo()
+    {
+        var refused = Assert.Throws<InvalidDataException>(() => SceneJson.Read(With("actions", "[]")));
+
+        Assert.Equal(
+            "An actor has no actions, targets, expressions or sitting and wasn't placed, or one is missing a start of its own.",
+            refused.Message
+        );
+    }
 
     [Theory]
     [InlineData("id")]

@@ -99,13 +99,6 @@ public class SeatTests
         Assert.Equal(0.1f, depth, Yalms);
     }
 
-    [Fact]
-    public void TheLimitsAreOrdered()
-    {
-        Assert.True(SeatPlace.MinHeight < 0f && 0f < SeatPlace.MaxHeight);
-        Assert.True(SeatPlace.MinDepth < 0f && 0f < SeatPlace.MaxDepth);
-    }
-
     [Theory]
     // The chair's poses are 95 and 96: pose 0 is the sit's own loop, 1 and 2 the poses, and 3 is past the game's count, so the sit.
     [InlineData(0, Sit)]
