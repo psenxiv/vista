@@ -25,7 +25,14 @@ public readonly record struct ActorDirection(
 
     /// <summary>Which animation is shown, started afresh when it changes.</summary>
     public AnimationKey Key =>
-        new(Moment.Activity, Moment.Emote?.Emote, Moment.Emote?.Skip ?? 0.0, Aim is not null, Moment.Began);
+        new(
+            Moment.Activity,
+            Moment.Emote?.Emote,
+            Moment.Emote?.Skip ?? 0.0,
+            Aim is not null,
+            Moment.Began,
+            Version?.Seat
+        );
 
     /// <summary>What an actor with <paramref name="schedule"/> does at <paramref name="time"/>, their emotes found in <paramref name="emotes"/> and each kind of seat's own in <paramref name="seats"/>.</summary>
     public static ActorDirection At(
@@ -65,13 +72,13 @@ public readonly record struct ActorDirection(
         };
     }
 
-    /// <summary>True when this is started over <paramref name="shown"/>, shown for action <paramref name="shownAction"/>: as the key changes, but while <paramref name="dragging"/> only as the action or what the actor does in it changes, or as a seat's own emote standing in for none changes or begins again.</summary>
+    /// <summary>True when this is started over <paramref name="shown"/>, shown for action <paramref name="shownAction"/>: as the key changes, but while <paramref name="dragging"/> only as the action, what the actor does in it or the seat its version plays on changes, or as a seat's own emote standing in for none changes or begins again.</summary>
     public bool StartsOver(AnimationKey? shown, int? shownAction, bool dragging)
     {
         var now = Key;
         if (!dragging)
             return shown != now;
-        if (Moment.ActionIndex != shownAction || Moment.Activity != shown?.Activity)
+        if (Moment.ActionIndex != shownAction || Moment.Activity != shown?.Activity || now.Seat != shown?.Seat)
             return true;
         return Moment is { ActionIndex: null, Activity: Activity.Emoting }
             && (now.Emote != shown?.Emote || now.Began != shown?.Began);

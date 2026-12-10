@@ -152,6 +152,23 @@ public class SeatedDirectionTests
     }
 
     [Fact]
+    public void AnEmoteSwitchedBetweenItsStandingAndSeatedVersionStartsOver()
+    {
+        // Wave from 2.0, seated by a chair flag at 1.0, or standing once the flag is dragged to 4.0, past the playhead at 3.0.
+        var seated = At(Laid([Waves(1, start: 2.0)], (1.0, OnChair)), 3.0);
+        var standing = At(Laid([Waves(1, start: 2.0)], (4.0, OnChair)), 3.0);
+
+        // The same action, begun at 2.0 either way: the chair version's 2.5 s run, or the standing 1.5 s one, is under way at 3.0.
+        Plays(seated, 0, Wave);
+        Plays(standing, 0, Wave);
+        Assert.Equal(SeatKind.Chair, seated.Key.Seat);
+        Assert.Null(standing.Key.Seat);
+        Assert.True(standing.StartsOver(seated.Key, 0, dragging: true));
+        Assert.True(seated.StartsOver(standing.Key, 0, dragging: true));
+        Assert.True(standing.StartsOver(seated.Key, 0, dragging: false));
+    }
+
+    [Fact]
     public void AnEmoteInAChairPlaysSeated()
     {
         var direction = At(Laid([Waves(1, start: 1.0)], (0.0, OnChair)), 2.0);
