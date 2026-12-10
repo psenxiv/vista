@@ -152,6 +152,7 @@ public sealed class ActorRows
                             Actions = [],
                             Targets = ChangePoints<ActorTarget>.None,
                             Expressions = ChangePoints<ActorExpression>.None,
+                            Sitting = ChangePoints<ActorSitting>.None,
                         }
                     ),
                 }

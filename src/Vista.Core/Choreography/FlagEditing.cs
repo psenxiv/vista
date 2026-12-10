@@ -1,6 +1,6 @@
 namespace Vista.Core.Choreography;
 
-/// <summary>Edits to an actor's target and expression flags, each giving the same actor back when nothing changes.</summary>
+/// <summary>Edits to an actor's target, expression and sitting flags, each giving the same actor back when nothing changes.</summary>
 public static class FlagEditing
 {
     private static readonly Lane<ActorTarget> Targets = new(
@@ -15,6 +15,12 @@ public static class FlagEditing
         ActorExpression.None
     );
 
+    private static readonly Lane<ActorSitting> Sittings = new(
+        a => a.Sitting,
+        (a, points) => a with { Sitting = points },
+        ActorSitting.Standing
+    );
+
     /// <summary>Sets the target from <paramref name="time"/>, returning the actor and the flag's index, or the actor and -1 when nothing changes, as for nobody where no flag holds.</summary>
     public static (Actor Actor, int Flag) AddTarget(Actor actor, double time, ActorTarget target) =>
         Add(Targets, actor, time, target);
@@ -23,6 +29,10 @@ public static class FlagEditing
     public static (Actor Actor, int Flag) AddExpression(Actor actor, double time, ActorExpression expression) =>
         Add(Expressions, actor, time, expression);
 
+    /// <summary>Sets the sitting from <paramref name="time"/>, returning the actor and the flag's index, or the actor and -1 when nothing changes, as for standing where no flag holds.</summary>
+    public static (Actor Actor, int Flag) AddSitting(Actor actor, double time, ActorSitting sitting) =>
+        Add(Sittings, actor, time, sitting);
+
     /// <summary>Gives a target flag another target.</summary>
     public static Actor SetTarget(Actor actor, int flag, ActorTarget target) => Set(Targets, actor, flag, target);
 
@@ -30,28 +40,48 @@ public static class FlagEditing
     public static Actor SetExpression(Actor actor, int flag, ActorExpression expression) =>
         Set(Expressions, actor, flag, expression);
 
+    /// <summary>Gives a sitting flag another sitting.</summary>
+    public static Actor SetSitting(Actor actor, int flag, ActorSitting sitting) => Set(Sittings, actor, flag, sitting);
+
     /// <summary>Moves a flag to <paramref name="time"/>, replacing any already there on its row, and returns its new index.</summary>
     public static (Actor Actor, int Flag) Move(Actor actor, FlagAt flag, double time) =>
-        On(flag.Lane, lane => Move(lane, actor, flag.Index, time), lane => Move(lane, actor, flag.Index, time));
+        On(
+            flag.Lane,
+            lane => Move(lane, actor, flag.Index, time),
+            lane => Move(lane, actor, flag.Index, time),
+            lane => Move(lane, actor, flag.Index, time)
+        );
 
     /// <summary>Takes a flag away.</summary>
     public static Actor Delete(Actor actor, FlagAt flag) =>
-        On(flag.Lane, lane => Delete(lane, actor, flag.Index), lane => Delete(lane, actor, flag.Index));
+        On(
+            flag.Lane,
+            lane => Delete(lane, actor, flag.Index),
+            lane => Delete(lane, actor, flag.Index),
+            lane => Delete(lane, actor, flag.Index)
+        );
 
     /// <summary>How many flags an actor has on <paramref name="lane"/>.</summary>
     public static int Count(Actor actor, FlagLane lane) =>
-        On(lane, targets => targets.Of(actor).Count, expressions => expressions.Of(actor).Count);
+        On(
+            lane,
+            targets => targets.Of(actor).Count,
+            expressions => expressions.Of(actor).Count,
+            sittings => sittings.Of(actor).Count
+        );
 
-    /// <summary>What <paramref name="targets"/> or <paramref name="expressions"/> gives for its row, whichever <paramref name="lane"/> is.</summary>
+    /// <summary>What <paramref name="targets"/>, <paramref name="expressions"/> or <paramref name="sittings"/> gives for its row, whichever <paramref name="lane"/> is.</summary>
     private static TResult On<TResult>(
         FlagLane lane,
         Func<Lane<ActorTarget>, TResult> targets,
-        Func<Lane<ActorExpression>, TResult> expressions
+        Func<Lane<ActorExpression>, TResult> expressions,
+        Func<Lane<ActorSitting>, TResult> sittings
     ) =>
         lane switch
         {
             FlagLane.Target => targets(Targets),
             FlagLane.Expression => expressions(Expressions),
+            FlagLane.Sitting => sittings(Sittings),
             _ => throw new ArgumentOutOfRangeException(nameof(lane), lane, "There's no such row of flags."),
         };
 

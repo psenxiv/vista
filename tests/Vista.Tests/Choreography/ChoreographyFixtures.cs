@@ -22,6 +22,12 @@ internal static class ChoreographyFixtures
     /// <summary>The game's Sad expression, emote 74.</summary>
     internal static readonly ActorExpression Sad = new(74);
 
+    /// <summary>Sitting on a chair, in the sit's own pose, at the seat.</summary>
+    internal static readonly ActorSitting OnChair = new(SeatKind.Chair);
+
+    /// <summary>Sitting on the ground, in the sit's own pose, at the seat.</summary>
+    internal static readonly ActorSitting OnGround = new(SeatKind.Ground);
+
     /// <summary>The fixtures' actions' turn speed: a whole turn a second, so a quarter turn takes 0.25 s. It eases in and out, as 3x² − 2x³, so halfway through it is half done.</summary>
     internal const float Turn = MathF.Tau;
 

@@ -272,6 +272,77 @@ public class ChoreographyJsonTests
     }
 
     [Fact]
+    public void SittingRoundTrips()
+    {
+        var actor = WithFlags() with
+        {
+            Sitting = new ChangePoints<ActorSitting>([
+                new ChangePoint<ActorSitting>(1.5, new ActorSitting(SeatKind.Chair, 2, 0.25f, -0.125f)),
+                new ChangePoint<ActorSitting>(3.0, ActorSitting.Standing),
+                new ChangePoint<ActorSitting>(4.0, OnGround),
+            ]),
+        };
+
+        var read = Read(SceneJson.Write(SceneWith([new ActorEntry(1, Someone, actor)])));
+
+        Assert.Equal(actor.Sitting, read[0].Actor.Sitting);
+    }
+
+    [Fact]
+    public void AFileWithoutSittingLoadsWithNone()
+    {
+        var read = Read(File);
+
+        Assert.All(read, entry => Assert.Equal(ChangePoints<ActorSitting>.None, entry.Actor.Sitting));
+        Assert.DoesNotContain("\"sitting\"", SceneJson.Write(SceneWith(read)), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AnActorWithOnlySittingFlagsLoads()
+    {
+        var root = JsonNode.Parse(File)!;
+        var actor = root["choreographies"]![0]!["actors"]![0]!;
+        actor["actions"] = new JsonArray();
+        actor["sitting"] = new JsonArray(
+            JsonNode.Parse("""{ "time": 1, "kind": "Chair", "pose": 0, "height": 0, "depth": 0 }""")
+        );
+
+        Assert.Equal(1, Read(root.ToJsonString())[0].Actor.Sitting.Count);
+    }
+
+    [Theory]
+    [InlineData("""{ "time": 1, "kind": "Chair", "pose": 0, "height": 1.6, "depth": 0 }""")]
+    [InlineData("""{ "time": 1, "kind": "Chair", "pose": 0, "height": -0.6, "depth": 0 }""")]
+    [InlineData("""{ "time": 1, "kind": "Ground", "pose": 0, "height": 0, "depth": 1.1 }""")]
+    [InlineData("""{ "time": 1, "kind": "Ground", "pose": 0, "height": 0, "depth": -0.6 }""")]
+    [InlineData("""{ "time": 1, "kind": "Chair", "pose": 0, "height": "NaN", "depth": 0 }""")]
+    [InlineData("""{ "time": 1, "kind": "Chair", "pose": -1, "height": 0, "depth": 0 }""")]
+    [InlineData("""{ "time": 1, "kind": "Sofa", "pose": 0, "height": 0, "depth": 0 }""")]
+    [InlineData("""{ "time": -1, "kind": "Chair", "pose": 0, "height": 0, "depth": 0 }""")]
+    public void ASittingOutOfRangeIsRefused(string flag)
+    {
+        var root = JsonNode.Parse(File)!;
+        root["choreographies"]![0]!["actors"]![0]!["sitting"] = new JsonArray(JsonNode.Parse(flag));
+
+        Refused(root.ToJsonString());
+    }
+
+    [Fact]
+    public void ASittingAtTheLimitsLoads()
+    {
+        var root = JsonNode.Parse(File)!;
+        root["choreographies"]![0]!["actors"]![0]!["sitting"] = new JsonArray(
+            JsonNode.Parse("""{ "time": 1, "kind": "Chair", "pose": 3, "height": 1.5, "depth": -0.5 }"""),
+            JsonNode.Parse("""{ "time": 2, "kind": "Ground", "pose": 0, "height": -0.5, "depth": 1.0 }""")
+        );
+
+        var points = Read(root.ToJsonString())[0].Actor.Sitting.Points;
+
+        Assert.Equal(new ActorSitting(SeatKind.Chair, 3, 1.5f, -0.5f), points[0].Value);
+        Assert.Equal(new ActorSitting(SeatKind.Ground, 0, -0.5f, 1.0f), points[1].Value);
+    }
+
+    [Fact]
     public void AnExpressionTimeOutOfRangeIsRefused() => Refused(WithExpression("""{ "time": -1, "emote": 69 }"""));
 
     /// <summary><see cref="File"/> with its first actor given the one expression flag <paramref name="flag"/>.</summary>

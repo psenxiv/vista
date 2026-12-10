@@ -11,6 +11,7 @@ internal static class FlagLaneNames
         {
             FlagLane.Target => "Target",
             FlagLane.Expression => "Expression",
+            FlagLane.Sitting => "Sitting",
             _ => throw new ArgumentOutOfRangeException(nameof(lane), lane, "There's no such row of flags."),
         };
 }

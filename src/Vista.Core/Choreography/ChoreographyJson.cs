@@ -96,7 +96,20 @@ public static class ChoreographyJson
             entry.Actor.Targets.Count == 0 ? null : entry.Actor.Targets.Points.Select(FromTarget).ToList(),
             entry.Actor.Expressions.Count == 0
                 ? null
-                : entry.Actor.Expressions.Points.Select(flag => new ExpressionDto(flag.Time, flag.Value.Emote)).ToList()
+                : entry
+                    .Actor.Expressions.Points.Select(flag => new ExpressionDto(flag.Time, flag.Value.Emote))
+                    .ToList(),
+            entry.Actor.Sitting.Count == 0
+                ? null
+                : entry
+                    .Actor.Sitting.Points.Select(flag => new SittingDto(
+                        flag.Time,
+                        flag.Value.Kind,
+                        flag.Value.Pose,
+                        flag.Value.Height,
+                        flag.Value.Depth
+                    ))
+                    .ToList()
         );
 
     private static ActorEntry ToEntry(ActorDto actor) =>
@@ -108,6 +121,7 @@ public static class ChoreographyJson
                 Floats = actor.Floats,
                 Targets = ToTargets(actor.Targets),
                 Expressions = ToExpressions(actor.Expressions),
+                Sitting = ToSitting(actor.Sitting),
             }
         )
         {
@@ -224,6 +238,30 @@ public static class ChoreographyJson
                 )
             );
 
+    /// <summary>The flags in <paramref name="dtos"/>; throws InvalidDataException when one has a time, kind, pose, height or depth out of range.</summary>
+    private static ChangePoints<ActorSitting> ToSitting(IReadOnlyList<SittingDto?>? dtos) =>
+        dtos is null
+            ? ChangePoints<ActorSitting>.None
+            : new ChangePoints<ActorSitting>(
+                Each(
+                    dtos,
+                    flag =>
+                        InRange(flag.Time)
+                        && (flag.Kind is not { } kind || Enum.IsDefined(kind))
+                        && flag.Pose >= 0
+                        && InSeatRange(flag.Height, SeatPlace.MinHeight, SeatPlace.MaxHeight)
+                        && InSeatRange(flag.Depth, SeatPlace.MinDepth, SeatPlace.MaxDepth)
+                            ? new ChangePoint<ActorSitting>(
+                                flag.Time,
+                                new ActorSitting(flag.Kind, flag.Pose, flag.Height, flag.Depth)
+                            )
+                            : throw new InvalidDataException("A sitting has a value out of range.")
+                )
+            );
+
+    private static bool InSeatRange(float value, float min, float max) =>
+        float.IsFinite(value) && value >= min && value <= max;
+
     /// <summary>True when a flag's time is one a flag can have.</summary>
     private static bool InRange(double time) => double.IsFinite(time) && time is >= 0.0 and <= ActionEditing.MaxStart;
 
@@ -258,10 +296,11 @@ public static class ChoreographyJson
                 && !entry.Placed
                 && entry.Actor.Targets.Count == 0
                 && entry.Actor.Expressions.Count == 0
+                && entry.Actor.Sitting.Count == 0
             ) || !ActionEditing.StartsAllowed(actions)
         )
             throw new InvalidDataException(
-                "An actor has no actions, targets or expressions and wasn't placed, or one is missing a start of its own."
+                "An actor has no actions, targets, expressions or sitting and wasn't placed, or one is missing a start of its own."
             );
         return entry;
     }
@@ -285,7 +324,9 @@ public static class ChoreographyJson
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             IReadOnlyList<TargetDto?>? Targets = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-            IReadOnlyList<ExpressionDto?>? Expressions = null
+            IReadOnlyList<ExpressionDto?>? Expressions = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            IReadOnlyList<SittingDto?>? Sitting = null
     );
 
     /// <summary>A flag where an actor's target changes, as a file holds it.</summary>
@@ -300,6 +341,15 @@ public static class ChoreographyJson
 
     /// <summary>A flag where an actor's expression changes, as a file holds it, by its Emote row id.</summary>
     internal sealed record ExpressionDto(double Time, uint Emote);
+
+    /// <summary>A flag where an actor's sitting changes, as a file holds it; no kind is standing.</summary>
+    internal sealed record SittingDto(
+        double Time,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SeatKind? Kind = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Pose = 0,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] float Height = 0f,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] float Depth = 0f
+    );
 
     internal sealed record ActionDto(
         ActionKind Kind,

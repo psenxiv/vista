@@ -220,11 +220,116 @@ public class FlagEditingTests
     [Fact]
     public void ALaneThatIsNotThereIsRefused()
     {
-        // FlagLane has two values, 0 and 1, so 2 is none of them.
-        var lane = (FlagLane)2;
+        // FlagLane has three values, 0 to 2, so 3 is none of them.
+        var lane = (FlagLane)3;
 
         Assert.Throws<ArgumentOutOfRangeException>(() => FlagEditing.Count(BothLanes(), lane));
         Assert.Throws<ArgumentOutOfRangeException>(() => FlagEditing.Delete(BothLanes(), new FlagAt(lane, 0)));
         Assert.Throws<ArgumentOutOfRangeException>(() => FlagEditing.Move(BothLanes(), new FlagAt(lane, 0), 2.0));
+    }
+
+    private static Actor Sat(params ChangePoint<ActorSitting>[] flags) =>
+        Standing() with
+        {
+            Sitting = new ChangePoints<ActorSitting>(flags),
+        };
+
+    [Fact]
+    public void AddingStandingWhereNoSittingHoldsChangesNothing()
+    {
+        var before = Standing();
+
+        var (actor, flag) = FlagEditing.AddSitting(before, 2.0, ActorSitting.Standing);
+
+        Assert.Same(before, actor);
+        Assert.Equal(-1, flag);
+    }
+
+    [Fact]
+    public void AddingASittingPutsAFlagOnItsOwnLane()
+    {
+        var (actor, flag) = FlagEditing.AddSitting(Three(), 2.0, OnChair);
+
+        Assert.Equal(0, flag);
+        Assert.Equal([new ChangePoint<ActorSitting>(2.0, OnChair)], actor.Sitting.Points);
+        Assert.Equal(Three().Targets, actor.Targets);
+    }
+
+    [Fact]
+    public void AddingStandingWhereASittingHoldsPutsAFlag()
+    {
+        var (actor, flag) = FlagEditing.AddSitting(
+            Sat(new ChangePoint<ActorSitting>(1.0, OnChair)),
+            3.0,
+            ActorSitting.Standing
+        );
+
+        Assert.Equal(1, flag);
+        Assert.Equal(ActorSitting.Standing, actor.Sitting.Points[1].Value);
+    }
+
+    [Fact]
+    public void AddingTheSittingAlreadyHoldingChangesNothing()
+    {
+        var before = Sat(new ChangePoint<ActorSitting>(1.0, OnChair));
+
+        var (actor, flag) = FlagEditing.AddSitting(before, 3.0, OnChair);
+
+        Assert.Same(before, actor);
+        Assert.Equal(-1, flag);
+    }
+
+    [Fact]
+    public void SettingASittingChangesOnlyThatFlag()
+    {
+        var before = Sat(
+            new ChangePoint<ActorSitting>(1.0, OnChair),
+            new ChangePoint<ActorSitting>(3.0, ActorSitting.Standing)
+        );
+
+        var actor = FlagEditing.SetSitting(before, 0, OnGround);
+
+        Assert.Equal(
+            [new ChangePoint<ActorSitting>(1.0, OnGround), new ChangePoint<ActorSitting>(3.0, ActorSitting.Standing)],
+            actor.Sitting.Points
+        );
+        Assert.Same(before, FlagEditing.SetSitting(before, 0, OnChair));
+        Assert.Same(before, FlagEditing.SetSitting(before, 2, OnGround));
+    }
+
+    [Fact]
+    public void MovingASittingFlagLeavesTheOtherLanesAlone()
+    {
+        var before = Sat(new ChangePoint<ActorSitting>(1.0, OnChair)) with { Targets = Three().Targets };
+
+        var (actor, flag) = FlagEditing.Move(before, new FlagAt(FlagLane.Sitting, 0), 4.0);
+
+        Assert.Equal(0, flag);
+        Assert.Equal(before.Targets, actor.Targets);
+        Assert.Equal([new ChangePoint<ActorSitting>(4.0, OnChair)], actor.Sitting.Points);
+    }
+
+    [Fact]
+    public void DeletingASittingFlagLeavesTheOtherLanesAlone()
+    {
+        var before = Sat(new ChangePoint<ActorSitting>(1.0, OnChair)) with { Targets = Three().Targets };
+
+        var actor = FlagEditing.Delete(before, new FlagAt(FlagLane.Sitting, 0));
+
+        Assert.Equal(0, actor.Sitting.Count);
+        Assert.Equal(3, actor.Targets.Count);
+        Assert.Same(before, FlagEditing.Delete(before, new FlagAt(FlagLane.Sitting, 1)));
+    }
+
+    [Fact]
+    public void CountOfTheSittingLaneCountsItsFlags()
+    {
+        var actor = Sat(
+            new ChangePoint<ActorSitting>(1.0, OnChair),
+            new ChangePoint<ActorSitting>(2.0, ActorSitting.Standing)
+        );
+
+        Assert.Equal(2, FlagEditing.Count(actor, FlagLane.Sitting));
+        Assert.Equal(0, FlagEditing.Count(actor, FlagLane.Target));
     }
 }

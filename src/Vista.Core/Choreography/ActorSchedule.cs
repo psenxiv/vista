@@ -116,6 +116,14 @@ public sealed class ActorSchedule
             : ActorExpression.None;
     }
 
+    /// <summary>The sitting holding at <paramref name="time"/>, standing before the first flag; null when the actor has no sitting flags.</summary>
+    public ActorSitting? SittingAt(double time)
+    {
+        if (Actor.Sitting.Count == 0)
+            return null;
+        return Actor.Sitting.IndexAt(time) is { } index ? Actor.Sitting.Points[index].Value : ActorSitting.Standing;
+    }
+
     /// <summary>Another actor laid out with the same runs and places.</summary>
     public ActorSchedule With(Actor actor) => new(actor, runs, places);
 

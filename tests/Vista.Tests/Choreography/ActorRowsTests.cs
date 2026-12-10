@@ -138,6 +138,23 @@ public class ActorRowsTests
         };
 
     [Fact]
+    public void AnActorWithOnlySittingFlagsIsListed()
+    {
+        var rows = new ActorRows();
+        var id = rows.Add(Someone, Empty());
+
+        rows.Set(
+            id,
+            new Actor(Vector3.Zero, 0f, [])
+            {
+                Sitting = new ChangePoints<ActorSitting>([new ChangePoint<ActorSitting>(1.0, OnChair)]),
+            }
+        );
+
+        Assert.True(rows.Find(id)!.Listed);
+    }
+
+    [Fact]
     public void AnActorWithOnlyExpressionsIsListed()
     {
         var rows = new ActorRows();

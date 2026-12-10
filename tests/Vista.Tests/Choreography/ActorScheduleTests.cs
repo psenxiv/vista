@@ -784,4 +784,29 @@ public class ActorScheduleTests
 
     [Fact]
     public void NoExpressionFlagsGiveNoExpression() => Assert.Null(Schedule([]).ExpressionAt(5.0));
+
+    [Fact]
+    public void ASittingFlagHoldsUntilTheNext()
+    {
+        var seated = FlagEditing.AddSitting(Schedule([]).Actor, 1.0, OnChair).Actor;
+        var actor = FlagEditing.AddSitting(seated, 3.0, ActorSitting.Standing).Actor;
+        var schedule = new ActorSchedule(actor, Runs);
+
+        // Standing before the first flag, the chair from 1.0 until the Standing flag at 3.0.
+        Assert.Equal(ActorSitting.Standing, schedule.SittingAt(0.5));
+        Assert.Equal(OnChair, schedule.SittingAt(1.0));
+        Assert.Equal(OnChair, schedule.SittingAt(2.9));
+        Assert.Equal(ActorSitting.Standing, schedule.SittingAt(3.0));
+    }
+
+    [Fact]
+    public void NoSittingFlagsGiveNoSitting() => Assert.Null(Schedule([]).SittingAt(5.0));
+
+    [Fact]
+    public void SeatedIsWhetherThereIsAKind()
+    {
+        Assert.True(OnChair.Seated);
+        Assert.True(OnGround.Seated);
+        Assert.False(ActorSitting.Standing.Seated);
+    }
 }

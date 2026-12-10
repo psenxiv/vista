@@ -8,4 +8,7 @@ public enum FlagLane
 
     /// <summary>The actor's facial expression.</summary>
     Expression,
+
+    /// <summary>Whether the actor is seated, and how.</summary>
+    Sitting,
 }

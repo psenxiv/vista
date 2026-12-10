@@ -51,6 +51,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Camera/Vectors`: the angle between two vectors, the signed angle about an axis, normalising or flattening with a fallback, and whether a vector is finite.
 - `Camera/CameraRotation`: rotations from yaw, pitch and roll and back, the facing at a yaw and pitch and the yaw and pitch of a facing or a view matrix, rotations from a forward and up and their basis matrix, the forward and up of a rotation, squaring an up to a forward, rolling an up about a forward, the upright up, and the shortest rotation between two directions.
 - `Choreography/Turning`: an actor's turn: which way round, when two rotations are close enough to look the same, a rotation wrapped to (−π, π], a rotation to and from a camera's yaw, and the way a model's rotation faces and back.
+- `Choreography/SeatPlace`: where a seated actor's seat is in the world, the draw offset of their body, the seat height and depth limits, and the height and depth of a dragged seat.
 - `Camera/CameraState`: a camera frame from a rotation or from angles, its forward and its roll, and whether two frames are the same within a tolerance.
 - `Camera/FreeCamMotion`: a free-cam step, turn and roll, the look-at distance, and a look-at point from angles or a rotation.
 - `Editing/PoseMatrix`: a pose to and from the gizmo's matrix, and a matrix's unit forward and up.
