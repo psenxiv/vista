@@ -2,11 +2,11 @@
 
 ## X.Y.Z.N
 
-- Characters no longer sometimes walk and emote like a slideshow.
 - The Timeline can now set characters' facial expressions.
-- Emotes set to play more than once now play every time.
 - The line to who a character looks at is now a dashed arrow.
-- Emotes no longer start again when you let go of the playhead or edit them.
+- Fixed characters sometimes walking and emoting like a slideshow.
+- Fixed emotes set to play more than once not playing every time.
+- Fixed emotes starting again when you let go of the playhead or edit them.
 
 ## 0.17.0.1
 
