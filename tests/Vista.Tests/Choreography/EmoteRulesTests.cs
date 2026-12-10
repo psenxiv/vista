@@ -48,6 +48,8 @@ public class EmoteRulesTests
     [InlineData("emote/pose03_loop", "Idle Pose 3")]
     [InlineData("emote/pose12_loop", "Idle Pose 12")]
     [InlineData("emote/pose0_loop", "Idle Pose 0")]
+    // b_pose01_loop is the game's one idle pose with the weapon drawn.
+    [InlineData("emote/b_pose01_loop", "Weapon Idle Pose 1")]
     public void AnIdlePoseIsNamedForItsNumberAndLoops(string key, string name)
     {
         var emote = Read(name: "", key: key, intro: 601, loopsMode: false);
@@ -61,6 +63,10 @@ public class EmoteRulesTests
     [InlineData("emote/pose03")]
     [InlineData("emote/pose_loop")]
     [InlineData("other/pose03_loop")]
+    // Seated (s_), on the ground (j_) and lying (l_) poses aren't offered yet.
+    [InlineData("emote/s_pose01_loop")]
+    [InlineData("emote/j_pose01_loop")]
+    [InlineData("emote/l_pose01_loop")]
     public void AnythingElseKeepsItsOwnName(string key) =>
         Assert.Equal("Pose", Read(name: "Pose", key: key, intro: 0, loopsMode: false)?.Name);
 
@@ -68,6 +74,8 @@ public class EmoteRulesTests
     [InlineData(true, "emote/draw", WeaponChange.Draws)]
     [InlineData(false, "event/event_bt_deactive", WeaponChange.Sheathes)]
     [InlineData(false, "emote/hello", WeaponChange.None)]
+    [InlineData(false, "emote/b_pose01_loop", WeaponChange.Draws)]
+    [InlineData(false, "emote/pose01_loop", WeaponChange.None)]
     public void TheWeaponIsDrawnOrPutAway(bool draws, string key, WeaponChange weapon) =>
         Assert.Equal(
             weapon,

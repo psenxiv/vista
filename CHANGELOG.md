@@ -3,6 +3,7 @@
 ## X.Y.Z.N
 
 - Added facial expressions to the Timeline.
+- Added the weapon-drawn idle pose to the Timeline's emotes.
 - Changed the line to who a character looks at to a dashed arrow.
 - Fixed characters sometimes walking and emoting like a slideshow.
 - Fixed emotes set to play more than once not playing every time.

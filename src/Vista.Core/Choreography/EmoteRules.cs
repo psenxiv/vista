@@ -18,6 +18,9 @@ public static partial class EmoteRules
     /// <summary>What the standing idle poses, which have no name of their own, are called, with their number after it.</summary>
     private const string IdlePoseName = "Idle Pose";
 
+    /// <summary>What the idle poses with the weapon drawn are called, with their number after it.</summary>
+    private const string WeaponIdlePoseName = "Weapon Idle Pose";
+
     /// <summary>An emote row as an offered emote, or null when it isn't offered.</summary>
     public static GameEmote? Read(
         uint id,
@@ -31,8 +34,9 @@ public static partial class EmoteRules
     )
     {
         var pose = IdlePose().Match(key);
+        var weaponPose = pose.Groups[1].Success;
         var shown = pose.Success
-            ? $"{IdlePoseName} {int.Parse(pose.Groups[1].Value, CultureInfo.InvariantCulture)}"
+            ? $"{(weaponPose ? WeaponIdlePoseName : IdlePoseName)} {int.Parse(pose.Groups[2].Value, CultureInfo.InvariantCulture)}"
             : name;
         if (shown.Length == 0)
             return null;
@@ -42,8 +46,9 @@ public static partial class EmoteRules
         var loops = pose.Success || loopsMode;
         if (!modeAllowed || (!loops && intro != 0))
             return null;
+        // The game draws the weapon for a weapon idle pose as it plays, though its row doesn't say so.
         var weapon =
-            drawsWeapon ? WeaponChange.Draws
+            drawsWeapon || weaponPose ? WeaponChange.Draws
             : key == SheatheKey ? WeaponChange.Sheathes
             : WeaponChange.None;
         return new GameEmote(id, shown, main, intro, loops, weapon);
@@ -63,7 +68,7 @@ public static partial class EmoteRules
             }
             : emote;
 
-    /// <summary>The timeline of a standing idle pose, with its number.</summary>
-    [GeneratedRegex(@"^emote/pose0*(\d+)_loop$")]
+    /// <summary>The timeline of a standing idle pose, or one with the weapon drawn (b_), with its number.</summary>
+    [GeneratedRegex(@"^emote/(b_)?pose0*(\d+)_loop$")]
     private static partial Regex IdlePose();
 }
