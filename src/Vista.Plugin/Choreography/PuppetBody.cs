@@ -32,6 +32,9 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     /// <summary>How many animation slots are held still: base, upper body, facial and add.</summary>
     internal const int Slots = 4;
 
+    /// <summary>How many times a start sits the character down for an emote played seated before it plays it as they are.</summary>
+    private const int SitDowns = 2;
+
     private readonly LengthReading reading = new();
 
     // The body's animations when one was last started, by Vista or by the game going on to an emote's loop, which it shows for a frame or more until the new one loads.
@@ -65,6 +68,14 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
 
     // True when the emote started last began just after the character was sat down, whose loop could be taken for it, so its length isn't read.
     private bool doubtful;
+
+    // How many times the character was sat down for the emote being started, and whether one the game didn't seat was logged.
+    private int sitDowns;
+    private bool unseatedLogged;
+
+    // The body's animations new since a seated version started, and their lengths, kept between frames so as not to allocate.
+    private readonly List<nint> loaded = [];
+    private readonly List<float> loadedLengths = [];
 
     // True once Vista told the game which pose the character holds, until the pose it held is put back as they stand.
     private bool posed;
@@ -104,6 +115,8 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     public void Start(Character* character, ActorDirection direction, ulong? aimAt, bool replays, ActorMemory memory)
     {
         endReplay.Started(replays);
+        if (satDown is null)
+            sitDowns = 0;
         if (direction.Seated is null && posed)
         {
             PutBackPose(character, memory);
@@ -249,6 +262,22 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
             return true;
         }
 
+        if (!sits && sitDowns >= SitDowns)
+        {
+            if (!unseatedLogged)
+                Plugin.Log.Warning(
+                    "[actors] index {Index}: sat down {Times} times but not seated, mode {Mode} {Param}; emote {Emote} played as it is",
+                    target.Index,
+                    sitDowns,
+                    character->Mode,
+                    character->ModeParam,
+                    direction.Emote?.Id ?? 0
+                );
+            unseatedLogged = true;
+            Pose(character, kind, hold.Pose);
+            return true;
+        }
+
         StandNormally(character, 0);
         if (sits)
         {
@@ -264,6 +293,7 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     private bool SitDown(Character* character, SeatKind kind, GameEmote sit)
     {
         Pose(character, kind, 0);
+        sitDowns++;
         var before = AnimationSeek.Bodies(character);
         if (!PlayEmote(character, sit.Plays))
             return false;
@@ -317,7 +347,8 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
         )
             measured = new EmoteMeasure(opens.Version, Opening: true, AnimationSeek.Time(opened));
         reading.See(playing, Now);
-        if (Watched(character, playing, version?.Version.Seat is not null) is not { } watched)
+        var seatedLength = version?.Version.Seat is not null ? direction.Run.Seconds : (double?)null;
+        if (Watched(character, playing, seatedLength) is not { } watched)
             return;
         switch (moment.Activity)
         {
@@ -353,20 +384,32 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
         }
     }
 
-    /// <summary>The body's animation to read and move: the one that loaded after the last start, or after the game went on to another, kept while it's there; null while that's loading. A <paramref name="seated"/> version's is never taken to be the first found, which is the seat's loop beside it.</summary>
-    private nint? Watched(Character* character, ushort playing, bool seated)
+    /// <summary>The body's animation to read and move: the one that loaded after the last start, or after the game went on to another, kept while it's there; null while that's loading. A seated version's is the new one <paramref name="seatedLength"/> long, picked as <see cref="AnimationMatch.Pick"/> has it, and never the first found, which is the seat's loop beside it.</summary>
+    private nint? Watched(Character* character, ushort playing, double? seatedLength)
     {
+        var seated = seatedLength is not null;
         // The game may load the new animation in the update that changed the slot, so what was there before that counts as old.
         if (playing != lastPlaying && outgoing is null)
             (outgoing, body) = ((new HashSet<nint>(seen), Stopwatch.GetTimestamp()), null);
         lastPlaying = playing;
         AnimationSeek.Bodies(character, seen);
 
-        if (outgoing is { } before)
+        if (outgoing is { } before && seatedLength is { } expected)
         {
-            if (AnimationSeek.Body(character, before.Controls) is { } fresh)
-                (body, trusted, outgoing) = (fresh, !doubtful, null);
-            else if (seated || Stopwatch.GetElapsedTime(before.At).TotalSeconds <= LoadWait)
+            AnimationSeek.Fresh(character, before.Controls, loaded);
+            loadedLengths.Clear();
+            foreach (var control in loaded)
+                loadedLengths.Add(AnimationSeek.Length(control));
+            var waited = Stopwatch.GetElapsedTime(before.At).TotalSeconds > LoadWait;
+            if (AnimationMatch.Pick(loadedLengths, expected, waited) is not { } pick)
+                return null;
+            (body, trusted, outgoing) = (loaded[pick.Index], pick.Trusted && !doubtful, null);
+        }
+        else if (outgoing is { } loading)
+        {
+            if (AnimationSeek.Body(character, loading.Controls) is { } found)
+                (body, trusted, outgoing) = (found, !doubtful, null);
+            else if (Stopwatch.GetElapsedTime(loading.At).TotalSeconds <= LoadWait)
                 return null;
             else
                 (body, trusted, outgoing) = (AnimationSeek.Body(character), false, null);

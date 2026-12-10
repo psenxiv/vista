@@ -2,6 +2,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Playback;
 using FFXIVClientStructs.Havok.Animation.Playback.Control.Default;
+using Vista.Core.Choreography;
 using RenderSkeleton = FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton;
 
 namespace Vista.Plugin.Choreography;
@@ -11,9 +12,6 @@ internal static unsafe class AnimationSeek
 {
     /// <summary>How far, in seconds, a playing animation may be from its moment before it's moved, so that the seek doesn't fight the game's own playing.</summary>
     private const float Slack = 0.1f;
-
-    /// <summary>How close, in seconds, another part's animation must be in length to the body's to be the same one.</summary>
-    private const float SameLength = 0.05f;
 
     /// <summary>The body's animations found stopped this frame, kept between calls so as not to allocate.</summary>
     private static readonly List<nint> Stopped = [];
@@ -44,6 +42,26 @@ internal static unsafe class AnimationSeek
         }
 
         return null;
+    }
+
+    /// <summary>Fills <paramref name="found"/> with the body's animations that aren't on their way out and aren't among <paramref name="old"/>, in the body's order.</summary>
+    public static List<nint> Fresh(Character* character, IReadOnlySet<nint> old, List<nint> found)
+    {
+        found.Clear();
+        if (SkeletonOf(character) is not { } skeleton)
+            return found;
+        var animated = Animated(skeleton, 0);
+        for (var index = 0; index < Count(animated); index++)
+        {
+            if (
+                Control(animated, index) is { } control
+                && Duration((hkaDefaultAnimationControl*)control) > 0f
+                && !old.Contains(control)
+            )
+                found.Add(control);
+        }
+
+        return found;
     }
 
     /// <summary>True while <paramref name="body"/> is one of the body's animations and isn't on its way out.</summary>
@@ -83,7 +101,7 @@ internal static unsafe class AnimationSeek
                     continue;
                 var control = (hkaDefaultAnimationControl*)at;
                 var duration = Duration(control);
-                if (duration <= 0f || MathF.Abs(duration - length) > SameLength)
+                if (duration <= 0f || MathF.Abs(duration - length) > AnimationMatch.SameLength)
                     continue;
                 var moment = (float)(loops ? seconds % duration : Math.Min(seconds, duration - 0.001));
                 var off = MathF.Abs(control->hkaAnimationControl.LocalTime - moment);
