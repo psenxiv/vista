@@ -217,8 +217,8 @@ internal sealed unsafe class ActorPuppet
                 endReplay.Started(replays);
             if (aimsNow && aim is { } id && WaitsForAim(target, id))
             {
-                SetSpeeds(character, moment, still: true);
                 Face(character, face);
+                SetSpeeds(character, moment, still: true, faceShown);
                 return;
             }
 
@@ -229,9 +229,9 @@ internal sealed unsafe class ActorPuppet
 
         shownAction = moment.ActionIndex;
         var put = still && once is not null ? moment with { Into = GameEnd.Hold(moment.Into, run) } : moment;
-        SetSpeeds(character, moment, still);
-        Unfreeze(target, character, moment, still);
         Face(character, face);
+        SetSpeeds(character, moment, still, faceShown);
+        Unfreeze(target, character, moment, still);
         Seek(character, put, emote, still, run.Opening);
         // Not on a start's frame, when slot 0 can still show what played before.
         if (!starts && once is not null && Plays(character, once))
@@ -252,14 +252,14 @@ internal sealed unsafe class ActorPuppet
         return playing == MainOf(emote) || (emote.Intro != 0 && playing == emote.Intro);
     }
 
-    /// <summary>Shows <paramref name="face"/> whenever the facial slot doesn't, holding it there, or with none hands back the face shown last.</summary>
+    /// <summary>Shows <paramref name="face"/> whenever the facial slot doesn't, or with none hands back the face shown last.</summary>
     private void Face(Character* character, GameExpression? face)
     {
         if (face is not null)
         {
             if (faceFaded || !ActorFace.Shows(character, face.Timeline))
                 ActorFace.Show(character, face.Timeline);
-            if (ActorFace.Hold(character))
+            if (ActorFace.Has(character))
                 (faceShown, faceFaded) = (true, false);
         }
         else if (faceShown)
@@ -734,14 +734,16 @@ internal sealed unsafe class ActorPuppet
         return now == emote;
     }
 
-    /// <summary>Holds the animation still, or plays it at its speed. The game recomputes speeds each update, so this is written each frame, after any play call.</summary>
-    private static void SetSpeeds(Character* character, ActorMoment moment, bool still)
+    /// <summary>Holds the animation still, or plays it at its speed, with the face held still while <paramref name="faceHeld"/>. The game recomputes speeds each update, so this is written each frame, after any play call.</summary>
+    private static void SetSpeeds(Character* character, ActorMoment moment, bool still, bool faceHeld)
     {
         var speed = PaceOf(moment);
         for (var slot = 0; slot < Slots; slot++)
         {
+            // The game plays an expression for 5 s, then goes back to its own face.
+            var held = still || (slot == ActorFace.Slot && faceHeld);
             var slotSpeed = slot == 0 ? speed : 1f;
-            character->Timeline.TimelineSequencer.SetSlotSpeed((uint)slot, still ? 0f : slotSpeed);
+            character->Timeline.TimelineSequencer.SetSlotSpeed((uint)slot, held ? 0f : slotSpeed);
         }
     }
 

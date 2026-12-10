@@ -169,11 +169,12 @@ internal static unsafe class AnimationSeek
         animated == null || animated->AnimationControls.Data == null ? 0 : animated->AnimationControls.Length;
 
     /// <summary>A part's animation that isn't on its way out, or null.</summary>
-    public static nint? Control(hkaAnimatedSkeleton* animated, int index)
+    public static nint? Control(hkaAnimatedSkeleton* animated, int index) =>
+        index < Count(animated) ? Control(animated->AnimationControls[index].Value) : null;
+
+    /// <summary><paramref name="control"/> when it has an animation and isn't on its way out, or null.</summary>
+    public static nint? Control(hkaDefaultAnimationControl* control)
     {
-        if (index >= Count(animated))
-            return null;
-        var control = animated->AnimationControls[index].Value;
         if (
             control == null
             || control->EaseStatus
