@@ -2,8 +2,8 @@
 
 ## X.Y.Z.N
 
-- The Timeline can now set characters' facial expressions.
-- The line to who a character looks at is now a dashed arrow.
+- Added facial expressions to the Timeline.
+- Changed the line to who a character looks at to a dashed arrow.
 - Fixed characters sometimes walking and emoting like a slideshow.
 - Fixed emotes set to play more than once not playing every time.
 - Fixed emotes starting again when you let go of the playhead or edit them.
