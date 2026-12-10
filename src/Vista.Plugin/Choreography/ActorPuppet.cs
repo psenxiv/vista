@@ -39,9 +39,6 @@ internal sealed unsafe class ActorPuppet
     /// <summary>How many animation slots are held still: base, upper body, facial and add.</summary>
     private const int Slots = 4;
 
-    /// <summary>How long, in seconds, an aimed emote waits for its target to take before it starts anyway.</summary>
-    private const double LongestWait = 4 * ActorSchedule.TargetLead;
-
     private GposeCharacter? actor;
     private ActorMemory? memory;
     private readonly BrioBridge brio = new();
@@ -76,18 +73,11 @@ internal sealed unsafe class ActorPuppet
     // When an emote played once that the game ended is started again.
     private readonly EndReplay endReplay = new();
 
-    // The character the hard and soft target were last set to, and when they became that.
-    private (ulong Id, long Since)? aiming;
-
     // True while the head and eyes are pointed at a point.
     private bool lookingAtPoint;
 
     // True once the targets or look-at have been written since the last put-back.
     private bool gazing;
-
-    // True while an aimed emote waits for its target to take before it's started, and when it began to.
-    private bool startWaits;
-    private long waitingSince;
 
     // Whether the emote started last plays its aimed version.
     private bool aimedPlayed;
@@ -206,23 +196,13 @@ internal sealed unsafe class ActorPuppet
         var fresh = restart || shown is null || changed;
         // One played once that the game no longer plays has been ended by it.
         var replays = !fresh && once is not null && endReplay.Replays(still, Plays(character, once));
-        var starts = fresh || startWaits || replays;
+        var starts = fresh || replays;
         // An aimed emote about to start holds the game target on its own target, which a later flag may have changed.
         var aimsNow = starts && moment.Activity == Activity.Emoting && emote is not null && aim is not null;
         Look(target, character, aimsNow ? new GazeOrder(aim, null) : gaze);
         if (starts)
         {
-            // A start that only ends a wait for the target was noted when the wait began.
-            if (fresh || replays)
-                endReplay.Started(replays);
-            if (aimsNow && aim is { } id && WaitsForAim(target, id))
-            {
-                Face(character, face);
-                SetSpeeds(character, moment, still: true, faceShown);
-                return;
-            }
-
-            startWaits = false;
+            endReplay.Started(replays);
             Start(character, moment, emote, aim, run.Opening);
             shown = now;
         }
@@ -292,11 +272,7 @@ internal sealed unsafe class ActorPuppet
         }
 
         gazing = true;
-        var retargeted = ActorGaze.Target(character, order.Character ?? GposeCharacters.NoEntity);
-        aiming =
-            order.Character is not { } who ? null
-            : retargeted || aiming?.Id != who ? (who, Stopwatch.GetTimestamp())
-            : aiming;
+        ActorGaze.Target(character, order.Character ?? GposeCharacters.NoEntity);
         if (order.Point is { } point)
         {
             ActorGaze.Look(character, point);
@@ -310,26 +286,8 @@ internal sealed unsafe class ActorPuppet
         if (atPoint)
             ActorGaze.LookAway(character);
         ActorGaze.PutBack(character, was);
-        (aiming, lookingAtPoint, gazing) = (null, false, false);
+        (lookingAtPoint, gazing) = (false, false);
         Plugin.Log.Information("[actors] index {Index}'s targets and look-at put back", target.Index);
-    }
-
-    /// <summary>True while an aimed emote's start waits for the game target to have been <paramref name="id"/> for <see cref="ActorSchedule.TargetLead"/>, give or take a frame, and for no longer than <see cref="LongestWait"/>.</summary>
-    private bool WaitsForAim(GposeCharacter target, ulong id)
-    {
-        var lead = ActorSchedule.TargetLead - FrameTime.Seconds;
-        if (aiming is { } held && held.Id == id && Stopwatch.GetElapsedTime(held.Since).TotalSeconds >= lead)
-            return false;
-        if (!startWaits)
-        {
-            (startWaits, waitingSince) = (true, Stopwatch.GetTimestamp());
-            return true;
-        }
-
-        if (Stopwatch.GetElapsedTime(waitingSince).TotalSeconds < LongestWait)
-            return true;
-        Plugin.Log.Information("[actors] index {Index}'s aimed emote starts without its target taking", target.Index);
-        return false;
     }
 
     /// <summary>Draws or sheathes the weapon when it isn't as it should be, standing and playing as the game does it, and otherwise at once.</summary>
@@ -426,11 +384,9 @@ internal sealed unsafe class ActorPuppet
         throughBrio = false;
         refusal = null;
         Measured = null;
-        aiming = null;
         lookingAtPoint = false;
         gazing = false;
         faceShown = false;
-        startWaits = false;
         aimedPlayed = false;
     }
 

@@ -14,9 +14,6 @@ public sealed class ActorSchedule
     /// <summary>How fast an actor turns to face the way they go as they set off, in radians a second, unless given: 270° a second.</summary>
     public const float SetOffSpeed = 1.5f * MathF.PI;
 
-    /// <summary>How long before an aimed emote starts its target is set, in seconds.</summary>
-    public const double TargetLead = 0.2;
-
     /// <summary>The shortest a run of an emote counts as, in seconds.</summary>
     private const double MinRun = 0.1;
 
@@ -101,14 +98,11 @@ public sealed class ActorSchedule
     /// <summary>The target emote <paramref name="action"/> is aimed at, or null when it isn't, or isn't an emote.</summary>
     public ActorTarget? AimOf(int action) => aims[action];
 
-    /// <summary>The target holding at <paramref name="time"/>, nobody before the first flag, or that of an aimed emote starting within <see cref="TargetLead"/> after; null when the actor has no flags.</summary>
+    /// <summary>The target holding at <paramref name="time"/>, nobody before the first flag; null when the actor has no flags.</summary>
     public ActorTarget? TargetAt(double time)
     {
         if (Actor.Targets.Count == 0)
             return null;
-        for (var i = 0; i < aims.Length; i++)
-            if (aims[i] is { } aim && Blocks[i].Start - time is > 0.0 and <= TargetLead)
-                return aim;
         return Actor.Targets.IndexAt(time) is { } index ? Actor.Targets.Points[index].Value : ActorTarget.Nobody;
     }
 

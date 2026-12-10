@@ -32,9 +32,9 @@ internal static unsafe class ActorGaze
     /// <summary>The hard and soft target as they are.</summary>
     public static GazeMemory Read(Character* character) => new(character->TargetId.Id, character->SoftTargetId.Id);
 
-    /// <summary>Sets the hard target to the object with <paramref name="id"/> and clears the soft target, where they aren't; true when either changed.</summary>
+    /// <summary>Sets the hard target to the object with <paramref name="id"/> and clears the soft target, where they aren't.</summary>
     /// <remarks>The game keeps a soft target that matches the hard target as none, so setting both to one id never holds.</remarks>
-    public static bool Target(Character* character, ulong id) => Target(character, id, GposeCharacters.NoEntity);
+    public static void Target(Character* character, ulong id) => Target(character, id, GposeCharacters.NoEntity);
 
     /// <summary>Turns the head and eyes to <paramref name="point"/>.</summary>
     public static void Look(Character* character, Vector3 point)
@@ -67,22 +67,12 @@ internal static unsafe class ActorGaze
             SetTarget(controller, target, (uint)param, 0);
     }
 
-    private static bool Target(Character* character, ulong hard, ulong soft)
+    private static void Target(Character* character, ulong hard, ulong soft)
     {
-        var changed = false;
         if (!Holds(character->TargetId, hard))
-        {
             character->SetTargetId(hard);
-            changed = true;
-        }
-
         if (!Holds(character->SoftTargetId, soft))
-        {
             character->SetSoftTargetId(soft);
-            changed = true;
-        }
-
-        return changed;
     }
 
     /// <summary>True when <paramref name="now"/> already is <paramref name="wanted"/>; no target is read back as its entity id or as 0, with whatever type, so setting it again each frame doesn't reset the head's look-at.</summary>
