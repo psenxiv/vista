@@ -58,7 +58,7 @@ internal sealed class EmoteLengths
     /// <summary>Uses the length of an emote's opening or main animation as seen on the actor, when it's another than the one used.</summary>
     public void Saw(EmoteMeasure measure)
     {
-        var version = new EmoteVersion(measure.Emote, measure.Aimed);
+        var version = measure.Version;
         var used = Of(version, seen);
         var before = measure.Opening ? used.Opening : used.Seconds;
         if (Math.Abs(measure.Seconds - before) <= Different)
@@ -75,9 +75,10 @@ internal sealed class EmoteLengths
             };
         Changed = true;
         Plugin.Log.Information(
-            "[actors] emote {Emote}'s {Version:l} {Part:l} is {Seconds:0.00} s long, not {Before:0.00} s",
-            measure.Emote,
-            measure.Aimed ? "aimed" : "unaimed",
+            "[actors] emote {Emote}'s {Version:l}{Seat:l} {Part:l} is {Seconds:0.00} s long, not {Before:0.00} s",
+            version.Emote,
+            version.Aimed ? "aimed" : "unaimed",
+            version.Seat is { } seat ? $" {seat.ToString().ToLowerInvariant()}" : "",
             measure.Opening ? "opening" : "main animation",
             measure.Seconds,
             before
@@ -94,13 +95,13 @@ internal sealed class EmoteLengths
         return new EmoteRun(opening ?? file.Opening, seconds ?? file.Seconds);
     }
 
-    /// <summary>How long an emote's files say it takes.</summary>
+    /// <summary>How long a version of an emote's files say it takes: its own main timeline's, and a seated one with no opening.</summary>
     private EmoteRun File(GameEmote emote, EmoteVersion version)
     {
         if (Files.TryGetValue((race, version), out var run))
             return run;
-        var main = Read(emote.Version(version.Aimed).Main);
-        return Files[(race, version)] = new EmoteRun(Read(emote.Intro) ?? 0.0, main ?? Unknown);
+        var (_, main, intro) = emote.Timelines(version);
+        return Files[(race, version)] = new EmoteRun(Read(intro) ?? 0.0, Read(main) ?? Unknown);
     }
 
     private double? Read(ushort timeline)

@@ -82,6 +82,7 @@ internal sealed unsafe class ActorPuppet
         Refuse(null);
         held.Observer.Read(character);
         held.Place.Put(character, moment, first: !held.Body.Shown);
+        held.Place.Shift(character, direction.Seated, moment.Rotation);
 
         var aim = aimed ? aimAt : null;
         var (starts, replays) = held.Body.Starting(character, direction, still, dragging, restart);
@@ -89,10 +90,12 @@ internal sealed unsafe class ActorPuppet
         var aimsNow = starts && moment.Activity == Activity.Emoting && emote is not null && aim is not null;
         held.Gaze.Look(character, aimsNow ? new GazeOrder(aim, null) : gaze);
         if (starts)
-            held.Body.Start(character, direction, aim, replays);
+            held.Body.Start(character, direction, aim, replays, held.Memory);
 
         held.Face.Show(character, face);
         Measured = held.Body.Animate(character, direction, starts, still, held.Face.Held, held.Memory);
+        // The game puts its own shift back on an emote started in a seat and draws the body with it that frame.
+        held.Place.Shift(character, direction.Seated, moment.Rotation);
     }
 
     /// <summary>Puts the held actor back as it was and lets go of it. One that can't be written to now is tried again at the next call; one that's gone is forgotten.</summary>

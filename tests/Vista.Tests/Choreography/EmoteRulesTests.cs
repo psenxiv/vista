@@ -224,6 +224,24 @@ public class EmoteRulesTests
     }
 
     [Fact]
+    public void AVersionsTimelinesAreItsRowsMainAndOpeningAndASeatedOneHasNoOpening()
+    {
+        // Made-up values: Cheer row 16 (main 600, opening 590, aimed main 605) plays row 17 with no target; its chair mains are 701 and 801 aimed.
+        var cheer = new GameEmote(16, "Cheer", 600, 590, false)
+        {
+            Plays = 17,
+            AimedMain = 605,
+            ChairMain = 701,
+            AimedChairMain = 801,
+        };
+
+        Assert.Equal((17u, (ushort)600, (ushort)590), cheer.Timelines(new EmoteVersion(16, false)));
+        Assert.Equal((16u, (ushort)605, (ushort)590), cheer.Timelines(new EmoteVersion(16, true)));
+        Assert.Equal((17u, (ushort)701, (ushort)0), cheer.Timelines(new EmoteVersion(16, false, SeatKind.Chair)));
+        Assert.Equal((16u, (ushort)801, (ushort)0), cheer.Timelines(new EmoteVersion(16, true, SeatKind.Chair)));
+    }
+
+    [Fact]
     public void WithoutTargetTakesTheSeatedVersionsOfTheVersionForNoTarget()
     {
         // Made-up values: Snowball row 86 with chair and ground mains 610 and 620, its no-target row 87 with 611 and 621.

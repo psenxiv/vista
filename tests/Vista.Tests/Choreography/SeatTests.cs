@@ -115,6 +115,16 @@ public class SeatTests
     [InlineData(-1, Sit)]
     public void APoseIsHeldByItsEmoteOrTheSit(int pose, uint emote) => Assert.Equal(emote, ChairSeat.EmoteFor(pose));
 
+    [Theory]
+    // The chair has two poses, so the game holds pose 1 or 2 as itself and anything else as the sit's own loop, 0.
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    [InlineData(3, 0)]
+    [InlineData(-1, 0)]
+    public void TheGameHoldsAPoseItHasOrTheSitsOwnLoop(int pose, int held) =>
+        Assert.Equal(held, ChairSeat.PoseOf(pose));
+
     private static readonly Gen<(Vector3 Mark, float Rotation, SeatKind Kind, float Height, float Depth)> AnySeat =
         Gen.Select(
             Gen.Float[-30f, 30f],

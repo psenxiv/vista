@@ -1,9 +1,10 @@
 using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
+using FFXIVClientStructs.FFXIV.Client.Game.Control;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>What an actor was like before the first write, their weapon out or away too, to put back on letting go.</summary>
+/// <summary>What an actor was like before the first write, their weapon out or away and the kind of pose and pose the game held for them too, to put back on letting go.</summary>
 internal sealed record ActorMemory(
     Vector3 Position,
     float Rotation,
@@ -18,7 +19,9 @@ internal sealed record ActorMemory(
     float OverallSpeed,
     float[] SlotSpeeds,
     ushort Emote,
-    bool WeaponDrawn
+    bool WeaponDrawn,
+    EmoteController.PoseType PoseKind,
+    byte PoseState
 )
 {
     /// <summary>Reads <paramref name="character"/>, with the speeds of its first <paramref name="slots"/> slots.</summary>
@@ -37,11 +40,13 @@ internal sealed record ActorMemory(
             character->Timeline.OverallSpeed,
             character->Timeline.TimelineSequencer.TimelineSpeeds[..slots].ToArray(),
             character->EmoteController.EmoteId,
-            character->IsWeaponDrawn
+            character->IsWeaponDrawn,
+            character->EmoteController.CurrentPoseType,
+            character->EmoteController.CPoseState
         );
 
     /// <summary>The state as the log gives it.</summary>
     public string Text =>
         $"position {Position}, rotation {Rotation}, draw offset {DrawOffset}, mode {Mode} {ModeParam}, base {BaseOverride}, "
-        + $"overall speed {OverallSpeed}, slot speeds {string.Join('/', SlotSpeeds)}, emote {Emote}, weapon {(WeaponDrawn ? "out" : "away")}";
+        + $"overall speed {OverallSpeed}, slot speeds {string.Join('/', SlotSpeeds)}, emote {Emote}, weapon {(WeaponDrawn ? "out" : "away")}, pose {PoseKind} {PoseState}";
 }

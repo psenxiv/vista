@@ -1,6 +1,6 @@
 namespace Vista.Core.Choreography;
 
-/// <summary>Reads how long the animation in slot 0 is, believed once it has had time to load and has read the same for some frames running; one that was slow to load is read again. Times are seconds on any clock that only goes forward.</summary>
+/// <summary>Reads how long the animation watched in a timeline slot is, believed once it has had time to load and has read the same for some frames running; one that was slow to load is read again. Times are seconds on any clock that only goes forward.</summary>
 public sealed class LengthReading
 {
     private const int Frames = 3;
@@ -22,7 +22,7 @@ public sealed class LengthReading
         given = null;
     }
 
-    /// <summary>Notes the timeline slot 0 plays at <paramref name="now"/>, beginning again when it's another.</summary>
+    /// <summary>Notes the timeline the slot watched plays at <paramref name="now"/>, beginning again when it's another.</summary>
     public void See(ushort playing, double now)
     {
         if (playing == timeline)

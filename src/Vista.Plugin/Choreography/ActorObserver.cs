@@ -4,7 +4,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Character;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>Reads what the game made of what was last written to a held actor, and logs it: whether the position held, and what plays in slot 0. Runs in debug builds only.</summary>
+/// <summary>Reads what the game made of what was last written to a held actor, and logs it: whether the position held, and what plays in the slot last started. Runs in debug builds only.</summary>
 internal sealed unsafe class ActorObserver(int index)
 {
     private const float Moved = 0.01f;
@@ -13,6 +13,7 @@ internal sealed unsafe class ActorObserver(int index)
     private readonly long began = Environment.TickCount64;
     private Vector3? written;
     private ushort[] started = [];
+    private int slot;
     private ushort? odd;
     private int frames;
     private int movedFrames;
@@ -27,8 +28,13 @@ internal sealed unsafe class ActorObserver(int index)
 
     /// <summary>Notes the timelines just started, any of which slot 0 may play.</summary>
     [Conditional("DEBUG")]
-    public void Started(params ushort[] timelines)
+    public void Started(params ushort[] timelines) => StartedIn(0, timelines);
+
+    /// <summary>Notes the timelines just started, any of which timeline slot <paramref name="playedIn"/> may play.</summary>
+    [Conditional("DEBUG")]
+    public void StartedIn(int playedIn, params ushort[] timelines)
     {
+        slot = playedIn;
         started = [.. timelines.Where(id => id != 0)];
         odd = null;
         startUnread = true;
@@ -40,25 +46,27 @@ internal sealed unsafe class ActorObserver(int index)
     {
         ReadPosition(character->Position);
         var sequencer = &character->Timeline.TimelineSequencer;
-        var slot0 = sequencer->TimelineIds[0];
+        var playing = sequencer->TimelineIds[slot];
         if (startUnread)
             Plugin.Log.Information(
-                "[actors] index {Index} after the update: slot 0 timeline {Timeline}, speed {Speed}, overall speed {Overall}, mode {Mode}, emote {Emote}",
+                "[actors] index {Index} after the update: slot {Slot} timeline {Timeline}, speed {Speed}, overall speed {Overall}, mode {Mode}, emote {Emote}",
                 index,
-                slot0,
-                sequencer->TimelineSpeeds[0],
+                slot,
+                playing,
+                sequencer->TimelineSpeeds[slot],
                 character->Timeline.OverallSpeed,
                 character->Mode,
                 character->EmoteController.EmoteId
             );
         startUnread = false;
 
-        ushort? now = started.Length == 0 || started.Contains(slot0) ? null : slot0;
+        ushort? now = started.Length == 0 || started.Contains(playing) ? null : playing;
         if (now is not null && now != odd)
             Plugin.Log.Information(
-                "[actors] index {Index}: slot 0 plays timeline {Timeline}, not {Started:l}",
+                "[actors] index {Index}: slot {Slot} plays timeline {Timeline}, not {Started:l}",
                 index,
-                slot0,
+                slot,
+                playing,
                 Names(started)
             );
         odd = now;

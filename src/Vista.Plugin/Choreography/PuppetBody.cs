@@ -1,6 +1,7 @@
 using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
+using Lumina.Excel.Sheets;
 using Vista.Core.Choreography;
 using Stopwatch = System.Diagnostics.Stopwatch;
 
@@ -40,7 +41,7 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     private nint? body;
     private bool trusted;
 
-    // The timeline slot 0 played when last looked at, and the body's animations then.
+    // The timeline the watched slot played when last looked at, and the body's animations then.
     private ushort lastPlaying;
     private readonly HashSet<nint> seen = [];
 
@@ -56,8 +57,17 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     // When an emote played once that the game ended is started again.
     private readonly EndReplay endReplay = new();
 
-    // Whether the emote started last plays its aimed version.
-    private bool aimedPlayed;
+    // The version of the emote started last, null when none was.
+    private Played? played;
+
+    // The body's animations as the character was sat down for an emote played seated, which starts once the sit's loop has loaded.
+    private (HashSet<nint> Before, long At)? satDown;
+
+    // True when the emote started last began just after the character was sat down, whose loop could be taken for it, so its length isn't read.
+    private bool doubtful;
+
+    // True once Vista told the game which pose the character holds, until the pose it held is put back as they stand.
+    private bool posed;
 
     // True once the emote started last was moved on from its opening, which is done once a start so the game and Vista don't switch it back and forth.
     private bool openingSkipped;
@@ -74,7 +84,7 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     /// <summary>Forgets the animation started, for an actor that went missing.</summary>
     public void Lose() => shown = null;
 
-    /// <summary>Whether the moment's animation is started this frame: as it changes, on <paramref name="restart"/>, or once the game ended one played once, which is a replay; while <paramref name="dragging"/>, only as the action or what the actor does in it changes.</summary>
+    /// <summary>Whether the moment's animation is started this frame: as it changes, which while <paramref name="dragging"/> is as <see cref="ActorDirection.StartsOver"/> has it, on <paramref name="restart"/>, once the character sat down for it, or once the game ended one played once, which is a replay.</summary>
     public (bool Starts, bool Replays) Starting(
         Character* character,
         ActorDirection direction,
@@ -83,21 +93,24 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
         bool restart
     )
     {
-        var (moment, emote) = (direction.Moment, direction.Emote);
-        var now = direction.Key;
-        var changed = dragging ? moment.ActionIndex != shownAction || moment.Activity != shown?.Activity : shown != now;
-        var once = PlayedOnce(moment, emote);
-        var fresh = restart || shown is null || changed;
+        var once = PlayedOnce(direction.Moment, direction.Emote);
+        var fresh = restart || shown is null || direction.StartsOver(shown, shownAction, dragging) || Sat(character);
         // One played once that the game no longer plays has been ended by it.
-        var replays = !fresh && once is not null && endReplay.Replays(still, Plays(character, once));
+        var replays = !fresh && once is not null && endReplay.Replays(still, Plays(character));
         return (fresh || replays, replays);
     }
 
-    /// <summary>Starts the moment's animation, an aimed emote at <paramref name="aimAt"/>, as a replay when <paramref name="replays"/>.</summary>
-    public void Start(Character* character, ActorDirection direction, ulong? aimAt, bool replays)
+    /// <summary>Starts the moment's animation, an aimed emote at <paramref name="aimAt"/>, as a replay when <paramref name="replays"/>; one that stands puts back the pose the game held as <paramref name="memory"/> has it.</summary>
+    public void Start(Character* character, ActorDirection direction, ulong? aimAt, bool replays, ActorMemory memory)
     {
         endReplay.Started(replays);
-        Start(character, direction.Moment, direction.Emote, aimAt, direction.Run.Opening);
+        if (direction.Seated is null && posed)
+        {
+            PutBackPose(character, memory);
+            posed = false;
+        }
+
+        Start(character, direction, aimAt);
         shown = direction.Key;
     }
 
@@ -118,9 +131,9 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
         var put = still && once is not null ? moment with { Into = GameEnd.Hold(moment.Into, run) } : moment;
         SetSpeeds(character, moment, still, faceHeld);
         Unfreeze(character, moment, still);
-        Seek(character, put, emote, still, run.Opening);
-        // Not on a start's frame, when slot 0 can still show what played before.
-        if (!started && once is not null && Plays(character, once))
+        Seek(character, direction with { Moment = put }, still);
+        // Not on a start's frame, when the slot can still show what played before.
+        if (!started && once is not null && Plays(character))
             endReplay.Saw();
         // An emote that draws or puts away the weapon does so itself as it plays; held or scrubbed, it skips the moment it does, so the weapon is set.
         if (still || emote is not { Weapon: not WeaponChange.None })
@@ -132,12 +145,22 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     private static GameEmote? PlayedOnce(ActorMoment moment, GameEmote? emote) =>
         moment.Activity == Activity.Emoting && emote is { Loops: false } ? emote : null;
 
-    /// <summary>True while slot 0 plays the opening or main timeline of <paramref name="emote"/>'s version started last.</summary>
-    private bool Plays(Character* character, GameEmote emote)
+    /// <summary>True while the version of the emote started last plays its opening or main timeline in its slot.</summary>
+    private bool Plays(Character* character)
     {
-        var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
-        return playing == MainOf(emote) || (emote.Intro != 0 && playing == emote.Intro);
+        if (played is not { Main: not 0 } version)
+            return false;
+        var playing = character->Timeline.TimelineSequencer.TimelineIds[version.Slot];
+        return playing == version.Main || (version.Intro != 0 && playing == version.Intro);
     }
+
+    /// <summary>True once the character sat down for an emote played seated has the sit's loop, or it was waited for long enough.</summary>
+    private bool Sat(Character* character) =>
+        satDown is { } sat
+        && (
+            AnimationSeek.Body(character, sat.Before) is not null
+            || Stopwatch.GetElapsedTime(sat.At).TotalSeconds > LoadWait
+        );
 
     /// <summary>Draws or sheathes the weapon when it isn't as it should be, standing and playing as the game does it, and otherwise at once.</summary>
     private void HoldWeapon(Character* character, ActorMoment moment, bool? drawn, bool still)
@@ -152,14 +175,17 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
         observer.Started(timeline);
     }
 
-    /// <summary>Starts the moment's animation at its first frame, interrupting whatever plays; an emote in its aimed version at <paramref name="aimAt"/>, or with none, its version for no target, and at its main animation when the moment is past its <paramref name="opening"/>.</summary>
-    private void Start(Character* character, ActorMoment moment, GameEmote? emote, ulong? aimAt, double opening)
+    /// <summary>Starts the moment's animation at its first frame, interrupting whatever plays; an emote in its aimed version at <paramref name="aimAt"/>, or with none, its version for no target, seated as the direction has it, and at its main animation when the moment is past its opening.</summary>
+    private void Start(Character* character, ActorDirection direction, ulong? aimAt)
     {
-        var aimed = aimAt is not null;
+        var (moment, emote, opening) = (direction.Moment, direction.Emote, direction.Run.Opening);
         reading.Restart(Now);
         openingSkipped = false;
         outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
         body = null;
+        played = null;
+        doubtful = satDown is not null;
+        satDown = null;
         switch (moment.Activity)
         {
             case Activity.TurningLeft:
@@ -175,28 +201,25 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
                 StartBase(character, Run);
                 break;
             case Activity.Emoting when emote is not null:
-                aimedPlayed = aimed;
-                var (row, main) = emote.Version(aimed);
-                StandNormally(character, 0);
+                var version = new EmoteVersion(emote.Id, aimAt is not null, direction.Version?.Seat);
+                var (row, main, intro) = emote.Timelines(version);
+                played = new Played(version, main, intro, SlotOf(version, main));
+                if (!Seat(character, direction))
+                    break;
                 var earlier = character->EmoteController.EmoteId;
-                var played = PlayEmote(character, row, aimAt);
+                var took = PlayEmote(character, row, aimAt);
                 var now = character->EmoteController.EmoteId;
                 // The game may play another in its place, but one refused leaves what was there.
-                if (now == 0 || (!played && now == earlier))
+                if (now == 0 || (!took && now == earlier))
                 {
                     StartIdle(character);
                     break;
                 }
 
-                observer.Started(main, emote.Intro);
+                observer.StartedIn(played.Value.Slot, main, intro);
                 // An opening read as none is left to play, so the game moves on by itself and its length can be measured.
-                if (
-                    played
-                    && emote.Intro != 0
-                    && IntroOf(emote, opening) is > 0.0 and var intro
-                    && moment.Into >= intro
-                )
-                    SkipOpening(character, emote);
+                if (took && IntroOf(played.Value, opening) is > 0.0 and var opened && moment.Into >= opened)
+                    SkipOpening(character);
                 break;
             default:
                 var endedItself = EndedItself(character);
@@ -207,6 +230,67 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
         }
     }
 
+    /// <summary>Puts the character as an emote starts from: standing, or for one played in a seat, seated in it and holding the pose the direction has; false when it was first sat down, and the emote waits for that.</summary>
+    private bool Seat(Character* character, ActorDirection direction)
+    {
+        if (direction is not { Seated.Kind: { } kind, Hold: { } hold })
+        {
+            StandNormally(character, 0);
+            return true;
+        }
+
+        var sitting =
+            character->Mode == CharacterModes.InPositionLoop && character->ModeParam == EmoteRules.ModeOf(kind);
+        // The sit itself is started again whole, through standing, which the game shows seated with no sit-down.
+        var sits = direction.Emote?.Id == hold.Sit.Id;
+        if (sitting && !sits)
+        {
+            Pose(character, kind, hold.Pose);
+            return true;
+        }
+
+        StandNormally(character, 0);
+        if (sits)
+        {
+            Pose(character, kind, 0);
+            return true;
+        }
+
+        // The game refuses a seat's pose or seated version to a character that isn't seated.
+        return !SitDown(character, kind, hold.Sit);
+    }
+
+    /// <summary>Seats the character in <paramref name="sit"/>, past its opening, for an emote that starts once the sit's loop has loaded; false when the game refused it.</summary>
+    private bool SitDown(Character* character, SeatKind kind, GameEmote sit)
+    {
+        Pose(character, kind, 0);
+        var before = AnimationSeek.Bodies(character);
+        if (!PlayEmote(character, sit.Plays))
+            return false;
+        character->Timeline.TimelineSequencer.PlayTimeline(sit.Main);
+        observer.Started(sit.Main);
+        satDown = (before, Stopwatch.GetTimestamp());
+        return true;
+    }
+
+    /// <summary>Tells the game which kind of sit the character is in and which of its poses it holds, which it reads as an emote starts in a seat.</summary>
+    private void Pose(Character* character, SeatKind kind, int pose)
+    {
+        posed = true;
+        character->EmoteController.CurrentPoseType =
+            kind == SeatKind.Chair ? EmoteController.PoseType.Sit : EmoteController.PoseType.GroundSit;
+        character->EmoteController.CPoseState = (byte)pose;
+    }
+
+    /// <summary>The timeline slot <paramref name="version"/> plays in: its main timeline's for a seated version, and otherwise the base slot.</summary>
+    private static int SlotOf(EmoteVersion version, ushort main)
+    {
+        if (version.Seat is null)
+            return 0;
+        var slot = Plugin.Data.GetExcelSheet<ActionTimeline>().GetRowOrDefault(main)?.Stance ?? 0;
+        return slot < Slots ? slot : 0;
+    }
+
     /// <summary>True when the game has ended the emote shown last and gone back to standing by itself, so starting the idle again would restart it.</summary>
     private bool EndedItself(Character* character) =>
         shown is { Activity: Activity.Emoting }
@@ -214,23 +298,26 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
         && character->EmoteController.EmoteId == 0
         && character->Timeline.BaseOverride == 0;
 
-    /// <summary>Puts the animation as far through as the moment is into it, when the game plays what was started. An emote that begins with a movement of its own is put past it by its <paramref name="opening"/> as the schedule has it.</summary>
-    private void Seek(Character* character, ActorMoment moment, GameEmote? emote, bool still, double opening)
+    /// <summary>Puts the animation as far through as the moment is into it, when the game plays what was started, in the slot of the emote's version. An emote that begins with a movement of its own is put past it by its opening as the schedule has it.</summary>
+    private void Seek(Character* character, ActorDirection direction, bool still)
     {
+        var (moment, emote, opening) = (direction.Moment, direction.Emote, direction.Run.Opening);
         var into = moment.Into;
-        var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
+        var version = moment.Activity == Activity.Emoting ? played : null;
+        var slot = version?.Slot ?? 0;
+        var playing = character->Timeline.TimelineSequencer.TimelineIds[slot];
         // The game goes on to the loop before the opening's animation ends, even held there, so the opening lasts until it did.
         if (
             !openingSkipped
-            && emote is { Intro: not 0 }
-            && playing == MainOf(emote)
-            && lastPlaying == emote.Intro
+            && version is { Intro: not 0 } opens
+            && playing == opens.Main
+            && lastPlaying == opens.Intro
             && body is { } opened
             && trusted
         )
-            measured = new EmoteMeasure(emote.Id, aimedPlayed, Opening: true, AnimationSeek.Time(opened));
+            measured = new EmoteMeasure(opens.Version, Opening: true, AnimationSeek.Time(opened));
         reading.See(playing, Now);
-        if (Watched(character) is not { } watched)
+        if (Watched(character, playing, version?.Version.Seat is not null) is not { } watched)
             return;
         switch (moment.Activity)
         {
@@ -240,25 +327,25 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
             case Activity.Running when playing == Run:
                 AnimationSeek.Set(character, watched, into, loops: true, still);
                 break;
-            case Activity.Emoting when emote is { Intro: not 0 } && playing == emote.Intro:
-                if (!openingSkipped && PastOpening(watched, emote, into, still, opening))
-                    SkipOpening(character, emote);
+            case Activity.Emoting when version is { Intro: not 0 } && playing == version.Value.Intro:
+                if (!openingSkipped && PastOpening(watched, version.Value, into, still, opening))
+                    SkipOpening(character);
                 else
                     AnimationSeek.Set(character, watched, into, loops: false, still);
                 break;
-            case Activity.Emoting when emote is not null && playing == MainOf(emote):
-                Measure(watched, emote);
+            case Activity.Emoting when emote is not null && version is { Main: not 0 } && playing == version.Value.Main:
+                Measure(watched, version.Value);
                 // Held back within the opening, the game would show the loop's start, so the opening is played again.
-                if (still && IntroOf(emote, opening) is > 0.0 and var held && into < held)
+                if (still && IntroOf(version.Value, opening) is > 0.0 and var held && into < held)
                 {
-                    ReplayOpening(character, moment, emote, opening);
+                    ReplayOpening(character, direction);
                     break;
                 }
 
                 AnimationSeek.Set(
                     character,
                     watched,
-                    Math.Max(into - IntroOf(emote, opening), 0.0),
+                    Math.Max(into - IntroOf(version.Value, opening), 0.0),
                     emote.Loops,
                     still
                 );
@@ -266,11 +353,10 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
         }
     }
 
-    /// <summary>The body's animation to read and move: the one that loaded after the last start, or after the game went on to another, kept while it's there; null while that's loading.</summary>
-    private nint? Watched(Character* character)
+    /// <summary>The body's animation to read and move: the one that loaded after the last start, or after the game went on to another, kept while it's there; null while that's loading. A <paramref name="seated"/> version's is never taken to be the first found, which is the seat's loop beside it.</summary>
+    private nint? Watched(Character* character, ushort playing, bool seated)
     {
-        var playing = character->Timeline.TimelineSequencer.TimelineIds[0];
-        // The game may load the new animation in the update that changed slot 0, so what was there before that counts as old.
+        // The game may load the new animation in the update that changed the slot, so what was there before that counts as old.
         if (playing != lastPlaying && outgoing is null)
             (outgoing, body) = ((new HashSet<nint>(seen), Stopwatch.GetTimestamp()), null);
         lastPlaying = playing;
@@ -279,63 +365,68 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
         if (outgoing is { } before)
         {
             if (AnimationSeek.Body(character, before.Controls) is { } fresh)
-                (body, trusted, outgoing) = (fresh, true, null);
-            else if (Stopwatch.GetElapsedTime(before.At).TotalSeconds <= LoadWait)
+                (body, trusted, outgoing) = (fresh, !doubtful, null);
+            else if (seated || Stopwatch.GetElapsedTime(before.At).TotalSeconds <= LoadWait)
                 return null;
             else
                 (body, trusted, outgoing) = (AnimationSeek.Body(character), false, null);
         }
 
         if (body is not { } held || !AnimationSeek.Has(character, held))
+        {
+            if (seated)
+                return body = null;
             (body, trusted) = (AnimationSeek.Body(character), false);
+        }
+
         return body;
     }
 
-    /// <summary>The main timeline of the version of <paramref name="emote"/> started last.</summary>
-    private ushort MainOf(GameEmote emote) => emote.Version(aimedPlayed).Main;
+    /// <summary>How long a version's opening movement is: 0 when it has none, and otherwise its <paramref name="opening"/> as the schedule has it.</summary>
+    private static double IntroOf(Played version, double opening) => version.Intro == 0 ? 0.0 : opening;
 
-    /// <summary>How long an emote's opening movement is: 0 when it has none, and otherwise its <paramref name="opening"/> as the schedule has it.</summary>
-    private static double IntroOf(GameEmote emote, double opening) => emote.Intro == 0 ? 0.0 : opening;
-
-    /// <summary>Reports how long the emote's main animation is, once that's believed.</summary>
-    private void Measure(nint watched, GameEmote emote)
+    /// <summary>Reports how long the version's main animation is, once that's believed.</summary>
+    private void Measure(nint watched, Played version)
     {
         if (reading.Read(trusted ? AnimationSeek.Length(watched) : null, LoadedAfter, Now) is { } length)
-            measured = new EmoteMeasure(emote.Id, aimedPlayed, Opening: false, length);
+            measured = new EmoteMeasure(version.Version, Opening: false, length);
     }
 
     /// <summary>True when a moment <paramref name="into"/> the emote is past its opening: held, against the schedule's opening, the same mark <see cref="ReplayOpening"/> goes back by, else against the animation's own length.</summary>
-    private static bool PastOpening(nint watched, GameEmote emote, double into, bool still, double opening) =>
-        still && IntroOf(emote, opening) is > 0.0 and var held
+    private static bool PastOpening(nint watched, Played version, double into, bool still, double opening) =>
+        still && IntroOf(version, opening) is > 0.0 and var held
             ? into >= held
             : AnimationSeek.Past(watched, into, still);
 
-    /// <summary>Plays the emote's opening again, from the loop, counting the loop's animation as old; a seated one is started again whole.</summary>
-    private void ReplayOpening(Character* character, ActorMoment moment, GameEmote emote, double opening)
+    /// <summary>Plays the opening of the version started last again, from the loop, counting the loop's animation as old; a seated one is started again whole.</summary>
+    private void ReplayOpening(Character* character, ActorDirection direction)
     {
+        if (played is not { } version)
+            return;
         // Played by itself on a seated character, the opening makes the game end the emote two seconds later.
-        if (character->Mode == CharacterModes.InPositionLoop && !aimedPlayed)
+        if (character->Mode == CharacterModes.InPositionLoop && !version.Version.Aimed)
         {
-            Start(character, moment, emote, null, opening);
+            Start(character, direction, null);
             return;
         }
 
         openingSkipped = false;
         outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
         body = null;
-        character->Timeline.TimelineSequencer.PlayTimeline(emote.Intro);
-        observer.Started(emote.Intro);
+        character->Timeline.TimelineSequencer.PlayTimeline(version.Intro);
+        observer.Started(version.Intro);
     }
 
-    /// <summary>Plays the main timeline of <paramref name="emote"/>'s version started last in the place of its opening, whose animation then counts as old.</summary>
-    private void SkipOpening(Character* character, GameEmote emote)
+    /// <summary>Plays the main timeline of the version started last in the place of its opening, whose animation then counts as old.</summary>
+    private void SkipOpening(Character* character)
     {
+        if (played is not { } version)
+            return;
         openingSkipped = true;
         outgoing = (AnimationSeek.Bodies(character), Stopwatch.GetTimestamp());
         body = null;
-        var main = MainOf(emote);
-        character->Timeline.TimelineSequencer.PlayTimeline(main);
-        observer.Started(main);
+        character->Timeline.TimelineSequencer.PlayTimeline(version.Main);
+        observer.Started(version.Main);
     }
 
     /// <summary>Plays the idle timeline, also interrupting the ending emote that leaving a looping emote's mode plays.</summary>
@@ -436,6 +527,7 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     internal static void PutBack(Character* character, ActorMemory memory)
     {
         character->Timeline.IsWeaponDrawn = memory.WeaponDrawn;
+        PutBackPose(character, memory);
         if (!GposeCharacters.Allowed(character->Mode))
         {
             // Left in place it would play again once the mode ends.
@@ -457,12 +549,22 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
             character->Timeline.TimelineSequencer.PlayTimeline(memory.BaseOverride == 0 ? Idle : memory.BaseOverride);
         }
 
+        // Playing an emote can change the pose the game holds, which it then plays the next time.
+        PutBackPose(character, memory);
+
         // Leaving a looping emote's mode can reset the draw offset; the model takes it up when it's next moved.
         if ((Vector3)character->DrawOffset != memory.DrawOffset)
         {
             character->DrawOffset = memory.DrawOffset;
             character->SetPosition(memory.Position.X, memory.Position.Y, memory.Position.Z);
         }
+    }
+
+    /// <summary>Puts back the kind of pose and the pose the game held for the character, as <paramref name="memory"/> has them.</summary>
+    private static void PutBackPose(Character* character, ActorMemory memory)
+    {
+        character->EmoteController.CurrentPoseType = memory.PoseKind;
+        character->EmoteController.CPoseState = memory.PoseState;
     }
 
     /// <summary>Puts each held slot's speed back as <paramref name="memory"/> has it; one at the overall speed goes to what that is now, which another plugin may have changed since.</summary>
@@ -476,4 +578,7 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
             character->Timeline.TimelineSequencer.SetSlotSpeed((uint)slot, speed);
         }
     }
+
+    /// <summary>A version of an emote as it was started: its main and opening timelines, 0 for none, and the timeline slot it plays in.</summary>
+    private readonly record struct Played(EmoteVersion Version, ushort Main, ushort Intro, int Slot);
 }

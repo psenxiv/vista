@@ -17,6 +17,12 @@ public readonly record struct ActorDirection(
     /// <summary>True while the stand-in is a seat's stand-up.</summary>
     public bool StandsUp { get; init; }
 
+    /// <summary>What the game is told the seat holds as an emote starts in it; null while the body stands or stands up.</summary>
+    public SeatHold? Hold { get; init; }
+
+    /// <summary>The version of the emote playing, an action's as it was laid out and a seat's own unaimed and standing; null while none plays.</summary>
+    public EmoteVersion? Version { get; init; }
+
     /// <summary>Which animation is shown, started afresh when it changes.</summary>
     public AnimationKey Key =>
         new(Moment.Activity, Moment.Emote?.Emote, Moment.Emote?.Skip ?? 0.0, Aim is not null, Moment.Began);
@@ -34,7 +40,7 @@ public readonly record struct ActorDirection(
         var seat =
             schedule.KnowsEmotes && schedule.Actor.Sitting.Count > 0
                 ? Seat(schedule, Math.Max(time, 0.0), moment, run, emotes, seats)
-                : new Seating(moment, run, null, false);
+                : new Seating(moment, run, null, false, 0);
         (moment, run) = (seat.Moment, seat.Run);
         var emote = moment.Emote is { } action ? emotes(action.Emote) : null;
         // The game plays an emote that doesn't loop once, so one played again is played afresh each run.
@@ -47,7 +53,28 @@ public readonly record struct ActorDirection(
         {
             Seated = seat.Seated,
             StandsUp = seat.StandsUp,
+            Hold =
+                !seat.StandsUp && seat.Seated?.Kind is { } kind && seats(kind) is { } own && emotes(own.Sit) is { } sit
+                    ? new SeatHold(sit, seat.Pose)
+                    : null,
+            Version = moment is { Activity: Activity.Emoting, Emote: { } played }
+                ? moment.ActionIndex is { } i
+                    ? schedule.VersionOf(i)
+                    : new EmoteVersion(played.Emote, false)
+                : null,
         };
+    }
+
+    /// <summary>True when this is started over <paramref name="shown"/>, shown for action <paramref name="shownAction"/>: as the key changes, but while <paramref name="dragging"/> only as the action or what the actor does in it changes, or as a seat's own emote standing in for none changes or begins again.</summary>
+    public bool StartsOver(AnimationKey? shown, int? shownAction, bool dragging)
+    {
+        var now = Key;
+        if (!dragging)
+            return shown != now;
+        if (Moment.ActionIndex != shownAction || Moment.Activity != shown?.Activity)
+            return true;
+        return Moment is { ActionIndex: null, Activity: Activity.Emoting }
+            && (now.Emote != shown?.Emote || now.Began != shown?.Began);
     }
 
     /// <summary>What the sitting row makes of <paramref name="moment"/>: the action under way unless a flag cut it, or else the seat's own emote standing in for none, a stand-up, or standing.</summary>
@@ -71,11 +98,13 @@ public readonly record struct ActorDirection(
         )
         {
             var seated = moment.Activity == Activity.Emoting && schedule.VersionOf(index).Seat is not null;
-            return new Seating(moment, run, seated ? schedule.SittingAt(time) : null, false);
+            var sitting = seated ? schedule.SittingAt(time) : null;
+            var pose = sitting is { Kind: { } on } && seats(on) is { } own ? own.PoseOf(sitting.Pose) : 0;
+            return new Seating(moment, run, sitting, false, pose);
         }
 
         if (LastChange(flags, time) is not { } change)
-            return new Seating(moment, run, null, false);
+            return new Seating(moment, run, null, false, 0);
         var flag = flags[change];
         var from = change > 0 ? flags[change - 1].Value : ActorSitting.Standing;
         // When the last action stopped playing: where a flag cut it, after its turn, or at its block's end.
@@ -103,7 +132,8 @@ public readonly record struct ActorDirection(
                         StandIn(moment, seat.Sit, new EmoteLength.Open(), began, 0.0, time),
                         sitRun,
                         schedule.SittingAt(time),
-                        false
+                        false,
+                        0
                     );
                 began = sat;
             }
@@ -111,7 +141,7 @@ public readonly record struct ActorDirection(
             // The sit's only opening sits down, so within its kind it starts past it.
             var skip = resumed || (held == seat.Sit && sameKind) ? heldRun.Opening : 0.0;
             var holding = StandIn(moment, held, new EmoteLength.Open(), began, skip, time);
-            return new Seating(holding, heldRun, schedule.SittingAt(time), false);
+            return new Seating(holding, heldRun, schedule.SittingAt(time), false, seat.PoseOf(flag.Value.Pose));
         }
 
         if (!resumed && from.Kind is { } old && seats(old) is { } left)
@@ -123,7 +153,8 @@ public readonly record struct ActorDirection(
                     StandIn(moment, left.StandUp, new EmoteLength.Times(1), began, 0.0, time),
                     upRun,
                     from,
-                    true
+                    true,
+                    0
                 );
             began = stood;
         }
@@ -209,9 +240,16 @@ public readonly record struct ActorDirection(
             },
             default,
             null,
-            false
+            false,
+            0
         );
 
-    /// <summary>The moment and run the sitting row leaves, the seat under it, and whether it's a stand-up.</summary>
-    private readonly record struct Seating(ActorMoment Moment, EmoteRun Run, ActorSitting? Seated, bool StandsUp);
+    /// <summary>The moment and run the sitting row leaves, the seat under it, whether it's a stand-up, and the number of the pose the game holds in the seat.</summary>
+    private readonly record struct Seating(
+        ActorMoment Moment,
+        EmoteRun Run,
+        ActorSitting? Seated,
+        bool StandsUp,
+        int Pose
+    );
 }

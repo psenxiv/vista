@@ -95,6 +95,63 @@ public class SeatedDirectionTests
     }
 
     [Fact]
+    public void SittingDownIntoAPoseHoldsTheSitAndThenThePose()
+    {
+        var schedule = Laid([], (0.0, Chair(pose: 1)));
+
+        // The sit's 0.5 s opening from 0 is the sit itself, pose 0; chair pose 1 (emote 95) from 0.5 holds pose 1.
+        var sitting = At(schedule, 0.25);
+        Assert.Equal(new SeatHold(SeatedEmotes(Sit)!, 0), sitting.Hold);
+        Assert.Equal(new EmoteVersion(Sit, false), sitting.Version);
+        var posing = At(schedule, 1.0);
+        Assert.Equal(new SeatHold(SeatedEmotes(Sit)!, 1), posing.Hold);
+        Assert.Equal(new EmoteVersion(ChairPose1, false), posing.Version);
+    }
+
+    [Theory]
+    // Chair pose 2 is the game's; pose 5 is past its two, so the game holds the sit's own loop, 0.
+    [InlineData(2, 2)]
+    [InlineData(5, 0)]
+    public void ASeatedEmoteHoldsTheSeatsPoseAndPlaysItsChairVersion(int pose, int held)
+    {
+        var direction = At(Laid([Waves(1, start: 1.0)], (0.0, Chair(pose: pose))), 2.0);
+
+        // Wave's 2.5 s chair run from 1.0 is under way at 2.0.
+        Plays(direction, 0, Wave);
+        Assert.Equal(new EmoteVersion(Wave, false, SeatKind.Chair), direction.Version);
+        Assert.Equal(new SeatHold(SeatedEmotes(Sit)!, held), direction.Hold);
+    }
+
+    [Fact]
+    public void NothingIsHeldWhileStandingUpOrPlayingStanding()
+    {
+        var bow = new EmoteAction(1.0, Bow, new EmoteLength.Times(1));
+        var schedule = Laid([bow], (0.0, OnChair), (3.0, ActorSitting.Standing));
+
+        // Bow plays standing from 1.0 to 2.5; the stand-up from the flag at 3.0 runs 1.25 s; after 4.25 the actor stands.
+        Assert.Null(At(schedule, 2.0).Hold);
+        Assert.Equal(new EmoteVersion(Bow, false), At(schedule, 2.0).Version);
+        var rising = At(schedule, 3.5);
+        Assert.Null(rising.Hold);
+        Assert.Equal(new EmoteVersion(StandUp, false), rising.Version);
+        Assert.Null(At(schedule, 5.0).Hold);
+        Assert.Null(At(schedule, 5.0).Version);
+    }
+
+    [Fact]
+    public void DraggedFromOneStandInToAnotherItStartsOver()
+    {
+        var bow = new EmoteAction(2.0, Bow, new EmoteLength.Times(1));
+        var schedule = Laid([bow], (0.0, OnChair), (5.0, Chair(pose: 1)));
+        var sat = At(schedule, 1.0).Key;
+
+        // The sit from 0, still at 1.5; Bow from 2.0 to 3.5; the sit back from 3.5, past its opening; pose 1 from 5.0.
+        Assert.False(At(schedule, 1.5).StartsOver(sat, null, dragging: true));
+        Assert.True(At(schedule, 4.0).StartsOver(sat, null, dragging: true));
+        Assert.True(At(schedule, 5.5).StartsOver(At(schedule, 4.0).Key, null, dragging: true));
+    }
+
+    [Fact]
     public void AnEmoteInAChairPlaysSeated()
     {
         var direction = At(Laid([Waves(1, start: 1.0)], (0.0, OnChair)), 2.0);

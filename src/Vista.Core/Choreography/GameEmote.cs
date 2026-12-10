@@ -43,4 +43,11 @@ public sealed record GameEmote(
 
     /// <summary>The row and main timeline of the version aimed at a target, or of the version for no target.</summary>
     public (uint Row, ushort Main) Version(bool aimed) => aimed ? (Id, AimedMain) : (Plays, Main);
+
+    /// <summary>The row the game is asked to play for <paramref name="version"/>, its main timeline, and its opening's, 0 for none; a seated version has no opening.</summary>
+    public (uint Row, ushort Main, ushort Intro) Timelines(EmoteVersion version)
+    {
+        var (row, main) = Version(version.Aimed);
+        return version.Seat is { } kind ? (row, SeatedMain(kind, version.Aimed), (ushort)0) : (row, main, Intro);
+    }
 }

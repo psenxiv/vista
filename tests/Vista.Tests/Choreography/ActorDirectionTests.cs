@@ -51,6 +51,41 @@ public class ActorDirectionTests
     }
 
     [Fact]
+    public void AnEmotePlayedAgainEachRunStartsOverEachRunUnlessDragged()
+    {
+        var schedule = Schedule([Waves(3)]);
+        var shown = At(schedule, 0.5).Key;
+        var next = At(schedule, 2.0);
+
+        // Runs of 1.5 s from 0: 0.5 is in run 0 and 2.0 in run 1, which began afresh at 1.5; dragged, it's still action 0 emoting, so it's only moved on.
+        Assert.True(next.StartsOver(shown, 0, dragging: false));
+        Assert.False(next.StartsOver(shown, 0, dragging: true));
+        Assert.False(At(schedule, 0.9).StartsOver(shown, 0, dragging: false));
+    }
+
+    [Fact]
+    public void DraggedOntoAnotherActionItStartsOver()
+    {
+        var schedule = Schedule([Waves(1), Waves(1)]);
+        var shown = At(schedule, 0.5).Key;
+
+        // The second Wave begins at 1.5, after the first's one 1.5 s run.
+        Assert.True(At(schedule, 2.0).StartsOver(shown, 0, dragging: true));
+        Assert.True(At(schedule, 0.5).StartsOver(null, null, dragging: true));
+    }
+
+    [Fact]
+    public void AnActionsVersionIsTheOneItPlaysAndNothingPlaysNone()
+    {
+        var schedule = Aimed(new Vector3(0f, 0f, 3f), Waves(1));
+
+        // Row 2 is straight ahead, so there's no turn, and Wave plays aimed and standing from 0 to its 2 s aimed run's end.
+        Assert.Equal(new EmoteVersion(Wave, true), At(schedule, 1.0).Version);
+        Assert.Null(At(schedule, 3.0).Version);
+        Assert.Null(At(schedule, 1.0).Hold);
+    }
+
+    [Fact]
     public void ARepeatedEmoteThatDoesntLoopIsTheRunUnderWay()
     {
         var direction = At(Schedule([Waves(3)]), 2.0);

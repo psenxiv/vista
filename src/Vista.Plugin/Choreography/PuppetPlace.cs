@@ -5,7 +5,7 @@ using Vista.Plugin.Game;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>Where a held actor stands: the ground under it, and its position and rotation, put there against another plugin holding it.</summary>
+/// <summary>Where a held actor stands: the ground under it, its position and rotation, put there against another plugin holding it, and where its body is drawn in a seat.</summary>
 internal sealed unsafe class PuppetPlace(GposeCharacter target, ActorObserver observer, BrioBridge brio)
 {
     /// <summary>How far, in yalms, the actor has to move before the ground is looked for again.</summary>
@@ -17,6 +17,10 @@ internal sealed unsafe class PuppetPlace(GposeCharacter target, ActorObserver ob
     // Where the ground was last looked for, and what was found.
     private (Vector3 At, float? Height)? ground;
 
+    // Where the actor was last put, and whether Vista draws its body shifted from there for a seat.
+    private Vector3 put;
+    private bool shifted;
+
     /// <summary>Puts the actor where <paramref name="moment"/> has it, from a step above while Brio holds it or when <paramref name="first"/>.</summary>
     public void Put(Character* character, ActorMoment moment, bool first)
     {
@@ -27,6 +31,18 @@ internal sealed unsafe class PuppetPlace(GposeCharacter target, ActorObserver ob
         Move(character, position, moment.Rotation, position, moment.Rotation);
         Insist(character, position, moment.Rotation);
         observer.Wrote(position);
+        put = position;
+    }
+
+    /// <summary>Draws the body as far from where the actor was put as <paramref name="seat"/> has it, in the place of the game's own shift; with no seat, takes Vista's shift off and leaves the game's.</summary>
+    public void Shift(Character* character, ActorSitting? seat, float rotation)
+    {
+        if (seat is null && !shifted)
+            return;
+        var offset = seat is null ? Vector3.Zero : SeatPlace.BodyOffset(seat);
+        character->DrawOffset = offset;
+        SetModel(character, put + Turning.DrawOffset(offset, rotation), Turning.ModelRotation(rotation), throughBrio);
+        shifted = seat is not null;
     }
 
     /// <summary>Puts the actor and its model back as <paramref name="was"/> has them, when another plugin held them.</summary>
