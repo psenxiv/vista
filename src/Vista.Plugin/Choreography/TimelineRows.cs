@@ -43,7 +43,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private const float SelectedBar = 3f;
     private const float LaneIndent = 12f;
     private const float LaneIconSize = 11f;
-    private const float LaneIconGap = 6f;
+    private const float LaneIconSlot = 18f;
     private const float HeadWidth = 6f;
     private const float HeadHeight = 13f;
     private const float PlayheadThickness = 1.5f;
@@ -660,13 +660,16 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         list.AddText(
             UiBuilder.IconFont,
             size,
-            new Vector2(left, MathF.Round(((min.Y + max.Y) / 2f) - (drawn.Y / 2f))),
+            new Vector2(
+                MathF.Round(left + ((Layout.Scaled(LaneIconSlot) - drawn.X) / 2f)),
+                MathF.Round(((min.Y + max.Y) / 2f) - (drawn.Y / 2f))
+            ),
             ImGui.GetColorU32(UiColours.Dim()),
             icon
         );
         list.AddText(
             new Vector2(
-                left + drawn.X + Layout.Scaled(LaneIconGap),
+                left + Layout.Scaled(LaneIconSlot),
                 MathF.Round((min.Y + max.Y - ImGui.GetTextLineHeight()) / 2f)
             ),
             ImGui.GetColorU32(UiColours.Muted()),
