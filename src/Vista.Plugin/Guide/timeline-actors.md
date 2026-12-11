@@ -33,17 +33,17 @@ An expression is a face an actor holds, such as a smile or a smirk. Under an act
 
 ## Sitting
 
-An actor can sit in a chair or on the ground, and stand up again. Under an actor's actions, a row of flags sets whether they sit from each flag on. An actor's emotes play seated while they sit. An emote with no seated version, or a walk or a turn, stands them up for as long as it lasts.
+An actor can sit in a chair or on the ground, and stand up again. Under an actor's actions, a row of flags sets whether they sit from each flag on. An actor's emotes play seated while they sit. An emote with no seated version, or a walk or a turn, stands them up for as long as it lasts. A {icon:Chair} on an emote in the search, or on its block on the Timeline, means it plays seated.
 
-**Sitting** in the Inspector sets it from the playhead on, or changes the selected flag's. For a seat the Inspector also shows these.
+**Sitting** in the Inspector sets it from the playhead on, or changes the selected flag's. While the actor sits, the Inspector also shows these, for the sit at the playhead or for the selected flag.
 
 | Control | Does |
 |---|---|
 | **Pose** | Picks the default pose or one of the sit's other poses. |
-| **Seat height** | Raises or lowers the seat. |
-| **Seat depth** | Moves the seat back or forward from where the actor stands. |
+| **Seat height** | For a chair, raises or lowers the seat. |
+| **Seat depth** | For a chair, moves the seat back or forward from where the actor stands. |
 
-A selected sitting flag shows its seat in the world, with a line to where the actor stands, and the seat's gizmo sets its height and depth.
+A selected sitting flag for a chair shows the chair in the world, with a line to where the actor stands, and the chair's gizmo sets its height and depth.
 
 ## Next time
 

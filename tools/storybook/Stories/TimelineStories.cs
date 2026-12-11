@@ -269,7 +269,11 @@ internal class TimelineWithSitting : TimelineStory
 
     private static ActorAction[] Cast(TimelineWithSitting s, int i) =>
         i == 0
-            ? [s.Does("Wave", new EmoteLength.Times(2), start: 3.0)]
+            ?
+            [
+                s.Does("Wave", new EmoteLength.Times(2), start: 3.0),
+                s.Does("Bow", new EmoteLength.Times(1), start: 9.0),
+            ]
             : [new MoveAction(1.0, World.OnGround(-2f, 4f), Gait.Walk)];
 
     private static ChangePoints<ActorSitting> SittingOf(int i) =>
@@ -280,6 +284,47 @@ internal class TimelineWithSitting : TimelineStory
                 new(14.0, ActorSitting.Standing),
             ])
             : ChangePoints<ActorSitting>.None;
+}
+
+/// <summary>The same, with the playhead in the chair and the actor selected, so the Inspector shows the sit there.</summary>
+internal sealed class TimelineSeatedAtThePlayhead : TimelineWithSitting
+{
+    private bool there;
+
+    public TimelineSeatedAtThePlayhead() => Session.SelectRow(1);
+
+    public override string Name => "Timeline/Sitting, seated at the playhead";
+
+    public override void Draw(Vector2 origin, Vector2 size, float dt)
+    {
+        base.Draw(origin, size, dt);
+        if (!there)
+            Session.Drag(4.0);
+        there = true;
+    }
+}
+
+/// <summary>The emote search open, with a chair beside the emotes that have a seated version.</summary>
+internal sealed class TimelineSearchingEmotes : TimelineWithSitting
+{
+    // Where the Inspector's search is in the picture; the mouse goes there, presses and lets go over the first frames.
+    private static readonly Vector2 Search = new(850f, 150f);
+    private int frame;
+
+    public override string Name => "Timeline/Searching emotes";
+
+    public override void Draw(Vector2 origin, Vector2 size, float dt)
+    {
+        var io = ImGui.GetIO();
+        if (frame == 0)
+            io.AddMousePosEvent(Search.X, Search.Y);
+        if (frame == 1)
+            io.AddMouseButtonEvent(0, true);
+        if (frame == 2)
+            io.AddMouseButtonEvent(0, false);
+        frame++;
+        base.Draw(origin, size, dt);
+    }
 }
 
 internal sealed class TimelineWithASeatSelected : TimelineWithSitting

@@ -18,7 +18,7 @@ A move sends the actor walking or running to a mark on the ground. With an actor
 
 ## Emotes
 
-**Search emotes** in the Inspector finds an emote and gives it to the selected actor. To sit an actor down, see Sitting under [Actors](timeline-actors.md).
+**Search emotes** in the Inspector finds an emote and gives it to the selected actor. A {icon:Chair} on an emote means it plays seated. To sit an actor down, see Sitting under [Actors](timeline-actors.md).
 
 | | Control | Does |
 |---|---|---|
