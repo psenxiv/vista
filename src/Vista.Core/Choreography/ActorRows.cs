@@ -47,7 +47,7 @@ public sealed class ActorRows
     public IReadOnlyList<(int Row, int Action)> Picked =>
         selected is { } row && SelectedAction is { } action ? [.. picked, (row, action)] : picked;
 
-    /// <summary>When each listed row ends, and whether it's endless, in a list filled afresh at each call.</summary>
+    /// <summary>When each listed row ends, its last flag and room for its name counted, and whether it's endless, in a list filled afresh at each call.</summary>
     public IReadOnlyList<(double End, bool Endless)> Ends
     {
         get
@@ -55,7 +55,9 @@ public sealed class ActorRows
             ends.Clear();
             foreach (var row in rows)
                 if (row.Listed)
-                    ends.Add((row.Schedule.End, row.Schedule.Endless));
+                    ends.Add(
+                        (Math.Max(row.Schedule.End, TimelineLength.FlagsEnd(row.Schedule.Actor)), row.Schedule.Endless)
+                    );
             return ends;
         }
     }

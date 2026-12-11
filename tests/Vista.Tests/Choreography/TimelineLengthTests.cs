@@ -1,6 +1,7 @@
 using Vista.Core.Choreography;
 using Vista.Core.Tracks.Playback;
 using Xunit;
+using static Vista.Tests.Choreography.ChoreographyFixtures;
 using static Vista.Tests.Tracks.Playback.PlaybackFixtures;
 
 namespace Vista.Tests.Choreography;
@@ -66,4 +67,36 @@ public class TimelineLengthTests
     {
         Assert.False(TimelineLength.Of([], null, playlistLoops: true).Endless);
     }
+
+    [Fact]
+    public void AnActorWithNoFlagsHasNoFlagsEnd() => Assert.Equal(0.0, TimelineLength.FlagsEnd(Actor()), Tolerance);
+
+    [Theory]
+    // The last flag on any row, plus the 2 s a flag's name is given.
+    [InlineData(5.0, null, null, 7.0)]
+    [InlineData(null, 6.0, null, 8.0)]
+    [InlineData(null, null, 9.0, 11.0)]
+    // The latest of the rows: 12 + 2.
+    [InlineData(3.0, 12.0, 9.0, 14.0)]
+    // A flag at the very start still gets its room.
+    [InlineData(0.0, null, null, 2.0)]
+    public void TheFlagsEndIsTheLatestFlagOnAnyRowPlusRoomForItsName(
+        double? target,
+        double? expression,
+        double? sitting,
+        double expected
+    )
+    {
+        var actor = Actor();
+        if (target is { } t)
+            actor = Targeting(actor, (t, RowTwo));
+        if (expression is { } e)
+            actor = actor with { Expressions = new([new ChangePoint<ActorExpression>(e, Smile)]) };
+        if (sitting is { } s)
+            actor = Sitting(actor, (s, OnChair));
+
+        Assert.Equal(expected, TimelineLength.FlagsEnd(actor), Tolerance);
+    }
+
+    private static Actor Actor() => new(System.Numerics.Vector3.Zero, 0f, []);
 }

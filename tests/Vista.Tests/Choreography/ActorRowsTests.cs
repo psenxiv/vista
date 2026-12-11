@@ -581,6 +581,29 @@ public class ActorRowsTests
     }
 
     [Fact]
+    public void ARowEndsRoomForItsLastFlagsNameWhenThatIsLater()
+    {
+        var rows = new ActorRows();
+        rows.Add(Someone, Two());
+        var flagged = Schedule([Emote(start: 0.0)]);
+        rows.Add(Someone, flagged.With(Sitting(flagged.Actor, (5.0, OnChair))));
+
+        // The first ends at its 6 s with no flags. The second's one emote is 3 s, but its flag at 5 s and the 2 s for its name make 7.
+        Assert.Equal([(6.0, false), (7.0, false)], rows.Ends);
+    }
+
+    [Fact]
+    public void ARowEndsAtItsActionsWhenALastFlagIsEarlier()
+    {
+        var rows = new ActorRows();
+        var flagged = Two();
+        rows.Add(Someone, flagged.With(Sitting(flagged.Actor, (1.0, OnChair))));
+
+        // Two emotes of 3 s end at 6 s; the flag at 1 s with its 2 s is 3 s.
+        Assert.Equal([(6.0, false)], rows.Ends);
+    }
+
+    [Fact]
     public void EndsAreFilledAfreshEachTimeTheyreRead()
     {
         var rows = new ActorRows();
