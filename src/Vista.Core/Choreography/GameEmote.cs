@@ -41,6 +41,9 @@ public sealed record GameEmote(
             _ => AimedGroundMain,
         };
 
+    /// <summary>True when the emote has a seated version, on a chair or the ground, aimed at a target or not.</summary>
+    public bool HasSeated => ChairMain != 0 || GroundMain != 0 || AimedChairMain != 0 || AimedGroundMain != 0;
+
     /// <summary>The row and main timeline of the version aimed at a target, or of the version for no target.</summary>
     public (uint Row, ushort Main) Version(bool aimed) => aimed ? (Id, AimedMain) : (Plays, Main);
 

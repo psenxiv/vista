@@ -31,6 +31,7 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
     // A move's figures, and the line from it to its mark: dashes for a walk and solid for a run, when there's room for two.
     private static readonly string WalkIcon = FontAwesomeIcon.Walking.ToIconString();
     private static readonly string RunIcon = FontAwesomeIcon.Running.ToIconString();
+    private static readonly string SeatedIcon = FontAwesomeIcon.Chair.ToIconString();
     private const float FigureSize = 14f;
     private const float FigureInset = 1.5f;
     private const float FigureGap = 4f;
@@ -112,8 +113,8 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
             list.AddText(mark - (size / 2f), OnFill, text);
     }
 
-    /// <summary>An emote as one block with its name, fading out when it's endless, and a quiet line at each of <paramref name="runEnds"/>, where a run ends.</summary>
-    public void Emote(double start, double end, string name, bool endless, IReadOnlyList<float> runEnds)
+    /// <summary>An emote as one block with its name, a chair after it when it <paramref name="seated"/>, fading out when it's endless, and a quiet line at each of <paramref name="runEnds"/>, where a run ends.</summary>
+    public void Emote(double start, double end, string name, bool endless, IReadOnlyList<float> runEnds, bool seated)
     {
         if (Drawn(start, end) is not var (from, to))
             return;
@@ -141,11 +142,27 @@ internal readonly struct ActionStrip(TimelineRow row, float top, float bottom, u
             Endless(list, to);
         }
 
-        var nameRoom = fades - from - (2f * ShotStrip.TextPadding);
+        var chair = seated ? RowText.SizeAt(UiBuilder.IconFont, Layout.Scaled(FigureSize), SeatedIcon).X : 0f;
+        var nameRoom = fades - from - (2f * ShotStrip.TextPadding) - (seated ? chair + FigureGap : 0f);
         var text = nameRoom > 0f ? RowText.Fit(name, nameRoom) : string.Empty;
         list.AddText(new Vector2(from + ShotStrip.TextPadding, TextTop), OnFill, text);
+        var after = from + ShotStrip.TextPadding + ImGui.CalcTextSize(text).X;
+        if (seated && after + FigureGap + chair <= fades - ShotStrip.TextPadding)
+        {
+            var height = Layout.Scaled(FigureSize);
+            var size = RowText.SizeAt(UiBuilder.IconFont, height, SeatedIcon);
+            list.AddText(
+                UiBuilder.IconFont,
+                height,
+                new Vector2(after + FigureGap, Middle - (size.Y / 2f)),
+                OnFill,
+                SeatedIcon
+            );
+            after += FigureGap + chair;
+        }
+
         var mark = endless ? ImGui.CalcTextSize(Units.Endless).X + (2f * ShotStrip.TextPadding) : 0f;
-        RunEnds(list, runEnds, from + ShotStrip.TextPadding + ImGui.CalcTextSize(text).X + RunEndGap, to - mark);
+        RunEnds(list, runEnds, after + RunEndGap, to - mark);
     }
 
     /// <summary>A folded row's flag at <paramref name="time"/>, as a tick up from the row's foot.</summary>

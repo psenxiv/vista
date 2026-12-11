@@ -731,7 +731,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var name = choreography.Emotes.Find(emote.Emote)?.Name ?? string.Empty;
         var run = schedule.RunOf(block.ActionIndex);
         var runEnds = row.Ticks(block.Acts + run.Opening, run.Seconds, end);
-        strip.Emote(block.Start, end, name, double.IsPositiveInfinity(block.End), runEnds);
+        var seated = schedule.VersionOf(block.ActionIndex).Seat is not null;
+        strip.Emote(block.Start, end, name, double.IsPositiveInfinity(block.End), runEnds, seated);
     }
 
     private bool IsCarried(ActorRow actor, int action) =>

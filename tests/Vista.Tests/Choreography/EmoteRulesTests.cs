@@ -205,6 +205,31 @@ public class EmoteRulesTests
         Assert.Equal((ushort)0, wave.SeatedMain(SeatKind.Ground, aimed: true));
     }
 
+    [Theory]
+    [InlineData(0, 0, 0, 0, false)]
+    [InlineData(701, 0, 0, 0, true)]
+    [InlineData(0, 702, 0, 0, true)]
+    [InlineData(0, 0, 801, 0, true)]
+    [InlineData(0, 0, 0, 802, true)]
+    public void AnEmoteHasASeatedVersionWhenAnyOfItsFourHasATimeline(
+        int chair,
+        int ground,
+        int aimedChair,
+        int aimedGround,
+        bool expected
+    )
+    {
+        var emote = new GameEmote(16, "Cheer", 600, 0, false)
+        {
+            ChairMain = (ushort)chair,
+            GroundMain = (ushort)ground,
+            AimedChairMain = (ushort)aimedChair,
+            AimedGroundMain = (ushort)aimedGround,
+        };
+
+        Assert.Equal(expected, emote.HasSeated);
+    }
+
     [Fact]
     public void ASeatedVersionIsTheKindsAimedOrNot()
     {
