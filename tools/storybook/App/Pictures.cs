@@ -22,9 +22,16 @@ internal static class Pictures
             if (!name.Contains(part, StringComparison.OrdinalIgnoreCase))
                 continue;
             var story = make();
+            // A story that opens a popup or moves the mouse mustn't leave either for the next one's picture.
+            ImGui.GetIO().AddMousePosEvent(-float.MaxValue, -float.MaxValue);
             for (var frame = 0; frame < Settling; frame++)
             {
                 ImGui.NewFrame();
+                if (
+                    frame == 0
+                    && ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel)
+                )
+                    ImGuiP.ClosePopupToLevel(0, false);
                 story.Draw(Vector2.Zero, Size, 0f);
                 ImGui.Render();
             }
