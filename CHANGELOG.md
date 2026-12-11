@@ -1,6 +1,6 @@
 # Changelog
 
-## X.Y.Z.N
+## 0.18.0.1
 
 - Added sitting to the Timeline, replacing the Sit and Sit on Ground emotes.
 - Added facial expressions to the Timeline.
