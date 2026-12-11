@@ -17,7 +17,7 @@ internal static class ActionColours
     public const uint PointTick = 0xFFD4CCC4;
 
     /// <summary>The selected row and the one under the mouse, and the line between an actor's rows of flags.</summary>
-    public const uint SelectedRow = 0x14FFFFFF;
+    public const uint SelectedRow = 0x0FFFFFFF;
     public const uint RowLine = 0x12FFFFFF;
 
     /// <summary>The firmer line between two actors, full width.</summary>
