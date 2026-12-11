@@ -157,7 +157,7 @@ internal sealed class ChangeRow(
         var list = ImGui.GetWindowDrawList();
         var (top, bottom) = (min.Y + Layout.Scaled(Inset), max.Y - Layout.Scaled(Inset));
         var (width, height) = (Layout.Scaled(PennantWidth), Layout.Scaled(PennantHeight));
-        var flag = UiColours.Faded(colour, FlagShare);
+        var flag = UiColours.Faded(UiColours.Faded(colour, ActionColours.FlagTone), FlagShare);
         var line = Shown(solid ? flag : UiColours.Faded(flag, ActionStrip.QuietAlpha));
         var fill = Shown(solid ? flag : UiColours.Faded(flag, ActionStrip.TintAlpha));
         var textTop = MathF.Round(((min.Y + max.Y) / 2f) - (ImGui.GetTextLineHeight() / 2f));

@@ -16,9 +16,18 @@ internal static class ActionColours
     /// <summary>A tick where a shot's camera reaches a point.</summary>
     public const uint PointTick = 0xFFD4CCC4;
 
-    /// <summary>The selected row and the one under the mouse, and the line between two rows.</summary>
+    /// <summary>The selected row and the one under the mouse, and the line between an actor's rows of flags.</summary>
     public const uint SelectedRow = 0x14FFFFFF;
     public const uint RowLine = 0x12FFFFFF;
+
+    /// <summary>The firmer line between two actors, full width.</summary>
+    public const uint ActorLine = 0x3CFFFFFF;
+
+    /// <summary>The band behind an actor's own row, lighter than their rows of flags.</summary>
+    public const uint ActorBand = 0x0CFFFFFF;
+
+    /// <summary>How much of its actor's colour a row of flags is drawn in, before the flags' own share.</summary>
+    public const float FlagTone = 0.7f;
 
     /// <summary>What's written on a solid block.</summary>
     public const uint Text = 0xFF181412;

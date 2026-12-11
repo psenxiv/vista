@@ -1,3 +1,4 @@
+using Dalamud.Interface;
 using Vista.Core.Choreography;
 
 namespace Vista.Plugin.Choreography;
@@ -12,6 +13,16 @@ internal static class FlagLaneNames
             FlagLane.Target => "Target",
             FlagLane.Expression => "Expression",
             FlagLane.Sitting => "Sitting",
+            _ => throw new ArgumentOutOfRangeException(nameof(lane), lane, "There's no such row of flags."),
+        };
+
+    /// <summary>The icon beside <paramref name="lane"/>'s name in the Inspector and the Timeline's rows.</summary>
+    public static FontAwesomeIcon IconOf(FlagLane lane) =>
+        lane switch
+        {
+            FlagLane.Target => FontAwesomeIcon.Crosshairs,
+            FlagLane.Expression => FontAwesomeIcon.Smile,
+            FlagLane.Sitting => FontAwesomeIcon.Chair,
             _ => throw new ArgumentOutOfRangeException(nameof(lane), lane, "There's no such row of flags."),
         };
 

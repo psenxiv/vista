@@ -6,6 +6,7 @@
 - Added facial expressions to the Timeline.
 - Added the weapon-drawn idle pose to the Timeline's emotes.
 - Changed the line to who a character looks at to a dashed arrow.
+- Changed the Timeline's actor rows to be easier to read.
 - Fixed characters jumping to one side as they sit in a chair.
 - Fixed characters twitching as they settle into a sit, and freezing when sent back to its start.
 - Fixed characters sometimes walking and emoting like a slideshow.

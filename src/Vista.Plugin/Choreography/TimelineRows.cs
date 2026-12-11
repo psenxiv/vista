@@ -41,6 +41,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private const float SwatchLeft = 14f;
     private const float NameLeft = 28f;
     private const float SelectedBar = 3f;
+    private const float LaneIndent = 12f;
+    private const float LaneIconSize = 11f;
+    private const float LaneIconGap = 6f;
     private const float HeadWidth = 6f;
     private const float HeadHeight = 13f;
     private const float PlayheadThickness = 1.5f;
@@ -405,7 +408,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             list.AddLine(
                 new Vector2(left, max.Y),
                 new Vector2(row.Left + row.Width, max.Y),
-                ImGui.GetColorU32(ActionColours.RowLine)
+                ImGui.GetColorU32(ActionColours.ActorLine)
             );
         }
 
@@ -429,6 +432,13 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         );
         var under = targets.Count > 0 || expressions.Count > 0 || sittings.Count > 0;
         var shut = under && folded.Contains(actor.Id);
+        ImGui
+            .GetWindowDrawList()
+            .AddRectFilled(
+                new Vector2(left, top),
+                new Vector2(row.Left + row.Width, top + height),
+                ImGui.GetColorU32(ActionColours.ActorBand)
+            );
         var grip = DrawGrip(actor, height);
         ImGui.SameLine(0f, 0f);
         DrawName(row, actor, selected, problem, colour, height, under ? Layout.Scaled(FoldWidth) : 0f, left);
@@ -468,12 +478,13 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         if (drag.Laid is null ? hit is { RightEdge: true } or { LeftEdge: true } && choreography.CanEdit : drag.OnEdge)
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
         if (!shut && targets.Count > 0)
-            DrawFlags(row, actor.Id, FlagLane.Target, selected, problem, colour, targetRow, targets, targetName);
+            DrawFlags(row, actor.Id, FlagLane.Target, false, selected, problem, colour, targetRow, targets, targetName);
         if (!shut && expressions.Count > 0)
             DrawFlags(
                 row,
                 actor.Id,
                 FlagLane.Expression,
+                targets.Count > 0,
                 selected,
                 problem,
                 colour,
@@ -482,14 +493,25 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                 expressionName
             );
         if (!shut && sittings.Count > 0)
-            DrawFlags(row, actor.Id, FlagLane.Sitting, selected, problem, colour, sittingRow, sittings, sittingName);
+            DrawFlags(
+                row,
+                actor.Id,
+                FlagLane.Sitting,
+                targets.Count + expressions.Count > 0,
+                selected,
+                problem,
+                colour,
+                sittingRow,
+                sittings,
+                sittingName
+            );
         var bottom = ImGui.GetItemRectMax().Y;
         ImGui
             .GetWindowDrawList()
             .AddLine(
                 new Vector2(left, bottom),
                 new Vector2(row.Left + row.Width, bottom),
-                ImGui.GetColorU32(ActionColours.RowLine)
+                ImGui.GetColorU32(ActionColours.ActorLine)
             );
         var (rowMin, rowMax) = (new Vector2(left, top), new Vector2(row.Left + row.Width, bottom));
         var hovered = ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(rowMin, rowMax);
@@ -588,6 +610,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         TimelineRow row,
         int actor,
         FlagLane lane,
+        bool divided,
         bool selected,
         string? problem,
         uint colour,
@@ -600,12 +623,20 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         var name = FlagLaneNames.Of(lane);
         using var id = ImRaii.PushId(name);
         var height = Layout.Scaled(FlagHeight);
+        if (divided)
+            ImGui
+                .GetWindowDrawList()
+                .AddLine(
+                    ImGui.GetCursorScreenPos(),
+                    new Vector2(row.Left + row.Width, ImGui.GetCursorScreenPos().Y),
+                    ImGui.GetColorU32(ActionColours.RowLine)
+                );
         ImGui.InvisibleButton("name", new Vector2(row.Left - ImGui.GetCursorScreenPos().X, height));
         if (ImGui.IsItemClicked())
             Select(actor, null);
         var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         if (ImGui.IsItemVisible())
-            DrawFlagsName(min, max with { X = row.Left + row.Width }, name, selected, ImGui.IsItemHovered(), colour);
+            DrawFlagsName(min, max with { X = row.Left + row.Width }, lane, selected, ImGui.IsItemHovered(), colour);
         ImGui.SameLine(0f, 0f);
         using (WindowStyle.Dimmed(problem is not null))
             flags.Draw(row, actor, points, label, colour, selected, height);
@@ -614,19 +645,32 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             (revealed, shown) = (actor, (actor, null));
     }
 
-    /// <summary>A flag row's highlight and selected bar, as its actor's row has, and its <paramref name="name"/>.</summary>
-    private static void DrawFlagsName(Vector2 min, Vector2 max, string name, bool selected, bool hovered, uint colour)
+    /// <summary>A flag row's highlight and selected bar, as its actor's row has, and <paramref name="lane"/>'s icon and name.</summary>
+    private static void DrawFlagsName(Vector2 min, Vector2 max, FlagLane lane, bool selected, bool hovered, uint colour)
     {
         var list = ImGui.GetWindowDrawList();
         if (selected || hovered)
             list.AddRectFilled(min, max, ImGui.GetColorU32(ActionColours.SelectedRow));
         if (selected)
             list.AddRectFilled(min, max with { X = min.X + SelectedBar }, ImGui.GetColorU32(colour));
-        var top = MathF.Round((min.Y + max.Y - ImGui.GetTextLineHeight()) / 2f);
+        var icon = FlagLaneNames.IconOf(lane).ToIconString();
+        var size = Layout.Scaled(LaneIconSize);
+        var drawn = RowText.SizeAt(UiBuilder.IconFont, size, icon);
+        var left = min.X + Layout.Scaled(GripWidth + NameLeft + LaneIndent);
         list.AddText(
-            new Vector2(min.X + Layout.Scaled(GripWidth + NameLeft), top),
+            UiBuilder.IconFont,
+            size,
+            new Vector2(left, MathF.Round(((min.Y + max.Y) / 2f) - (drawn.Y / 2f))),
+            ImGui.GetColorU32(UiColours.Dim()),
+            icon
+        );
+        list.AddText(
+            new Vector2(
+                left + drawn.X + Layout.Scaled(LaneIconGap),
+                MathF.Round((min.Y + max.Y - ImGui.GetTextLineHeight()) / 2f)
+            ),
             ImGui.GetColorU32(UiColours.Muted()),
-            name
+            FlagLaneNames.Of(lane)
         );
     }
 

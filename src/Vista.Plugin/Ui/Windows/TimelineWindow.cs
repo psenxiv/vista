@@ -64,6 +64,7 @@ internal sealed class TimelineWindow : Window
         // The wheel zooms and scrolls the timeline; it must never scroll the window as well.
         Flags = ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
         SizeCondition = ImGuiCond.FirstUseEver;
+        BgAlpha = 1f;
     }
 
     /// <summary>Widens the minimum size and the first size by the Inspector while it's shown.</summary>

@@ -215,7 +215,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>The target shown, as a list of nobody, the camera, the timeline's other actors and GPose's characters not on it, giving <paramref name="pick"/> the one picked.</summary>
     private void DrawTarget(ActorRow row, ActorTarget shown, Action<ActorTarget> pick)
     {
-        Row(FontAwesomeIcon.Crosshairs, FlagLaneNames.Of(FlagLane.Target));
+        Row(FlagLaneNames.IconOf(FlagLane.Target), FlagLaneNames.Of(FlagLane.Target));
         using var disabled = ImRaii.Disabled(!choreography.CanEdit);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         using var combo = ImRaii.Combo("##target", choreography.TargetName(shown));
@@ -245,7 +245,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>The expression shown, as a search over none and the game's expressions ranked together, giving <paramref name="pick"/> the one picked; Enter picks the first found.</summary>
     private void DrawExpression(ActorExpression shown, Action<ActorExpression> pick)
     {
-        Row(FontAwesomeIcon.Smile, FlagLaneNames.Of(FlagLane.Expression));
+        Row(FlagLaneNames.IconOf(FlagLane.Expression), FlagLaneNames.Of(FlagLane.Expression));
         using var disabled = ImRaii.Disabled(!choreography.CanEdit);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         using var combo = ImRaii.Combo("##expression", choreography.ExpressionName(shown), ImGuiComboFlags.HeightLarge);
@@ -283,7 +283,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>The sitting shown, as a list of standing, a chair and the ground, giving <paramref name="pick"/> the kind picked.</summary>
     private void DrawSitting(SeatKind? shown, Action<SeatKind?> pick)
     {
-        Row(FontAwesomeIcon.Chair, FlagLaneNames.Of(FlagLane.Sitting));
+        Row(FlagLaneNames.IconOf(FlagLane.Sitting), FlagLaneNames.Of(FlagLane.Sitting));
         using var disabled = ImRaii.Disabled(!choreography.CanEdit);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         using var combo = ImRaii.Combo("##sitting", ChoreographySession.SittingName(new ActorSitting(shown)));
