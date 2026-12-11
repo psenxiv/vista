@@ -432,13 +432,6 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         );
         var under = targets.Count > 0 || expressions.Count > 0 || sittings.Count > 0;
         var shut = under && folded.Contains(actor.Id);
-        ImGui
-            .GetWindowDrawList()
-            .AddRectFilled(
-                new Vector2(left, top),
-                new Vector2(row.Left + row.Width, top + height),
-                ImGui.GetColorU32(ActionColours.ActorBand)
-            );
         var grip = DrawGrip(actor, height);
         ImGui.SameLine(0f, 0f);
         DrawName(row, actor, selected, problem, colour, height, under ? Layout.Scaled(FoldWidth) : 0f, left);

@@ -23,9 +23,6 @@ internal static class ActionColours
     /// <summary>The firmer line between two actors, full width.</summary>
     public const uint ActorLine = 0x3CFFFFFF;
 
-    /// <summary>The band behind an actor's own row, lighter than their rows of flags.</summary>
-    public const uint ActorBand = 0x0CFFFFFF;
-
     /// <summary>How much of its actor's colour a row of flags is drawn in, before the flags' own share.</summary>
     public const float FlagTone = 0.7f;
 
