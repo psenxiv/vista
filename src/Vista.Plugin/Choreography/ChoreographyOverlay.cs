@@ -17,8 +17,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     private const float MarkRadius = 0.3f;
     private const float MarkArrow = 0.7f;
 
-    // The selected sitting flag's seat: its radius in yalms, and how strongly its line to the mark is drawn.
-    private const float SeatRadius = 0.18f;
+    // How strongly the selected sitting flag's line from the mark to its seat is drawn.
     private const float SeatLine = 0.5f;
 
     // Twenty actors' marks add up, so those that aren't selected are rougher.
@@ -46,6 +45,7 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
     private const float TargetLine = 0.5f;
 
     private static readonly string EmoteGlyph = FontAwesomeIcon.Smile.ToIconString();
+    private static readonly string ChairGlyph = FontAwesomeIcon.Chair.ToIconString();
 
     private readonly List<ActorMarker> markers = [];
     private readonly List<ActorHit> targets = [];
@@ -175,21 +175,23 @@ internal sealed class ChoreographyOverlay(ChoreographySession choreography)
         }
     }
 
-    /// <summary>The selected sitting flag's seat as a ring, with a faint line to the actor's mark where it first shows.</summary>
+    /// <summary>The selected sitting flag's chair as a chair badge, with a faint line to the actor's mark where it first shows.</summary>
     private void DrawSeat(ImDrawListPtr list, EditorView view, ActorRow row, uint colour)
     {
         if (choreography.SeatOf(row) is not { } seat)
             return;
         Overlay.DrawEdge(list, view, seat.Mark, seat.Point, UiColours.Faded(colour, SeatLine), Overlay.LineThickness);
-        Overlay.DrawRing(
-            list,
-            view,
-            seat.Point,
-            SeatRadius,
-            EditorColours.Selected,
-            Overlay.SelectedLineThickness,
-            SelectedSides
-        );
+        if (view.ToScreenBeyondNear(seat.Point) is { } centre)
+            DrawBadge(
+                list,
+                centre,
+                EmoteRadius,
+                UiBuilder.IconFont,
+                EmoteIcon,
+                ChairGlyph,
+                EditorColours.Selected,
+                Overlay.SelectedLineThickness
+            );
     }
 
     /// <summary>A faint dashed arrow from where the row's actor is at the playhead to where their target is, if they have one with a place.</summary>

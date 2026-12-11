@@ -31,7 +31,7 @@ public static class FlagEditing
 
     /// <summary>Sets the sitting from <paramref name="time"/>, returning the actor and the flag's index, or the actor and -1 when nothing changes, as for standing where no flag holds.</summary>
     public static (Actor Actor, int Flag) AddSitting(Actor actor, double time, ActorSitting sitting) =>
-        Add(Sittings, actor, time, sitting);
+        Add(Sittings, actor, time, sitting.Fitted());
 
     /// <summary>Gives a target flag another target.</summary>
     public static Actor SetTarget(Actor actor, int flag, ActorTarget target) => Set(Targets, actor, flag, target);
@@ -41,7 +41,8 @@ public static class FlagEditing
         Set(Expressions, actor, flag, expression);
 
     /// <summary>Gives a sitting flag another sitting.</summary>
-    public static Actor SetSitting(Actor actor, int flag, ActorSitting sitting) => Set(Sittings, actor, flag, sitting);
+    public static Actor SetSitting(Actor actor, int flag, ActorSitting sitting) =>
+        Set(Sittings, actor, flag, sitting.Fitted());
 
     /// <summary>Moves a flag to <paramref name="time"/>, replacing any already there on its row, and returns its new index.</summary>
     public static (Actor Actor, int Flag) Move(Actor actor, FlagAt flag, double time) =>

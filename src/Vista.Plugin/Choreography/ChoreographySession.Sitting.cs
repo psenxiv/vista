@@ -27,25 +27,25 @@ internal sealed partial class ChoreographySession
     /// <summary>How many alternate poses a sit of <paramref name="kind"/> has.</summary>
     public int PoseCount(SeatKind kind) => Seats(kind)?.Poses.Count ?? 0;
 
-    /// <summary>The selected flag of <paramref name="row"/> when it seats the actor, with where the actor's mark is as its seat first shows; null otherwise.</summary>
+    /// <summary>The selected flag of <paramref name="row"/> when it seats the actor on a chair, with where the actor's mark is as its seat first shows; null otherwise, the ground having no seat to show.</summary>
     public SelectedSeat? SeatOf(ActorRow row)
     {
         if (
             SeatFlagOf(row) is not { } index
-            || row.Schedule.Actor.Sitting.Points[index].Value is not { Kind: { } kind } seat
+            || row.Schedule.Actor.Sitting.Points[index].Value is not { Kind: SeatKind.Chair } seat
         )
             return null;
         var mark = row.Schedule.At(ActorDirection.SeatShows(row.Schedule, index, Emotes.Find, Seats));
         var at = mark.Grounded ? Ground.Footed(mark.Position) : mark.Position;
-        return new SelectedSeat(index, seat, kind, at, mark.Rotation);
+        return new SelectedSeat(index, seat, SeatKind.Chair, at, mark.Rotation);
     }
 
-    /// <summary>The index of the selected flag of <paramref name="row"/> when it seats the actor; null otherwise.</summary>
+    /// <summary>The index of the selected flag of <paramref name="row"/> when it seats the actor on a chair; null otherwise.</summary>
     private int? SeatFlagOf(ActorRow row) =>
         Rows.SelectedFlag is { Lane: FlagLane.Sitting, Index: var index }
         && Rows.Selected == row
         && index < row.Schedule.Actor.Sitting.Count
-        && row.Schedule.Actor.Sitting.Points[index].Value.Seated
+        && row.Schedule.Actor.Sitting.Points[index].Value.Kind == SeatKind.Chair
             ? index
             : null;
 

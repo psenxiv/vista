@@ -8,4 +8,8 @@ public sealed record ActorSitting(SeatKind? Kind, int Pose = 0, float Height = 0
 
     /// <summary>True when the actor is on a seat.</summary>
     public bool Seated => Kind is not null;
+
+    /// <summary>This with the height and depth only a chair has: none for the ground or standing.</summary>
+    public ActorSitting Fitted() =>
+        Kind == SeatKind.Chair || (Height == 0f && Depth == 0f) ? this : this with { Height = 0f, Depth = 0f };
 }

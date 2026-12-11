@@ -144,6 +144,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 DrawTarget(row, target, choreography.AddTarget);
                 DrawExpression(expression, choreography.AddExpression);
                 DrawSitting(sitting.Kind, kind => choreography.AddSitting(new ActorSitting(kind)));
+                if (sitting.Kind is { } seat)
+                    DrawSeatFields(sitting, seat, $"actor-{row.Id}", change => SeatNow(row.Id, change));
             }
 
         DrawPlaceOnGround();
@@ -295,45 +297,43 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 pick(kind);
     }
 
-    /// <summary>A sitting flag's kind and, for a seat, its pose, height and depth.</summary>
+    /// <summary>A sitting flag's kind and, for a seat, its pose and, for a chair, its height and depth.</summary>
     private void DrawSeat(ActorRow row, int index)
     {
         var shown = row.Schedule.Actor.Sitting.Points[index].Value;
-        DrawSitting(
-            shown.Kind,
-            kind =>
-                choreography.SetSitting(
-                    row.Id,
-                    index,
-                    shown with
-                    {
-                        Kind = kind,
-                        Pose = shown.Kind == kind ? shown.Pose : 0,
-                    }
-                )
-        );
-        if (shown.Kind is not { } seat)
+        DrawSitting(shown.Kind, kind => choreography.SetSitting(row.Id, index, new ActorSitting(kind)));
+        if (shown.Kind is { } seat)
+            DrawSeatFields(shown, seat, $"{row.Id}-{index}", change => Seat(row.Id, index, change));
+    }
+
+    /// <summary>A seat's pose, and for a chair its height and depth, giving <paramref name="apply"/> how to change the sitting for the one picked or set.</summary>
+    private void DrawSeatFields(
+        ActorSitting shown,
+        SeatKind kind,
+        string id,
+        Action<Func<ActorSitting, ActorSitting>> apply
+    )
+    {
+        DrawPose(shown, kind, pose => apply(now => now with { Pose = pose }));
+        if (kind != SeatKind.Chair)
             return;
-        DrawPose(shown, seat, pose => Seat(row.Id, index, now => now with { Pose = pose }));
         SeatField(
-            row.Id,
-            index,
+            id,
             "Seat height",
             "height",
             FontAwesomeIcon.ArrowsAltV,
             shown.Height,
             SeatHeightRange,
-            (now, v) => now with { Height = v }
+            value => apply(now => now with { Height = value })
         );
         SeatField(
-            row.Id,
-            index,
+            id,
             "Seat depth",
             "depth",
             FontAwesomeIcon.ArrowsAltH,
             shown.Depth,
             SeatDepthRange,
-            (now, v) => now with { Depth = v }
+            value => apply(now => now with { Depth = value })
         );
     }
 
@@ -351,28 +351,27 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 pick(pose);
     }
 
-    /// <summary>A seat's height or depth as a drag field in yalms, applying the value as the sitting is when the field is let go.</summary>
+    /// <summary>A seat's height or depth as a drag field in yalms, giving <paramref name="apply"/> the value when the field is let go.</summary>
     private void SeatField(
-        int row,
-        int index,
+        string id,
         string label,
         string name,
         FontAwesomeIcon icon,
         float current,
         PendingField.Range range,
-        Func<ActorSitting, float, ActorSitting> change
+        Action<float> apply
     )
     {
         Row(icon, label);
         using var disabled = ImRaii.Disabled(!choreography.CanEdit);
-        pending.Draw(
-            $"{name}-{row}-{index}",
-            current,
-            Units.YalmsUnitField,
-            FieldWidth,
-            range,
-            value => Seat(row, index, now => change(now, value))
-        );
+        pending.Draw($"{name}-{id}", current, Units.YalmsUnitField, FieldWidth, range, apply);
+    }
+
+    /// <summary>Seats the actor as they are at the playhead now, changed by <paramref name="change"/>, unless they've stopped being seated since it was shown.</summary>
+    private void SeatNow(int row, Func<ActorSitting, ActorSitting> change)
+    {
+        if (choreography.Rows.Find(row)?.Schedule.SittingAt(choreography.Playhead) is { Seated: true } now)
+            choreography.AddSitting(change(now));
     }
 
     /// <summary>Changes a sitting flag as it is now, unless it's gone since it was shown.</summary>

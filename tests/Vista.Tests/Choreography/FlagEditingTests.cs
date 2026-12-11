@@ -256,6 +256,55 @@ public class FlagEditingTests
     }
 
     [Fact]
+    public void AGroundSittingIsWrittenWithNoHeightOrDepth()
+    {
+        var (added, _) = FlagEditing.AddSitting(Three(), 2.0, new ActorSitting(SeatKind.Ground, 1, 0.2f, 0.3f));
+        var set = FlagEditing.SetSitting(
+            Sat(new ChangePoint<ActorSitting>(1.0, OnChair)),
+            0,
+            new ActorSitting(SeatKind.Ground, 1, 0.2f, 0.3f)
+        );
+
+        Assert.Equal(new ActorSitting(SeatKind.Ground, 1), added.Sitting.Points[0].Value);
+        Assert.Equal(new ActorSitting(SeatKind.Ground, 1), set.Sitting.Points[0].Value);
+    }
+
+    [Fact]
+    public void AChairSittingKeepsItsHeightAndDepth()
+    {
+        var (actor, _) = FlagEditing.AddSitting(Three(), 2.0, new ActorSitting(SeatKind.Chair, 1, 0.2f, 0.3f));
+
+        Assert.Equal(new ActorSitting(SeatKind.Chair, 1, 0.2f, 0.3f), actor.Sitting.Points[0].Value);
+    }
+
+    [Fact]
+    public void ChangingOnlyThePoseWhereAChairHoldsAddsAFlagWithTheRestAsItHolds()
+    {
+        var held = new ActorSitting(SeatKind.Chair, 4, 0.2f, 0.3f);
+        var before = Sat(new ChangePoint<ActorSitting>(1.0, held));
+
+        var (actor, flag) = FlagEditing.AddSitting(before, 3.0, held with { Pose = 0 });
+
+        Assert.Equal(1, flag);
+        Assert.Equal(
+            [new ChangePoint<ActorSitting>(1.0, held), new ChangePoint<ActorSitting>(3.0, held with { Pose = 0 })],
+            actor.Sitting.Points
+        );
+    }
+
+    [Fact]
+    public void ChangingThePoseAtAFlagsOwnTimeChangesThatFlag()
+    {
+        var held = new ActorSitting(SeatKind.Chair, 4, 0.2f, 0.3f);
+        var before = Sat(new ChangePoint<ActorSitting>(1.0, held));
+
+        var (actor, flag) = FlagEditing.AddSitting(before, 1.0, held with { Pose = 3 });
+
+        Assert.Equal(0, flag);
+        Assert.Equal([new ChangePoint<ActorSitting>(1.0, held with { Pose = 3 })], actor.Sitting.Points);
+    }
+
+    [Fact]
     public void AddingStandingWhereASittingHoldsPutsAFlag()
     {
         var (actor, flag) = FlagEditing.AddSitting(

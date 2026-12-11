@@ -27,8 +27,9 @@ public static class SeatPlace
     public static Vector3 Point(Vector3 mark, float rotation, ActorSitting seat) =>
         mark + Turning.DrawOffset(Base(seat.Kind) + BodyOffset(seat), rotation);
 
-    /// <summary>The draw offset Vista gives a seated body, before the game turns it with the character: up by the height and back by the depth.</summary>
-    public static Vector3 BodyOffset(ActorSitting seat) => new(0f, seat.Height, -seat.Depth);
+    /// <summary>The draw offset Vista gives a seated body, before the game turns it with the character: up by the height and back by the depth for a chair, none for the ground.</summary>
+    public static Vector3 BodyOffset(ActorSitting seat) =>
+        seat.Kind == SeatKind.Chair ? new Vector3(0f, seat.Height, -seat.Depth) : Vector3.Zero;
 
     /// <summary>The height and depth that put a seat of <paramref name="kind"/> at <paramref name="dragged"/>, the inverse of <see cref="Point"/>.</summary>
     public static (float Height, float Depth) FromPoint(Vector3 mark, float rotation, SeatKind kind, Vector3 dragged)

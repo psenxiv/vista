@@ -43,27 +43,27 @@ public class SeatTests
     }
 
     [Fact]
-    public void AGroundSeatIsOnlyHeightAndDepthFromTheMark()
-    {
-        Is(
-            new Vector3(0f, 0.2f, -0.1f),
-            SeatPlace.Point(Vector3.Zero, 0f, new ActorSitting(SeatKind.Ground, 0, 0.2f, 0.1f))
-        );
-    }
-
-    [Fact]
     public void AGroundSeatWithNothingIsAtTheMark()
     {
         Is(new Vector3(4f, 5f, 6f), SeatPlace.Point(new Vector3(4f, 5f, 6f), 1.2f, OnGround));
     }
 
-    [Theory]
-    [InlineData(SeatKind.Chair)]
-    [InlineData(SeatKind.Ground)]
-    public void TheBodyOffsetIsHeightUpAndDepthBack(SeatKind kind)
+    [Fact]
+    public void TheBodyOffsetOfAChairIsHeightUpAndDepthBack()
     {
-        // Up by the height 0.2 and back by the depth 0.33, whatever the kind; the game turns it.
-        Is(new Vector3(0f, 0.2f, -0.33f), SeatPlace.BodyOffset(new ActorSitting(kind, 0, 0.2f, 0.33f)));
+        // Up by the height 0.2 and back by the depth 0.33; the game turns it.
+        Is(new Vector3(0f, 0.2f, -0.33f), SeatPlace.BodyOffset(new ActorSitting(SeatKind.Chair, 0, 0.2f, 0.33f)));
+    }
+
+    [Fact]
+    public void TheBodyOffsetOfAGroundSitIsNothingWhateverAFileHolds()
+    {
+        // The ground has no seat to raise or push back, so a height 0.2 and depth 0.33 in a file change nothing.
+        Is(Vector3.Zero, SeatPlace.BodyOffset(new ActorSitting(SeatKind.Ground, 0, 0.2f, 0.33f)));
+        Is(
+            new Vector3(4f, 5f, 6f),
+            SeatPlace.Point(new Vector3(4f, 5f, 6f), 1.2f, new ActorSitting(SeatKind.Ground, 0, 0.2f, 0.33f))
+        );
     }
 
     [Fact]
@@ -118,23 +118,21 @@ public class SeatTests
     public void TheGameHoldsAPoseItHasOrTheSitsOwnLoop(int pose, int held) =>
         Assert.Equal(held, ChairSeat.PoseOf(pose));
 
-    private static readonly Gen<(Vector3 Mark, float Rotation, SeatKind Kind, float Height, float Depth)> AnySeat =
+    private static readonly Gen<(Vector3 Mark, float Rotation, SeatKind Kind, float Height, float Depth)> AnyChair =
         Gen.Select(
             Gen.Float[-30f, 30f],
             Gen.Float[-5f, 5f],
             Gen.Float[-30f, 30f],
             Gen.Float[-MathF.PI, MathF.PI],
-            Gen.Bool,
             Gen.Float[SeatPlace.MinHeight, SeatPlace.MaxHeight],
             Gen.Float[SeatPlace.MinDepth, SeatPlace.MaxDepth],
-            (x, y, z, rotation, chair, height, depth) =>
-                (new Vector3(x, y, z), rotation, chair ? SeatKind.Chair : SeatKind.Ground, height, depth)
+            (x, y, z, rotation, height, depth) => (new Vector3(x, y, z), rotation, SeatKind.Chair, height, depth)
         );
 
     [Fact]
     [Trait("Category", "Property")]
     public void FromPointInvertsPoint() =>
-        AnySeat.Sample(
+        AnyChair.Sample(
             seat =>
             {
                 var (mark, rotation, kind, height, depth) = seat;
