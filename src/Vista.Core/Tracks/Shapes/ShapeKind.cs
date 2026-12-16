@@ -7,5 +7,4 @@ public enum ShapeKind
     Spiral,
     Square,
     Loop,
-    FigureEight,
 }

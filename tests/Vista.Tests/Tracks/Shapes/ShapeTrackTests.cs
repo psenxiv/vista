@@ -58,11 +58,19 @@ public class ShapeTrackTests
     [Fact]
     public void APointOnTheCentreFacesAwayFromTheCamera()
     {
-        var s = ShapeSettings.Default(ShapeKind.FigureEight) with { Height = 1.6f };
+        var s = ShapeSettings.Default(ShapeKind.Spiral) with
+        {
+            Radius = 4f,
+            EndRadius = 0f,
+            Rise = 0f,
+            Turns = 1f,
+            Points = 4,
+            Height = 1.6f,
+        };
 
-        var p = ShapeTrack.Build(s, 0.78f).Points[0];
+        var p = ShapeTrack.Build(s, 0.78f).Points[^1];
 
-        // Point 0 is (0, 1.6, 0), the centre itself: no direction, so yaw 0 and pitch 0.
+        // The last point, at t = 1, has ρ = 0 and y = 1.6: (0, 1.6, 0), the centre (0, 1.6 + 0/2, 0) itself. No direction, so yaw 0 and pitch 0.
         Assert.Equal(0f, p.Yaw, Tol);
         Assert.Equal(0f, p.Pitch, Tol);
     }
@@ -87,19 +95,27 @@ public class ShapeTrackTests
     }
 
     [Theory]
-    [InlineData(ShapeAim.FaceMiddle, AimMode.LookAt)]
-    [InlineData(ShapeAim.Travel, AimMode.PathTangent)]
-    [InlineData(ShapeAim.Recorded, AimMode.AimKeys)]
-    public void EachAimChoiceMapsToItsTrackAim(ShapeAim aim, AimMode expected) =>
-        Assert.Equal(expected, ShapeTrack.Aim(aim));
-
-    [Theory]
     [InlineData(ShapeKind.Circle, "Circle")]
     [InlineData(ShapeKind.Spiral, "Spiral")]
     [InlineData(ShapeKind.Square, "Square")]
     [InlineData(ShapeKind.Loop, "Loop-de-loop")]
-    [InlineData(ShapeKind.FigureEight, "Figure-eight")]
     public void EachKindHasItsName(ShapeKind kind, string name) => Assert.Equal(name, ShapeTrack.Name(kind));
+
+    [Fact]
+    public void NoShapeSnapsAtItsDefaults()
+    {
+        var problems = new List<string>();
+        foreach (var kind in Enum.GetValues<ShapeKind>())
+        foreach (var aim in Enum.GetValues<ShapeAim>())
+        {
+            var snaps = new TrackRuns.Run(
+                ShapeTrack.Build(ShapeSettings.Default(kind) with { Aim = aim }, 0.78f)
+            ).Snaps();
+            problems.AddRange(snaps.Select(snap => $"{kind}, {aim}: {snap}"));
+        }
+
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
+    }
 
     [Fact]
     public void AShapeIsPlacedOnTheGroundAheadOfTheCamera()

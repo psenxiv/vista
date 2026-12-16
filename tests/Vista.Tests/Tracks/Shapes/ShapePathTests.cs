@@ -49,6 +49,22 @@ public class ShapePathTests
         Assert.Equal(8f, ShapePath.Reach(s), Tol);
     }
 
+    [Fact]
+    public void AHalfTurnSpiralEndsOppositeItsStart()
+    {
+        var s = ShapeSettings.Default(ShapeKind.Spiral) with
+        {
+            Radius = 4f,
+            EndRadius = 4f,
+            Rise = 0f,
+            Turns = 0.5f,
+            Points = 4,
+            Height = 0f,
+        };
+        // M = max(2, round(4·0.5)) = 2, so t = 0, ½, 1 and θ = 2π·0.5·t = 0, π/2, π: (4 sinθ, 0, 4 cosθ).
+        SameRoute([new(0, 0, 4), new(4, 0, 0), new(0, 0, -4)], ShapePath.Positions(s));
+    }
+
     [Theory]
     // M = max(2, round(P·T)), and there are M + 1 positions: round(6) + 1 = 7.
     [InlineData(4, 1.5f, 7)]
@@ -105,31 +121,9 @@ public class ShapePathTests
         Assert.Equal(10f, ShapePath.Reach(s), Tol);
     }
 
-    [Fact]
-    public void AFigureEightCrossesAtTheCentre()
-    {
-        var s = ShapeSettings.Default(ShapeKind.FigureEight) with { Width = 8f, Depth = 4f, Points = 8, Height = 0f };
-        // x = 4 sinθ and z = 2 sin2θ at θ = kπ/4: 4 sin(π/4) = 2.8284 and 2 sin(π/2) = 2.
-        SameRoute(
-            [
-                new(0, 0, 0),
-                new(2.8284f, 0, 2),
-                new(4, 0, 0),
-                new(2.8284f, 0, -2),
-                new(0, 0, 0),
-                new(-2.8284f, 0, 2),
-                new(-4, 0, 0),
-                new(-2.8284f, 0, -2),
-                new(0, 0, 0),
-            ],
-            ShapePath.Positions(s)
-        );
-    }
-
     [Theory]
     [InlineData(ShapeKind.Circle)]
     [InlineData(ShapeKind.Square)]
-    [InlineData(ShapeKind.FigureEight)]
     public void ClosedShapesEndOnTheirFirstPoint(ShapeKind kind)
     {
         var p = ShapePath.Positions(ShapeSettings.Default(kind));

@@ -13,9 +13,8 @@ public static class ShapePath
         {
             ShapeKind.Circle => Circle(s),
             ShapeKind.Spiral => Spiral(s),
-            ShapeKind.Square => Square(s),
             ShapeKind.Loop => Loop(s),
-            _ => FigureEight(s),
+            _ => Square(s),
         };
     }
 
@@ -106,17 +105,6 @@ public static class ShapePath
             );
         }
         p[n + 2] = new Vector3(s.RunLength, s.Height, drift / 2f);
-        return p;
-    }
-
-    private static Vector3[] FigureEight(ShapeSettings s)
-    {
-        var p = new Vector3[s.Points + 1];
-        for (var i = 0; i <= s.Points; i++)
-        {
-            var theta = MathF.Tau * i / s.Points;
-            p[i] = new Vector3(s.Width / 2f * MathF.Sin(theta), s.Height, s.Depth / 2f * MathF.Sin(2f * theta));
-        }
         return p;
     }
 }

@@ -62,7 +62,7 @@ public static class ShapeLimits
     /// <summary>The largest width or depth, in yalms.</summary>
     public const float MaxSide = 100f;
 
-    /// <summary>A new square's or figure-eight's width and depth, in yalms.</summary>
+    /// <summary>A new square's width and depth, in yalms.</summary>
     public const float DefaultSide = 10f;
 
     /// <summary>The shortest loop run-in and run-out, in yalms.</summary>
@@ -86,9 +86,8 @@ public static class ShapeLimits
         {
             ShapeKind.Circle => (4, 64, 8),
             ShapeKind.Spiral => (4, 32, 8),
-            ShapeKind.Square => (1, 16, 3),
             ShapeKind.Loop => (6, 48, 12),
-            _ => (8, 64, 12),
+            _ => (1, 16, 3),
         };
 
     /// <summary>A kind's starting radius, in yalms.</summary>

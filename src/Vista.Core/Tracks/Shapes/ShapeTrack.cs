@@ -15,9 +15,8 @@ public static class ShapeTrack
         {
             ShapeKind.Circle => "Circle",
             ShapeKind.Spiral => "Spiral",
-            ShapeKind.Square => "Square",
             ShapeKind.Loop => "Loop-de-loop",
-            _ => "Figure-eight",
+            _ => "Square",
         };
 
     /// <summary>The track aim an aim choice gives.</summary>

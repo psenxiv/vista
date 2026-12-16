@@ -21,7 +21,6 @@ The new track is an ordinary track. Edit its points, timing and aim as you would
 | **Spiral** | Goes round the middle **Turns** times, climbing by **Rise**, from **Start radius** to **End radius**. |
 | **Square** | A level rectangle, **Width** across and **Depth** deep. |
 | **Loop-de-loop** | A straight run in, a loop up and over, and a straight run out. **Radius** sizes the loop, and **Run length** each run. |
-| **Figure-eight** | A level figure-eight, **Width** across and **Depth** deep. |
 
 Every shape also has **Points** (**Points per turn** on a spiral, **Points per side** on a square) and **Height** above the ground. More points give a smoother curve, and sharper corners on a square.
 

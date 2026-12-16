@@ -26,22 +26,16 @@ internal sealed class TrackEditorWindow : Window
 {
     private static readonly string[] ModeNames = ["Off", "View", "Edit", "Live"];
 
-    /// <summary>One entry in the aim menu.</summary>
-    private readonly record struct AimChoice(AimMode Mode, string Name);
-
     /// <summary>One entry in the direction menu.</summary>
     private readonly record struct DirectionChoice(PlaybackDirection Direction, string Name, FontAwesomeIcon Icon);
 
-    private static readonly AimChoice[] Aims =
+    private static readonly AimMode[] Aims =
     [
-        .. new[]
-        {
-            AimMode.AimKeys,
-            AimMode.PathTangent,
-            AimMode.LookAt,
-            AimMode.WatchTarget,
-            AimMode.FollowTarget,
-        }.Select(mode => new AimChoice(mode, AimNames.Name(mode))),
+        AimMode.AimKeys,
+        AimMode.PathTangent,
+        AimMode.LookAt,
+        AimMode.WatchTarget,
+        AimMode.FollowTarget,
     ];
 
     private static readonly DirectionChoice[] DirectionChoices =
@@ -596,12 +590,12 @@ internal sealed class TrackEditorWindow : Window
     private void DrawAim()
     {
         var track = session.Track;
-        var aim = Array.FindIndex(Aims, c => c.Mode == track.Aim);
+        var aim = Array.IndexOf(Aims, track.Aim);
         var (colour, tooltip) = track.Aim switch
         {
             AimMode.WatchTarget => AimTip(track, AimNames.Name(AimMode.WatchTarget), "using recorded aim"),
             AimMode.FollowTarget => AimTip(track, AimNames.Name(AimMode.FollowTarget), null),
-            _ => (null, $"Select aim ({Aims[aim].Name})"),
+            _ => (null, $"Select aim ({AimNames.Name(track.Aim)})"),
         };
         if (IconButton.Draw("aim", FontAwesomeIcon.Crosshairs, tooltip, colour))
             ImGui.OpenPopup("aim-menu");
@@ -617,31 +611,25 @@ internal sealed class TrackEditorWindow : Window
         }
 
         var pencil = IconButton.Width(FontAwesomeIcon.PencilAlt);
-        var width = Aims.Max(c => ImGui.CalcTextSize(c.Name).X) + ImGui.GetStyle().ItemSpacing.X + pencil;
+        var width =
+            Aims.Max(mode => ImGui.CalcTextSize(AimNames.Name(mode)).X) + ImGui.GetStyle().ItemSpacing.X + pencil;
         for (var i = 0; i < Aims.Length; i++)
         {
-            switch (Aims[i].Mode)
+            var name = AimNames.Name(Aims[i]);
+            switch (Aims[i])
             {
                 case AimMode.WatchTarget:
-                    DrawTargetEntry(AimMode.WatchTarget, Aims[i].Name, i == aim, width, pencil, watchTarget.Open, null);
+                    DrawTargetEntry(AimMode.WatchTarget, name, i == aim, width, pencil, watchTarget.Open, null);
                     continue;
                 case AimMode.FollowTarget:
                     var refusal = TrackEditing.AimRefusal(track, AimMode.FollowTarget);
-                    DrawTargetEntry(
-                        AimMode.FollowTarget,
-                        Aims[i].Name,
-                        i == aim,
-                        width,
-                        pencil,
-                        followTarget.Open,
-                        refusal
-                    );
+                    DrawTargetEntry(AimMode.FollowTarget, name, i == aim, width, pencil, followTarget.Open, refusal);
                     continue;
             }
 
-            if (ImGui.Selectable(Aims[i].Name, i == aim) && i != aim)
-                Report(game.SetAim(Aims[i].Mode));
-            if (i == aim && Aims[i].Mode == AimMode.PathTangent)
+            if (ImGui.Selectable(name, i == aim) && i != aim)
+                Report(game.SetAim(Aims[i]));
+            if (i == aim && Aims[i] == AimMode.PathTangent)
                 DrawLookAhead(track);
         }
 

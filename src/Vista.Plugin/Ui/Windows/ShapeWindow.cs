@@ -19,6 +19,9 @@ internal sealed class ShapeWindow : Window
     private const float LengthSpeed = 0.1f;
     private const float TurnsSpeed = 0.01f;
 
+    /// <summary>How far above or below the spot ahead of the camera the ground is looked for first, in yalms.</summary>
+    private const float GroundReach = 10f;
+
     private static readonly ShapeKind[] Kinds = Enum.GetValues<ShapeKind>();
 
     private static readonly (ShapeAim Aim, string Name)[] Aims =
@@ -131,7 +134,15 @@ internal sealed class ShapeWindow : Window
     private void MoveHere()
     {
         placed = game.CameraPoint() is { } camera
-            ? (ShapeTrack.Place(settings[(int)kind], camera.Position, camera.Yaw, Ground.Below), camera.Fov)
+            ? (
+                ShapeTrack.Place(
+                    settings[(int)kind],
+                    camera.Position,
+                    camera.Yaw,
+                    spot => Ground.Near(spot, GroundReach)
+                ),
+                camera.Fov
+            )
             : null;
     }
 
