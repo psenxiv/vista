@@ -26,6 +26,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 - `Tracks/Aiming`: where the camera looks and which way is up: recorded aim (with roll and field of view, blended by distance along the path), direction of travel, Look At, watched and followed characters, and smoothing.
 - `Tracks/Effects`: the Handheld, Shake and Walk amounts and Walk's pace a point applies onward, the amounts at a moment eased in after each point, the steps walked so far, and the sway they add to a camera frame (`EffectMotion`).
 - `Tracks/Playback`: the Director, playing, pausing and scrubbing a track or a playlist frame by frame, what a scrub bar draws from (`IPlayingShot`), and the playlist laid end to end as Live's timeline.
+- `Tracks/Shapes`: the pre-made shapes a track can be generated in, their settings and limits, and the positions, centre and reach of each.
 - `Tracks/Spline`: the Catmull-Rom path and its arc-length table.
 - `Tracks/Timing`: timing keys, compiling them from speeds and holds, the timing curve, and easing.
 
@@ -77,6 +78,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Choreography/Catalogue`: the game's emotes or expressions by id and by name, the first of each name kept, with a cached search by name.
 - `Display/ActiveFrame` and `FrameGuides`: the custom frame's and the guides' defaults and ranges, and clamping to them.
 - `Display/SettingRange`: a saved setting kept in its range, or its default when it isn't finite.
+- `Tracks/Shapes/ShapeLimits`: each shape setting's range and default, each kind's point range, and holding settings to them.
 - `Session/SlateLimits`: the count-in's and the flash's default and range, clamping to it, and the whole number nearest a field's value.
 - `Tracks/TrackEditing`: each track setting's default and range (speed, seconds, aim height, look ahead, smoothing), applied by its setter; whether an index is a point, leg or key; whether a track has a point to play.
 
