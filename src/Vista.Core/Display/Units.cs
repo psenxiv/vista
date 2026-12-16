@@ -3,7 +3,7 @@ using static System.FormattableString;
 
 namespace Vista.Core.Display;
 
-/// <summary>How the editor shows seconds, yalms, speeds, degrees, percentages and paces: one precision each, always with a full stop.</summary>
+/// <summary>How the editor shows seconds, yalms, speeds, degrees, percentages, paces and turns: one precision each, always with a full stop.</summary>
 public static class Units
 {
     /// <summary>ImGui's format for seconds under a heading that names the unit: two decimals, fine enough for keys 0.05 s apart.</summary>
@@ -17,6 +17,9 @@ public static class Units
 
     /// <summary>ImGui's format for yalms with their unit.</summary>
     public const string YalmsUnitField = YalmsField + " y";
+
+    /// <summary>ImGui's format for a count of turns: two decimals.</summary>
+    public const string TurnsField = "%.2f";
 
     /// <summary>ImGui's format for a speed in yalms per second: two decimals.</summary>
     public const string YalmsPerSecondField = "%.2f";

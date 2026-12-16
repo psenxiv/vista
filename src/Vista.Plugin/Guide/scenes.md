@@ -9,7 +9,7 @@ An anchor is a marker on the ground that other things hang off. Move or turn an 
 | Scene anchor | A diamond with an arrow | Every track and actor in the scene. |
 | Track anchor | A ring with an arrow and the track's name | That track's points and Look At point. |
 
-Anchors appear on the ground under the first point you add, so you never place them yourself.
+Vista puts anchors on the ground for you when you add a point, a preset or a shape, so you never place them yourself.
 
 ## Moving an anchor
 

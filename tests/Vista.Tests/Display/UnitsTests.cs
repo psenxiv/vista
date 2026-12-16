@@ -84,6 +84,7 @@ public class UnitsTests
         Assert.Equal("%.1f°", Units.DegreesField);
         Assert.Equal("%.0f°/s", Units.TurnSpeedField);
         Assert.Equal("%.0f%%", Units.PercentField);
+        Assert.Equal("%.2f", Units.TurnsField);
     }
 
     // The tick labels pass the step's own format: 1 yalm at a 0.5 step's "0.0" reads "1.0 y", with a full stop.

@@ -18,15 +18,14 @@ internal sealed class ShapeWindow : Window
 {
     private const float LengthSpeed = 0.1f;
     private const float TurnsSpeed = 0.01f;
-    private const string TurnsFormat = "%.2f";
 
     private static readonly ShapeKind[] Kinds = Enum.GetValues<ShapeKind>();
 
     private static readonly (ShapeAim Aim, string Name)[] Aims =
     [
         (ShapeAim.FaceMiddle, "Face the middle"),
-        (ShapeAim.Travel, "Direction of travel"),
-        (ShapeAim.Recorded, "Recorded aim"),
+        (ShapeAim.Travel, AimNames.Name(ShapeTrack.Aim(ShapeAim.Travel))),
+        (ShapeAim.Recorded, AimNames.Name(ShapeTrack.Aim(ShapeAim.Recorded))),
     ];
 
     private const string ShapeLabel = "Shape";
@@ -260,7 +259,7 @@ internal sealed class ShapeWindow : Window
             TurnsSpeed,
             ShapeLimits.MinTurns,
             ShapeLimits.MaxTurns,
-            TurnsFormat,
+            Units.TurnsField,
             ImGuiSliderFlags.AlwaysClamp
         );
         return value;

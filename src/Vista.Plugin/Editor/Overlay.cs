@@ -61,23 +61,39 @@ internal sealed class Overlay
             caches[track.Id] = cache = new TrackCache();
         var palette = edited ? Palette.Edited : Palette.Other;
         var list = ImGui.GetBackgroundDrawList();
+        DrawLines(list, view, track, cache, palette, selected, aimPoint, heat);
+
+        var labels = new Vector2?[track.Points.Count];
+        for (var i = 0; i < track.Points.Count; i++)
+            labels[i] = view.ToScreen(track.Points[i].Position);
+        DrawLabels(list, labels, selected, palette);
+        return labels;
+    }
+
+    /// <summary>A track's path, by turn rate when <paramref name="heat"/>, and a camera at each point, the <paramref name="selected"/> ones highlighted.</summary>
+    private void DrawLines(
+        ImDrawListPtr list,
+        EditorView view,
+        Track track,
+        TrackCache cache,
+        Palette palette,
+        IReadOnlyCollection<int> selected,
+        Vector3? aimPoint,
+        bool heat
+    )
+    {
         if (heat)
             DrawHeat(list, view, track, cache, aimPoint, palette);
         else
             DrawPath(list, view, track, cache, palette);
 
         var aspect = view.Size.Y > 0f ? view.Size.X / view.Size.Y : 1f;
-        var labels = new Vector2?[track.Points.Count];
         for (var i = 0; i < track.Points.Count; i++)
         {
             var (forward, up, fov) = CameraGlyph.Pose(track, i, aimPoint, () => cache.Evaluator.For(track));
             var glyph = CameraGlyph.Build(track.Points[i].Position, forward, up, fov, aspect, GlyphDepth);
             DrawGlyph(list, view, glyph, selected.Contains(i), palette);
-            labels[i] = view.ToScreen(track.Points[i].Position);
         }
-
-        DrawLabels(list, labels, selected, palette);
-        return labels;
     }
 
     /// <summary>The ghost camera: a larger wireframe camera at <paramref name="frame"/>, with a line to its look-ahead <paramref name="spot"/> when it has one.</summary>
@@ -98,18 +114,8 @@ internal sealed class Overlay
     public void DrawPreview(EditorView view, Track track)
     {
         var list = ImGui.GetBackgroundDrawList();
-        DrawPath(list, view, track, previewCache, Palette.Preview);
-        var aspect = view.Size.Y > 0f ? view.Size.X / view.Size.Y : 1f;
-        var aimPoint = AimTracker.AimPoint(track, null);
-        for (var i = 0; i < track.Points.Count; i++)
-        {
-            var (forward, up, fov) = CameraGlyph.Pose(track, i, aimPoint, () => previewCache.Evaluator.For(track));
-            var glyph = CameraGlyph.Build(track.Points[i].Position, forward, up, fov, aspect, GlyphDepth);
-            DrawGlyph(list, view, glyph, selected: false, Palette.Preview);
-        }
-
-        DrawRing(list, view, track.Anchor.Position, AnchorRadius, EditorColours.Preview, LineThickness);
-        DrawArrow(list, view, track.Anchor, AnchorArrow, EditorColours.Preview, LineThickness);
+        DrawLines(list, view, track, previewCache, Palette.Preview, [], AimTracker.AimPoint(track, null), heat: false);
+        DrawAnchorMark(list, view, track.Anchor, EditorColours.Preview, LineThickness);
     }
 
     /// <summary>Forgets cached paths of tracks not in <paramref name="ids"/>.</summary>
@@ -134,8 +140,7 @@ internal sealed class Overlay
         var colour = AnchorColour(selected, edited);
         DrawLink(list, view, world.Position, firstPoint, edited);
 
-        DrawRing(list, view, world.Position, AnchorRadius, colour, selected ? SelectedLineThickness : LineThickness);
-        DrawArrow(list, view, world, AnchorArrow, colour, selected ? SelectedLineThickness : LineThickness);
+        DrawAnchorMark(list, view, world, colour, selected ? SelectedLineThickness : LineThickness);
         if (name is not null)
             DrawName(list, view, world.Position, name, nameSize);
         return view.ToScreen(world.Position);
@@ -181,6 +186,13 @@ internal sealed class Overlay
         var list = ImGui.GetBackgroundDrawList();
         DrawLink(list, view, world, firstPoint, edited);
         DrawCross(list, view, world, TargetCross, AnchorColour(selected: false, edited), LineThickness);
+    }
+
+    /// <summary>A track anchor's ground ring and the arrow along its yaw.</summary>
+    private static void DrawAnchorMark(ImDrawListPtr list, EditorView view, Anchor world, uint colour, float thickness)
+    {
+        DrawRing(list, view, world.Position, AnchorRadius, colour, thickness);
+        DrawArrow(list, view, world, AnchorArrow, colour, thickness);
     }
 
     /// <summary>An anchor's colour: the selection's when selected, else the edited track's or another's.</summary>

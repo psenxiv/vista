@@ -2,8 +2,8 @@
 
 ## X.Y.Z.N
 
-- Added shapes: make a circle, spiral, square, loop-de-loop or figure-eight track from Add shape.
-- Added Camera size to the View menu.
+- Added Add shape, which makes a circle, spiral, square, loop-de-loop or figure-eight track.
+- Added Camera size to the View menu, to make the camera at each point bigger or smaller.
 
 ## 0.18.0.1
 

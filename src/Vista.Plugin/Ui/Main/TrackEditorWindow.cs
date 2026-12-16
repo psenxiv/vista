@@ -34,11 +34,14 @@ internal sealed class TrackEditorWindow : Window
 
     private static readonly AimChoice[] Aims =
     [
-        new(AimMode.AimKeys, "Recorded aim"),
-        new(AimMode.PathTangent, "Direction of travel"),
-        new(AimMode.LookAt, "Look At"),
-        new(AimMode.WatchTarget, "Watch Target"),
-        new(AimMode.FollowTarget, "Follow Target"),
+        .. new[]
+        {
+            AimMode.AimKeys,
+            AimMode.PathTangent,
+            AimMode.LookAt,
+            AimMode.WatchTarget,
+            AimMode.FollowTarget,
+        }.Select(mode => new AimChoice(mode, AimNames.Name(mode))),
     ];
 
     private static readonly DirectionChoice[] DirectionChoices =
@@ -596,8 +599,8 @@ internal sealed class TrackEditorWindow : Window
         var aim = Array.FindIndex(Aims, c => c.Mode == track.Aim);
         var (colour, tooltip) = track.Aim switch
         {
-            AimMode.WatchTarget => AimTip(track, "Watch Target", "using recorded aim"),
-            AimMode.FollowTarget => AimTip(track, "Follow Target", null),
+            AimMode.WatchTarget => AimTip(track, AimNames.Name(AimMode.WatchTarget), "using recorded aim"),
+            AimMode.FollowTarget => AimTip(track, AimNames.Name(AimMode.FollowTarget), null),
             _ => (null, $"Select aim ({Aims[aim].Name})"),
         };
         if (IconButton.Draw("aim", FontAwesomeIcon.Crosshairs, tooltip, colour))

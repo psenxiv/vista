@@ -20,16 +20,19 @@ public static class ShapeTrack
             _ => "Figure-eight",
         };
 
-    /// <summary>The shape as a track local to an anchor at <see cref="Anchor.Origin"/>, each point facing the centre, with Look At at the centre.</summary>
-    public static Track Build(ShapeSettings s, float fov)
-    {
-        var centre = ShapePath.Centre(s);
-        var aim = s.Aim switch
+    /// <summary>The track aim an aim choice gives.</summary>
+    public static AimMode Aim(ShapeAim aim) =>
+        aim switch
         {
             ShapeAim.FaceMiddle => AimMode.LookAt,
             ShapeAim.Travel => AimMode.PathTangent,
             _ => AimMode.AimKeys,
         };
+
+    /// <summary>The shape as a track local to an anchor at <see cref="Anchor.Origin"/>, each point facing the centre, with Look At at the centre.</summary>
+    public static Track Build(ShapeSettings s, float fov)
+    {
+        var centre = ShapePath.Centre(s);
         var points = ShapePath
             .Positions(s)
             .Select(p =>
@@ -38,7 +41,7 @@ public static class ShapeTrack
                 return new ControlPoint(p, yaw, pitch, fov);
             })
             .ToArray();
-        return TrackEditing.Empty(aim, Name(s.Kind)) with
+        return TrackEditing.Empty(Aim(s.Aim), Name(s.Kind)) with
         {
             Points = points,
             Timing = points.Select(_ => new PointTiming()).ToArray(),

@@ -87,6 +87,13 @@ public class ShapeTrackTests
     }
 
     [Theory]
+    [InlineData(ShapeAim.FaceMiddle, AimMode.LookAt)]
+    [InlineData(ShapeAim.Travel, AimMode.PathTangent)]
+    [InlineData(ShapeAim.Recorded, AimMode.AimKeys)]
+    public void EachAimChoiceMapsToItsTrackAim(ShapeAim aim, AimMode expected) =>
+        Assert.Equal(expected, ShapeTrack.Aim(aim));
+
+    [Theory]
     [InlineData(ShapeKind.Circle, "Circle")]
     [InlineData(ShapeKind.Spiral, "Spiral")]
     [InlineData(ShapeKind.Square, "Square")]
