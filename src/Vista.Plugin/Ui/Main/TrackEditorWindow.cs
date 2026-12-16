@@ -120,6 +120,7 @@ internal sealed class TrackEditorWindow : Window
         config.PlaylistWidth = PanelWidth.Sides.Clamp(config.PlaylistWidth);
         compartments = new Compartments(config);
         config.TrackNameScale = TrackNameSize.Clamp(config.TrackNameScale);
+        config.CameraScale = CameraSize.Clamp(config.CameraScale);
         config.Aspect = ActiveFrame.Known(config.Aspect);
         config.FrameRatio = ActiveFrame.ClampRatio(config.FrameRatio);
         config.FrameBars = ActiveFrame.ClampBars(config.FrameBars);

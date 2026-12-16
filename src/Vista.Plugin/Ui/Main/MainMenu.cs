@@ -237,6 +237,19 @@ internal sealed class MainMenu
             config.TrackNameScale = TrackNameSize.FromPercent(percent);
         if (ImGui.IsItemDeactivatedAfterEdit())
             config.Save();
+        var cameraPercent = CameraSize.Percent(config.CameraScale);
+        if (
+            Menu.Slider(
+                "Camera size",
+                ref cameraPercent,
+                CameraSize.Percent(CameraSize.Min),
+                CameraSize.Percent(CameraSize.Max),
+                Units.PercentField
+            )
+        )
+            config.CameraScale = CameraSize.FromPercent(cameraPercent);
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            config.Save();
 
         ImGui.Separator();
         var heat = layer.Heat;

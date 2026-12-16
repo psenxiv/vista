@@ -14,7 +14,6 @@ internal sealed class Overlay
     private const float LabelScale = 2f;
     private const float PathSpacing = 0.25f;
     private const float PathThickness = 3f;
-    private const float GlyphDepth = 1f;
     private const float GhostDepth = 1.6f;
     private const float GhostSpotRadius = 8f;
 
@@ -42,6 +41,9 @@ internal sealed class Overlay
     private const float TargetCross = 0.25f;
 
     private readonly Dictionary<Guid, TrackCache> caches = new();
+
+    /// <summary>How deep the camera drawn at each point is, in yalms.</summary>
+    public float GlyphDepth { get; set; } = CameraSize.Default;
 
     /// <summary>Draws <paramref name="track"/>, in grey unless <paramref name="edited"/>, its path by turn rate when <paramref name="heat"/>, its <paramref name="selected"/> points highlighted and its glyphs facing <paramref name="aimPoint"/> when given, and returns each number's absolute screen position, null when off screen.</summary>
     public IReadOnlyList<Vector2?> Draw(

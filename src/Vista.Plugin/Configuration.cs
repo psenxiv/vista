@@ -46,6 +46,9 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>The track names' size, as a multiple of the font size.</summary>
     public float TrackNameScale { get; set; } = TrackNameSize.Default;
 
+    /// <summary>The depth of the camera drawn at each point, in yalms.</summary>
+    public float CameraScale { get; set; } = CameraSize.Default;
+
     /// <summary>The shape of the active frame.</summary>
     public AspectChoice Aspect { get; set; } = AspectChoice.None;
 

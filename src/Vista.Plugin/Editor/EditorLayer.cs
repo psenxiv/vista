@@ -73,6 +73,7 @@ internal sealed class EditorLayer
         }
         if (!session.OverlayShown)
             return;
+        overlay.GlyphDepth = config.CameraScale;
         if (EditorView.Read() is not { } view)
             return;
 
