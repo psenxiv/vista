@@ -87,9 +87,13 @@ internal sealed class ShapeWindow : Window
         BringToFront();
     }
 
-    public override void OnOpen() => MoveHere();
+    public override void OnOpen() => PlaceAhead();
 
-    public override void OnClose() => layer.ShapePreview = null;
+    public override void OnClose()
+    {
+        layer.ShapePreview = null;
+        layer.ShapeAnchor = null;
+    }
 
     public override void Draw()
     {
@@ -107,14 +111,15 @@ internal sealed class ShapeWindow : Window
         var s = DrawSettings(settings[(int)kind], controlWidth);
         settings[(int)kind] = s;
 
+        if (placed is { } held && layer.ShapeAnchor is { } moved)
+            placed = held with { Anchor = moved };
         var allowed = SceneActions.Allowed(SceneAction.AddShape, targetsOpenScene: false, game.State.Mode);
-        layer.ShapePreview = allowed && placed is { } at ? Preview(s, at.Anchor, at.Fov) : null;
+        var visible = allowed ? placed : null;
+        layer.ShapePreview = visible is { } at ? Preview(s, at.Anchor, at.Fov) : null;
+        layer.ShapeAnchor = visible?.Anchor;
 
         ImGui.Separator();
-        var width = (labelWidth + controlWidth - spacing * 2f) / 3f;
-        if (ImGui.Button("Move here", new Vector2(width, 0f)))
-            MoveHere();
-        ImGui.SameLine();
+        var width = (labelWidth + controlWidth - spacing) / 2f;
         ImGui.BeginDisabled(!allowed || placed is null);
         if (ImGui.Button("Create", new Vector2(width, 0f)) && placed is { } target)
         {
@@ -131,7 +136,7 @@ internal sealed class ShapeWindow : Window
     }
 
     /// <summary>Places the shape ahead of the camera as it is now, or holds no place when the camera can't be read.</summary>
-    private void MoveHere()
+    private void PlaceAhead()
     {
         placed = game.CameraPoint() is { } camera
             ? (

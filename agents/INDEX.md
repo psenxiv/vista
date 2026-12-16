@@ -33,7 +33,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 ### Plugin
 
 - `Choreography`: GPose's actors and the one check before anything is written to one, holding each row's actor and letting go of them, their emotes and how long those take, selecting actors, changing their actions and reassigning them, undoing and redoing that, the keys they take, drawing and clicking them in the world, and what the Timeline window is made of: its timeline, the drags on it, a row of flags under an actor's actions, or their ticks when it's folded (`ChangeRow`), and the selected block's and emotes' fields.
-- `Editor`: what's drawn over the game: in Edit and View the overlay (with a shape's preview) and the point and anchor gizmos, in View, Edit and Live the framing guides, and in Live the slate; editor keys and colours.
+- `Editor`: what's drawn over the game: in Edit and View the overlay (with a shape's preview) and the point, anchor and shape preview gizmos, in View, Edit and Live the framing guides, and in Live the slate; editor keys and colours.
 - `Game`: reading and writing the game: the camera and its hook, the frame time, the free-cam, input blocking, movement lock, the UI toggle, the slate's chimes, ground and nearby characters, and faults.
 - `SelfTest`: running `/vista selftest` in the game.
 - `Session`: carrying the session's mode changes out in the game, and the save folder and scene files.
@@ -167,7 +167,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Gizmos
 
 - `Editing/GizmoEdit` and `ActorHandle`: a dragged gizmo turned into a point or anchor, when two angles are the same within round-off and keeping the one there so it doesn't flip, and what the actors' gizmo is put on.
-- `Editor/Gizmo`: the ImGuizmo setup and calls the point and anchor gizmos share, and waiting out a drag one of them dropped.
+- `Editor/Gizmo`: the ImGuizmo setup and calls the point, anchor and shape preview gizmos share, and waiting out a drag one of them dropped.
 - `Editor/Overlay`: the line thicknesses the overlay and the Timing window's key rings draw with.
 
 ### Play and scrub

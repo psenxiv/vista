@@ -36,6 +36,7 @@ internal sealed class EditorLayer
     private readonly Configuration config;
     private readonly PointGizmo gizmo;
     private readonly AnchorGizmo anchorGizmo;
+    private readonly ShapeGizmo shapeGizmo = new();
     private readonly Overlay overlay = new();
     private readonly ClickSelection clicks = new();
 
@@ -44,6 +45,12 @@ internal sealed class EditorLayer
 
     /// <summary>A shape not yet added, in the world, drawn over the tracks; null for none.</summary>
     public Track? ShapePreview { get; set; }
+
+    /// <summary>The shape preview's anchor in the world, where its gizmo sits: the Shape window sets it, and a drag of the gizmo moves it; null for none.</summary>
+    public Anchor? ShapeAnchor { get; set; }
+
+    /// <summary>True while a shape preview shows with its anchor, so its gizmo is the one drawn in Edit.</summary>
+    public bool PlacingShape => ShapePreview is not null && ShapeAnchor is not null;
 
     /// <summary>True while the edited track's path is drawn by how fast its camera turns.</summary>
     public bool Heat { get; set; }
@@ -73,6 +80,7 @@ internal sealed class EditorLayer
         {
             gizmo.Cancel();
             anchorGizmo.Cancel(session);
+            shapeGizmo.Cancel();
         }
         if (!session.OverlayShown)
             return;
@@ -147,7 +155,7 @@ internal sealed class EditorLayer
     }
 
     /// <summary>True when the cursor was over a gizmo, or dragging it, at the last draw.</summary>
-    private bool GizmoHot => Actors is { GizmoHot: true } || gizmo.Hot || anchorGizmo.Hot;
+    private bool GizmoHot => Actors is { GizmoHot: true } || gizmo.Hot || anchorGizmo.Hot || shapeGizmo.Hot;
 
     /// <summary>Makes the markers under the mouse clickable, and runs the gizmos and marker clicks, the tracks' own only while <paramref name="editing"/>.</summary>
     private void TakeClicks(EditorView view, List<TrackMarker> markers, bool editing)
@@ -172,13 +180,28 @@ internal sealed class EditorLayer
         if (ImGui.Begin("##vista-editor", flags))
         {
             ImGuizmo.BeginFrame();
-            if (editing)
+            // Two gizmos at once would fight over the mouse, so a shape being placed has the only one.
+            var placing = editing && PlacingShape ? ShapeAnchor : null;
+            if (placing is { } shapeAnchor)
             {
-                gizmo.Draw(view, session);
-                anchorGizmo.Draw(view, session);
+                gizmo.Cancel();
+                anchorGizmo.Cancel(session);
+                if (shapeGizmo.Draw(view, shapeAnchor, gizmo.Mode) is { } moved)
+                    ShapeAnchor = moved;
             }
-            // Two gizmos at once would fight over the mouse.
-            if (editing && (session.Selection.Point is not null || session.Selection.Anchor is not null))
+            else
+            {
+                shapeGizmo.Cancel();
+                if (editing)
+                {
+                    gizmo.Draw(view, session);
+                    anchorGizmo.Draw(view, session);
+                }
+            }
+            if (
+                placing is not null
+                || (editing && (session.Selection.Point is not null || session.Selection.Anchor is not null))
+            )
                 Actors?.CancelGizmo();
             else
                 Actors?.DrawGizmo(view);

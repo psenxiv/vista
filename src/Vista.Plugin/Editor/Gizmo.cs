@@ -3,7 +3,7 @@ using Dalamud.Bindings.ImGuizmo;
 
 namespace Vista.Plugin.Editor;
 
-/// <summary>The ImGuizmo calls the point and anchor gizmos share, and waiting out a drag one of them dropped.</summary>
+/// <summary>The ImGuizmo calls the point, anchor and shape preview gizmos share, and waiting out a drag one of them dropped.</summary>
 internal static unsafe class Gizmo
 {
     /// <summary>Sets ImGuizmo up to draw over <paramref name="view"/> in the current window.</summary>

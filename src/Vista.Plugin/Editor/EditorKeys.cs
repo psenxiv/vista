@@ -33,7 +33,11 @@ internal sealed class EditorKeys
 
         var modifiers = HotkeyKeys.HeldModifiers();
         var context = HotkeyContext.Of(game.State);
-        context = context with { Timeline = layer.Actors?.Keys ?? default };
+        context = context with
+        {
+            GizmoTarget = context.GizmoTarget || layer.PlacingShape,
+            Timeline = layer.Actors?.Keys ?? default,
+        };
 
         for (var i = 0; i < Watched.Length; i++)
         {
