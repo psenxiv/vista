@@ -1,0 +1,135 @@
+using System.Numerics;
+using Vista.Core.Scenes;
+using Vista.Core.Session;
+using Vista.Core.Tracks;
+using Vista.Core.Tracks.Aiming;
+using Vista.Core.Tracks.Shapes;
+using Xunit;
+
+namespace Vista.Tests.Tracks.Shapes;
+
+public class ShapeTrackTests
+{
+    private const float Tol = 1e-5f;
+
+    [Fact]
+    public void PointsFaceTheCentre()
+    {
+        var s = ShapeSettings.Default(ShapeKind.Circle) with { Points = 4, Radius = 10f, Height = 1.6f };
+
+        var track = ShapeTrack.Build(s, 0.78f);
+
+        // Point 0 (0, 1.6, 10) looks at (0, 1.6, 0): direction (0, 0, −10), yaw 0, pitch 0.
+        Assert.Equal(0f, track.Points[0].Yaw, Tol);
+        Assert.Equal(0f, track.Points[0].Pitch, Tol);
+        // Point 1 (10, 1.6, 0): direction (−10, 0, 0), Direction(π/2, 0) = (−1, 0, 0).
+        Assert.Equal(MathF.PI / 2f, track.Points[1].Yaw, Tol);
+        Assert.Equal(0f, track.Points[1].Pitch, Tol);
+        Assert.All(
+            track.Points,
+            p =>
+            {
+                Assert.Equal(0.78f, p.Fov, Tol);
+                Assert.Equal(0f, p.Roll, Tol);
+            }
+        );
+    }
+
+    [Fact]
+    public void ASpiralPointLooksUpToTheMiddle()
+    {
+        var s = ShapeSettings.Default(ShapeKind.Spiral) with
+        {
+            Radius = 4f,
+            EndRadius = 8f,
+            Rise = 6f,
+            Turns = 1f,
+            Points = 4,
+            Height = 1f,
+        };
+
+        var p = ShapeTrack.Build(s, 0.78f).Points[0];
+
+        // From (0, 1, 4) to the centre (0, 1 + 6/2, 0) = (0, 4, 0): yaw 0, pitch atan2(3, 4) = 0.6435.
+        Assert.Equal(0f, p.Yaw, Tol);
+        Assert.Equal(0.6435f, p.Pitch, 1e-4f);
+    }
+
+    [Fact]
+    public void APointOnTheCentreFacesAwayFromTheCamera()
+    {
+        var s = ShapeSettings.Default(ShapeKind.FigureEight) with { Height = 1.6f };
+
+        var p = ShapeTrack.Build(s, 0.78f).Points[0];
+
+        // Point 0 is (0, 1.6, 0), the centre itself: no direction, so yaw 0 and pitch 0.
+        Assert.Equal(0f, p.Yaw, Tol);
+        Assert.Equal(0f, p.Pitch, Tol);
+    }
+
+    [Theory]
+    [InlineData(ShapeAim.FaceMiddle, AimMode.LookAt)]
+    [InlineData(ShapeAim.Travel, AimMode.PathTangent)]
+    [InlineData(ShapeAim.Recorded, AimMode.AimKeys)]
+    public void TheAimChoiceSetsTheTracksAim(ShapeAim aim, AimMode expected)
+    {
+        var s = ShapeSettings.Default(ShapeKind.Loop) with { Aim = aim };
+
+        var track = ShapeTrack.Build(s, 0.78f);
+
+        Assert.Equal(expected, track.Aim);
+        Assert.True(track.LookAtPlaced);
+        // Loop: centre (0, h + R, 0) = (0, 1.6 + 6, 0).
+        Fixtures.Near(new Vector3(0f, 7.6f, 0f), track.LookAt, 1e-5f);
+        Assert.Equal(track.Points.Count, track.Timing.Count);
+        Assert.Equal("Loop-de-loop", track.Name);
+        Assert.Equal(Anchor.Origin, track.Anchor);
+    }
+
+    [Theory]
+    [InlineData(ShapeKind.Circle, "Circle")]
+    [InlineData(ShapeKind.Spiral, "Spiral")]
+    [InlineData(ShapeKind.Square, "Square")]
+    [InlineData(ShapeKind.Loop, "Loop-de-loop")]
+    [InlineData(ShapeKind.FigureEight, "Figure-eight")]
+    public void EachKindHasItsName(ShapeKind kind, string name) => Assert.Equal(name, ShapeTrack.Name(kind));
+
+    [Fact]
+    public void AShapeIsPlacedOnTheGroundAheadOfTheCamera()
+    {
+        var circle = ShapeSettings.Default(ShapeKind.Circle) with { Radius = 10f };
+
+        // Reach 10 + margin 5 = 15 along Direction(0, 0) = (0, 0, −1); ground 2.
+        var ahead = ShapeTrack.Place(circle, new Vector3(0f, 10f, 0f), 0f, _ => 2f);
+        Fixtures.Near(new Vector3(0f, 2f, -15f), ahead.Position, 1e-4f);
+        Assert.Equal(0f, ahead.Yaw, Tol);
+
+        // Direction(π/2, 0) = (−1, 0, 0); no ground keeps the camera's height.
+        var side = ShapeTrack.Place(circle, new Vector3(0f, 10f, 0f), MathF.PI / 2f, _ => null);
+        Fixtures.Near(new Vector3(-15f, 10f, 0f), side.Position, 1e-4f);
+        Assert.Equal(MathF.PI / 2f, side.Yaw, Tol);
+
+        // A loop's reach is max(15, 6) = 15, so 20 along −z.
+        var loop = ShapeTrack.Place(ShapeSettings.Default(ShapeKind.Loop), new Vector3(0f, 10f, 0f), 0f, _ => null);
+        Fixtures.Near(new Vector3(0f, 10f, -20f), loop.Position, 1e-4f);
+    }
+
+    [Fact]
+    public void ThePreviewIsWhatAddingGives()
+    {
+        var s = ShapeSettings.Default(ShapeKind.Square);
+        var shape = ShapeTrack.Build(s, 0.78f);
+        var anchor = new Anchor(new Vector3(3f, 2f, -7f), 0.5f);
+        var state = new SessionState();
+        state.Edit();
+
+        var preview = ShapeTrack.Preview(SceneEditing.New(), shape, anchor);
+        Assert.Null(state.AddShape(shape, anchor));
+        var added = SceneGeometry.InWorld(state.Scene, state.StoredTrack);
+
+        Assert.Equal(added.Points.Count, preview.Points.Count);
+        for (var i = 0; i < added.Points.Count; i++)
+            Fixtures.Near(added.Points[i].Position, preview.Points[i].Position, 1e-4f);
+        Fixtures.Near(added.LookAt, preview.LookAt, 1e-4f);
+    }
+}

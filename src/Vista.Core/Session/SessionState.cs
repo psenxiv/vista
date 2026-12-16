@@ -707,6 +707,10 @@ public sealed class SessionState
     public string? AddPreset(Preset preset, Vector3 camera) =>
         CommitScene(scene => Presets.Place(scene, preset, camera with { Y = groundBelow(camera) ?? camera.Y }));
 
+    /// <summary>Adds <paramref name="shape"/> as a new track at <paramref name="anchor"/> and edits it. Returns why it was refused, or null.</summary>
+    public string? AddShape(Track shape, Anchor anchor) =>
+        CommitScene(scene => Presets.Place(scene, new Preset(shape, anchor.Yaw), anchor.Position));
+
     /// <summary>Edits track <paramref name="id"/>, showing it first if hidden. Not an undo step itself. Returns why it was refused, or null.</summary>
     public string? SwitchTrack(Guid id)
     {

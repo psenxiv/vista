@@ -2,6 +2,7 @@ using System.Numerics;
 using Vista.Core.Scenes;
 using Vista.Core.Session;
 using Vista.Core.Tracks;
+using Vista.Core.Tracks.Shapes;
 using Xunit;
 using static Vista.Tests.Fixtures;
 using static Vista.Tests.Session.SessionFixtures;
@@ -355,6 +356,55 @@ public class SessionSceneTests
         Assert.False(state.Scene.AnchorPlaced);
         Assert.Equal(first, state.EditedTrackId);
         Assert.False(state.CanUndo);
+    }
+
+    private static Track Circle() =>
+        ShapeTrack.Build(
+            ShapeSettings.Default(ShapeKind.Circle) with
+            {
+                Points = 4,
+                Radius = 10f,
+                Height = 1.6f,
+            },
+            0.78f
+        );
+
+    [Fact]
+    public void AddingAShapeEditsItAndUndoesInOneStep()
+    {
+        var state = new SessionState();
+        state.Edit();
+        var before = state.Scene.Tracks.Count;
+
+        Assert.Null(state.AddShape(Circle(), new Anchor(new Vector3(4f, 2f, -9f), 0f)));
+
+        Assert.Equal(before + 1, state.Scene.Tracks.Count);
+        Assert.Equal(state.Scene.Tracks[^1].Id, state.EditedTrackId);
+        // Scene anchor placed at the same spot, so the world anchor is the given one.
+        Near(new Vector3(4f, 2f, -9f), SceneGeometry.WorldAnchor(state.Scene, state.StoredTrack).Position, 1e-4f);
+        Assert.True(state.Undo());
+        Assert.Equal(before, state.Scene.Tracks.Count);
+    }
+
+    [Fact]
+    public void AShapeIsRefusedOutsideEdit()
+    {
+        var state = new SessionState();
+        state.Release(CameraMode.View);
+
+        Assert.NotNull(state.AddShape(Circle(), Anchor.Origin));
+    }
+
+    [Fact]
+    public void ASecondCircleIsNumbered()
+    {
+        var state = new SessionState();
+        state.Edit();
+
+        state.AddShape(Circle(), Anchor.Origin);
+        Assert.Equal("Circle", state.Track.Name);
+        state.AddShape(Circle(), Anchor.Origin);
+        Assert.Equal("Circle 2", state.Track.Name);
     }
 
     [Fact]

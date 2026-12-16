@@ -10,9 +10,12 @@ public class SceneActionsTests
     [InlineData(CameraMode.Off)]
     [InlineData(CameraMode.View)]
     [InlineData(CameraMode.Editing)]
-    public void EveryActionButAddingAPresetIsAllowedOutsideLiveWhicheverItTargets(CameraMode mode)
+    public void EveryActionButAddingAPresetOrShapeIsAllowedOutsideLiveWhicheverItTargets(CameraMode mode)
     {
-        foreach (var action in Enum.GetValues<SceneAction>().Where(a => a != SceneAction.AddPreset))
+        foreach (
+            var action in Enum.GetValues<SceneAction>()
+                .Where(a => a is not (SceneAction.AddPreset or SceneAction.AddShape))
+        )
         {
             Assert.True(SceneActions.Allowed(action, targetsOpenScene: true, mode));
             Assert.True(SceneActions.Allowed(action, targetsOpenScene: false, mode));
@@ -44,11 +47,14 @@ public class SceneActionsTests
         Assert.True(SceneActions.Allowed(SceneAction.Rename, targetsOpenScene, CameraMode.Live));
 
     [Theory]
-    // A preset is placed under the Edit camera, so only Edit adds one.
+    // A preset or shape is placed under the Edit camera, so only Edit adds either.
     [InlineData(CameraMode.Off, false)]
     [InlineData(CameraMode.View, false)]
     [InlineData(CameraMode.Editing, true)]
     [InlineData(CameraMode.Live, false)]
-    public void OnlyEditAddsAPreset(CameraMode mode, bool allowed) =>
+    public void OnlyEditAddsAPresetOrShape(CameraMode mode, bool allowed)
+    {
         Assert.Equal(allowed, SceneActions.Allowed(SceneAction.AddPreset, targetsOpenScene: false, mode));
+        Assert.Equal(allowed, SceneActions.Allowed(SceneAction.AddShape, targetsOpenScene: false, mode));
+    }
 }

@@ -9,4 +9,5 @@ public enum SceneAction
     Duplicate,
     Delete,
     AddPreset,
+    AddShape,
 }
