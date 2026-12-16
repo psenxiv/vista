@@ -31,6 +31,7 @@ internal sealed class MainMenu
     private readonly GuideWindow guide;
     private readonly SetupWindow setup;
     private readonly FilePickerWindow picker;
+    private readonly ShapeWindow shapes;
     private readonly PresetSave presetSave;
     private readonly MonitorMenu monitor;
     private readonly NamePrompt namePrompt = new("scene");
@@ -49,6 +50,7 @@ internal sealed class MainMenu
         GuideWindow guide,
         SetupWindow setup,
         FilePickerWindow picker,
+        ShapeWindow shapes,
         PresetSave presetSave
     )
     {
@@ -65,6 +67,7 @@ internal sealed class MainMenu
         this.guide = guide;
         this.setup = setup;
         this.picker = picker;
+        this.shapes = shapes;
         this.presetSave = presetSave;
         monitor = new MonitorMenu(game, config);
     }
@@ -128,6 +131,8 @@ internal sealed class MainMenu
         ImGui.Separator();
         if (Menu.Item("Add preset", SceneActions.Allowed(SceneAction.AddPreset, targetsOpenScene: false, mode)))
             picker.Show(FilePickerKind.Preset);
+        if (Menu.Item("Add shape", SceneActions.Allowed(SceneAction.AddShape, targetsOpenScene: false, mode)))
+            shapes.Open();
         if (Menu.Item("Save as preset", editing && Presets.CanSave(session.Track)))
             presetSave.Ask(session.Track);
         if (Menu.Item("Open presets folder", files.Ready))

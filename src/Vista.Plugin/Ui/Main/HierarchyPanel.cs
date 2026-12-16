@@ -21,17 +21,25 @@ internal sealed class HierarchyPanel
     private readonly SessionState session;
     private readonly SceneFiles files;
     private readonly FilePickerWindow picker;
+    private readonly ShapeWindow shapes;
     private readonly PresetSave presetSave;
     private Guid? renaming;
     private string renameText = string.Empty;
     private bool focusRename;
 
-    public HierarchyPanel(GameSession game, SceneFiles files, FilePickerWindow picker, PresetSave presetSave)
+    public HierarchyPanel(
+        GameSession game,
+        SceneFiles files,
+        FilePickerWindow picker,
+        ShapeWindow shapes,
+        PresetSave presetSave
+    )
     {
         this.game = game;
         session = game.State;
         this.files = files;
         this.picker = picker;
+        this.shapes = shapes;
         this.presetSave = presetSave;
     }
 
@@ -53,7 +61,7 @@ internal sealed class HierarchyPanel
         ImGui.EndDisabled();
 
         CentreInLastSlot(FontAwesomeIcon.Plus);
-        if (IconButton.Draw("add-track", FontAwesomeIcon.Plus, "Add track or preset"))
+        if (IconButton.Draw("add-track", FontAwesomeIcon.Plus, "Add track, preset or shape"))
             ImGui.OpenPopup("add-track-menu");
         DrawAddMenu();
         ImGui.EndDisabled();
@@ -81,7 +89,7 @@ internal sealed class HierarchyPanel
         ImGui.EndDisabled();
     }
 
-    /// <summary>Add track's menu: an empty track, or the preset picker.</summary>
+    /// <summary>Add track's menu: an empty track, the preset picker or the shape window.</summary>
     private void DrawAddMenu()
     {
         if (!ImGui.BeginPopup("add-track-menu"))
@@ -91,6 +99,8 @@ internal sealed class HierarchyPanel
             Report(session.AddTrack());
         if (Menu.Item("Add preset"))
             picker.Show(FilePickerKind.Preset);
+        if (Menu.Item("Add shape"))
+            shapes.Open();
         ImGui.EndPopup();
     }
 

@@ -107,6 +107,7 @@ internal sealed class TrackEditorWindow : Window
         SceneFiles files,
         SetupWindow setup,
         FilePickerWindow picker,
+        ShapeWindow shapes,
         EditorLayer layer
     )
         : base("Vista" + WindowId, ImGuiWindowFlags.MenuBar)
@@ -145,11 +146,12 @@ internal sealed class TrackEditorWindow : Window
             guide,
             setup,
             picker,
+            shapes,
             presetSave
         );
         this.guide = guide;
         scrub = new Scrubber(game);
-        hierarchy = new HierarchyPanel(game, files, picker, presetSave);
+        hierarchy = new HierarchyPanel(game, files, picker, shapes, presetSave);
         playlist = new PlaylistPanel(session, picker);
         points = new PointList(game, fields);
         RespectCloseHotkey = false;

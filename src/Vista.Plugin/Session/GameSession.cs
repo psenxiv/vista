@@ -298,6 +298,9 @@ internal sealed class GameSession
     /// <summary>Adds a preset as a new track on the ground under the camera and edits it. Returns why it was refused, or null.</summary>
     public string? AddPreset(Preset preset) => state.AddPreset(preset, CameraPosition);
 
+    /// <summary>Adds a built shape as a new track at <paramref name="anchor"/> and edits it. Returns why it was refused, or null.</summary>
+    public string? AddShape(Track shape, Anchor anchor) => state.AddShape(shape, anchor);
+
     /// <summary>Moves the selected anchor to the camera, the one points are added from, with its points or on its own. Returns why it was refused, or null.</summary>
     public string? MoveAnchorToCamera(bool carry) =>
         CameraPoint() is { } camera ? state.MoveAnchorTo(camera.Position, carry) : CameraUnreadable;
@@ -389,7 +392,7 @@ internal sealed class GameSession
     }
 
     /// <summary>The current camera as a control point, or the previewed frame while previewing; null when the camera can't be read.</summary>
-    private ControlPoint? CameraPoint()
+    public ControlPoint? CameraPoint()
     {
         if (state.Transport.FrameForNewPoints is { } previewed)
             return ControlPoint.FromFrame(previewed);

@@ -42,6 +42,9 @@ internal sealed class EditorLayer
     /// <summary>What the timeline draws in the world and takes clicks with while it's open.</summary>
     public ChoreographyLayer? Actors { get; set; }
 
+    /// <summary>A shape not yet added, in the world, drawn over the tracks; null for none.</summary>
+    public Track? ShapePreview { get; set; }
+
     /// <summary>True while the edited track's path is drawn by how fast its camera turns.</summary>
     public bool Heat { get; set; }
 
@@ -139,6 +142,8 @@ internal sealed class EditorLayer
                     MarkerKind.SceneAnchor
                 )
             );
+        if (ShapePreview is { } shape)
+            overlay.DrawPreview(view, shape);
     }
 
     /// <summary>True when the cursor was over a gizmo, or dragging it, at the last draw.</summary>

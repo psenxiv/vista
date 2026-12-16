@@ -105,6 +105,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WatchTargetWindow watchTargetWindow;
     private readonly FollowTargetWindow followTargetWindow;
     private readonly FilePickerWindow filePickerWindow;
+    private readonly ShapeWindow shapeWindow;
     private readonly ChoreographySession choreography;
     private readonly ChoreographyLayer choreographyLayer;
     private readonly TimelineWindow timelineWindow;
@@ -145,6 +146,7 @@ public sealed class Plugin : IDalamudPlugin
         watchTargetWindow = new WatchTargetWindow(game.State, game.Characters);
         followTargetWindow = new FollowTargetWindow(game.State, game.Characters);
         filePickerWindow = new FilePickerWindow(game, sceneFiles);
+        shapeWindow = new ShapeWindow(game, editorLayer);
         trackEditor = new TrackEditorWindow(
             game,
             config,
@@ -158,6 +160,7 @@ public sealed class Plugin : IDalamudPlugin
             sceneFiles,
             setupWindow,
             filePickerWindow,
+            shapeWindow,
             editorLayer
         );
 
@@ -170,6 +173,7 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(watchTargetWindow);
         windows.AddWindow(followTargetWindow);
         windows.AddWindow(filePickerWindow);
+        windows.AddWindow(shapeWindow);
         windows.AddWindow(new WelcomeWindow(config, OpenTrackEditor));
         windows.AddWindow(setupWindow);
 

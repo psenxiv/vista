@@ -4,6 +4,7 @@ using Dalamud.Bindings.ImGui;
 using Vista.Core.Camera;
 using Vista.Core.Display;
 using Vista.Core.Tracks;
+using Vista.Core.Tracks.Aiming;
 
 namespace Vista.Plugin.Editor;
 
@@ -41,6 +42,7 @@ internal sealed class Overlay
     private const float TargetCross = 0.25f;
 
     private readonly Dictionary<Guid, TrackCache> caches = new();
+    private readonly TrackCache previewCache = new();
 
     /// <summary>How deep the camera drawn at each point is, in yalms.</summary>
     public float GlyphDepth { get; set; } = CameraSize.Default;
@@ -90,6 +92,24 @@ internal sealed class Overlay
         DrawEdge(list, view, frame.Position, at, EditorColours.Ghost, LineThickness);
         if (view.ToScreen(at) is { } dot)
             list.AddCircleFilled(dot, GhostSpotRadius, EditorColours.Ghost);
+    }
+
+    /// <summary>A track not yet added: its path, a camera at each point and its anchor, all in the preview colour, with no numbers.</summary>
+    public void DrawPreview(EditorView view, Track track)
+    {
+        var list = ImGui.GetBackgroundDrawList();
+        DrawPath(list, view, track, previewCache, Palette.Preview);
+        var aspect = view.Size.Y > 0f ? view.Size.X / view.Size.Y : 1f;
+        var aimPoint = AimTracker.AimPoint(track, null);
+        for (var i = 0; i < track.Points.Count; i++)
+        {
+            var (forward, up, fov) = CameraGlyph.Pose(track, i, aimPoint, () => previewCache.Evaluator.For(track));
+            var glyph = CameraGlyph.Build(track.Points[i].Position, forward, up, fov, aspect, GlyphDepth);
+            DrawGlyph(list, view, glyph, selected: false, Palette.Preview);
+        }
+
+        DrawRing(list, view, track.Anchor.Position, AnchorRadius, EditorColours.Preview, LineThickness);
+        DrawArrow(list, view, track.Anchor, AnchorArrow, EditorColours.Preview, LineThickness);
     }
 
     /// <summary>Forgets cached paths of tracks not in <paramref name="ids"/>.</summary>
@@ -452,6 +472,12 @@ internal sealed class Overlay
         {
             Glyph = EditorColours.Ghost,
             UpLine = EditorColours.Ghost,
+        };
+        public static readonly Palette Preview = Edited with
+        {
+            Path = EditorColours.Preview,
+            Glyph = EditorColours.Preview,
+            UpLine = EditorColours.Preview,
         };
         public static readonly Palette Other = new(
             EditorColours.OtherPath,

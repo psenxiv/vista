@@ -19,6 +19,7 @@
 - [Scenes and anchors](scenes.md)
   - [Saving and scenes](scenes-saving.md)
   - [Presets](presets.md)
+  - [Shapes](shapes.md)
 - [Playlist](playlist.md)
 - [Switchboard](switchboard.md)
 - [The Timeline](timeline.md)

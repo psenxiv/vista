@@ -10,7 +10,7 @@ The Hierarchy is the panel on the left of the **Vista** window. It lists the sce
 
 | | Control | Does |
 |---|---|---|
-| {icon:Plus} | **Add track or preset** | Adds a new track or a preset. |
+| {icon:Plus} | **Add track, preset or shape** | Adds a new track, a [preset](presets.md) or a [shape](shapes.md). |
 | {icon:Anchor} | **Select scene anchor** | See [Scenes and anchors](scenes.md). |
 | | Click a name | Edits that track. |
 | | Double-click a name | Edits that track and flies the camera to its first point. |
