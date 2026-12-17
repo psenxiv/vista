@@ -34,7 +34,7 @@ internal sealed class ShapeGizmo
 
         var usingBefore = ImGuizmo.IsUsing();
         Gizmo.Begin(view);
-        var claimed = usingBefore;
+        var claimed = usingBefore || spotHandle.Dragging || anchorHandle.Dragging;
         var over = false;
         // The spot starts straight above the anchor, inside its up arrow, so it's drawn first to win a click on both.
         if (spot is { } at)

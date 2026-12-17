@@ -5,12 +5,12 @@ A shape is a track that Vista lays out for you, such as a circle round a spot or
 ## Adding a shape
 
 1. Fly the camera to face where you want the shot.
-2. Click {icon:Plus} **Add track, preset or shape** at the top of the Hierarchy, then choose **Add shape**. The **Add shape** window opens.
-3. Choose the shape and its settings. Vista draws it in the world in a colour of its own, and redraws it as you change them.
-4. Move or turn the shape with the gizmo on its track anchor. Press {key:GizmoToggle} to switch it between moving and turning.
+2. Click {icon:Plus} **Add track, preset or shape** at the top of the Hierarchy, then choose **Add shape**. The **Add shape** window opens, and the shape appears on the ground ahead of the camera, turned the way the camera faces.
+3. Choose the shape and its settings. Vista draws the shape in the world in a colour of its own.
+4. Move or turn the shape with the gizmo on its track anchor. Press {key:GizmoToggle} to switch the gizmo between moving and turning.
 5. Click **Create**.
 
-The track anchor starts on the ground ahead of the camera, turned the way the camera faces. The shape stays where you leave it while you fly round it. **Cancel** adds nothing.
+The shape stays where you leave it while you fly round it.
 
 The new track is an ordinary track. Edit its points, timing and aim as you would any other. Move or turn it with its anchor. See [Scenes and anchors](scenes.md).
 
@@ -19,7 +19,7 @@ The new track is an ordinary track. Edit its points, timing and aim as you would
 | Shape | Path |
 |---|---|
 | **Circle** | A level circle, **Radius** out from the middle. |
-| **Spiral** | Goes round the middle **Turns** times, climbing by **Rise**, from **Start radius** to **End radius**. |
+| **Spiral** | Goes round the middle **Turns** times, climbing **Rise** in all, as its radius goes from **Start radius** to **End radius**. |
 | **Square** | A level rectangle, **Width** across and **Depth** deep. |
 | **Loop-de-loop** | A straight run in, a loop up and over, and a straight run out. **Radius** sizes the loop, and **Run length** each run. |
 
@@ -31,6 +31,8 @@ Each choice sets the new track's aim. See [Aim](aim.md).
 
 | Aim | The camera looks |
 |---|---|
-| **Look At** | At the shape's Look At spot, which starts at the middle. Move it with its gizmo. The track's aim is **Look At**. See [Look At](aim-look-at.md). |
+| **Look At** | At the Look At point. See [Look At](aim-look-at.md). |
 | **Direction of travel** | Ahead along the path. |
-| **Recorded aim** | Where each point looks. Each point starts aimed at the Look At spot. |
+| **Recorded aim** | Where each point looks. Each starts facing the Look At point. |
+
+With **Look At** or **Recorded aim**, the shape's Look At point shows as a crosshair, starting in the middle of the shape. Move it with its gizmo, and the shape's points turn to face it.

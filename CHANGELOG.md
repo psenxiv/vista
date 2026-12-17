@@ -2,8 +2,8 @@
 
 ## X.Y.Z.N
 
-- Added shape tracks: a circle, spiral, square or loop-de-loop, previewed in the world before you add it.
-- Added Camera size to the View menu, for the camera drawn at each point.
+- Added shapes, which lay out a circle, spiral, square or loop-de-loop track you can preview before adding it.
+- Added Camera size to the View menu, to resize the camera drawn at each point.
 
 ## 0.18.0.1
 

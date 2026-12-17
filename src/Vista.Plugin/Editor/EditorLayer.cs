@@ -37,10 +37,10 @@ internal sealed class EditorLayer
     private readonly PointGizmo gizmo;
     private readonly AnchorGizmo anchorGizmo;
     private readonly ShapeGizmo shapeGizmo = new();
-    private PreviewedShape? shapePreview;
-    private ShapeDrag? shapeDrag;
     private readonly Overlay overlay = new();
     private readonly ClickSelection clicks = new();
+    private PreviewedShape? shapePreview;
+    private ShapeDrag? shapeDrag;
 
     /// <summary>What the timeline draws in the world and takes clicks with while it's open.</summary>
     public ChoreographyLayer? Actors { get; set; }
