@@ -23,20 +23,23 @@ public static class ShapeTrack
     public static AimMode Aim(ShapeAim aim) =>
         aim switch
         {
-            ShapeAim.FaceMiddle => AimMode.LookAt,
+            ShapeAim.LookAt => AimMode.LookAt,
             ShapeAim.Travel => AimMode.PathTangent,
             _ => AimMode.AimKeys,
         };
 
-    /// <summary>The shape as a track local to an anchor at <see cref="Anchor.Origin"/>, each point facing the centre, with Look At at the centre.</summary>
-    public static Track Build(ShapeSettings s, float fov)
+    /// <summary>Whether an aim choice aims at the shape's Look At spot, so the spot is shown to be moved.</summary>
+    public static bool ShowsSpot(ShapeAim aim) => aim != ShapeAim.Travel;
+
+    /// <summary>The shape as a track local to an anchor at <see cref="Anchor.Origin"/>, each point facing the Look At spot, which is <paramref name="lookAt"/> or else the centre.</summary>
+    public static Track Build(ShapeSettings s, float fov, Vector3? lookAt = null)
     {
-        var centre = ShapePath.Centre(s);
+        var spot = lookAt ?? ShapePath.Centre(s);
         var points = ShapePath
             .Positions(s)
             .Select(p =>
             {
-                var (yaw, pitch) = TrackAim.Toward(p, centre) ?? (0f, 0f);
+                var (yaw, pitch) = TrackAim.Toward(p, spot) ?? (0f, 0f);
                 return new ControlPoint(p, yaw, pitch, fov);
             })
             .ToArray();
@@ -44,7 +47,7 @@ public static class ShapeTrack
         {
             Points = points,
             Timing = points.Select(_ => new PointTiming()).ToArray(),
-            LookAt = centre,
+            LookAt = spot,
             LookAtPlaced = true,
         };
     }

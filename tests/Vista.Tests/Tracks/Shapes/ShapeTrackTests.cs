@@ -36,6 +36,39 @@ public class ShapeTrackTests
     }
 
     [Fact]
+    public void PointsFaceAMovedSpot()
+    {
+        var s = ShapeSettings.Default(ShapeKind.Circle) with { Points = 4, Radius = 10f, Height = 1.6f };
+        var spot = new Vector3(0f, 1.6f, -20f);
+
+        var track = ShapeTrack.Build(s, 0.78f, spot);
+
+        // Point 0 (0, 1.6, 10) to the spot: direction (0, 0, −30), yaw 0, pitch 0.
+        Assert.Equal(0f, track.Points[0].Yaw, 1e-4f);
+        Assert.Equal(0f, track.Points[0].Pitch, 1e-4f);
+        // Point 1 (10, 1.6, 0): direction (−10, 0, −20); Direction(yaw, 0) = (−sin yaw, 0, −cos yaw), so yaw = atan2(10, 20) = 0.4636.
+        Assert.Equal(0.4636f, track.Points[1].Yaw, 1e-4f);
+        Assert.Equal(0f, track.Points[1].Pitch, 1e-4f);
+        Fixtures.Near(spot, track.LookAt, 1e-4f);
+        Assert.True(track.LookAtPlaced);
+    }
+
+    [Theory]
+    [InlineData(ShapeAim.LookAt, true)]
+    [InlineData(ShapeAim.Travel, false)]
+    [InlineData(ShapeAim.Recorded, true)]
+    public void TheSpotShowsForTheAimsThatAimAtIt(ShapeAim aim, bool shows) =>
+        Assert.Equal(shows, ShapeTrack.ShowsSpot(aim));
+
+    [Theory]
+    [InlineData(ShapeKind.Circle)]
+    [InlineData(ShapeKind.Spiral)]
+    [InlineData(ShapeKind.Square)]
+    [InlineData(ShapeKind.Loop)]
+    public void ANewShapeAimsWithLookAt(ShapeKind kind) =>
+        Assert.Equal(ShapeAim.LookAt, ShapeSettings.Default(kind).Aim);
+
+    [Fact]
     public void ASpiralPointLooksUpToTheMiddle()
     {
         var s = ShapeSettings.Default(ShapeKind.Spiral) with
@@ -76,7 +109,7 @@ public class ShapeTrackTests
     }
 
     [Theory]
-    [InlineData(ShapeAim.FaceMiddle, AimMode.LookAt)]
+    [InlineData(ShapeAim.LookAt, AimMode.LookAt)]
     [InlineData(ShapeAim.Travel, AimMode.PathTangent)]
     [InlineData(ShapeAim.Recorded, AimMode.AimKeys)]
     public void TheAimChoiceSetsTheTracksAim(ShapeAim aim, AimMode expected)

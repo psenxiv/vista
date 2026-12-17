@@ -1,69 +1,75 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGuizmo;
-using Vista.Core.Editing;
 using Vista.Core.Tracks;
 
 namespace Vista.Plugin.Editor;
 
-/// <summary>The move gizmo, in world or the anchor's own space, and yaw ring on a shape preview's anchor; a drag moves only the preview.</summary>
+/// <summary>The handles on a shape preview: the move gizmo, in world or the anchor's own space, and yaw ring on its anchor, and the move gizmo on its Look At spot; a drag moves only the preview.</summary>
 internal sealed class ShapeGizmo
 {
     private const int MoveId = 30;
     private const int YawId = 31;
+    private const int SpotId = 32;
 
-    private Matrix4x4 matrix;
-    private Anchor? dragStart;
-    private bool dragRotate;
-    private bool dragLocal;
+    private readonly GizmoHandle anchorHandle = new(MoveId, YawId);
+    private readonly GizmoHandle spotHandle = new(SpotId);
     private bool waitForRelease;
 
-    /// <summary>True when the cursor was over the gizmo, or dragging it, at the last draw.</summary>
+    /// <summary>True when the cursor was over either handle, or dragging one, at the last draw.</summary>
     public bool Hot { get; private set; }
 
     /// <summary>Ends a drag in progress, keeping what it moved, for when the gizmo isn't drawn.</summary>
     public void Cancel()
     {
-        if (dragStart is not null)
-            Gizmo.Drop(ref waitForRelease);
-        dragStart = null;
+        if (anchorHandle.Dragging || spotHandle.Dragging)
+            Drop();
         Hot = false;
     }
 
-    /// <summary>Draws the gizmo on <paramref name="anchor"/> into the current window, returning where a drag has moved it this frame, or null. Call inside the editor window.</summary>
-    public Anchor? Draw(EditorView view, Anchor anchor, GizmoMode mode)
+    /// <summary>Draws the handles on <paramref name="anchor"/> and, when given, the Look At <paramref name="spot"/>, both in the world, returning where a drag moved either this frame. Call inside the editor window.</summary>
+    public ShapeDrag? Draw(EditorView view, Anchor anchor, Vector3? spot, GizmoMode mode)
     {
-        Gizmo.Begin(view);
+        if (spot is null && spotHandle.Dragging)
+            Drop();
 
-        if (dragStart is null)
-            matrix = PoseMatrix.From(anchor.Position, anchor.Yaw, 0f, 0f);
-        var rotate = dragStart is not null ? dragRotate : mode == GizmoMode.Rotate;
-        var local = dragStart is not null ? dragLocal : mode == GizmoMode.MoveLocal;
-        ImGuizmo.SetID(rotate ? YawId : MoveId);
-        Gizmo.Manipulate(
+        var usingBefore = ImGuizmo.IsUsing();
+        Gizmo.Begin(view);
+        var claimed = usingBefore;
+        var over = false;
+        // The spot starts straight above the anchor, inside its up arrow, so it's drawn first to win a click on both.
+        if (spot is { } at)
+        {
+            claimed |= spotHandle.Draw(view, new Anchor(at, 0f), rotateRing: false, ownSpace: false, claimed);
+            over = spotHandle.Over;
+        }
+
+        anchorHandle.Draw(
             view,
-            rotate ? ImGuizmoOperation.RotateY : ImGuizmoOperation.Translate,
-            rotate || local ? ImGuizmoMode.Local : ImGuizmoMode.World,
-            ref matrix
+            anchor,
+            rotateRing: mode == GizmoMode.Rotate,
+            ownSpace: mode == GizmoMode.MoveLocal,
+            claimed
         );
         var usingNow = ImGuizmo.IsUsing();
-        Hot = usingNow || ImGuizmo.IsOver();
+        Hot = usingNow || over || anchorHandle.Over;
 
-        if (Gizmo.StillHeld(ref waitForRelease, usingNow))
-            return null;
-
-        if (!usingNow)
+        if (Gizmo.StillHeld(ref waitForRelease, usingNow) || !usingNow)
         {
-            dragStart = null;
+            anchorHandle.End();
+            spotHandle.End();
             return null;
         }
 
-        if (dragStart is null)
-        {
-            dragStart = anchor;
-            dragRotate = rotate;
-            dragLocal = local;
-        }
+        if (anchorHandle.Dragging)
+            return new ShapeDrag(anchorHandle.Moved, null);
+        return spotHandle.Dragging ? new ShapeDrag(null, spotHandle.Moved.Position) : null;
+    }
 
-        return GizmoEdit.MoveAnchor(dragStart.Value, matrix, rotate);
+    /// <summary>Ends both handles' drags and waits for the mouse to let go.</summary>
+    private void Drop()
+    {
+        anchorHandle.End();
+        spotHandle.End();
+        Gizmo.Drop(ref waitForRelease);
     }
 }

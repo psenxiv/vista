@@ -1,6 +1,4 @@
-using System.Numerics;
 using Dalamud.Bindings.ImGuizmo;
-using Vista.Core.Editing;
 using Vista.Core.Session;
 using Vista.Core.Tracks;
 using Vista.Plugin.Game;
@@ -15,12 +13,9 @@ internal sealed class AnchorGizmo
     private const int YawId = 11;
 
     private readonly PointGizmo points;
-    private Matrix4x4 matrix;
-    private Anchor? dragStart;
+    private readonly GizmoHandle handle = new(MoveId, YawId);
     private AnchorKind? dragKind;
     private Guid dragTrack;
-    private bool dragRotate;
-    private bool dragLocal;
     private bool waitForRelease;
 
     public AnchorGizmo(PointGizmo points) => this.points = points;
@@ -31,13 +26,12 @@ internal sealed class AnchorGizmo
     /// <summary>Ends a drag in progress, keeping what it moved, for leaving editing mode.</summary>
     public void Cancel(SessionState session)
     {
-        if (dragStart is not null)
+        if (handle.Dragging)
         {
             session.EndLiveEdit();
-            Gizmo.Drop(ref waitForRelease);
+            Drop();
         }
 
-        dragStart = null;
         Hot = false;
     }
 
@@ -46,57 +40,50 @@ internal sealed class AnchorGizmo
     {
         // An undo mid-drag ends the live edit; the rest of that drag does nothing, as with the fields.
         if (
-            dragStart is not null
+            handle.Dragging
             && (session.Selection.Anchor != dragKind || session.EditedTrackId != dragTrack || !session.LiveEditing)
         )
         {
             session.EndLiveEdit();
-            dragStart = null;
-            Gizmo.Drop(ref waitForRelease);
+            Drop();
         }
 
         if (session.Selection.Anchor is not { } kind || Shown(session, kind) is not { } anchor)
         {
             Hot = false;
-            dragStart = null;
+            handle.End();
             return;
         }
 
+        var usingBefore = ImGuizmo.IsUsing();
         Gizmo.Begin(view);
-
-        var shown = dragStart ?? anchor;
-        if (dragStart is null)
-            matrix = PoseMatrix.From(shown.Position, shown.Yaw, 0f, 0f);
-        var rotate =
-            kind != AnchorKind.LookAt && (dragStart is not null ? dragRotate : points.Mode == GizmoMode.Rotate);
         // The Look At point has no heading, so its local axes are the world's anyway.
-        var local = dragStart is not null ? dragLocal : points.Mode == GizmoMode.MoveLocal;
-        ImGuizmo.SetID(rotate ? YawId : MoveId);
-        Gizmo.Manipulate(
+        var started = handle.Draw(
             view,
-            rotate ? ImGuizmoOperation.RotateY : ImGuizmoOperation.Translate,
-            rotate || local ? ImGuizmoMode.Local : ImGuizmoMode.World,
-            ref matrix
+            anchor,
+            rotateRing: kind != AnchorKind.LookAt && points.Mode == GizmoMode.Rotate,
+            ownSpace: points.Mode == GizmoMode.MoveLocal,
+            claimed: usingBefore
         );
         var usingNow = ImGuizmo.IsUsing();
-        Hot = usingNow || ImGuizmo.IsOver();
+        Hot = usingNow || handle.Over;
 
         if (Gizmo.StillHeld(ref waitForRelease, usingNow))
-            return;
-
-        if (usingNow)
         {
-            if (dragStart is null)
+            handle.End();
+            return;
+        }
+
+        if (usingNow && handle.Dragging)
+        {
+            if (started)
             {
-                dragStart = anchor;
                 dragKind = kind;
                 dragTrack = session.EditedTrackId;
-                dragRotate = rotate;
-                dragLocal = local;
                 session.BeginLiveEdit();
             }
 
-            var edited = GizmoEdit.MoveAnchor(dragStart.Value, matrix, rotate);
+            var edited = handle.Moved;
             var refusal =
                 kind == AnchorKind.LookAt
                     ? session.PreviewLookAt(edited.Position)
@@ -104,18 +91,24 @@ internal sealed class AnchorGizmo
             if (refusal is not null)
             {
                 Report(refusal);
-                dragStart = null;
-                Gizmo.Drop(ref waitForRelease);
+                Drop();
             }
 
             return;
         }
 
-        if (dragStart is not null)
+        if (handle.Dragging)
         {
-            dragStart = null;
+            handle.End();
             session.EndLiveEdit();
         }
+    }
+
+    /// <summary>Ends the handle's drag and waits for the mouse to let go.</summary>
+    private void Drop()
+    {
+        handle.End();
+        Gizmo.Drop(ref waitForRelease);
     }
 
     /// <summary>The selected anchor in the world, or the Look At point as an anchor with no yaw.</summary>

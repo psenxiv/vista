@@ -30,7 +30,8 @@ public class ShapeLimitsTests
             "Turns" => ((s, v) => s with { Turns = v }, s => s.Turns),
             "Width" => ((s, v) => s with { Width = v }, s => s.Width),
             "Depth" => ((s, v) => s with { Depth = v }, s => s.Depth),
-            _ => ((s, v) => s with { RunLength = v }, s => s.RunLength),
+            "RunLength" => ((s, v) => s with { RunLength = v }, s => s.RunLength),
+            _ => throw new ArgumentException($"No such field: {name}", nameof(name)),
         };
 
     [Theory]

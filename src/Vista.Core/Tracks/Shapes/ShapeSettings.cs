@@ -19,7 +19,7 @@ public sealed record ShapeSettings(
     public static ShapeSettings Default(ShapeKind kind) =>
         new(
             kind,
-            ShapeAim.FaceMiddle,
+            ShapeAim.LookAt,
             ShapeLimits.PointRange(kind).Default,
             ShapeLimits.DefaultHeight,
             ShapeLimits.DefaultRadius(kind),

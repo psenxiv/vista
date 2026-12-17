@@ -7,7 +7,7 @@ A shape is a track that Vista lays out for you, such as a circle round a spot or
 1. Fly the camera to face where you want the shot.
 2. Click {icon:Plus} **Add track, preset or shape** at the top of the Hierarchy, then choose **Add shape**. The **Add shape** window opens.
 3. Choose the shape and its settings. Vista draws it in the world in a colour of its own, and redraws it as you change them.
-4. Move or turn the shape with the gizmo on its track anchor.
+4. Move or turn the shape with the gizmo on its track anchor. Press {key:GizmoToggle} to switch it between moving and turning.
 5. Click **Create**.
 
 The track anchor starts on the ground ahead of the camera, turned the way the camera faces. The shape stays where you leave it while you fly round it. **Cancel** adds nothing.
@@ -31,6 +31,6 @@ Each choice sets the new track's aim. See [Aim](aim.md).
 
 | Aim | The camera looks |
 |---|---|
-| **Face the middle** | At the middle of the shape. The track's aim is **Look At**, aimed at the middle. See [Look At](aim-look-at.md). |
+| **Look At** | At the shape's Look At spot, which starts at the middle. Move it with its gizmo. The track's aim is **Look At**. See [Look At](aim-look-at.md). |
 | **Direction of travel** | Ahead along the path. |
-| **Recorded aim** | Where each point looks. Each point starts aimed at the middle. |
+| **Recorded aim** | Where each point looks. Each point starts aimed at the Look At spot. |

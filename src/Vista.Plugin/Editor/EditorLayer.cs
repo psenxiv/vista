@@ -37,20 +37,36 @@ internal sealed class EditorLayer
     private readonly PointGizmo gizmo;
     private readonly AnchorGizmo anchorGizmo;
     private readonly ShapeGizmo shapeGizmo = new();
+    private PreviewedShape? shapePreview;
+    private ShapeDrag? shapeDrag;
     private readonly Overlay overlay = new();
     private readonly ClickSelection clicks = new();
 
     /// <summary>What the timeline draws in the world and takes clicks with while it's open.</summary>
     public ChoreographyLayer? Actors { get; set; }
 
-    /// <summary>A shape not yet added, in the world, drawn over the tracks; null for none.</summary>
-    public Track? ShapePreview { get; set; }
+    /// <summary>A shape not yet added, drawn over the tracks with its gizmo; null for none, which forgets a drag not yet taken.</summary>
+    public PreviewedShape? ShapePreview
+    {
+        get => shapePreview;
+        set
+        {
+            shapePreview = value;
+            if (value is null)
+                shapeDrag = null;
+        }
+    }
 
-    /// <summary>The shape preview's anchor in the world, where its gizmo sits: the Shape window sets it, and a drag of the gizmo moves it; null for none.</summary>
-    public Anchor? ShapeAnchor { get; set; }
+    /// <summary>True while a shape preview shows, so its gizmo is the one drawn in Edit.</summary>
+    public bool PlacingShape => ShapePreview is not null;
 
-    /// <summary>True while a shape preview shows with its anchor, so its gizmo is the one drawn in Edit.</summary>
-    public bool PlacingShape => ShapePreview is not null && ShapeAnchor is not null;
+    /// <summary>Where the last drag of the shape preview's gizmo moved its anchor or spot, once; null when it hasn't moved since.</summary>
+    public ShapeDrag? TakeShapeDrag()
+    {
+        var drag = shapeDrag;
+        shapeDrag = null;
+        return drag;
+    }
 
     /// <summary>True while the edited track's path is drawn by how fast its camera turns.</summary>
     public bool Heat { get; set; }
@@ -151,7 +167,7 @@ internal sealed class EditorLayer
                 )
             );
         if (ShapePreview is { } shape)
-            overlay.DrawPreview(view, shape);
+            overlay.DrawPreview(view, shape.Track, shape.Spot);
     }
 
     /// <summary>True when the cursor was over a gizmo, or dragging it, at the last draw.</summary>
@@ -181,13 +197,13 @@ internal sealed class EditorLayer
         {
             ImGuizmo.BeginFrame();
             // Two gizmos at once would fight over the mouse, so a shape being placed has the only one.
-            var placing = editing && PlacingShape ? ShapeAnchor : null;
-            if (placing is { } shapeAnchor)
+            var placing = editing ? ShapePreview : null;
+            if (placing is { } shape)
             {
                 gizmo.Cancel();
                 anchorGizmo.Cancel(session);
-                if (shapeGizmo.Draw(view, shapeAnchor, gizmo.Mode) is { } moved)
-                    ShapeAnchor = moved;
+                if (shapeGizmo.Draw(view, shape.Anchor, shape.Spot, gizmo.Mode) is { } drag)
+                    shapeDrag = drag;
             }
             else
             {

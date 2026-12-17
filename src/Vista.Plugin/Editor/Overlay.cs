@@ -110,12 +110,14 @@ internal sealed class Overlay
             list.AddCircleFilled(dot, GhostSpotRadius, EditorColours.Ghost);
     }
 
-    /// <summary>A track not yet added: its path, a camera at each point and its anchor, all in the preview colour, with no numbers.</summary>
-    public void DrawPreview(EditorView view, Track track)
+    /// <summary>A track not yet added: its path, a camera at each point, its anchor and its Look At <paramref name="spot"/> when given, all in the preview colour, with no numbers.</summary>
+    public void DrawPreview(EditorView view, Track track, Vector3? spot)
     {
         var list = ImGui.GetBackgroundDrawList();
         DrawLines(list, view, track, previewCache, Palette.Preview, [], AimTracker.AimPoint(track, null), heat: false);
         DrawAnchorMark(list, view, track.Anchor, EditorColours.Preview, LineThickness);
+        if (spot is { } at)
+            DrawLookAtMark(list, view, at, EditorColours.Preview, LineThickness);
     }
 
     /// <summary>Forgets cached paths of tracks not in <paramref name="ids"/>.</summary>
@@ -176,9 +178,18 @@ internal sealed class Overlay
         var list = ImGui.GetBackgroundDrawList();
         var colour = AnchorColour(selected, edited);
         DrawLink(list, view, world, firstPoint, edited);
-        DrawCross(list, view, world, LookAtCross, colour, selected ? SelectedLineThickness : LineThickness);
+        DrawLookAtMark(list, view, world, colour, selected ? SelectedLineThickness : LineThickness);
         return view.ToScreen(world);
     }
+
+    /// <summary>A Look At point's crosshair.</summary>
+    private static void DrawLookAtMark(
+        ImDrawListPtr list,
+        EditorView view,
+        Vector3 world,
+        uint colour,
+        float thickness
+    ) => DrawCross(list, view, world, LookAtCross, colour, thickness);
 
     /// <summary>The aim point on a watched or followed character: a small crosshair and a faint line to the first point, dimmed unless <paramref name="edited"/>.</summary>
     public static void DrawTargetMarker(EditorView view, Vector3 world, Vector3? firstPoint, bool edited)

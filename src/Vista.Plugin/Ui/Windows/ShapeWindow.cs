@@ -24,12 +24,7 @@ internal sealed class ShapeWindow : Window
 
     private static readonly ShapeKind[] Kinds = Enum.GetValues<ShapeKind>();
 
-    private static readonly (ShapeAim Aim, string Name)[] Aims =
-    [
-        (ShapeAim.FaceMiddle, "Face the middle"),
-        (ShapeAim.Travel, AimNames.Name(ShapeTrack.Aim(ShapeAim.Travel))),
-        (ShapeAim.Recorded, AimNames.Name(ShapeTrack.Aim(ShapeAim.Recorded))),
-    ];
+    private static readonly ShapeAim[] Aims = Enum.GetValues<ShapeAim>();
 
     private const string ShapeLabel = "Shape";
     private const string AimLabel = "Aim";
@@ -67,9 +62,12 @@ internal sealed class ShapeWindow : Window
     private readonly GameSession game;
     private readonly EditorLayer layer;
     private readonly ShapeSettings[] settings = Kinds.Select(ShapeSettings.Default).ToArray();
+
+    // Each kind's Look At spot, local to its anchor once moved; null follows the shape's centre.
+    private readonly Vector3?[] spots = new Vector3?[Kinds.Length];
     private ShapeKind kind = ShapeKind.Circle;
     private (Anchor Anchor, float Fov)? placed;
-    private (ShapeSettings Settings, Anchor Anchor, float Fov, Scene Scene, Track Track)? shown;
+    private (ShapeSettings Settings, Anchor Anchor, float Fov, Vector3? Spot, Scene Scene, Track Track)? shown;
     private float labelWidth;
 
     public ShapeWindow(GameSession game, EditorLayer layer)
@@ -89,11 +87,7 @@ internal sealed class ShapeWindow : Window
 
     public override void OnOpen() => PlaceAhead();
 
-    public override void OnClose()
-    {
-        layer.ShapePreview = null;
-        layer.ShapeAnchor = null;
-    }
+    public override void OnClose() => layer.ShapePreview = null;
 
     public override void Draw()
     {
@@ -102,28 +96,34 @@ internal sealed class ShapeWindow : Window
         labelWidth = Labels.Max(label => ImGui.CalcTextSize(label).X) + spacing;
         var controlWidth = MathF.Max(
             Layout.FieldWidth * 2f,
-            Aims.Select(a => a.Name).Concat(Kinds.Select(ShapeTrack.Name)).Max(name => ImGui.CalcTextSize(name).X)
+            Aims.Select(AimName).Concat(Kinds.Select(ShapeTrack.Name)).Max(name => ImGui.CalcTextSize(name).X)
                 + ImGui.GetFrameHeight()
                 + (ImGui.GetStyle().FramePadding.X * 2f)
         );
+
+        if (placed is null)
+            PlaceAhead();
+        if (layer.TakeShapeDrag() is { } drag && placed is { } held)
+        {
+            if (drag.Anchor is { } moved)
+                placed = held with { Anchor = moved };
+            if (drag.Spot is { } world)
+                spots[(int)kind] = held.Anchor.ToLocal(world);
+        }
 
         DrawKind(controlWidth);
         var s = DrawSettings(settings[(int)kind], controlWidth);
         settings[(int)kind] = s;
 
-        if (placed is { } held && layer.ShapeAnchor is { } moved)
-            placed = held with { Anchor = moved };
         var allowed = SceneActions.Allowed(SceneAction.AddShape, targetsOpenScene: false, game.State.Mode);
-        var visible = allowed ? placed : null;
-        layer.ShapePreview = visible is { } at ? Preview(s, at.Anchor, at.Fov) : null;
-        layer.ShapeAnchor = visible?.Anchor;
+        layer.ShapePreview = allowed && placed is { } at ? Preview(s, at.Anchor, at.Fov, spots[(int)kind]) : null;
 
         ImGui.Separator();
         var width = (labelWidth + controlWidth - spacing) / 2f;
         ImGui.BeginDisabled(!allowed || placed is null);
         if (ImGui.Button("Create", new Vector2(width, 0f)) && placed is { } target)
         {
-            var refusal = game.AddShape(ShapeTrack.Build(s, target.Fov), target.Anchor);
+            var refusal = game.AddShape(ShapeTrack.Build(s, target.Fov, spots[(int)kind]), target.Anchor);
             Report(refusal);
             if (refusal is null)
                 IsOpen = false;
@@ -151,21 +151,21 @@ internal sealed class ShapeWindow : Window
             : null;
     }
 
-    /// <summary>The shape in the world, built again only when what it's built from changes.</summary>
-    private Track Preview(ShapeSettings s, Anchor anchor, float fov)
+    /// <summary>The shape in the world with its anchor, and its Look At spot when the aim shows it; the track is built again only when what it's built from changes.</summary>
+    private PreviewedShape Preview(ShapeSettings s, Anchor anchor, float fov, Vector3? spot)
     {
         var scene = game.State.Scene;
         if (
-            shown is { } last
-            && last.Settings == s
-            && last.Anchor == anchor
-            && last.Fov == fov
-            && ReferenceEquals(last.Scene, scene)
+            shown is not { } last
+            || last.Settings != s
+            || last.Anchor != anchor
+            || last.Fov != fov
+            || last.Spot != spot
+            || !ReferenceEquals(last.Scene, scene)
         )
-            return last.Track;
-        var track = ShapeTrack.Preview(scene, ShapeTrack.Build(s, fov), anchor);
-        shown = (s, anchor, fov, scene, track);
-        return track;
+            shown = (s, anchor, fov, spot, scene, ShapeTrack.Preview(scene, ShapeTrack.Build(s, fov, spot), anchor));
+        var track = shown.Value.Track;
+        return new PreviewedShape(track, anchor, ShapeTrack.ShowsSpot(s.Aim) ? track.LookAt : null);
     }
 
     /// <summary>The shape drop-down.</summary>
@@ -235,18 +235,20 @@ internal sealed class ShapeWindow : Window
     {
         Label(AimLabel);
         ImGui.SetNextItemWidth(width);
-        var current = Array.FindIndex(Aims, a => a.Aim == aim);
-        if (!ImGui.BeginCombo("##aim", Aims[current].Name))
+        if (!ImGui.BeginCombo("##aim", AimName(aim)))
             return aim;
-        foreach (var (choice, name) in Aims)
+        foreach (var choice in Aims)
         {
-            if (ImGui.Selectable(name, choice == aim))
+            if (ImGui.Selectable(AimName(choice), choice == aim))
                 aim = choice;
         }
 
         ImGui.EndCombo();
         return aim;
     }
+
+    /// <summary>What an aim choice is called: the name of the track aim it gives.</summary>
+    private static string AimName(ShapeAim aim) => AimNames.Name(ShapeTrack.Aim(aim));
 
     /// <summary>A labelled length field in yalms, held between <paramref name="min"/> and <paramref name="max"/>.</summary>
     private float Length(string label, float value, float min, float max, float width)
