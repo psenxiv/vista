@@ -12,7 +12,12 @@ using Vista.Plugin.Session;
 namespace Vista.Plugin.SelfTest;
 
 /// <summary>Runs the self-test: its checks one after another across frames, each line to the Self-test window and the log.</summary>
-internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(string Name, bool Passed)>> touchPoints)
+internal sealed class SelfTestRunner(
+    GameSession game,
+    Func<IReadOnlyList<(string Name, bool Passed)>> touchPoints,
+    ChoreographySession choreography,
+    SelfTestStage stage
+)
 {
     /// <summary>How many frames a check waits for the camera hook before giving up.</summary>
     private const int HookWaitFrames = 30;
@@ -23,9 +28,17 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
     private const string Reason = "self-test";
 
     private readonly List<SelfTestResult> results = [];
+    private readonly List<SeenCharacter> characters = [];
+    private readonly GameSideChecks gameSide = new(game, choreography);
     private IEnumerator<int>? steps;
     private bool stopNotified;
     private string? cutShort;
+
+    // True during the GPose checks, which end with GPose or once the lead or the partner leaves it.
+    private bool onStage;
+
+    // When letting go of everyone counts as failed, once the run is ending.
+    private long? endsBy;
 
     /// <summary>The last run's lines as the window shows them, with any refusal since.</summary>
     public List<string> Lines { get; } = [];
@@ -61,6 +74,8 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
         (Lead, Partner) = (lead, partner);
         stopNotified = false;
         cutShort = null;
+        onStage = false;
+        endsBy = null;
         game.SelfTestRunning = true;
         var now = DateTime.Now;
         Say(SelfTestReport.WindowStartLine(Plugin.Build, now), SelfTestReport.StartLine(Plugin.Build, now));
@@ -76,7 +91,7 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
     /// <summary>Ends the run at its next step, letting go of everything as a fault does, and reports it cut short by <paramref name="reason"/>.</summary>
     public void Stop(string reason = "stopped")
     {
-        if (Running)
+        if (Running && endsBy is null)
             cutShort ??= reason;
     }
 
@@ -109,15 +124,43 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
         return Running;
     }
 
-    /// <summary>Takes the run's next step. Call once a frame from the framework update.</summary>
+    /// <summary>Lets go of the lead when the checks hold them, as Vista stops.</summary>
+    public void LetGo(string reason) => gameSide.LetGo(reason);
+
+    /// <summary>Drops the run and lets go of the lead for the last time, forgetting them when they can't be put back now.</summary>
+    public void Unload()
+    {
+        if (steps is { } running)
+            Faults.Attempt("ending the self-test's checks", running.Dispose);
+        steps = null;
+        Faults.Attempt("letting go of the self-test's lead", () => LetGo("plugin unload"));
+        gameSide.Forget("they couldn't be put back before unloading");
+    }
+
+    /// <summary>Takes the run's next step, or its ending's. Call once a frame from the framework update, after everything else of Vista's.</summary>
     public void Tick()
     {
         if (steps is null)
+        {
+            // Someone the last run couldn't let go of in time.
+            if (gameSide.Holds)
+                Faults.Attempt("letting go of the self-test's lead", () => LetGo(Reason));
             return;
+        }
+
+        if (endsBy is null && Advance())
+            return;
+        End();
+    }
+
+    /// <summary>Takes the next step of the checks. False once they're over or cut short.</summary>
+    private bool Advance()
+    {
         try
         {
-            if (cutShort is null && steps.MoveNext() && cutShort is null)
-                return;
+            WatchStage();
+            if (cutShort is null && steps!.MoveNext() && cutShort is null)
+                return true;
         }
         catch (Exception ex)
         {
@@ -126,7 +169,29 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
             Stop("a check threw");
         }
 
-        Finish();
+        return false;
+    }
+
+    /// <summary>Cuts the run short during the GPose checks when Vista stops, GPose ends, or the lead or the partner leaves.</summary>
+    private void WatchStage()
+    {
+        if (!onStage)
+            return;
+        if (game.State.Stopped)
+            FailStopped();
+        else if (!Plugin.ClientState.IsGPosing)
+            Stop("GPose ended");
+        else if (Lead is { } lead && !ActorReading.InGpose(lead))
+            Stop("the lead left GPose");
+        else if (Partner is { } partner && !ActorReading.InGpose(partner))
+            Stop("the partner left GPose");
+    }
+
+    /// <summary>Reports that Vista stopped under the run, and cuts it short.</summary>
+    private void FailStopped()
+    {
+        Report(SelfTestResult.Fail("run", $"Vista stopped before the checks ended: {game.State.StopReason}"));
+        Stop("Vista stopped");
     }
 
     /// <summary>Notes that Vista told the player it stopped, for the error handling check.</summary>
@@ -148,10 +213,11 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
         ];
         foreach (var check in checks)
         {
+            if (cutShort is not null)
+                yield break;
             if (game.State.Stopped)
             {
-                Report(SelfTestResult.Fail("run", $"Vista stopped before the checks ended: {game.State.StopReason}"));
-                Stop("Vista stopped");
+                FailStopped();
                 yield break;
             }
 
@@ -283,15 +349,68 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
         Report(run.Result(finished: ended && written is null));
     }
 
-    /// <summary>The checks run in GPose, each skipped outside it.</summary>
+    /// <summary>The checks run in GPose: sets the stage and runs them, or says why they can't start.</summary>
     private IEnumerable<int> GposeChecks()
     {
-        var skipped = Plugin.ClientState.IsGPosing
-            ? SelfTestChecks.InGpose.Select(check => SelfTestResult.Skip(check, "not built yet"))
-            : SelfTestChecks.SkippedOutsideGpose;
-        foreach (var result in skipped)
-            Report(result);
-        yield break;
+        if (GposeRefusal() is { } refusal)
+        {
+            Say(refusal);
+            yield break;
+        }
+
+        // Neither is null once that has passed.
+        var (lead, partner) = (Lead!, Partner!);
+
+        onStage = true;
+        foreach (var frame in stage.Set(lead, partner, Act))
+            yield return frame;
+        // In the same step as the rows were given, so that the Timeline never takes anyone: these checks hold the lead themselves.
+        game.Release(Reason);
+        if (stage.Refusal is { } unset)
+        {
+            Stop(unset);
+            yield break;
+        }
+
+        var ground = gameSide.Ground(lead);
+        Report(ground);
+        if (ground.Outcome == SelfTestOutcome.Fail)
+        {
+            Stop("the ground check failed");
+            yield break;
+        }
+
+        foreach (var frame in gameSide.Run(lead, Report))
+            yield return frame;
+        if (gameSide.Refusal is { } refused)
+        {
+            Stop(refused);
+            yield break;
+        }
+
+        foreach (var check in SelfTestChecks.InGpose.SkipWhile(check => check != SelfTestChecks.Playback))
+            Report(SelfTestResult.Skip(check, "not built yet"));
+        onStage = false;
+    }
+
+    /// <summary>Why the GPose checks can't start now, or null.</summary>
+    private string? GposeRefusal()
+    {
+        GposeCharacters.List(characters);
+        var lead = characters.Find(character => character.Actor.Equals(Lead));
+        var partner = characters.Find(character => character.Actor.Equals(Partner));
+        return SelfTestChecks.Refusal(
+            running: false,
+            Plugin.ClientState.IsLoggedIn,
+            game.State.Stopped,
+            Plugin.BetweenAreas,
+            Plugin.ClientState.IsGPosing,
+            leadPresent: lead.Actor is not null,
+            leadDrawn: lead.Drawn,
+            partnerPresent: partner.Actor is not null,
+            partnerDrawn: partner.Drawn,
+            game.State.LoadRefusal
+        );
     }
 
     /// <summary>Check 7: holds everything as Live does, then makes the camera hook's work throw once and watches Vista stop.</summary>
@@ -323,16 +442,40 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
         Report(SelfTestRules.ErrorHandling(after, SessionState.FaultReason(CameraController.Name)));
     }
 
-    /// <summary>Hands everything back as a normal release does and writes the end line, whatever the run did.</summary>
-    private void Finish()
+    /// <summary>Hands everything back as a normal release does, then lets go of everyone, trying again each frame until it's done or has taken too long, and writes the end line; whatever the run did.</summary>
+    private void End()
     {
-        if (steps is { } ending)
-            Faults.Attempt("ending the self-test's checks", ending.Dispose);
+        if (endsBy is null)
+        {
+            endsBy = Environment.TickCount64 + GameSideChecks.LetGoWait;
+            Faults.Attempt("ending the self-test's checks", steps!.Dispose);
+            Faults.Attempt("clearing the self-test probe", () => Plugin.Camera.SelfTestProbe(null, null));
+            Faults.Attempt("releasing after the self-test", () => game.Release(Reason));
+            Faults.Attempt("releasing the movement lock after the self-test", Plugin.Movement.Release);
+            Faults.Attempt("restoring the game UI after the self-test", GameUi.Restore);
+        }
+
+        try
+        {
+            LetGo(Reason);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, "[selftest] letting go threw");
+            Report(SelfTestResult.Fail("run", $"letting go threw {ex.GetType().Name}: {ex.Message}"));
+        }
+
+        // The Timeline lets go of its own once in Off, trying again each frame too.
+        if (gameSide.Holds || choreography.HoldsAnyone)
+        {
+            if (Environment.TickCount64 < endsBy)
+                return;
+            Report(
+                SelfTestResult.Fail("run", $"couldn't let go of everyone within {GameSideChecks.LetGoWait / 1000} s")
+            );
+        }
+
         steps = null;
-        Faults.Attempt("clearing the self-test probe", () => Plugin.Camera.SelfTestProbe(null, null));
-        Faults.Attempt("releasing after the self-test", () => game.Release(Reason));
-        Faults.Attempt("releasing the movement lock after the self-test", Plugin.Movement.Release);
-        Faults.Attempt("restoring the game UI after the self-test", GameUi.Restore);
         game.SelfTestRunning = false;
         if (cutShort is { } reason)
             Say(SelfTestReport.CutShort(reason));

@@ -32,6 +32,11 @@ internal sealed class ActorCast(ActorRows rows, Faults faults)
         return null;
     }
 
+#if DEBUG
+    /// <summary>True until every actor has been let go of.</summary>
+    public bool HoldsAnyone => actors.Exists(actor => actor.Puppet.Busy);
+#endif
+
     /// <summary>The row whose actor is <paramref name="target"/>, if any.</summary>
     public int? RowOf(GposeCharacter target)
     {

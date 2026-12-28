@@ -56,10 +56,6 @@ public static class SelfTestChecks
         FollowTarget,
     ];
 
-    /// <summary>Every GPose check as skipped, for a run outside GPose.</summary>
-    public static IReadOnlyList<SelfTestResult> SkippedOutsideGpose { get; } =
-    [.. InGpose.Select(check => SelfTestResult.Skip(check, "not in GPose"))];
-
     /// <summary>Why the GPose checks can't run now, or null when they can; <paramref name="loadRefusal"/> is why the session can't load a scene, or null.</summary>
     public static string? Refusal(
         bool running,

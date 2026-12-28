@@ -35,7 +35,7 @@ internal abstract class SelfTestStory : Story
         window = new SelfTestWindow(Runner);
     }
 
-    protected SelfTestRunner Runner { get; } = new(FakeGame.In(CameraMode.Off), () => []);
+    protected SelfTestRunner Runner { get; } = new(FakeGame.In(CameraMode.Off), () => [], null!, null!);
 
     public override void Draw(Vector2 origin, Vector2 size, float dt)
     {

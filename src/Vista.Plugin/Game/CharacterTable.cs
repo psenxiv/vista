@@ -54,6 +54,11 @@ internal static unsafe class CharacterTable
         );
     }
 
+#if DEBUG
+    /// <summary>The home world's name of the player at <paramref name="index"/> in the object table, as the characters read have it, or null.</summary>
+    public static string? WorldAt(int index) => WorldOf(Plugin.ObjectTable[index] as IPlayerCharacter);
+#endif
+
     /// <summary>True for a player or an NPC.</summary>
     public static bool IsCharacter(IGameObject obj) =>
         obj.ObjectKind is ObjectKind.Pc or ObjectKind.BattleNpc or ObjectKind.EventNpc;

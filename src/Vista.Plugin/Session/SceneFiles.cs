@@ -101,6 +101,22 @@ internal sealed class SceneFiles
 
     public string? Switch(string name) => Run(l => l.Switch(name));
 
+#if DEBUG
+    /// <summary>Writes the scene <paramref name="json"/> holds as <paramref name="name"/>, over any there, and opens it afresh even when it's the one open.</summary>
+    public string? Replace(string name, string json)
+    {
+        try
+        {
+            var scene = SceneJson.Read(json);
+            return Run(l => l.Replace(name, scene));
+        }
+        catch (Exception e) when (SceneFolder.IsUnreadable(e))
+        {
+            return Checked($"Could not open {name}: {e.Message}");
+        }
+    }
+#endif
+
     public string? New(string name) => Run(l => l.New(name));
 
     public string? Rename(string name) => Run(l => l.Rename(name));

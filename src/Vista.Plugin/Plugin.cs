@@ -191,7 +191,9 @@ public sealed class Plugin : IDalamudPlugin
 #if DEBUG
         selfTest = new SelfTestRunner(
             game,
-            () => [.. LoadTouchPoints(), (CameraController.Name, Camera.Hooked == true)]
+            () => [.. LoadTouchPoints(), (CameraController.Name, Camera.Hooked == true)],
+            choreography,
+            new SelfTestStage(game, sceneFiles, choreography, timelineWindow)
         );
         setupWindow.SelfTestRunning = () => game.SelfTestRunning;
         var selfTestWindow = new SelfTestWindow(selfTest);
@@ -259,6 +261,12 @@ public sealed class Plugin : IDalamudPlugin
         while (faults.TryTake(out var fault))
         {
             Faults.Attempt("letting go of the actors", () => choreography.LetGo(SessionState.FaultReason(fault.Where)));
+#if DEBUG
+            Faults.Attempt(
+                "letting go of the self-test's actor",
+                () => selfTest.LetGo(SessionState.FaultReason(fault.Where))
+            );
+#endif
             game.Release(SessionState.FaultReason(fault.Where));
             if (game.State.ReportFault(fault.Where))
                 AnnounceStop(fault.Notifies);
@@ -451,6 +459,9 @@ public sealed class Plugin : IDalamudPlugin
                 ClientState.Logout -= OnLogout;
             }
         );
+#if DEBUG
+        Faults.Attempt("ending the self-test", () => selfTest?.Unload());
+#endif
         Faults.Attempt("letting go of the actors", () => choreography?.Unload());
         Faults.Attempt("closing the windows", windows.RemoveAllWindows);
         Faults.Attempt("disposing the User Guide", guideWindow.Dispose);

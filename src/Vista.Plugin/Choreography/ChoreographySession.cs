@@ -143,6 +143,11 @@ internal sealed partial class ChoreographySession
     /// <summary>True when a row's actor isn't in this GPose.</summary>
     public bool IsMissing(int row) => cast.Of(row) is { IsMissing: true };
 
+#if DEBUG
+    /// <summary>True until the Timeline has let go of every actor.</summary>
+    public bool HoldsAnyone => cast.HoldsAnyone;
+#endif
+
     /// <summary>Plays or pauses: Live where the timeline follows it, or the timeline alone outside it and past a finished playlist.</summary>
     public void TogglePlay()
     {
