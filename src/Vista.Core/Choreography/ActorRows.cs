@@ -113,6 +113,9 @@ public sealed class ActorRows
             RelayAimingAt(id, row.Who, who);
     }
 
+    /// <summary>True when a row's actions can be given to a character whose own row is <paramref name="taker"/>: it's listed, and they have none.</summary>
+    public bool CanReassign(int id, int? taker) => taker is null && Find(id) is { Listed: true };
+
     /// <summary>Gives a row's actor to another character, whose emotes take as long as <paramref name="runs"/> says and are known by <paramref name="emotes"/>.</summary>
     public void Reassign(
         int id,

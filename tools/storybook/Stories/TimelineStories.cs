@@ -165,6 +165,16 @@ internal abstract class TimelineStory : Story
         return ids[emote];
     }
 
+    /// <summary>Drives the mouse over a story's first frames: to <paramref name="at"/>, pressed and let go. Call each frame with its number from 0, before drawing.</summary>
+    protected static void Click(int frame, Vector2 at)
+    {
+        var io = ImGui.GetIO();
+        if (frame == 0)
+            io.AddMousePosEvent(at.X, at.Y);
+        if (frame is 1 or 2)
+            io.AddMouseButtonEvent(0, frame == 1);
+    }
+
     protected static string NameOf(int i)
     {
         string[] names = ["Mira Vale", "Tomas Reed", "Old Guard", "Bard", "Innkeep", "Lina"];
@@ -307,7 +317,7 @@ internal sealed class TimelineSeatedAtThePlayhead : TimelineWithSitting
 /// <summary>The emote search open, with a chair beside the emotes that have a seated version.</summary>
 internal sealed class TimelineSearchingEmotes : TimelineWithSitting
 {
-    // Where the Inspector's search is in the picture; the mouse goes there, presses and lets go over the first frames.
+    // Where the Inspector's search is in the picture.
     private static readonly Vector2 Search = new(850f, 150f);
     private int frame;
 
@@ -315,14 +325,7 @@ internal sealed class TimelineSearchingEmotes : TimelineWithSitting
 
     public override void Draw(Vector2 origin, Vector2 size, float dt)
     {
-        var io = ImGui.GetIO();
-        if (frame == 0)
-            io.AddMousePosEvent(Search.X, Search.Y);
-        if (frame == 1)
-            io.AddMouseButtonEvent(0, true);
-        if (frame == 2)
-            io.AddMouseButtonEvent(0, false);
-        frame++;
+        Click(frame++, Search);
         base.Draw(origin, size, dt);
     }
 }
@@ -573,6 +576,43 @@ internal sealed class TimelineWithAnActorMissing : TimelineWithActors
     }
 
     public override string Name => "Timeline/An actor missing";
+}
+
+/// <summary>An actor with flags gone and one of them selected, at the narrowest Inspector: only the flag's own list can be used, and the list of who can take their actions is open on two who can.</summary>
+internal sealed class TimelineWithAMissingActorsFlag : TimelineWithTargets
+{
+    // Where the list of who can take their actions is in the picture.
+    private static readonly Vector2 Give = new(750f, 248f);
+    private int frame;
+
+    public TimelineWithAMissingActorsFlag()
+    {
+        Config.InspectorWidth = PanelWidth.Inspector.Min;
+        GposeCharacters.Everyone.RemoveAt(0);
+        Join(6);
+        Join(7);
+        Session.SelectFlag(1, new FlagAt(FlagLane.Target, 2));
+    }
+
+    public override string Name => "Timeline/An actor missing, a flag selected";
+
+    public override void Draw(Vector2 origin, Vector2 size, float dt)
+    {
+        Click(frame++, Give);
+        base.Draw(origin, size, dt);
+    }
+}
+
+/// <summary>An actor gone with nobody to take their actions.</summary>
+internal sealed class TimelineWithNobodyToTakeOver : TimelineWithActors
+{
+    public TimelineWithNobodyToTakeOver()
+    {
+        GposeCharacters.Everyone.RemoveAt(4);
+        Session.SelectRow(5);
+    }
+
+    public override string Name => "Timeline/An actor missing, nobody to take over";
 }
 
 internal class TimelineWorld : TimelineWithActors

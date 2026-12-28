@@ -117,8 +117,7 @@ internal sealed partial class ChoreographySession
     }
 
     /// <summary>True when a row's actions can be given to <paramref name="target"/>: someone there who has none.</summary>
-    public bool CanReassign(int row, GposeCharacter target) =>
-        CanEdit && Rows.Find(row) is { Listed: true } && cast.RowOf(target) is null;
+    public bool CanReassign(int row, GposeCharacter target) => CanEdit && Rows.CanReassign(row, cast.RowOf(target));
 
     /// <summary>Gives a row's actions to another character, letting go of the one who had them.</summary>
     public void Reassign(int row, GposeCharacter target)

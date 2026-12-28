@@ -776,6 +776,21 @@ public class ActorRowsTests
     }
 
     [Fact]
+    public void AListedRowsActionsCanBeGivenToAnyoneWithNoRow()
+    {
+        var rows = new ActorRows();
+        var (listed, other, empty) = (rows.Add(Someone, Two()), rows.Add(Someone, Two()), rows.Add(Someone, Empty()));
+
+        Assert.True(rows.CanReassign(listed, taker: null));
+        Assert.False(rows.CanReassign(listed, taker: other));
+        Assert.False(rows.CanReassign(listed, taker: empty));
+        Assert.False(rows.CanReassign(listed, taker: listed));
+        // One with nothing to give, and a row there isn't.
+        Assert.False(rows.CanReassign(empty, taker: null));
+        Assert.False(rows.CanReassign(empty + 1, taker: null));
+    }
+
+    [Fact]
     public void EachReassigningIsToldApartEvenOnceOneIsUndone()
     {
         var rows = new ActorRows();

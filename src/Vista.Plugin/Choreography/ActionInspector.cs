@@ -141,9 +141,12 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>What holds at the playhead for an actor with no action selected, then their selected flag or what can be done with their start.</summary>
     private void DrawActor(ActorRow row, FlagAt? flag, RowsSelection selection)
     {
-        if (!choreography.IsMissing(row.Id))
-            DrawProblem(choreography.ProblemOf(row.Id));
-        DrawAtPlayhead(row, flag is null, selection);
+        var missing = choreography.IsMissing(row.Id);
+        DrawProblem(choreography.ProblemOf(row.Id));
+        if (missing && row.Listed)
+            DrawGive(row);
+        // A pick at the playhead adds nothing for someone who isn't there.
+        DrawAtPlayhead(row, flag is null, choreography.CanEdit && !missing, selection);
         if (flag is { } selected)
         {
             DrawFlag(row, selected, selection);
@@ -156,8 +159,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 choreography.BringStartToCamera();
     }
 
-    /// <summary>The playhead's time, and the target, expression and sitting there, each setting its lane from the playhead on; with the seat's own fields when <paramref name="seatFields"/>.</summary>
-    private void DrawAtPlayhead(ActorRow row, bool seatFields, RowsSelection selection)
+    /// <summary>The playhead's time, and the target, expression and sitting there, each setting its lane from the playhead on; with the seat's own fields when <paramref name="seatFields"/>, and all greyed unless <paramref name="enabled"/>.</summary>
+    private void DrawAtPlayhead(ActorRow row, bool seatFields, bool enabled, RowsSelection selection)
     {
         var playhead = choreography.Playhead;
         ImGui.AlignTextToFramePadding();
@@ -172,14 +175,15 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             return;
         // As wide with the seat's fields as without, so that the lists don't shift as they come and go.
         SetUpColumns(PlayheadLabelWidth);
-        DrawTarget(row, target, choreography.AddTarget);
-        DrawExpression(expression, choreography.AddExpression);
-        DrawSitting(sitting.Kind, kind => choreography.AddSitting(new ActorSitting(kind)));
+        DrawTarget(row, target, enabled, choreography.AddTarget);
+        DrawExpression(expression, enabled, choreography.AddExpression);
+        DrawSitting(sitting.Kind, enabled, kind => choreography.AddSitting(new ActorSitting(kind)));
         if (seatFields && sitting.Kind is { } seat)
             DrawSeatFields(
                 sitting,
                 seat,
                 $"actor-{row.Id}",
+                enabled,
                 choreography.AddSitting,
                 change => choreography.SeatFrom(row.Id, playhead, change, selection)
             );
@@ -199,6 +203,22 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         ImGui.Separator();
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim()))
             ImGui.TextUnformatted(GiveActionsTo);
+        DrawTakers(row);
+    }
+
+    /// <summary>A list of only the characters the actor's actions can be given to, greyed while there's nobody.</summary>
+    private void DrawGive(ActorRow row)
+    {
+        using var disabled = ImRaii.Disabled(!AnyoneElse(row));
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
+        using var combo = ImRaii.Combo("##give", GiveActionsTo);
+        if (combo)
+            DrawTakers(row);
+    }
+
+    /// <summary>The characters the actor's actions can be given to, giving them to the one picked.</summary>
+    private void DrawTakers(ActorRow row)
+    {
         foreach (var (actor, _) in choreography.Actors)
             if (choreography.CanReassign(row.Id, actor) && ImGui.Selectable($"{actor.Name} ({actor.Index})##give"))
                 choreography.Reassign(row.Id, actor);
@@ -229,12 +249,14 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 DrawTarget(
                     row,
                     actor.Targets.Points[index].Value,
+                    choreography.CanEdit,
                     target => choreography.SetTarget(row.Id, index, target)
                 );
                 break;
             case FlagLane.Expression:
                 DrawExpression(
                     actor.Expressions.Points[index].Value,
+                    choreography.CanEdit,
                     expression => choreography.SetExpression(row.Id, index, expression)
                 );
                 break;
@@ -247,10 +269,10 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     }
 
     /// <summary>The target shown, as a list of nobody, the camera, the timeline's other actors and GPose's characters not on it, giving <paramref name="pick"/> the one picked.</summary>
-    private void DrawTarget(ActorRow row, ActorTarget shown, Action<ActorTarget> pick)
+    private void DrawTarget(ActorRow row, ActorTarget shown, bool enabled, Action<ActorTarget> pick)
     {
         Row(FlagLaneNames.IconOf(FlagLane.Target), FlagLaneNames.Of(FlagLane.Target));
-        using var disabled = ImRaii.Disabled(!choreography.CanEdit);
+        using var disabled = ImRaii.Disabled(!enabled);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         using var combo = ImRaii.Combo("##target", choreography.TargetName(shown));
         if (!combo)
@@ -277,10 +299,10 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     }
 
     /// <summary>The expression shown, as a search over none and the game's expressions ranked together, giving <paramref name="pick"/> the one picked; Enter picks the first found.</summary>
-    private void DrawExpression(ActorExpression shown, Action<ActorExpression> pick)
+    private void DrawExpression(ActorExpression shown, bool enabled, Action<ActorExpression> pick)
     {
         Row(FlagLaneNames.IconOf(FlagLane.Expression), FlagLaneNames.Of(FlagLane.Expression));
-        using var disabled = ImRaii.Disabled(!choreography.CanEdit);
+        using var disabled = ImRaii.Disabled(!enabled);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         using var combo = ImRaii.Combo("##expression", choreography.ExpressionName(shown), ImGuiComboFlags.HeightLarge);
         if (!combo)
@@ -315,10 +337,10 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     }
 
     /// <summary>The sitting shown, as a list of standing, a chair and the ground, giving <paramref name="pick"/> the kind picked.</summary>
-    private void DrawSitting(SeatKind? shown, Action<SeatKind?> pick)
+    private static void DrawSitting(SeatKind? shown, bool enabled, Action<SeatKind?> pick)
     {
         Row(FlagLaneNames.IconOf(FlagLane.Sitting), FlagLaneNames.Of(FlagLane.Sitting));
-        using var disabled = ImRaii.Disabled(!choreography.CanEdit);
+        using var disabled = ImRaii.Disabled(!enabled);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         using var combo = ImRaii.Combo("##sitting", ChoreographySession.SittingName(new ActorSitting(shown)));
         if (!combo)
@@ -335,12 +357,17 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private void DrawSeat(ActorRow row, int index, RowsSelection selection)
     {
         var (time, shown) = row.Schedule.Actor.Sitting.Points[index];
-        DrawSitting(shown.Kind, kind => choreography.SetSitting(row.Id, index, new ActorSitting(kind)));
+        DrawSitting(
+            shown.Kind,
+            choreography.CanEdit,
+            kind => choreography.SetSitting(row.Id, index, new ActorSitting(kind))
+        );
         if (shown.Kind is { } seat)
             DrawSeatFields(
                 shown,
                 seat,
                 $"{row.Id}-{index}",
+                choreography.CanEdit,
                 sitting => choreography.SetSitting(row.Id, index, sitting),
                 change => choreography.SetSeat(row.Id, time, change, selection)
             );
@@ -351,11 +378,12 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         ActorSitting shown,
         SeatKind kind,
         string id,
+        bool enabled,
         Action<ActorSitting> pick,
         Action<Func<ActorSitting, ActorSitting>> apply
     )
     {
-        DrawPose(shown, kind, pose => pick(shown with { Pose = pose }));
+        DrawPose(shown, kind, enabled, pose => pick(shown with { Pose = pose }));
         if (kind != SeatKind.Chair)
             return;
         SeatField(
@@ -365,6 +393,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             FontAwesomeIcon.ArrowsAltV,
             shown.Height,
             SeatHeightRange,
+            enabled,
             value => apply(now => now with { Height = value })
         );
         SeatField(
@@ -374,15 +403,16 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             FontAwesomeIcon.ArrowsAltH,
             shown.Depth,
             SeatDepthRange,
+            enabled,
             value => apply(now => now with { Depth = value })
         );
     }
 
     /// <summary>The pose shown, as a list of the sit's own and its alternates by number, giving <paramref name="pick"/> the one picked.</summary>
-    private void DrawPose(ActorSitting shown, SeatKind kind, Action<int> pick)
+    private void DrawPose(ActorSitting shown, SeatKind kind, bool enabled, Action<int> pick)
     {
         Row(FontAwesomeIcon.Child, "Pose");
-        using var disabled = ImRaii.Disabled(!choreography.CanEdit);
+        using var disabled = ImRaii.Disabled(!enabled);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         using var combo = ImRaii.Combo("##pose", ChoreographySession.PoseName(shown.Pose));
         if (!combo)
@@ -400,11 +430,12 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         FontAwesomeIcon icon,
         float current,
         PendingField.Range range,
+        bool enabled,
         Action<float> apply
     )
     {
         Row(icon, label);
-        using var disabled = ImRaii.Disabled(!choreography.CanEdit);
+        using var disabled = ImRaii.Disabled(!enabled);
         pending.Draw($"{name}-{id}", current, Units.YalmsUnitField, FieldWidth, range, apply);
     }
 
