@@ -53,6 +53,64 @@ public class SelfTestReportTests
         Assert.Equal("[selftest] SKIP game UI: hidden", SelfTestResult.Skip("game UI", "hidden").Line);
     }
 
+    // The log's lines for the seven checks run outside GPose, which are read back by their exact form.
+    [Theory]
+    [InlineData("touch points", "4 of 4 installed", "[selftest] PASS touch points: 4 of 4 installed")]
+    [InlineData(
+        "camera round trip",
+        "3 frames read back exactly; handed back 0.00 cm and 0.000° from where it was",
+        "[selftest] PASS camera round trip: 3 frames read back exactly; handed back 0.00 cm and 0.000° from where it was"
+    )]
+    [InlineData("movement lock", "counter 2 then 3 then 2", "[selftest] PASS movement lock: counter 2 then 3 then 2")]
+    [InlineData("game UI", "shown, then hidden, then shown", "[selftest] PASS game UI: shown, then hidden, then shown")]
+    [InlineData(
+        "input hooks",
+        "5 of 5 enabled while held, 0 after release",
+        "[selftest] PASS input hooks: 5 of 5 enabled while held, 0 after release"
+    )]
+    [InlineData(
+        "scene dry run",
+        "2 frames well-formed and read back exactly",
+        "[selftest] PASS scene dry run: 2 frames well-formed and read back exactly"
+    )]
+    [InlineData("error handling", "stopped for a fault", "[selftest] PASS error handling: stopped for a fault")]
+    public void TheLogLineOfEachCheckOutsideGpose(string check, string detail, string line) =>
+        Assert.Equal(line, SelfTestResult.Pass(check, detail).Line);
+
+    [Fact]
+    public void ARefusalIsTaggedInTheLog() =>
+        Assert.Equal("[selftest] Self-test: log in first.", SelfTestReport.Line("Self-test: log in first."));
+
+    [Theory]
+    [InlineData(SelfTestOutcome.Pass, "0.00 y under the lead", "pass  ground: 0.00 y under the lead")]
+    [InlineData(SelfTestOutcome.Fail, "no ground found under the lead", "fail  ground: no ground found under the lead")]
+    [InlineData(SelfTestOutcome.Skip, "not in GPose", "skip  ground: not in GPose")]
+    public void TheWindowLineIsUntaggedWithItsOutcomeInLowerCase(SelfTestOutcome outcome, string detail, string line) =>
+        Assert.Equal(line, new SelfTestResult("ground", outcome, detail).WindowLine);
+
+    [Fact]
+    public void TheWindowStartLineGivesTheBuildAndTime() =>
+        Assert.Equal(
+            "Self-test, build 0.18.0.1, 00:41",
+            SelfTestReport.WindowStartLine("0.18.0.1", new DateTime(2026, 12, 29, 0, 41, 30))
+        );
+
+    [Fact]
+    public void TheSummaryCountsEachOutcome()
+    {
+        SelfTestResult[] results =
+        [
+            .. Enumerable.Repeat(SelfTestResult.Pass("a", ""), 14),
+            .. Enumerable.Repeat(SelfTestResult.Skip("b", ""), 3),
+        ];
+
+        Assert.Equal("14 passed, 0 failed, 3 skipped", SelfTestReport.Summary(results));
+    }
+
+    [Fact]
+    public void ARunCutShortSaysWhy() =>
+        Assert.Equal("cut short: the lead left GPose", SelfTestReport.CutShort("the lead left GPose"));
+
     [Fact]
     public void OfPassesOnlyWhenTold()
     {

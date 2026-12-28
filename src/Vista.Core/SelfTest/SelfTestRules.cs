@@ -18,6 +18,15 @@ public static class SelfTestRules
     /// <summary>Why a self-test, or a mode change, is refused while one runs.</summary>
     public const string Running = "Self-test: running; wait for it to end.";
 
+    /// <summary>Why a self-test is refused while logged out.</summary>
+    public const string LoggedOut = "Self-test: log in first.";
+
+    /// <summary>Why a self-test is refused once Vista has stopped.</summary>
+    public const string Stopped = "Self-test: Vista has stopped; reload it first.";
+
+    /// <summary>Why a self-test is refused between areas.</summary>
+    public const string BetweenAreas = "Self-test: wait until you've arrived.";
+
     /// <summary>Why a self-test can't start now, or null when it can.</summary>
     public static string? Refusal(
         bool running,
@@ -28,10 +37,10 @@ public static class SelfTestRules
         bool stopped
     ) =>
         running ? Running
-        : !loggedIn ? "Self-test: log in first."
-        : stopped ? "Self-test: Vista has stopped; reload it first."
+        : !loggedIn ? LoggedOut
+        : stopped ? Stopped
         : inCombat ? "Self-test: leave combat first."
-        : betweenAreas ? "Self-test: wait until you've arrived."
+        : betweenAreas ? BetweenAreas
         : mode != CameraMode.Off ? "Self-test: go to Off first."
         : null;
 

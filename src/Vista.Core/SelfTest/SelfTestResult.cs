@@ -4,8 +4,11 @@ namespace Vista.Core.SelfTest;
 /// <summary>One self-test check's outcome, with the numbers that decided it.</summary>
 public sealed record SelfTestResult(string Check, SelfTestOutcome Outcome, string Detail)
 {
-    /// <summary>The check's line for chat and the log, such as <c>[selftest] PASS movement lock: counter 2 then 3 then 2</c>.</summary>
+    /// <summary>The check's line for the log, such as <c>[selftest] PASS movement lock: counter 2 then 3 then 2</c>.</summary>
     public string Line => SelfTestReport.Line($"{Outcome.ToString().ToUpperInvariant()} {Check}: {Detail}");
+
+    /// <summary>The check's line for the window, untagged, such as <c>pass  ground: 0.00 y under the lead</c>.</summary>
+    public string WindowLine => $"{Outcome.ToString().ToLowerInvariant()}  {Check}: {Detail}";
 
     /// <summary>A passed check.</summary>
     public static SelfTestResult Pass(string check, string detail) => new(check, SelfTestOutcome.Pass, detail);
