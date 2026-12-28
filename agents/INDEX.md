@@ -18,7 +18,7 @@ Where Vista's code lives, and which classes own the general-purpose logic. Check
 - `Display`: what the editor draws, as numbers: the camera glyph, track paths and turn heat, marker hit tests, the timing graph and its view, a view's zoom kept between frames, tick spacing, row text fitting, edge scrolling, panel widths, the track name size, the camera size, the scrub bar over a playing track or playlist, the Playlist panel's heading while Live plays the playlist, the active frame with its aspect choices, masks and guide lines, where the slate's number goes and the colour of its flashes, where emotes' badges go beside a mark, and a point's effects as the editor names them.
 - `Editing`: turning input into edits: pose field limits, gizmo matrices and drags, clicks on markers and list rows, block moves of dragged rows, drags of the timeline's blocks, wheel notches, and field values held until let go.
 - `Guide`: reading the User Guide's Markdown pages and index into blocks and topics.
-- `Input`: the key, modifier and hotkey types, the table naming every hotkey Vista binds, and which hotkey a press or held keys resolve to.
+- `Input`: the key, modifier and hotkey types, the table naming every hotkey Vista binds, which hotkey a press or held keys resolve to, and telling a new press from a held key (`PressEdge`).
 - `Scenes`: scenes, playlists, switchboards and presets as data, their edits and names, their place in the world, and their files.
 - `SelfTest`: the rules that decide whether each `/vista selftest` check passed, and its report lines.
 - `Session`: the mode, selection, undo history and the order edits of several histories were made in, what Live plays (the selected playlist, or the switchboard when the scene uses it), what playing in Live hides (`LiveUi` and its rules), the slate that holds Live's playlist for a count-in and flashes as it starts and finishes, with its settings' limits, the Edit previews (the edited track's and Edit's throwaway switchboard's) and scrub head, the switchboard player that cuts Live or Edit between slots and has the Director play the one on Program, and the scene's tracks in the world, with the anchors a scene moved between (`ReanchoredEventArgs`).
@@ -156,7 +156,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Ui/Widgets/SearchBox`: the search at the top of a drop-down's list, emptied and focused as it opens, and the line saying it found nothing.
 - `Ui/Widgets/CharacterPicker` and `Refusal`: the character drop-down, and telling the player why an action was refused (the log and a notification).
 - `Ui/Widgets/Notice`: a warning notification that fades, which `Refusal` and the scene files' unreadable-file notices show.
-- `Ui/Widgets/PromptDialog`, `NamePrompt` and `DeleteConfirm`: a modal's begin and Cancel, a name prompt (Ok or Replace, checked against a caller-given refusal and notice), and a delete confirmation; each instance keeps its own popup id.
+- `Ui/Widgets/PromptDialog`, `NamePrompt` and `DeleteConfirm`: a modal's begin, its Cancel (the button or Escape) and whether one is open, a name prompt (Ok or Replace, checked against a caller-given refusal and notice), and a delete confirmation; each instance keeps its own popup id.
 - `Ui/Widgets/PresetSave`: saving a track as a preset, its name prompt shared by the Hierarchy row menu and the Scene menu.
 
 ### Colours

@@ -15,6 +15,7 @@ using Vista.Plugin.Editor;
 using Vista.Plugin.Game;
 using Vista.Plugin.Session;
 using Vista.Plugin.Ui.Main;
+using Vista.Plugin.Ui.Widgets;
 using Vista.Plugin.Ui.Windows;
 #if DEBUG
 using Vista.Plugin.SelfTest;
@@ -353,9 +354,10 @@ public sealed class Plugin : IDalamudPlugin
             Faults.Attempt("playing a slate chime", () => Chimes.Play(cue));
 
         // Escape while live brings back a UI we hid, so nobody needs a Toggle UI key bound.
-        // The game's own Escape handling is held off while we hide its UI, and until that
-        // Escape is released, so it does not also open the system menu.
-        var escape = KeyState[EscapeKey];
+        // The game's own Escape handling is held off while we hide its UI or a prompt is open, and
+        // until that Escape is released, so it does not also open the system menu.
+        // Read physically too, since a text field keeps the press from KeyState but not a held key's repeats.
+        var escape = PhysicalKeys.IsDown(EscapeKey) || KeyState[EscapeKey];
         var restore =
             HotkeyResolver.Resolve(
                 HotkeyTable.RestoreGameUi.Hotkey.Key,
@@ -369,7 +371,7 @@ public sealed class Plugin : IDalamudPlugin
             GameUi.Restore();
         escapeIsUis = false;
         escapeWasDown = escape;
-        blockEscape = GameUi.HiddenByUs || (blockEscape && escape);
+        blockEscape = GameUi.HiddenByUs || PromptDialog.IsOpen || (blockEscape && escape);
         // Dalamud stops drawing a plugin while the game UI is hidden unless the plugin says otherwise.
         PluginInterface.UiBuilder.DisableUserUiHide = game.KeepsDrawing;
     }

@@ -5,7 +5,7 @@ using FFXIVClientStructs.FFXIV.Client.System.Input;
 
 namespace Vista.Plugin.Game;
 
-/// <summary>Stops flight keys firing their usual actions while the plugin flies the camera.</summary>
+/// <summary>Stops flight keys firing their usual actions while the plugin flies the camera, and Escape while it's Vista's.</summary>
 internal sealed unsafe class InputBlocker : IDisposable
 {
     private delegate byte IsInputIdDelegate(InputData* self, InputId inputId);
@@ -115,7 +115,7 @@ internal sealed unsafe class InputBlocker : IDisposable
         }
 
         // Left disabled. These fire thousands of times a second, so they are only
-        // enabled while we are flying.
+        // enabled while we are flying or Escape is ours.
         return Install(resolved, detour, name);
     }
 
@@ -179,16 +179,16 @@ internal sealed unsafe class InputBlocker : IDisposable
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private bool Blocks(InputId id) =>
-        shouldBlock() && (Blocked.Contains(id) || (id == InputId.ESC && shouldBlockEscape()));
+    private bool Blocks(InputId id) => id == InputId.ESC ? shouldBlockEscape() : Blocked.Contains(id) && shouldBlock();
 
     /// <summary>Enables the hooks only while they can do something. Call every frame.</summary>
     public void SyncHookState()
     {
-        var wanted = shouldBlock();
+        var flying = shouldBlock();
+        var queries = flying || shouldBlockEscape();
         foreach (var hook in Hooks)
-            Sync(hook, wanted);
-        Sync(mouseWheelHook, wanted);
+            Sync(hook, queries);
+        Sync(mouseWheelHook, flying);
     }
 
     /// <summary>Enables or disables <paramref name="hook"/> to match <paramref name="wanted"/>, if it was made.</summary>
