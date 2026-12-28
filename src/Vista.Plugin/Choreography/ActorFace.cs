@@ -69,7 +69,7 @@ internal static unsafe class ActorFace
         var found = new HashSet<nint>();
         for (var part = FirstFacePart; part < AnimationSeek.Parts(skeleton); part++)
         {
-            foreach (var pointer in ((RenderSkeleton*)skeleton)->PartialSkeletons[part].AnimationControllers)
+            foreach (var pointer in ((RenderSkeleton*)skeleton)->PartialSkeletons[part].AnimationControllersFixed)
             {
                 AnimationController* controller = pointer.Value;
                 if (
