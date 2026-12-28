@@ -1,9 +1,7 @@
 #if DEBUG
 using Vista.Core.Camera;
-using Vista.Core.Scenes;
 using Vista.Core.SelfTest;
 using Vista.Core.Session;
-using Vista.Core.Tracks.Playback;
 using Vista.Plugin.Choreography;
 using Vista.Plugin.Game;
 using Vista.Plugin.Session;
@@ -30,6 +28,7 @@ internal sealed class SelfTestRunner(
     private readonly List<SelfTestResult> results = [];
     private readonly GameSideChecks gameSide = new(game, choreography);
     private readonly ShotChecks shots = new(game, choreography);
+    private readonly RegressionChecks regression = new(game);
     private IEnumerator<int>? steps;
     private bool stopNotified;
     private bool cutShort;
@@ -215,7 +214,7 @@ internal sealed class SelfTestRunner(
             GameUiCheck(),
             InputHooks(),
             GposeChecks(),
-            DryRun(),
+            RegressionCases(),
             ErrorHandling(),
         ];
         foreach (var check in checks)
@@ -301,55 +300,6 @@ internal sealed class SelfTestRunner(
         Report(SelfTestRules.InputHooks(whileHeld, Plugin.Input.SelfTestHookState().Enabled, total));
     }
 
-    /// <summary>Plays the open scene's selected playlist once through the Director and the camera hook, checking every frame.</summary>
-    private IEnumerable<int> DryRun()
-    {
-        if (SelfTestDryRun.Shot(game.State.PlaylistItems(PlaylistEditing.Selected(game.State.Scene))) is not { } shot)
-        {
-            Report(SelfTestDryRun.NothingToPlay);
-            yield break;
-        }
-
-        var run = new SelfTestDryRun(game.State.Scene, CameraAccess.ReadFovLimits()?.Min ?? float.NegativeInfinity);
-        var director = new Director(game.Characters);
-        director.GoLive(shot);
-        (Guid Entry, double Time, CameraState Frame)? written = null;
-        var ended = false;
-        var hookCalls = 0;
-        game.SelfTestHold();
-        Plugin.Camera.SelfTestProbe(
-            () =>
-            {
-                if (ended)
-                    return null;
-                var frame = director.Tick(FrameTime.Seconds * SelfTestDryRun.Speed);
-                ended = director.IsFinished;
-                written = frame is { } f ? (director.Playlist!.EntryId, director.ShotTime, f) : null;
-                return frame;
-            },
-            () =>
-            {
-                hookCalls++;
-                if (written is { } wrote && ReadBack() is { } read)
-                    run.Check(wrote.Entry, wrote.Time, wrote.Frame, read);
-                written = null;
-            }
-        );
-
-        var idle = 0;
-        var seen = 0;
-        while (!(ended && written is null) && idle < HookWaitFrames)
-        {
-            idle = hookCalls == seen ? idle + 1 : 0;
-            seen = hookCalls;
-            yield return 0;
-        }
-
-        Plugin.Camera.SelfTestProbe(null, null);
-        game.Release(Reason);
-        Report(run.Result(finished: ended && written is null));
-    }
-
     /// <summary>Sets the stage, then checks the game's side on it, plays its timeline, and plays its shots in Live.</summary>
     private IEnumerable<int> GposeChecks()
     {
@@ -392,6 +342,21 @@ internal sealed class SelfTestRunner(
         foreach (var frame in shots.Run(lead, partner, Act, Report))
             yield return frame;
         if (shots.Refusal is { } ended)
+            CutShort(ended);
+    }
+
+    /// <summary>Opens the camera regression scene over the lead and plays its cases in Live, a line for each.</summary>
+    private IEnumerable<int> RegressionCases()
+    {
+        if (stage.SetRegression(Lead!) is { } unset)
+        {
+            CutShort(unset);
+            yield break;
+        }
+
+        foreach (var frame in regression.Run(Report))
+            yield return frame;
+        if (regression.Refusal is { } ended)
             CutShort(ended);
     }
 

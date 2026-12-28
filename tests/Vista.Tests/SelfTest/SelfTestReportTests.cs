@@ -19,7 +19,7 @@ public class SelfTestReportTests
         SelfTestResult.Pass("touch points", "4 of 4 installed"),
         SelfTestResult.Fail("movement lock", "counter 2 then 2, expected 3"),
         SelfTestResult.Pass("input hooks", "5 of 5 enabled while held, 0 after release"),
-        SelfTestResult.Pass("scene dry run", "12 frames well-formed and read back exactly"),
+        SelfTestResult.Pass("camera round trip", "3 frames read back exactly"),
     ];
 
     [Fact]
@@ -54,7 +54,7 @@ public class SelfTestReportTests
         Assert.Equal("[selftest] PASS input hooks: all", SelfTestResult.Pass("input hooks", "all").Line);
     }
 
-    // The log's lines for the seven checks run outside GPose, which are read back by their exact form.
+    // The log's lines for the six checks that aren't of the test scenes, which are read back by their exact form.
     [Theory]
     [InlineData("touch points", "4 of 4 installed", "[selftest] PASS touch points: 4 of 4 installed")]
     [InlineData(
@@ -68,11 +68,6 @@ public class SelfTestReportTests
         "input hooks",
         "5 of 5 enabled while held, 0 after release",
         "[selftest] PASS input hooks: 5 of 5 enabled while held, 0 after release"
-    )]
-    [InlineData(
-        "scene dry run",
-        "2 frames well-formed and read back exactly",
-        "[selftest] PASS scene dry run: 2 frames well-formed and read back exactly"
     )]
     [InlineData("error handling", "stopped for a fault", "[selftest] PASS error handling: stopped for a fault")]
     public void TheLogLineOfEachCheckOutsideGpose(string check, string detail, string line) =>

@@ -53,10 +53,13 @@ internal abstract class SelfTestStory : Story
         runner.Lines.AddRange(results.Select(result => result.WindowLine));
     }
 
+    /// <summary>Adds what ends a run with <paramref name="results"/>.</summary>
+    protected void End(params SelfTestResult[] results) => runner.Lines.Add(SelfTestReport.Summary(results));
+
     /// <summary>Adds what ends a run cut short with <paramref name="results"/>.</summary>
     protected void EndCutShort(params SelfTestResult[] results)
     {
-        runner.Lines.Add(SelfTestReport.Summary(results));
+        End(results);
         runner.Lines.Add(SelfTestReport.CutShort);
     }
 
@@ -146,4 +149,38 @@ internal sealed class SelfTestOutsideGpose : SelfTestStory
     protected override bool InGpose => false;
 
     public override string Name => "Self-test/Outside GPose";
+}
+
+/// <summary>A run that finished, with more lines than the window has room for.</summary>
+internal sealed class SelfTestFinished : SelfTestStory
+{
+    public SelfTestFinished()
+    {
+        MeetEverything();
+        SelfTestResult[] results =
+        [
+            SelfTestResult.Pass("touch points", "9 of 9 installed"),
+            SelfTestResult.Pass("movement lock", "counter 0 then 1 then 0"),
+            SelfTestResult.Pass(SelfTestChecks.Ground, "0.00 y under the lead"),
+            SelfTestResult.Pass("Gentle curve: smooth throughout", "26 frames read back exactly; 0 snaps, 0 declared"),
+            SelfTestResult.Fail("Hairpin: turns smoothly", "1 snap, 0 declared; facing turns 12.5° at 3.0156 s"),
+            SelfTestResult.Pass(
+                "Field of view recorded at 3° and 143°: zooms from 5° to 120° and back, no pop",
+                "42 frames read back exactly; 0 snaps, 0 declared"
+            ),
+            SelfTestResult.Pass(
+                "Watch Target played twice (pick your character as its target): cuts back once, level straight away",
+                "24 frames read back exactly; 2 snaps, 2 declared"
+            ),
+            .. Enumerable
+                .Range(8, 40)
+                .Select(i =>
+                    SelfTestResult.Pass($"Case {i}: smooth", "30 frames read back exactly; 0 snaps, 0 declared")
+                ),
+        ];
+        Show(results);
+        End(results);
+    }
+
+    public override string Name => "Self-test/Finished run";
 }

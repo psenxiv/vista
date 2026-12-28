@@ -127,6 +127,9 @@ internal sealed class GameSession
     /// <summary>True only during a call the self-test makes, which the lock lets through.</summary>
     public bool SelfTestActing { get; set; }
 
+    /// <summary>How far a frame of the game's moves Vista's own on, while a self-test plays faster than the game; null for as far as the game's. Any release clears it.</summary>
+    public Func<float, float>? SelfTestStep { get; set; }
+
     /// <summary>Takes the camera and holds movement as going to Edit or Live does, without changing mode, until the next release.</summary>
     public void SelfTestHold()
     {
@@ -289,6 +292,9 @@ internal sealed class GameSession
     /// <summary>Goes to Off, or to View when asked: stops playback and free-cam, unlocks, and hands the camera back. Every step is attempted, whatever the others do.</summary>
     public void Release(string reason, CameraMode to = CameraMode.Off)
     {
+#if DEBUG
+        SelfTestStep = null;
+#endif
         var changed = true;
         Faults.Attempt("releasing the session", () => changed = state.Release(to));
         if (!changed && !owned)
@@ -379,6 +385,10 @@ internal sealed class GameSession
     /// <summary>Where the camera goes this frame, or null to leave it to the game. Called from the camera hook.</summary>
     public CameraState? Frame(float dt)
     {
+#if DEBUG
+        if (SelfTestStep is { } step)
+            dt = step(dt);
+#endif
         var before = state.CurrentTake;
         var frame = OwnedFrame(dt);
         FrameMoved?.Invoke(before, dt);
