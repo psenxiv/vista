@@ -91,7 +91,6 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 - `Scenes/FileEntry` and `FileList`: a scene or preset file as the picker lists it, and filtering a listing by name.
 - `Scenes/UnreadableNotices`: the notice for a scene file that can't be read, given once per file; `SceneLibrary.Notice` says when opening skipped the last scene for it.
-- `Scenes/FailureNotices`: a failure that keeps happening reported once, until its reason changes or it clears, as the autosave's are.
 
 ### List edits
 

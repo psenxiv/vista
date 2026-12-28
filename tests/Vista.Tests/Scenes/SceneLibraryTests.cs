@@ -668,6 +668,80 @@ public sealed class SceneLibraryTests : IDisposable
         AssertFailed(tell: true, library.Tick(31.0));
     }
 
+    [Fact]
+    public void WritingANewSceneCountsAsASaveSoALaterFailureIsTold()
+    {
+        Save("Dawn", "Crane");
+        library.Open("Dawn");
+        temp.BlockSaving("Dawn");
+        RenameFirstTrack("Jib");
+
+        // Each change is due SaveDebounce.DelaySeconds (1 s) after it is first seen: 11 s, then 21 s.
+        Assert.Null(library.Tick(10.0));
+        AssertFailed(tell: true, library.Tick(11.0));
+
+        Assert.Null(library.Delete());
+        Assert.Equal("Scene 1", library.CurrentName);
+        temp.BlockSaving("Scene 1");
+        RenameFirstTrack("Dolly");
+
+        Assert.Null(library.Tick(20.0));
+        var failure = library.Tick(21.0);
+        Assert.StartsWith("Could not save Scene 1:", failure?.Refusal);
+        Assert.True(failure?.Tell);
+    }
+
+    [Fact]
+    public void AnAutosaveFailingForAnotherReasonIsNotToldAgain()
+    {
+        Save("Dawn", "Crane");
+        library.Open("Dawn");
+        temp.BlockSaving("Dawn");
+        RenameFirstTrack("Jib");
+
+        // Due SaveDebounce.DelaySeconds (1 s) after it is first seen: 10 + 1 = 11 s.
+        Assert.Null(library.Tick(10.0));
+        var blocked = library.Tick(11.0);
+        AssertFailed(tell: true, blocked);
+
+        Directory.Delete(temp.Scenes, recursive: true);
+        var gone = library.Tick(11.1);
+        AssertFailed(tell: false, gone);
+        Assert.NotEqual(blocked!.Value.Refusal, gone!.Value.Refusal);
+    }
+
+    [Fact]
+    public void AnAutosaveWhoseReasonNamesTheTimeIsToldOnce()
+    {
+        var now = new DateTime(2026, 1, 2, 3, 4, 5);
+        using var dated = new TempFolder(() => now);
+        var older = new SceneLibrary(
+            dated.Folder,
+            () => state.Scene,
+            state.LoadScene,
+            () => state.LoadRefusal,
+            new UnreadableNotices()
+        );
+        dated.WriteFormatOne("Dawn");
+        // A file where each second's backup folder goes, so the refusal names that folder.
+        Directory.CreateDirectory(dated.Folder.BackupsDir);
+        File.WriteAllText(Path.Combine(dated.Folder.BackupsDir, "v1-2026-01-02_03-04-05"), "");
+        File.WriteAllText(Path.Combine(dated.Folder.BackupsDir, "v1-2026-01-02_03-04-06"), "");
+        Assert.Null(older.Open("Dawn"));
+        RenameFirstTrack("Jib");
+
+        // Due SaveDebounce.DelaySeconds (1 s) after it is first seen: 10 + 1 = 11 s.
+        Assert.Null(older.Tick(10.0));
+        var first = older.Tick(11.0);
+        AssertFailed(tell: true, first);
+        Assert.Contains("03-04-05", first!.Value.Refusal);
+
+        now = now.AddSeconds(1);
+        var second = older.Tick(12.0);
+        AssertFailed(tell: false, second);
+        Assert.Contains("03-04-06", second!.Value.Refusal);
+    }
+
     /// <summary>Asserts <paramref name="failure"/> is a failed save of Dawn, to be told to the player or not.</summary>
     private static void AssertFailed(bool tell, AutosaveFailure? failure)
     {

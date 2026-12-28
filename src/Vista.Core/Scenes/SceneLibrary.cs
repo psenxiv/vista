@@ -10,10 +10,10 @@ public sealed class SceneLibrary
     private readonly Func<Scene, string?> load;
     private readonly Func<string?> loadRefusal;
     private readonly UnreadableNotices notices;
-    private readonly FailureNotices autosaveFailures = new();
     private SaveDebounce? debounce;
     private Scene? saved;
     private string? tickRefusal;
+    private bool autosaveTold;
 
     /// <summary>Keeps <paramref name="folder"/>'s scenes, reading the session's scene from <paramref name="scene"/> and loading through <paramref name="load"/>; <paramref name="loadRefusal"/> says why the session can't load any scene now, or null, and changes nothing; <paramref name="notices"/> is shared by libraries that tell the same player.</summary>
     public SceneLibrary(
@@ -223,15 +223,17 @@ public sealed class SceneLibrary
         return ReferenceEquals(current, saved) ? null : Save(CurrentName, current);
     }
 
-    /// <summary>Saves the open scene once it has been unchanged for SaveDebounce.DelaySeconds after a change, at time <paramref name="now"/> in seconds; a refused save is tried again on every call. Returns the failure when it starts, its reason changes or another edit fails, and null otherwise; it is only to be told again once the reason changes or a save succeeds.</summary>
+    /// <summary>Saves the open scene once it has been unchanged for SaveDebounce.DelaySeconds after a change, at time <paramref name="now"/> in seconds, trying a refused save again on every call. Returns a failure when it starts, its reason changes or another edit fails, to be told only the first time until a save succeeds; else null.</summary>
     public AutosaveFailure? Tick(double now)
     {
         var refusal = debounce is not null && debounce.Due(scene(), now) ? SaveNow() : null;
         var fresh = refusal != tickRefusal;
         tickRefusal = refusal;
-        return fresh && refusal is not null
-            ? new AutosaveFailure(refusal, Tell: autosaveFailures.Failed(refusal))
-            : null;
+        if (!fresh || refusal is null)
+            return null;
+        var tell = !autosaveTold;
+        autosaveTold = true;
+        return new AutosaveFailure(refusal, tell);
     }
 
     private string? Create(string name)
@@ -277,11 +279,11 @@ public sealed class SceneLibrary
             return $"Could not save {name}: {e.Message}";
         }
 
+        autosaveTold = false;
         if (name == CurrentName)
         {
             saved = toSave;
             debounce?.Saved(toSave);
-            autosaveFailures.Cleared();
         }
 
         return null;
