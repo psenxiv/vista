@@ -5,6 +5,8 @@ namespace Vista.Core.Choreography;
 /// <summary>A field dragged by the mouse, whose every value goes to the row, and the action, flag or time, it was for as the drag began.</summary>
 public sealed class FieldDrag
 {
+    private const float FullTurn = 360f;
+
     private readonly ActorRow from;
     private readonly float shown;
     private readonly string format;
@@ -73,13 +75,19 @@ public sealed class FieldDrag
     /// <summary>Changes the actor, as it was when the drag began, to have <paramref name="value"/>; a value that reads as the first did puts it back.</summary>
     public void To(ActorRows rows, float value)
     {
-        var (actor, flag) = Units.ReadSame(value, shown, format)
-            ? (from.Schedule.Actor, -1)
-            : change(from.Schedule, value);
+        var (actor, flag) = ReadsAsShown(value) ? (from.Schedule.Actor, -1) : change(from.Schedule, value);
         if (ReferenceEquals(actor, from.Schedule.Actor))
             rows.PutBack(from, flagless: Time is not null);
         else
             rows.Set(Row, actor, flag: flag >= 0 ? new FlagAt(FlagLane.Sitting, flag) : null);
         (made, selection) = (actor, rows.Selection);
     }
+
+    // An actor's angles in degrees are all rotations, which wrap, so that -180° is where 180° was.
+    private bool ReadsAsShown(float value) =>
+        Units.ReadSame(value, shown, format)
+        || (
+            format == Units.DegreesField
+            && (Units.ReadSame(value + FullTurn, shown, format) || Units.ReadSame(value - FullTurn, shown, format))
+        );
 }

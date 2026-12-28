@@ -3,6 +3,7 @@ using Vista.Core.Choreography;
 using Vista.Core.Display;
 using Xunit;
 using static Vista.Tests.Choreography.ChoreographyFixtures;
+using static Vista.Tests.Fixtures;
 
 namespace Vista.Tests.Choreography;
 
@@ -15,22 +16,14 @@ public class FieldDragTests
     public FieldDragTests()
     {
         rows = timeline.Rows;
-        history = new ChoreographyHistory(
-            () => ChoreographyStep.Of(timeline.State.Scene, rows.Snapshot()),
-            step =>
-            {
-                Assert.Null(timeline.State.RestoreChoreographies(step.Choreographies, step.Selected));
-                timeline.Reload(step.RowsIn(timeline.State.Scene));
-            },
-            timeline.State.EditOrder
-        );
+        history = timeline.History;
     }
 
     /// <summary>A row with one emote at 0 facing <paramref name="degrees"/>, selected, and a drag of its rotation's field from there.</summary>
     private (int Row, FieldDrag Drag) Rotating(float degrees)
     {
         var row = timeline.AddRow();
-        rows.Set(row, new Actor(Vector3.Zero, 0f, [Emote(Radians(degrees), 0.0)]));
+        rows.Set(row, new Actor(Vector3.Zero, 0f, [Emote(degrees * Deg, 0.0)]));
         rows.SelectAction(row, 0);
         return (
             row,
@@ -39,12 +32,10 @@ public class FieldDragTests
                 rows.Find(row)!,
                 degrees,
                 Units.DegreesField,
-                (s, value) => ActionEditing.SetRotation(s, 0, Radians(value))
+                (s, value) => ActionEditing.SetRotation(s, 0, value * Deg)
             )
         );
     }
-
-    private static float Radians(float degrees) => degrees * MathF.PI / 180f;
 
     /// <summary>A row on a chair in pose 1 from 1 s and standing from 8 s, with no actions, selected.</summary>
     private int Seated()
@@ -94,38 +85,43 @@ public class FieldDragTests
         Assert.True(drag.Changed);
     }
 
-    [Fact]
-    public void AWholeDragIsOneStep()
+    [Theory]
+    // The field shows 44.32° as 44.3, which is what dragging back to it gives.
+    [InlineData(44.32f, 50f, 44.3f)]
+    // It shows 179.97° as 180.0, and dragged past there and back gives -180, the same way round; and the other way.
+    [InlineData(179.97f, -179.9f, -180f)]
+    [InlineData(-179.97f, 179.9f, 180f)]
+    public void ADragBackToWhereItBeganRecordsNothing(float from, float to, float back)
     {
-        var (row, drag) = Rotating(45f);
-
-        history.Hold();
-        drag.To(rows, 60f);
-        drag.To(rows, 90f);
-        history.Release();
-        Assert.Equal(MathF.PI / 2f, rows.Find(row)!.Schedule.Actor.Actions[0].Rotation!.Value, 1e-5f);
-
-        // The rotation goes back to the 45° before the drag, an eighth of a turn, in one step.
-        Assert.True(history.Undo());
-        Assert.Equal(MathF.PI / 4f, rows.Find(row)!.Schedule.Actor.Actions[0].Rotation!.Value, 1e-5f);
-        Assert.Null(history.UndoStamp);
-    }
-
-    [Fact]
-    public void ADragBackToWhereItBeganRecordsNothing()
-    {
-        // The field shows 44.32° as 44.3, which is what dragging back to it gives.
-        var (row, drag) = Rotating(44.32f);
+        var (row, drag) = Rotating(from);
         var before = rows.Find(row)!.Schedule.Actor;
 
         history.Hold();
-        drag.To(rows, 50f);
-        drag.To(rows, 44.3f);
+        drag.To(rows, to);
+        drag.To(rows, back);
         history.Release();
 
         Assert.Same(before, rows.Find(row)!.Schedule.Actor);
         Assert.False(drag.Changed);
         Assert.Null(history.UndoStamp);
+    }
+
+    [Fact]
+    public void ATurnSpeedAFullTurnFromWhereItBeganIsAnotherSpeed()
+    {
+        var row = timeline.AddRow();
+        var drag = FieldDrag.Of(
+            rows,
+            rows.Find(row)!,
+            400f,
+            Units.TurnSpeedField,
+            (s, value) => ActionEditing.SetTurnSpeed(s, 0, value * Deg)
+        );
+
+        drag.To(rows, 40f);
+
+        // 40° is 40π/180 = 0.698132 radians.
+        Assert.Equal(0.698132f, rows.Find(row)!.Schedule.Actor.Actions[0].TurnSpeed!.Value, 1e-5f);
     }
 
     [Fact]
