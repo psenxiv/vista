@@ -1,5 +1,6 @@
 using System.Numerics;
 using Vista.Core.Camera;
+using Vista.Core.Editing;
 using Vista.Core.Tracks.Aiming;
 using Vista.Core.Tracks.Playback;
 using Vista.Core.Tracks.Spline;
@@ -154,7 +155,8 @@ public sealed class TrackEvaluator
 
         var distance = DistanceAt(time);
         var (cameraPosition, segment, fraction) = PlaceAt(distance);
-        var fov = _fov!.At(distance);
+        // Every point is within the range, but the blend can round a float step past it.
+        var fov = Math.Clamp(_fov!.At(distance), EditLimits.MinFov, EditLimits.MaxFov);
         if (target is { } at && Toward(cameraPosition, at) is not null)
         {
             var toward = at - cameraPosition;

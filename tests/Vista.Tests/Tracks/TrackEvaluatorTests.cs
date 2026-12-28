@@ -209,6 +209,23 @@ public class TrackEvaluatorTests
     }
 
     [Fact]
+    public void AFieldOfViewBlendedToTheEdgeOfTheRangeNeverPassesIt()
+    {
+        // 5° to 120° and back, held a second at each: near the top, the blend's rounding alone can carry it a float step past 120°.
+        var track = TrackThrough([
+            Point(-10f, fov: EditLimits.MinFov),
+            Point(0f, fov: EditLimits.MaxFov),
+            Point(10f, fov: EditLimits.MinFov),
+        ]);
+        for (var i = 0; i < track.Points.Count; i++)
+            track = TrackEditing.SetHold(track, i, 1f);
+        var evaluator = new TrackEvaluator(track);
+
+        for (var t = 0.0; t <= evaluator.Duration; t += 0.001)
+            Assert.InRange(evaluator.Evaluate(t)!.Value.Fov, EditLimits.MinFov, EditLimits.MaxFov);
+    }
+
+    [Fact]
     public void ASinglePointPastTheEditorsRangePlaysAtItsEdge()
     {
         // A point recorded at 2.5 radians, about 143°, past the editor's 120°.
