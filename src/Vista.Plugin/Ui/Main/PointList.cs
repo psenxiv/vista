@@ -47,6 +47,7 @@ internal sealed class PointList
     private readonly GameSession game;
     private readonly SessionState session;
     private readonly PendingEdit<float> fields;
+    private readonly EditCommands commands;
 
     // Whether the points list scrolled last frame, so its width can leave room for the scrollbar's inset.
     private bool pointsScroll;
@@ -54,11 +55,12 @@ internal sealed class PointList
     // Whether a point's Effects menu was open last frame, so a value typed into it and then clicked away from still applies.
     private bool effectsOpen;
 
-    public PointList(GameSession game, PendingEdit<float> fields)
+    public PointList(GameSession game, PendingEdit<float> fields, EditCommands commands)
     {
         this.game = game;
         session = game.State;
         this.fields = fields;
+        this.commands = commands;
     }
 
     public void Draw(bool editing)
@@ -339,10 +341,7 @@ internal sealed class PointList
                 danger: true
             )
         )
-        {
-            fields.Clear();
-            Report(session.DeletePoints([index]));
-        }
+            commands.DeletePoints([index]);
     }
 
     /// <summary>Point <paramref name="index"/>'s value field, filling its cell and highlighted while the row is hovered; a click also selects the row.</summary>
@@ -579,10 +578,7 @@ internal sealed class PointList
             ? HotkeyTable.DeleteSelectedPoints.Hotkey.DisplayName
             : "";
         if (Menu.Item("Delete", shortcut: shortcut))
-        {
-            fields.Clear();
-            Report(session.DeletePoints(points));
-        }
+            commands.DeletePoints(points);
     }
 
     /// <summary>The space under the points: it takes dropped points at the end, and a click there clears the selection.</summary>

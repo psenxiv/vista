@@ -20,7 +20,8 @@ internal abstract class PointsStory : Story
     {
         GameSession game = FakeGame.In(CameraMode.Editing);
         setUp(game.State);
-        list = new PointList(game, new PendingEdit<float>(() => true));
+        var fields = new PendingEdit<float>(() => true);
+        list = new PointList(game, fields, new EditCommands(game, fields));
     }
 
     public override void Draw(Vector2 origin, Vector2 size, float dt)

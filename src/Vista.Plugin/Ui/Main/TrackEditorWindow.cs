@@ -150,7 +150,7 @@ internal sealed class TrackEditorWindow : Window
         scrub = new Scrubber(game);
         hierarchy = new HierarchyPanel(game, files, picker, shapes, presetSave);
         playlist = new PlaylistPanel(session, picker);
-        points = new PointList(game, fields);
+        points = new PointList(game, fields, commands);
         RespectCloseHotkey = false;
         SizeCondition = ImGuiCond.FirstUseEver;
         SetMinimumWidth(MinWidth);
