@@ -1,1 +1,16 @@
-[]
+[
+  {
+    "file": "src/Vista.Core/Choreography/ActorRows.cs",
+    "mutator": "PostIncrementExpression to PostDecrementExpression mutation",
+    "line": "choreography++;",
+    "replacement": "choreography--",
+    "reason": "The number is only ever compared for being the same, so counting down marks another choreography just as well."
+  },
+  {
+    "file": "src/Vista.Core/Tracks/Playback/TrackPlayback.cs",
+    "mutator": "Equality mutation",
+    "line": "return moved < 0.0 || moved > Math.Max(step, lastStep) + JumpSlack;",
+    "replacement": "moved >= Math.Max(step, lastStep) + JumpSlack",
+    "reason": "The two differ only when the clock moves by exactly a frame plus the rounding slack, where either answer will do."
+  }
+]
