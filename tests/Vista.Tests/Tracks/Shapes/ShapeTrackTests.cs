@@ -1,4 +1,5 @@
 using System.Numerics;
+using CsCheck;
 using Vista.Core.Scenes;
 using Vista.Core.Session;
 using Vista.Core.Tracks;
@@ -11,6 +12,27 @@ namespace Vista.Tests.Tracks.Shapes;
 public class ShapeTrackTests
 {
     private const float Tol = 1e-5f;
+
+    /// <summary>Any settings the Shape window can hold: every kind and aim, and every setting anywhere in its range.</summary>
+    private static readonly Gen<ShapeSettings> AnySettings =
+        from kind in Gen.Enum<ShapeKind>()
+        from aim in Gen.Enum<ShapeAim>()
+        from points in Gen.Int[ShapeLimits.PointRange(kind).Min, ShapeLimits.PointRange(kind).Max]
+        from height in InRange(ShapeLimits.MinHeight, ShapeLimits.MaxHeight)
+        from radius in InRange(ShapeLimits.MinRadius, ShapeLimits.MaxRadius)
+        from endRadius in InRange(ShapeLimits.MinEndRadius, ShapeLimits.MaxEndRadius)
+        from rise in InRange(ShapeLimits.MinRise, ShapeLimits.MaxRise)
+        from turns in InRange(ShapeLimits.MinTurns, ShapeLimits.MaxTurns)
+        from width in InRange(ShapeLimits.MinSide, ShapeLimits.MaxSide)
+        from depth in InRange(ShapeLimits.MinSide, ShapeLimits.MaxSide)
+        from runLength in InRange(ShapeLimits.MinRunLength, ShapeLimits.MaxRunLength)
+        select ShapeLimits.Hold(
+            new ShapeSettings(kind, aim, points, height, radius, endRadius, rise, turns, width, depth, runLength)
+        );
+
+    /// <summary>Anything from <paramref name="min"/> to <paramref name="max"/>, each end itself one time in six.</summary>
+    private static Gen<float> InRange(float min, float max) =>
+        Gen.Frequency((1, Gen.Const(min)), (1, Gen.Const(max)), (4, Gen.Float[min, max]));
 
     [Fact]
     public void PointsFaceTheCentre()
@@ -140,6 +162,58 @@ public class ShapeTrackTests
         }
 
         Assert.True(problems.Count == 0, string.Join("\n", problems));
+    }
+
+    [Fact]
+    [Trait("Category", "Property")]
+    public void NoShapeSnapsOrWhipsAtAnySettings()
+    {
+        AnySettings.Sample(
+            settings =>
+            {
+                var run = new TrackRuns.Run(ShapeTrack.Build(settings, 0.78f));
+                var snaps = run.Snaps();
+                if (snaps.Count > 0)
+                    Assert.Fail($"{string.Join("\n", snaps)}\nof {run.Duration:0.###} s");
+                // A recorded aim's roll is whatever its points hold, as in ThePictureNeverWhips.
+                if (settings.Aim == ShapeAim.Recorded)
+                    return;
+                var twist = run.LargestTwistAt();
+                if (!(twist.Value <= TrackRuns.PictureSpinLimit))
+                    Assert.Fail(
+                        $"The picture turns {twist.Value / Fixtures.Deg:0.###}° in the frame to {twist.Time:0.####} s of {run.Duration:0.###} s"
+                    );
+            },
+            iter: 300,
+            print: Fixtures.Kept<ShapeSettings>(settings => settings.ToString())
+        );
+    }
+
+    [Fact]
+    public void ARecordedLoopTurnsThePictureHalfWayRoundOverTheTopWithoutSnapping()
+    {
+        // Found by NoShapeSnapsOrWhipsAtAnySettings as a 10.98° excess in a frame, when it held a recorded aim to the spin limit too.
+        var settings = new ShapeSettings(
+            ShapeKind.Loop,
+            ShapeAim.Recorded,
+            Points: 41,
+            Height: 20f,
+            Radius: 1f,
+            EndRadius: 15.285714f,
+            Rise: 0f,
+            Turns: 0.25f,
+            Width: 91.67578f,
+            Depth: 52.52362f,
+            RunLength: 49.5f
+        );
+        var run = new TrackRuns.Run(ShapeTrack.Build(settings, 0.78f));
+
+        Assert.Empty(run.Snaps());
+        // Points 21 and 22 are 20/41 and 21/41 of the way round, either side of the top, both looking steeply down at the
+        // centre with no roll. Level, each has its up leaning the way it faces across the ground: −x at 21, +x at 22.
+        // Both views lie in the x-y plane, so the least turn between them keeps the up on its −x side: 180° from 22's.
+        var (before, after) = (run.At(run.Arrive(21)), run.At(run.Arrive(22)));
+        Assert.Equal(MathF.PI, TrackRuns.Twist(before.Forward, before.Up, after.Forward, after.Up), 1e-2f);
     }
 
     [Theory]
