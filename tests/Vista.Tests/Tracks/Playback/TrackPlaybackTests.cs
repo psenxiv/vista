@@ -624,19 +624,35 @@ public class TrackPlaybackTests
     }
 
     [Fact]
-    public void AWrapKeepsTheWatchedCharactersSmoothing()
+    public void AWrapThatCutsKeepsTheWatchedCharactersSmoothing()
     {
-        var characters = GuardAt(0f);
-        var track = TrackEditing.SetLoop(WatchingGuard(smoothing: 1f, hold: 1f), true);
-        var playback = new TrackPlayback(track, characters);
-        playback.Advance(0.6f);
+        var characters = GuardAtTheOrigin();
+        var playback = new TrackPlayback(PastGuard(0f, loop: true) with { Smoothing = 1f }, characters);
+        // 1.6 s is in the hold at the far end; 0.5 s on is 0.1 s into the next 2 s pass, cut back to the first point.
+        Near(new Vector3(-5f, 0f, 6f), playback.Advance(1.6f)!.Value.Position, 1e-4f);
+        GuardAt(characters, new Vector3(0f, 0f, -10f));
 
-        GuardAt(characters, 10f);
         var wrapped = playback.Advance(0.5f)!.Value;
 
+        Near(new Vector3(5f, 0f, 6f), wrapped.Position, 1e-4f);
         // Smoothing 1 is a 0.5 s time constant, so 0.5 s moves the aim 1 − e⁻¹ = 0.63212 of the 10 yalms to Guard.
-        Assert.Equal(0.1, playback.ShotTime, 1e-6);
-        AimsAt(new Vector3(6.3212f, 0f, -10f), wrapped, 3);
+        AimsAt(new Vector3(0f, 0f, -6.3212f), wrapped, 3);
+    }
+
+    [Fact]
+    public void AJumpKeepsTheWatchedCharactersSmoothing()
+    {
+        var characters = GuardAtTheOrigin();
+        var playback = new TrackPlayback(PastGuard(0f) with { Smoothing = 1f }, characters);
+        // Back from the hold at the far end to the hold at the first point.
+        Near(new Vector3(-5f, 0f, 6f), playback.At(1.6, 1.6, 0.5f)!.Value.Position, 1e-4f);
+        GuardAt(characters, new Vector3(0f, 0f, -10f));
+
+        var jumped = playback.At(0.1, 0.1, 0.5f)!.Value;
+
+        Near(new Vector3(5f, 0f, 6f), jumped.Position, 1e-4f);
+        // As above: 0.5 s moves the aim 0.63212 of the 10 yalms to Guard.
+        AimsAt(new Vector3(0f, 0f, -6.3212f), jumped, 3);
     }
 
     [Theory]

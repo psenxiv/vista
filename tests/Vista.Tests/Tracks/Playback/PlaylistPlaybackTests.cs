@@ -712,17 +712,20 @@ public class PlaylistPlaybackTests
     }
 
     [Fact]
-    public void ARepeatKeepsTheWatchedCharactersSmoothing()
+    public void ARepeatThatCutsKeepsTheWatchedCharactersSmoothing()
     {
-        var characters = GuardAt(0f);
-        var playback = new PlaylistPlayback([Item(Watch(), 2)], targets: characters);
-        playback.Advance(0.6f);
+        var characters = new NearbyCharacters();
+        GuardAt(characters, Vector3.Zero);
+        var playback = new PlaylistPlayback([Item(PastGuard(0f) with { Smoothing = 1f }, 2)], targets: characters);
+        // 1.6 s is in the hold at the far end; 0.5 s on is 0.1 s into the second 2 s pass, cut back to the first point.
+        Near(new Vector3(-5f, 0f, 6f), playback.Advance(1.6f)!.Value.Position, 1e-4f);
+        GuardAt(characters, new Vector3(0f, 0f, -10f));
 
-        GuardAt(characters, 10f);
         var repeated = playback.Advance(0.5f)!.Value;
 
+        AssertPosition(new PlaylistPosition(0, 1, 0.1), playback.Position, 1e-5);
+        Near(new Vector3(5f, 0f, 6f), repeated.Position, 1e-4f);
         // Smoothing 1 is a 0.5 s time constant, so 0.5 s moves the aim 1 − e⁻¹ = 0.63212 of the 10 yalms to Guard.
-        AssertPosition(new PlaylistPosition(0, 1, 0.1), playback.Position, 1e-6);
-        AimsAt(new Vector3(6.3212f, 0f, -10f), repeated, 3);
+        AimsAt(new Vector3(0f, 0f, -6.3212f), repeated, 3);
     }
 }
