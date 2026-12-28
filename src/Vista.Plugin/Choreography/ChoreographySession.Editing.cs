@@ -124,6 +124,15 @@ internal sealed partial class ChoreographySession
             Change(() => Rows.Move(row, onto));
     }
 
+    /// <summary>Labels a row's actor, or takes their label away when <paramref name="label"/> is blank, as one step to undo. Returns why it was refused, or null.</summary>
+    public string? Label(int row, string label)
+    {
+        string? refusal = null;
+        if (CanEdit)
+            Change(() => refusal = Rows.SetLabel(row, label));
+        return refusal;
+    }
+
     /// <summary>True when a row's actions can be given to <paramref name="target"/>: someone there who has none.</summary>
     public bool CanReassign(int row, GposeCharacter target) => CanEdit && Rows.CanReassign(row, cast.RowOf(target));
 

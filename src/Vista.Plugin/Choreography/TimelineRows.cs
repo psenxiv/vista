@@ -85,6 +85,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private readonly ChangeRow sittingRow = FlagRow(choreography, FlagLane.Sitting);
     private readonly ClickSelection space = new();
     private readonly HashSet<int> folded = [];
+    private readonly NamePrompt labelPrompt = new("actor");
 
     /// <summary>The label a target's flag shows.</summary>
     private readonly Func<ActorTarget, string> targetName = choreography.TargetName;
@@ -169,8 +170,14 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             folded.Add(row);
     }
 
-    /// <summary>Draws the timeline <paramref name="area"/> big.</summary>
+    /// <summary>Draws the timeline <paramref name="area"/> big, and the prompt for an actor's label.</summary>
     public void Draw(Vector2 area)
+    {
+        DrawTimeline(area);
+        labelPrompt.Draw();
+    }
+
+    private void DrawTimeline(Vector2 area)
     {
         const ImGuiWindowFlags Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
         using var child = ImRaii.Child("timeline", area, false, Flags);
@@ -739,6 +746,26 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         DrawNameText(actor.Id, choreography.NameOf(actor.Id), min, max with { X = nameEnd });
         if (problem is not null)
             Tooltip.OnHover(problem);
+        DrawNameMenu(actor);
+    }
+
+    /// <summary>The menu on the name just drawn, which renames the actor.</summary>
+    private void DrawNameMenu(ActorRow actor)
+    {
+        if (!choreography.CanEdit)
+            return;
+        // The rows have no spacing, which the menu would take on.
+        using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Layout.Spacing);
+        if (!ImGui.BeginPopupContextItem("actor-menu"))
+            return;
+        if (Menu.Item(Menu.Rename))
+            labelPrompt.Ask(
+                Menu.Rename,
+                actor.Schedule.Actor.Label ?? string.Empty,
+                text => (choreography.Rows.LabelRefusal(actor.Id, text), null),
+                label => Refusal.Report(choreography.Label(actor.Id, label))
+            );
+        ImGui.EndPopup();
     }
 
     /// <summary>The warning at the right end of a name's cell; where the room left for the name ends.</summary>

@@ -9,10 +9,11 @@ public sealed record ActorEntry(int Id, ActorCharacter Who, Actor Actor)
     /// <summary>The row's <see cref="ActorRow.Placed"/>.</summary>
     public bool Placed { get; init; }
 
-    /// <summary>True when both are the same row with the same start, actions, targets, expressions and sitting, placed or not alike, given to the same character.</summary>
+    /// <summary>True when both are the same row with the same label, start, actions, targets, expressions and sitting, placed or not alike, given to the same character.</summary>
     public bool SameActions(ActorEntry other) =>
         Id == other.Id
         && Casting == other.Casting
+        && Actor.Label == other.Actor.Label
         && Actor.Position == other.Actor.Position
         && Actor.Rotation.Equals(other.Actor.Rotation)
         && Placed == other.Placed

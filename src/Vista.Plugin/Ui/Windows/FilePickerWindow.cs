@@ -244,7 +244,7 @@ internal sealed class FilePickerWindow : Window
         if (source.Renames)
         {
             ImGui.BeginDisabled(!source.RenameAllowed(row, mode));
-            if (IconButton.RowAction("rename", FontAwesomeIcon.PencilAlt, "Rename", rowHovered))
+            if (IconButton.RowAction("rename", FontAwesomeIcon.PencilAlt, Menu.Rename, rowHovered))
                 StartRename(source, row);
             ImGui.EndDisabled();
             ImGui.SameLine();
@@ -267,7 +267,7 @@ internal sealed class FilePickerWindow : Window
 
     private void DrawRowMenu(IPickerSource source, PickerRow row, CameraMode mode)
     {
-        if (source.Renames && Menu.Item("Rename", source.RenameAllowed(row, mode)))
+        if (source.Renames && Menu.Item(Menu.Rename, source.RenameAllowed(row, mode)))
             StartRename(source, row);
         if (source.Duplicates && Menu.Item("Duplicate", source.DuplicateAllowed(row, mode)))
             StartDuplicate(source, row);

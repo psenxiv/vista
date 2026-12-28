@@ -419,7 +419,7 @@ internal sealed class SwitchboardWindow : Window, IDisposable
             }
         }
 
-        if (Menu.Item("Rename", held is not null) && held is not null)
+        if (Menu.Item(Menu.Rename, held is not null) && held is not null)
             namePrompt.Ask(
                 "Rename slot",
                 SwitchboardEditing.NameOf(scene, held),

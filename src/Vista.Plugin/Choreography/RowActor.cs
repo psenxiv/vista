@@ -9,7 +9,6 @@ internal sealed class RowActor
     public RowActor(int row, int casting, ActorCharacter who)
     {
         (Row, Casting, Who) = (row, casting, who);
-        Name = who.Name.Length > 0 ? who.Name : $"Character {who.Index}";
         LastIndex = who.Index;
     }
 
@@ -21,9 +20,6 @@ internal sealed class RowActor
 
     /// <summary>Who they are, as the row gave them.</summary>
     public ActorCharacter Who { get; }
-
-    /// <summary>The name shown for them.</summary>
-    public string Name { get; }
 
     /// <summary>Who they are in this GPose, or null while they haven't been found in it.</summary>
     public GposeCharacter? Target { get; private set; }

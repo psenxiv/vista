@@ -151,15 +151,13 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             DrawFlag(row, selected, selection);
     }
 
-    /// <summary>The selected actor's character, or a prompt to select one, as a list that selects anyone in GPose and gives the actor's actions to those with none; with the actor's ring while <paramref name="ring"/>.</summary>
+    /// <summary>The selected actor's character, or a prompt to select one, as a list that selects anyone in GPose and gives the actor's actions to those with none; named as the game names them, with the actor's ring while <paramref name="ring"/>.</summary>
     private void DrawCharacter(ActorRow? row, bool ring)
     {
         if (row is not null && ring)
             Ring(row.Id);
         var missing = row is not null && choreography.IsMissing(row.Id);
-        var shown = row is null
-            ? SelectCharacter
-            : choreography.NameOf(row.Id) + (missing ? " (missing)" : string.Empty);
+        var shown = row is null ? SelectCharacter : row.Who.DefaultName + (missing ? " (missing)" : string.Empty);
         using var disabled = ImRaii.Disabled(choreography.Actors.Count == 0);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         using var combo = ImRaii.Combo("##actor", shown);
@@ -313,8 +311,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     {
         Row(FlagLaneNames.IconOf(FlagLane.Target), FlagLaneNames.Of(FlagLane.Target));
         using var disabled = ImRaii.Disabled(!enabled);
-        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
-        using var combo = ImRaii.Combo("##target", choreography.TargetName(shown), ImGuiComboFlags.HeightLarge);
+        var width = ImGui.GetContentRegionAvail().X;
+        using var combo = RowText.Combo("target", choreography.TargetName(shown), width, ImGuiComboFlags.HeightLarge);
         if (!combo)
             return;
         ActorTarget? picked = null;
@@ -331,7 +329,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         {
             // Two characters can have one name.
             using var id = ImRaii.PushId(i);
-            if (ImGui.Selectable(found[i].Name, found[i].Target == shown))
+            if (RowText.Selectable("found", found[i].Name, found[i].Target == shown))
                 picked = found[i].Target;
         }
 

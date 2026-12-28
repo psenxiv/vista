@@ -9,6 +9,7 @@
 - Added a search to the Timeline's Target list.
 - Added an action's start time to the Timeline, shown when you select or drag it.
 - Added a warning to Timeline actors with a problem, and a list of who can take a missing actor's actions.
+- Added labels for Timeline actors.
 - Added a list of the selected actions to the Timeline's Inspector when there are several.
 - Changed the slowest track speed to allow much longer pans.
 - Changed the Timeline's fields to apply as they're dragged.

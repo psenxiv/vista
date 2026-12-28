@@ -124,6 +124,23 @@ public sealed class ActorRows
             RelayAimingAt(id, row.Who, who);
     }
 
+    /// <summary>Why <paramref name="label"/> can't be row <paramref name="id"/>'s, or null: it's too long, or another listed row's actor is shown by that name.</summary>
+    public string? LabelRefusal(int id, string label) =>
+        ActorLabels.Refusal(label, rows.Where(r => r.Listed && r.Id != id).Select(r => r.ShownName));
+
+    /// <summary>Labels a row's actor <paramref name="label"/>, trimmed, or takes their label away when it's blank, keeping what's selected. Returns why it was refused, or null.</summary>
+    public string? SetLabel(int id, string label)
+    {
+        if (LabelRefusal(id, label) is { } refusal)
+            return refusal;
+        var kept = ActorLabels.Of(label);
+        if (Find(id) is not { } row || row.Schedule.Actor.Label == kept)
+            return null;
+        Replace(row with { Schedule = row.Schedule.With(row.Schedule.Actor with { Label = kept }) });
+        Version++;
+        return null;
+    }
+
     /// <summary>True when a row's actions can be given to a character whose own row is <paramref name="taker"/>: it's listed, and they have none.</summary>
     public bool CanReassign(int id, int? taker) => taker is null && Find(id) is { Listed: true };
 

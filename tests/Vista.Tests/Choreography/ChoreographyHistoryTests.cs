@@ -86,6 +86,27 @@ public class ChoreographyHistoryTests
     }
 
     [Fact]
+    public void ALabelIsOneStep()
+    {
+        var row = timeline.AddRow();
+        void Shows(string name) => Assert.Equal(name, rows.Find(row)!.ShownName);
+
+        history.Change(() => rows.SetLabel(row, "Lead"));
+        history.Change(() => rows.SetLabel(row, ""));
+
+        Assert.True(Undo());
+        Shows("Lead");
+        Assert.True(Undo());
+        // With no label, their character's name.
+        Shows("Wol");
+        Assert.False(Undo());
+        Assert.True(Redo());
+        Shows("Lead");
+        Assert.True(Redo());
+        Shows("Wol");
+    }
+
+    [Fact]
     public void UndoingANewActorsFirstFlagTakesItAway()
     {
         var row = rows.Add(Someone, Schedule([]));

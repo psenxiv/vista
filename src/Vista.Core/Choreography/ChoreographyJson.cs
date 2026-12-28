@@ -109,7 +109,8 @@ public static class ChoreographyJson
                         flag.Value.Height,
                         flag.Value.Depth
                     ))
-                    .ToList()
+                    .ToList(),
+            entry.Actor.Label
         );
 
     private static ActorEntry ToEntry(ActorDto actor) =>
@@ -122,6 +123,7 @@ public static class ChoreographyJson
                 Targets = ToTargets(actor.Targets),
                 Expressions = ToExpressions(actor.Expressions),
                 Sitting = ToSitting(actor.Sitting),
+                Label = ActorLabels.Of(actor.Label),
             }
         )
         {
@@ -326,7 +328,8 @@ public static class ChoreographyJson
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             IReadOnlyList<ExpressionDto?>? Expressions = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-            IReadOnlyList<SittingDto?>? Sitting = null
+            IReadOnlyList<SittingDto?>? Sitting = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Label = null
     );
 
     /// <summary>A flag where an actor's target changes, as a file holds it.</summary>

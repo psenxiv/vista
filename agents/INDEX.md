@@ -73,6 +73,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Choreography/AnimationFile`: how long one of the game's animation files plays, and where a race's file for an animation may be.
 - `Choreography/TimelineLength`: the shortest timeline, its end from its rows, the room a row's last flag and its name are given (`FlagsEnd`), and when two times on it are the same.
 - `Choreography/LengthChoice`: which kind an emote's length is, and the length it starts with when another kind is chosen for it.
+- `Choreography/ActorLabels`: the name shown for an actor, their label or their default name, the longest label, and why one can't be used.
 - `Choreography/ActionEditing`: the limits of an action's speed, turn speed and length, holding an action to them, and whether it's within them.
 - `Choreography/EmoteSearch`: emotes, expressions or targets by name as it's typed, the best matches first, with one given first ranked among them.
 - `Choreography/Catalogue`: the game's emotes or expressions by id and by name, the first of each name kept, with a cached search by name.
@@ -152,7 +153,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Ui/Widgets/BorderedField`, `PendingField`, `LiveDrag` and `TextEdit`: a bordered number field, a field drawn for a `PendingEdit` (with `DrawLabelled` and `Label` for an icon-labelled field, and optionally giving each value the mouse drags it to at once), a field previewed live as one undo step, and text edited in place; with `FieldDraw`, `PendingField` and `LiveDrag` run a field the caller draws.
 - `Ui/Widgets/Compartments`: a window's side panels, as the Vista window's Hierarchy and Playlist and the Timeline's Inspector are: their show and hide toggles, the edge that drags a panel's width within its `Display/PanelWidth` range, and the window growing or shrinking by a panel's width as it shows or hides.
 - `Ui/Widgets/NameStrip`: the band under a side panel's heading that names its open scene or selected playlist, and opens the list to choose another when clicked.
-- `Ui/Widgets/DragRows` and `RowText`: dragging list rows, their drag source, the space under a list and reading a row's click, and a row's fitted name, inside the item just drawn or an explicit rectangle; text cut with an ellipsis to its room, and text's size at a height in a font.
+- `Ui/Widgets/DragRows` and `RowText`: dragging list rows, their drag source, the space under a list and reading a row's click, and a row's fitted name, inside the item just drawn or an explicit rectangle; text cut with an ellipsis to its room, a drop-down and its entries showing the whole of a text the user typed, and text's size at a height in a font.
 - `Ui/Widgets/SearchBox`: the search at the top of a drop-down's list, emptied and focused as it opens, what it finds with Enter picking the first, and the line saying it found nothing.
 - `Ui/Widgets/CharacterPicker` and `Refusal`: the character drop-down, and telling the player why an action was refused (the log and a notification).
 - `Ui/Widgets/Notice`: a warning notification that fades, which `Refusal` and the scene files' unreadable-file notices show.

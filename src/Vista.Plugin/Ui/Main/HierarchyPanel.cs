@@ -213,7 +213,7 @@ internal sealed class HierarchyPanel
     /// <summary>One track's menu: rename, duplicate, add to the playlist, save as a preset or delete it.</summary>
     private void DrawTrackMenu(Scene scene, Track track)
     {
-        if (Menu.Item("Rename"))
+        if (Menu.Item(Menu.Rename))
             StartRename(track);
         if (Menu.Item("Duplicate"))
             Report(session.DuplicateTrack(track.Id));

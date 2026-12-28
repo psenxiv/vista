@@ -132,7 +132,7 @@ internal sealed partial class ChoreographySession
 #endif
 
     /// <summary>The name shown for a row's actor.</summary>
-    public string NameOf(int row) => cast.Of(row)?.Name ?? string.Empty;
+    public string NameOf(int row) => Rows.Find(row)?.ShownName ?? string.Empty;
 
     /// <summary>Why a row's actor isn't written to, or null when nothing's wrong.</summary>
     public string? ProblemOf(int row) => cast.Of(row)?.Problem;

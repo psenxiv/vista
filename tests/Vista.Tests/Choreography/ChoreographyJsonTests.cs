@@ -272,6 +272,58 @@ public class ChoreographyJsonTests
     }
 
     [Fact]
+    public void ALabelIsReadBack()
+    {
+        var labelled = WithFlags() with { Label = "Lead" };
+        var entries = new[] { new ActorEntry(1, Someone, labelled), new ActorEntry(2, Someone, WithFlags()) };
+
+        var read = Read(SceneJson.Write(SceneWith(entries)));
+
+        Assert.Equal(["Lead", null], read.Select(entry => entry.Actor.Label));
+    }
+
+    [Fact]
+    public void AFilesBlankLabelIsNone()
+    {
+        var root = JsonNode.Parse(File)!;
+        root["choreographies"]![0]!["actors"]![0]!["label"] = "  ";
+
+        Assert.Null(Read(root.ToJsonString())[0].Actor.Label);
+    }
+
+    [Fact]
+    public void AnActorWithNoLabelIsWrittenAsBeforeLabels()
+    {
+        // As a file from before labels has it, to the letter.
+        const string Before = """
+                  "actors": [
+                    {
+                      "id": 7,
+                      "name": "Placed",
+                      "world": 74,
+                      "kind": "Player",
+                      "race": 101,
+                      "index": 205,
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -1
+                      },
+                      "rotation": 1,
+                      "actions": [],
+                      "placed": true
+                    }
+                  ]
+            """;
+
+        Assert.Contains(
+            Before.ReplaceLineEndings("\n"),
+            SceneJson.Write(SceneWith([Actors[2]])).ReplaceLineEndings("\n"),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
     public void SittingRoundTrips()
     {
         var actor = WithFlags() with

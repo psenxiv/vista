@@ -7,8 +7,6 @@ namespace Storybook.App;
 /// <summary>Writes pictures of the stories, with no window open.</summary>
 internal static class Pictures
 {
-    /// <summary>Frames drawn first, since a window settles its size over a few.</summary>
-    private const int Settling = 6;
     private const uint Background = 0x2B3138;
     private static readonly Vector2 Size = new(1000f, 560f);
 
@@ -24,7 +22,7 @@ internal static class Pictures
             var story = make();
             // A story that opens a popup or moves the mouse mustn't leave either for the next one's picture.
             ImGui.GetIO().AddMousePosEvent(-float.MaxValue, -float.MaxValue);
-            for (var frame = 0; frame < Settling; frame++)
+            for (var frame = 0; frame < story.Settling; frame++)
             {
                 ImGui.NewFrame();
                 if (

@@ -11,6 +11,9 @@ internal abstract class Story
     /// <summary>What the list shows; the part before a slash groups it.</summary>
     public abstract string Name { get; }
 
+    /// <summary>Frames drawn before its picture is taken, since a window settles its size over a few.</summary>
+    public virtual int Settling => 6;
+
     /// <summary>Draws the story into the space from <paramref name="origin"/>, <paramref name="size"/> big; <paramref name="dt"/> seconds have passed.</summary>
     public abstract void Draw(Vector2 origin, Vector2 size, float dt);
 

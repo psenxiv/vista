@@ -8,6 +8,8 @@ Every character in GPose shows on the Timeline, dimmed until you give them somet
 
 {icon:GripVertical} on an actor's row puts the rows in the order you like. To take an actor off the Timeline, delete their actions, then select them and click {icon:Trash} **Delete action**.
 
+A label names an actor for their part in the scene, such as "Lead" or "Guard", in place of their character's name. Right-click their name on the Timeline and choose **Rename**.
+
 Vista directs the characters already in GPose. To add more, spawn them with a plugin such as Brio or Ktisis.
 
 ## Where they start

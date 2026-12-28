@@ -16,6 +16,28 @@ internal static class RowText
     /// <summary><paramref name="text"/> in the current font, cut with an ellipsis to fit <paramref name="room"/> pixels.</summary>
     public static string Fit(string text, float room) => RowFit.Ellipsis(text, room, s => ImGui.CalcTextSize(s).X);
 
+    /// <summary>A list's entry across its width, highlighted while <paramref name="selected"/>, showing the whole of a <paramref name="text"/> the user typed, which ImGui's own cuts at ##; true when chosen.</summary>
+    public static bool Selectable(string id, string text, bool selected)
+    {
+        var span = (ImGuiSelectableFlags)ImGuiSelectableFlagsPrivate.SpanAvailWidth;
+        var at = ImGui.GetCursorScreenPos();
+        var chosen = ImGui.Selectable($"##{id}", selected, span, new Vector2(ImGui.CalcTextSize(text).X, 0f));
+        ImGui.GetWindowDrawList().AddText(at, ImGui.GetColorU32(ImGuiCol.Text), text);
+        return chosen;
+    }
+
+    /// <summary>Begins a drop-down as wide as <paramref name="width"/>, naming what's chosen by the whole of a <paramref name="text"/> the user typed, which ImGui's own cuts at ##; dispose to end it.</summary>
+    public static ImRaii.ComboDisposable Combo(string id, string text, float width, ImGuiComboFlags flags)
+    {
+        var (list, padding) = (ImGui.GetWindowDrawList(), ImGui.GetStyle().FramePadding);
+        var at = ImGui.GetCursorScreenPos() + padding;
+        var shown = Fit(text, width - ImGui.GetFrameHeight() - (padding.X * 2f));
+        ImGui.SetNextItemWidth(width);
+        var combo = ImRaii.Combo($"##{id}", string.Empty, flags);
+        list.AddText(at, ImGui.GetColorU32(ImGuiCol.Text), shown);
+        return combo;
+    }
+
     /// <summary>How big <paramref name="text"/> is drawn in <paramref name="font"/> at <paramref name="height"/> pixels.</summary>
     public static Vector2 SizeAt(ImFontPtr font, float height, string text)
     {

@@ -8,6 +8,9 @@ namespace Vista.Plugin.Ui.Widgets;
 /// <summary>Entries in Vista's menus.</summary>
 internal static class Menu
 {
+    /// <summary>The item that renames what a menu is for.</summary>
+    public const string Rename = "Rename";
+
     private const float SliderWidth = 120f;
 
     /// <summary>A menu item with no tick, greyed out unless <paramref name="enabled"/>, showing <paramref name="shortcut"/> at its right; true when chosen.</summary>

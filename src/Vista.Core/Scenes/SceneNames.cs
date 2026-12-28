@@ -43,9 +43,9 @@ public static class SceneNames
     public static string? LengthRefusal(string name) =>
         name.Trim().Length == 0 ? "Enter a name." : TooLongRefusal(name);
 
-    /// <summary>Why the trimmed <paramref name="name"/> is too long, or null; a blank one passes.</summary>
-    public static string? TooLongRefusal(string name) =>
-        name.Trim().Length > MaxLength ? "That name is too long." : null;
+    /// <summary>Why the trimmed <paramref name="name"/> is longer than <paramref name="most"/> characters, or null; a blank one passes.</summary>
+    public static string? TooLongRefusal(string name, int most = MaxLength) =>
+        name.Trim().Length > most ? "That name is too long." : null;
 
     /// <summary>Why the trimmed <paramref name="name"/> can't be a file name, or null when it can.</summary>
     public static string? Refusal(string name)

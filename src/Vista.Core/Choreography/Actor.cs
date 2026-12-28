@@ -17,6 +17,9 @@ public sealed record Actor(Vector3 Position, float Rotation, IReadOnlyList<Actor
     /// <summary>Whether the actor is seated, and how, changing at points in time.</summary>
     public ChangePoints<ActorSitting> Sitting { get; init; } = ChangePoints<ActorSitting>.None;
 
+    /// <summary>The name the user gave the actor in place of their default one, or null.</summary>
+    public string? Label { get; init; }
+
     /// <summary>The mark a move goes to, counting the actor's from 1, or for an emote the last one before it.</summary>
     public int MarkOf(int action)
     {

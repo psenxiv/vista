@@ -9,6 +9,9 @@ public sealed record ActorRow(int Id, ActorCharacter Who, ActorSchedule Schedule
     /// <summary>True when the row stays listed with no actions: its actor was put somewhere before having any, or its last was deleted.</summary>
     public bool Placed { get; init; }
 
+    /// <summary>The name shown for the actor: their label, or their character's name.</summary>
+    public string ShownName => ActorLabels.Shown(Schedule.Actor.Label, Who.DefaultName);
+
     /// <summary>True when the actor has actions, targets, expressions or sitting flags, or was placed, so the row is shown.</summary>
     public bool Listed =>
         Placed

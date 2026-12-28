@@ -627,7 +627,7 @@ internal sealed class TimelineWithAnActorSelected : TimelineWithActors
 internal class TimelineSearchingTargets : TimelineWithActors
 {
     // Where the Inspector's Target list is in the picture.
-    private static readonly Vector2 Target = new(850f, 250f);
+    private static readonly Vector2 Target = new(850f, 221f);
 
     public TimelineSearchingTargets()
     {
@@ -899,6 +899,114 @@ internal sealed class TimelineWithABlockDragged : TimelineWithActors
         else if (frame == 5)
             io.AddMouseButtonEvent(0, false);
         frame++;
+    }
+}
+
+/// <summary>Two actors with labels, one of them missing, their labels in the list of several actions too.</summary>
+internal sealed class TimelineWithLabels : TimelineWithActors
+{
+    public TimelineWithLabels()
+    {
+        Session.Label(1, "Lead");
+        Session.Label(5, "Landlord");
+        GposeCharacters.Everyone.RemoveAt(4);
+        Session.SelectAction(2, 1);
+        Session.PickAction(1, 2);
+        Session.PickAction(5, 1);
+    }
+
+    public override string Name => "Timeline/Labels";
+}
+
+/// <summary>A labelled actor gone and selected: the Inspector still says who the character is.</summary>
+internal sealed class TimelineWithAMissingActorsLabel : TimelineWithActors
+{
+    public TimelineWithAMissingActorsLabel()
+    {
+        Session.Label(5, "Landlord");
+        GposeCharacters.Everyone.RemoveAt(4);
+        Session.SelectRow(5);
+    }
+
+    public override string Name => "Timeline/Labels, an actor missing";
+}
+
+/// <summary>The Target list open on actors with labels, one with characters ImGui would hide.</summary>
+internal sealed class TimelineSearchingLabels : TimelineSearchingTargets
+{
+    public TimelineSearchingLabels()
+    {
+        Session.Label(1, "Lead");
+        Session.Label(3, "Guard ##2");
+        Session.Edit(
+            4,
+            Session.Rows.Find(4)!.Schedule.Actor with
+            {
+                Targets = new([new ChangePoint<ActorTarget>(1.0, new TargetRow(3))]),
+            }
+        );
+    }
+
+    public override string Name => "Timeline/Labels, searching targets";
+}
+
+/// <summary>The menu on an actor's name, opened by the mouse.</summary>
+internal class TimelineWithANameMenu : TimelineWithActors
+{
+    // On the first actor's name in the picture.
+    private static readonly Vector2 Actor = new(110f, 215f);
+
+    public TimelineWithANameMenu()
+    {
+        Session.Label(1, "Lead");
+        Session.Label(2, "Partner");
+    }
+
+    public override string Name => "Timeline/Labels, the menu";
+
+    protected int Frame { get; private set; }
+
+    public override void Draw(Vector2 origin, Vector2 size, float dt)
+    {
+        var io = ImGui.GetIO();
+        if (Frame == 0)
+            io.AddMousePosEvent(Actor.X, Actor.Y);
+        if (Frame is 1 or 2)
+            io.AddMouseButtonEvent(1, Frame == 1);
+        Frame++;
+        base.Draw(origin, size, dt);
+    }
+}
+
+/// <summary>The prompt for a label, opened from the menu and holding the label there is.</summary>
+internal class TimelineRenamingAnActor : TimelineWithANameMenu
+{
+    // On the menu's Rename in the picture.
+    private static readonly Vector2 Rename = new(135f, 230f);
+
+    public override string Name => "Timeline/Labels, the prompt";
+
+    public override int Settling => 16;
+
+    public override void Draw(Vector2 origin, Vector2 size, float dt)
+    {
+        if (Frame >= 4)
+            Click(Frame - 4, Rename);
+        base.Draw(origin, size, dt);
+    }
+}
+
+/// <summary>The same with another actor's label typed in another case.</summary>
+internal sealed class TimelineWithARefusedLabel : TimelineRenamingAnActor
+{
+    public override string Name => "Timeline/Labels, a refused one";
+
+    public override void Draw(Vector2 origin, Vector2 size, float dt)
+    {
+        if (Frame == 9)
+            foreach (var letter in "partner")
+                ImGui.GetIO().AddInputCharacter(letter);
+        base.Draw(origin, size, dt);
     }
 }
 
