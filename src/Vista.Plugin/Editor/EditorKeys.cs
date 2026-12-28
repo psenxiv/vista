@@ -2,6 +2,7 @@ using Dalamud.Game.ClientState.Keys;
 using Vista.Core.Input;
 using Vista.Plugin.Game;
 using Vista.Plugin.Session;
+using Vista.Plugin.Ui.Main;
 using Vista.Plugin.Ui.Widgets;
 using static Vista.Plugin.Ui.Widgets.Refusal;
 
@@ -24,7 +25,7 @@ internal sealed class EditorKeys
     private readonly PressEdge[] edges = [.. Watched.Select(_ => new PressEdge())];
 
     /// <summary>Reads the keys, acts on new presses and hides ours from the game. Call from Framework.Update.</summary>
-    public void Update(GameSession game, PointGizmo gizmo, EditorLayer layer)
+    public void Update(GameSession game, EditCommands commands, PointGizmo gizmo, EditorLayer layer)
     {
         var typing = PhysicalKeys.IsTyping();
         var modifiers = HotkeyKeys.HeldModifiers();
@@ -49,25 +50,37 @@ internal sealed class EditorKeys
                 PhysicalKeys.Hide(watched.Virtual);
             if (!pressed || HotkeyResolver.Resolve(watched.Key, modifiers, acting) is not { Acts: true } press)
                 continue;
+            // Settled before the timeline's offered the press, since a field edit applied now is what Undo should undo.
+            if (Settles(press.Entry))
+                commands.Settle();
             if (layer.Actors?.Press(press) != true && !press.ForTimeline)
-                Act(game, gizmo, layer, press.Entry);
+                Act(game, commands, gizmo, layer, press.Entry);
         }
     }
 
-    private static void Act(GameSession game, PointGizmo gizmo, EditorLayer layer, HotkeyEntry entry)
+    private static bool Settles(HotkeyEntry entry) =>
+        entry == HotkeyTable.Undo
+        || entry == HotkeyTable.Redo
+        || entry == HotkeyTable.Play
+        || entry == HotkeyTable.GoToStart;
+
+    private static void Act(
+        GameSession game,
+        EditCommands commands,
+        PointGizmo gizmo,
+        EditorLayer layer,
+        HotkeyEntry entry
+    )
     {
         var session = game.State;
-        if (entry == HotkeyTable.Undo || entry == HotkeyTable.Redo)
-        {
-            // Nothing to undo or redo does nothing, as in any editor.
-            _ = entry == HotkeyTable.Undo ? session.Undo() : session.Redo();
-            return;
-        }
-
-        if (entry == HotkeyTable.Play)
-            game.TogglePlay();
+        if (entry == HotkeyTable.Undo)
+            commands.Undo();
+        else if (entry == HotkeyTable.Redo)
+            commands.Redo();
+        else if (entry == HotkeyTable.Play)
+            commands.TogglePlay();
         else if (entry == HotkeyTable.GoToStart)
-            game.GoToStart();
+            commands.GoToStart();
         else if (entry == HotkeyTable.AddToEnd)
             Report(game.AddToEnd());
         else if (entry == HotkeyTable.AddAfterSelected)
@@ -83,6 +96,6 @@ internal sealed class EditorKeys
         else if (entry == HotkeyTable.CleanFeed)
             session.CleanFeed = !session.CleanFeed;
         else if (entry == HotkeyTable.DeleteSelectedPoints)
-            Report(session.DeleteSelected());
+            commands.DeleteSelected();
     }
 }

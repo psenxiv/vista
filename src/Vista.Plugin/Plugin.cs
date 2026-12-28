@@ -89,6 +89,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly Faults faults;
     private readonly SceneFiles sceneFiles;
     private readonly PendingEdit<float> fields;
+    private readonly EditCommands commands;
     private readonly EditorKeys editorKeys = new();
     private readonly PointGizmo pointGizmo = new();
     private readonly EditorLayer editorLayer;
@@ -134,6 +135,7 @@ public sealed class Plugin : IDalamudPlugin
         Input = new InputBlocker(() => game.LocksInput, () => blockEscape, faults);
         sceneFiles = new SceneFiles(config, game);
         fields = new PendingEdit<float>(() => game.State.Mode == CameraMode.Editing);
+        commands = new EditCommands(game, fields);
         editorLayer = new EditorLayer(game, config, pointGizmo);
         guides = new GuideOverlay(config);
         slate = new SlateOverlay(game.State.Slate, config, PluginInterface.UiBuilder.FontAtlas);
@@ -347,7 +349,7 @@ public sealed class Plugin : IDalamudPlugin
         Camera.TryInstallHook();
         CheckCameraHook();
         sceneFiles.Tick();
-        editorKeys.Update(game, pointGizmo, editorLayer);
+        editorKeys.Update(game, commands, pointGizmo, editorLayer);
         faults.Guard("placing the actors", choreography.Place);
         game.RefreshCharacters();
         if (game.State.Slate.TakeCue() is { } cue)

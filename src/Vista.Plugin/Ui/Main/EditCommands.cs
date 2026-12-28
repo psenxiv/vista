@@ -1,36 +1,47 @@
 using Vista.Core.Editing;
 using Vista.Plugin.Session;
+using static Vista.Plugin.Ui.Widgets.Refusal;
 #if DEBUG
 using Dalamud.Interface.Utility.Raii;
 #endif
 
 namespace Vista.Plugin.Ui.Main;
 
-/// <summary>Undo, Redo, Play/Pause and Go to start as the toolbar and menus run them, applying the held field edit first.</summary>
+/// <summary>Undo, Redo, Play/Pause and Go to start as the toolbar, menus and hotkeys run them, applying the held field edit first, and deleting the selected points, dropping it.</summary>
 internal sealed class EditCommands(GameSession game, PendingEdit<float> fields)
 {
+    /// <summary>Applies the held field edit, before a command that may be the timeline's instead.</summary>
+    public void Settle() => fields.Commit();
+
     public void Undo()
     {
-        fields.Commit();
+        Settle();
         game.State.Undo();
     }
 
     public void Redo()
     {
-        fields.Commit();
+        Settle();
         game.State.Redo();
     }
 
     public void TogglePlay()
     {
-        fields.Commit();
+        Settle();
         game.TogglePlay();
     }
 
     public void GoToStart()
     {
-        fields.Commit();
+        Settle();
         game.GoToStart();
+    }
+
+    /// <summary>Drops the held field edit first, as its point may be going.</summary>
+    public void DeleteSelected()
+    {
+        fields.Clear();
+        Report(game.State.DeleteSelected());
     }
 
 #if DEBUG

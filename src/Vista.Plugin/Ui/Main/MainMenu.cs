@@ -186,10 +186,7 @@ internal sealed class MainMenu
                 HotkeyTable.DeleteSelectedPoints.Hotkey.DisplayName
             )
         )
-        {
-            fields.Clear();
-            Report(session.DeleteSelected());
-        }
+            commands.DeleteSelected();
 
         ImGui.Separator();
         if (Menu.Item("Level camera roll", editing, HotkeyTable.LevelRoll.Hotkey.DisplayName))
