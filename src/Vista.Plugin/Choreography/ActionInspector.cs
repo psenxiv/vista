@@ -10,9 +10,12 @@ using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>The selected block's fields, or which blocks are selected when there are several, the selected flag's target, expression or sitting, or the selected actor's character and what can be done with them, one to a line; an actor's or a flag's under what holds at the playhead.</summary>
+/// <summary>The Inspector's fields for whatever is selected on the Timeline.</summary>
 internal sealed class ActionInspector(ChoreographySession choreography)
 {
+    /// <summary>What deleting several actions is called.</summary>
+    internal const string DeleteActions = "Delete actions";
+
     private const string RotationField = "rotation";
     private const string TimesFormat = "%.0f x";
     private const float TitleLeft = 9f;
@@ -179,7 +182,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             if (choreography.Rows.Find(id) is { } row)
                 DrawPicked(NameOf(row.Schedule, action), choreography.NameOf(id), ActorColours.Of(id));
         using (ImRaii.Disabled(!choreography.CanDelete))
-            if (Layout.TextButton("Delete actions", ImGui.GetContentRegionAvail().X))
+            if (Layout.TextButton(DeleteActions, ImGui.GetContentRegionAvail().X))
                 choreography.DeleteSelected();
     }
 

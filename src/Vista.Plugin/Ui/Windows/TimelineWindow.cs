@@ -161,7 +161,7 @@ internal sealed class TimelineWindow : Window
                     Tip(
                         choreography.Rows.SelectedFlag is { } flag
                                 ? $"Delete {FlagLaneNames.Of(flag.Lane).ToLowerInvariant()}"
-                            : choreography.Rows.Picked.Count > 1 ? "Delete actions"
+                            : choreography.Rows.Picked.Count > 1 ? ActionInspector.DeleteActions
                             : "Delete action",
                         HotkeyTable.DeleteSelectedPoints
                     ),
