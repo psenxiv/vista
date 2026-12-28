@@ -48,6 +48,59 @@ public class SessionPreviewTests
     }
 
     [Fact]
+    public void ThePointUpToFollowsThePreviewAndStaysWhereItStops()
+    {
+        // Points reached at 0, 5 and 10 s.
+        var state = EditingThreePoints();
+        Assert.Null(state.Transport.PointUpTo);
+
+        state.Play();
+        Assert.Equal(0, state.Transport.PointUpTo);
+        state.Transport.AdvancePreview(3f);
+        Assert.Equal(1, state.Transport.PointUpTo);
+        state.Transport.AdvancePreview(4f);
+        Assert.Equal(2, state.Transport.PointUpTo);
+
+        state.Stop();
+        Assert.Equal(2, state.Transport.PointUpTo);
+    }
+
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(10.0)]
+    public void AShotAtRestAtEitherEndIsUpToNoPoint(double end)
+    {
+        var state = EditingThreePoints();
+
+        state.Transport.ScrubTo(end);
+
+        Assert.Null(state.Transport.PointUpTo);
+    }
+
+    [Fact]
+    public void DraggingTheScrubHeadToTheEndIsUpToTheLastPoint()
+    {
+        var state = EditingThreePoints();
+        state.Transport.BeginScrub();
+
+        state.Transport.ScrubTo(10.0);
+
+        Assert.Equal(2, state.Transport.PointUpTo);
+    }
+
+    [Fact]
+    public void NoPointIsUpToOutsideEdit()
+    {
+        var state = EditingThreePoints();
+        state.Transport.ScrubTo(3.0);
+        Assert.Equal(1, state.Transport.PointUpTo);
+
+        state.Release(CameraMode.View);
+
+        Assert.Null(state.Transport.PointUpTo);
+    }
+
+    [Fact]
     public void RestartInEditPreviewsFromTheBeginning()
     {
         var state = EditingThreePoints();

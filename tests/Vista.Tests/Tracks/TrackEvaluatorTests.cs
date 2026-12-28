@@ -264,6 +264,26 @@ public class TrackEvaluatorTests
         Assert.Equal(2, evaluator.LegAt(12f));
     }
 
+    [Theory]
+    // Points reached at 0, 5 and 12 s, the second left at 7 s.
+    [InlineData(0.0, 0)]
+    [InlineData(2.0, 1)]
+    [InlineData(5.0, 1)]
+    [InlineData(6.0, 1)]
+    [InlineData(7.0, 1)]
+    [InlineData(9.0, 2)]
+    [InlineData(12.0, 2)]
+    [InlineData(13.0, 2)]
+    public void PointUpToIsTheOneBeingFlownToOrHeldAt(double time, int expected)
+    {
+        var evaluator = new TrackEvaluator(TrackEditing.SetHold(Build3PointTrack(), 1, 2f));
+
+        Assert.Equal(expected, evaluator.PointUpTo(time));
+    }
+
+    [Fact]
+    public void ATrackWithNoPointsIsUpToNone() => Assert.Null(new TrackEvaluator(TrackEditing.Empty()).PointUpTo(0.0));
+
     [Fact]
     public void WorldSpeedIsContinuousThroughAKeyBetweenUnequalSegments()
     {

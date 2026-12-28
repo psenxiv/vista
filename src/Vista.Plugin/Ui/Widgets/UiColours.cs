@@ -23,6 +23,9 @@ internal static class UiColours
     /// <summary>Selected rows, the playing part of a scrub bar and a Cut that's ready: the accent at 45%.</summary>
     public static uint Selected() => AccentAt(0.45f);
 
+    /// <summary>The row the shot is up to: the accent at 15%.</summary>
+    public static uint UpTo() => AccentAt(0.15f);
+
     /// <summary>A hovered row: the accent at 30%.</summary>
     public static uint SelectedHovered() => AccentAt(0.30f);
 

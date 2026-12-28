@@ -4,6 +4,7 @@
 
 - Added shapes, which lay out a circle, spiral, square or loop-de-loop track you can preview before adding it.
 - Added Camera size to the View menu, to resize the camera drawn at each point.
+- Added a soft highlight to the row in the points table that a playing track is up to.
 
 ## 0.18.0.1
 

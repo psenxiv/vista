@@ -92,10 +92,11 @@ internal sealed class PointList
                 SetupPointColumns();
 
                 var selected = session.Selection.Points;
+                var upTo = session.Transport.PointUpTo;
                 var effectsWereOpen = effectsOpen;
                 effectsOpen = false;
                 for (var i = 0; i < track.Points.Count; i++)
-                    DrawPointRow(track, evaluator, i, selected, editing);
+                    DrawPointRow(track, evaluator, i, selected, i == upTo, editing);
                 ImGui.EndTable();
                 if (effectsWereOpen && !effectsOpen)
                 {
@@ -214,17 +215,20 @@ internal sealed class PointList
     /// <summary>Moves the cursor down by the row padding, for a cell whose contents don't fill the row.</summary>
     private static void PadRow() => ImGui.SetCursorPosY(ImGui.GetCursorPosY() + RowPadding);
 
-    /// <summary>One point and the leg arriving at it: the whole row selects on click, jumps on double-click, drags to reorder or onto a track, and right-clicks for its menu; the trash icon, shown on hover, deletes it.</summary>
+    /// <summary>One point and the leg arriving at it: the whole row selects on click, jumps on double-click, drags to reorder or onto a track, and right-clicks for its menu, tinted while the shot is <paramref name="upTo"/> it; the trash icon, shown on hover, deletes it.</summary>
     private void DrawPointRow(
         Track track,
         TrackEvaluator evaluator,
         int index,
         IReadOnlyList<int> selected,
+        bool upTo,
         bool editing
     )
     {
         var rowHeight = ImGui.GetFrameHeight() + (RowPadding * 2f);
         ImGui.TableNextRow(ImGuiTableRowFlags.None, rowHeight);
+        if (upTo)
+            ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg1, UiColours.UpTo());
         ImGui.BeginDisabled(!editing);
 
         ImGui.TableNextColumn();

@@ -65,6 +65,13 @@ public sealed class Transport
     /// <summary>Seconds into the edited track under the scrub head: the preview's shot time while one plays, otherwise the last scrubbed or jumped-to time.</summary>
     public double ScrubHead => preview?.ShotTime ?? Math.Min(scrubTime, session.Duration);
 
+    /// <summary>The edited track's point the scrub head is flying to or holding at; null outside Edit, and at rest at either end of the shot.</summary>
+    public int? PointUpTo =>
+        session.Mode == CameraMode.Editing
+        && (Previewing || Scrubbing || (ScrubHead > 0.0 && ScrubHead < session.Duration))
+            ? session.World.Evaluator.PointUpTo(ScrubHead)
+            : null;
+
     /// <summary>Where the ghost camera is: the preview's frame while one plays, otherwise the scrub head's; null unless the ghost is on in Edit.</summary>
     public CameraState? GhostFrame =>
         GhostShown ? (Previewing ? previewSteady : null) ?? session.World.FrameAt(ScrubHead) : null;

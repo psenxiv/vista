@@ -116,6 +116,18 @@ public sealed class TrackEvaluator
         return null;
     }
 
+    /// <summary>The point the camera is flying to or holding at, at <paramref name="time"/>: the last after the shot, or null with no points.</summary>
+    public int? PointUpTo(double time)
+    {
+        for (var point = 0; point < _track.Points.Count; point++)
+        {
+            if (time <= _depart[point])
+                return point;
+        }
+
+        return _track.Points.Count > 0 ? _track.Points.Count - 1 : null;
+    }
+
     /// <summary>The camera's state at <paramref name="time"/>, aimed at <paramref name="target"/> when given, or null for a track with no points.</summary>
     public CameraState? Evaluate(double time, Vector3? target = null)
     {
