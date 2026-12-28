@@ -111,7 +111,10 @@ internal sealed partial class ChoreographySession
     /// <summary>Gives what a field's drag is for its next <paramref name="value"/>; call each time it changes, while <see cref="Dragging"/>.</summary>
     public void MoveField(FieldDrag drag, float value)
     {
-        if (CanEdit && Dragging && Change(() => drag.To(Rows, value)) && drag.Time is not null)
+        if (!CanEdit || !Dragging)
+            return;
+        DraggingField = true;
+        if (Change(() => drag.To(Rows, value)) && drag.Time is not null)
             ClearPoints();
     }
 

@@ -93,12 +93,16 @@ internal sealed partial class ChoreographySession
                 return;
             Follow();
             dragging = value;
+            DraggingField = false;
             if (value)
                 history.Hold();
             else
                 EndDrag();
         }
     }
+
+    /// <summary>True while what's being dragged is a field.</summary>
+    public bool DraggingField { get; private set; }
 
     /// <summary>True when actions can be changed: in View or Edit in GPose, with Vista not stopped and no self-test running.</summary>
     public bool CanEdit => TimelineLock.Of(game.State.Mode, Plugin.ClientState.IsGPosing) is null && !Blocked;

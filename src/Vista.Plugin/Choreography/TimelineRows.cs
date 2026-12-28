@@ -101,6 +101,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private readonly List<int> tickPoints = [];
     private bool scrubbing;
 
+    // Where the rows were laid out at the last draw.
+    private TimelineRow? lastLaid;
+
     // An actor row dropped on another this frame, moved once the rows are drawn.
     private (int Row, int Onto)? moving;
 
@@ -119,6 +122,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
 
     /// <summary>Where the rows were laid out when a flag on any row was pressed, or null with none held.</summary>
     private TimelineRow? FlagLaid => targetRow.Laid ?? expressionRow.Laid ?? sittingRow.Laid;
+
+    /// <summary>Where the rows were laid out when a block, a flag or a field began to be dragged, kept until it's let go, or null with none held.</summary>
+    private TimelineRow? HeldLaid => drag.Laid ?? FlagLaid ?? (choreography.DraggingField ? lastLaid : null);
 
     /// <summary>Ends what the mouse holds, since a closed window never reports it let go.</summary>
     public void Close()
@@ -173,7 +179,8 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
         var corner = ImGui.GetCursorScreenPos();
         var size = ImGui.GetContentRegionAvail();
-        var row = drag.Laid ?? FlagLaid ?? Lay(corner, size.X);
+        var row = HeldLaid ?? Lay(corner, size.X);
+        lastLaid = row;
 
         DrawRuler(row);
         DrawPlaylist(row, corner.X);
@@ -938,7 +945,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private void Zoom(TimelineRow row, float top, float bottom)
     {
         var (min, max) = (new Vector2(row.Left, top), new Vector2(row.Left + row.Width, bottom));
-        if (drag.Laid is not null || FlagLaid is not null || scrubbing || !IconButton.RowHovered(min, max))
+        if (HeldLaid is not null || scrubbing || !IconButton.RowHovered(min, max))
             return;
         zoom.Zoom((float)row.Time(ImGui.GetMousePos().X), ImGui.GetIO().MouseWheel, Length);
         var slid = ImGui.GetIO().MouseDelta.X;

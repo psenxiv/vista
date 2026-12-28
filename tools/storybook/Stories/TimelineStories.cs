@@ -921,3 +921,23 @@ internal sealed class TimelineWorldWithTwenty : TimelineWithActors
 
     protected override bool ShowsWindow => false;
 }
+
+/// <summary>The Speed field of the move that ends the timeline dragged down and still held: the rows keep their scale, and the move runs off the right.</summary>
+internal sealed class TimelineDraggingTheLastMovesSpeed : TimelineDraggingTimes
+{
+    public TimelineDraggingTheLastMovesSpeed()
+    {
+        // An empty playlist, so that the move is what ends the timeline.
+        FakeGame.Enter(Game, CameraMode.Editing);
+        Game.State.NewPlaylist("Second unit");
+        FakeGame.Enter(Game, CameraMode.View);
+        Session.SelectAction(2, 2);
+    }
+
+    public override string Name => "Timeline/Dragging a field, the last move's speed";
+
+    // Clear of the fields the last stories pressed, or this press would be a double-click.
+    protected override Vector2 Field => new(870f, 280f);
+
+    protected override float By => -50f;
+}
