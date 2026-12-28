@@ -9,10 +9,8 @@
 - Changed the slowest track speed to allow much longer pans.
 - Fixed a typed seat height going to the wrong actor in the Timeline.
 - Fixed actors losing their target when the Timeline window is closed.
-- Fixed Escape not cancelling a delete or name prompt.
-- Fixed the camera coming back level after leaving Edit.
-- Fixed a repeating Watch Target shot starting each pass tilted.
-- Fixed several small faults with typed fields, hotkeys and saving.
+- Fixed Escape opening the game's menu instead of closing a prompt.
+- Fixed various minor issues.
 
 ## 0.18.0.1
 
