@@ -6,7 +6,13 @@
 - Added a size setting for the cameras drawn at each point.
 - Added a highlight in the points table for the leg that's playing.
 - Added a warning when a scene can't be saved automatically.
+- Added a search to the Timeline's Target list.
+- Added each action's start time to its title in the Timeline.
+- Added the reason a Timeline actor is missing, and who can take their actions.
 - Changed the slowest track speed to allow much longer pans.
+- Changed the Timeline's fields to apply as they're dragged.
+- Changed the Timeline's Inspector to keep Target, Expression and Sitting in one place.
+- Changed the Timeline's rows to make the selected actor easier to see.
 - Fixed a typed seat height going to the wrong actor in the Timeline.
 - Fixed actors losing their target when the Timeline window is closed.
 - Fixed Escape opening the game's menu instead of closing a prompt.
