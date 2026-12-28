@@ -281,10 +281,19 @@ internal sealed class SelfTestRunner(
             yield break;
         }
 
-        GameUi.Hide();
-        yield return 0;
-        var whileHidden = GameUi.Visible;
-        GameUi.Restore();
+        bool? whileHidden;
+        try
+        {
+            GameUi.Hide();
+            yield return 0;
+            whileHidden = GameUi.Visible;
+        }
+        finally
+        {
+            // Unloading here drops the check with the UI hidden, and nothing after it would show it.
+            GameUi.Restore();
+        }
+
         yield return 0;
         Report(SelfTestRules.GameUi(before, whileHidden, GameUi.Visible));
     }
