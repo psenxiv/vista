@@ -34,12 +34,28 @@ public class SelfTestSceneTests
     [Fact]
     public void TheRowsAreLabelledAndGivenToCharactersWhoCantExist()
     {
-        var actors = Assert.Single(SelfTestScene.Read().Choreographies).Actors;
+        var actors = SelfTestScene.Read().Choreographies[0].Actors;
 
         Assert.Equal([SelfTestChecks.LeadRow, SelfTestChecks.PartnerRow], actors.Select(a => a.Id));
         Assert.Equal(["Lead", "Partner"], actors.Select(a => a.Actor.Label));
         Assert.Equal(["Self-test Lead", "Self-test Partner"], actors.Select(a => a.Who.Name));
         Assert.All(actors, a => Assert.Equal((0, CharacterKind.Player), (a.Who.World, a.Who.Kind)));
+    }
+
+    [Fact]
+    public void TheActorsTimelineIsSelectedAndAnEmptyOneFollowsTheCases()
+    {
+        var scene = SelfTestScene.Read();
+
+        Assert.Equal(2, scene.Choreographies.Count);
+        var (actors, empty) = (scene.Choreographies[0], scene.Choreographies[1]);
+        Assert.Equal(new Guid("5e1f7e57-0000-0000-0004-000000000000"), actors.Id);
+        Assert.Equal(actors.Id, scene.SelectedChoreographyId);
+        Assert.Equal(new Guid("5e1f7e57-0000-0000-0003-000000000000"), actors.PlaylistId);
+        Assert.Equal(actors.PlaylistId, scene.SelectedPlaylistId);
+        Assert.Equal(new Guid("5e1f7e57-0000-0000-0004-000000000001"), empty.Id);
+        Assert.Equal(new Guid("5e1f7e57-0000-0000-0003-000000000001"), empty.PlaylistId);
+        Assert.Empty(empty.Actors);
     }
 
     [Fact]
@@ -97,7 +113,7 @@ public class SelfTestSceneTests
         var scene = SelfTestScene.Read();
         Assert.True(scene.AnchorPlaced);
 
-        foreach (var actor in Assert.Single(scene.Choreographies).Actors.Select(a => a.Actor))
+        foreach (var actor in scene.Choreographies[0].Actors.Select(a => a.Actor))
         {
             var moves = actor.Actions.OfType<MoveAction>().ToList();
             Assert.False(actor.Floats || moves.Exists(m => m.Floats));

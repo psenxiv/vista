@@ -169,7 +169,7 @@ internal sealed class SelfTestFinished : SelfTestStory
                 "42 frames read back exactly; 0 snaps, 0 declared"
             ),
             SelfTestResult.Pass(
-                "Watch Target played twice (pick your character as its target): cuts back once, level straight away",
+                "Watch Target played twice: cuts back once, level straight away",
                 "24 frames read back exactly; 2 snaps, 2 declared"
             ),
             .. Enumerable

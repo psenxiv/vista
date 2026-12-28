@@ -3936,7 +3936,7 @@
     },
     {
       "id": "00000000-0000-0000-0001-000000000027",
-      "name": "Watch Target played twice (pick your character as its target): cuts back once, level straight away",
+      "name": "Watch Target played twice: cuts back once, level straight away",
       "anchor": {
         "position": {
           "x": 45,
@@ -4157,6 +4157,12 @@
           "label": "Partner"
         }
       ]
+    },
+    {
+      "id": "5e1f7e57-0000-0000-0004-000000000001",
+      "name": "Camera cases",
+      "playlist": "5e1f7e57-0000-0000-0003-000000000001",
+      "actors": []
     }
   ]
 }

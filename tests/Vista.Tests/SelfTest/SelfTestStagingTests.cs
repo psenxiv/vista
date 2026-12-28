@@ -111,33 +111,22 @@ public class SelfTestStagingTests
         Assert.Equal("Anchors can only be selected while editing.", SelfTestStaging.Set(Opened(), Feet, "Wol", null));
 
     [Fact]
-    public void TheCasesAreSelectedWithAnEmptyTimelineAndTheActorsKeepsItsPlaylist()
+    public void SelectingTheEmptyTimelineSelectsTheCasesAndLeavesTheActorsTheirPlaylist()
     {
         var state = Editing();
         Assert.Null(SelfTestStaging.Set(state, Feet, "Wol", "Omega"));
-        var shots = state.Scene.Playlists[0].Id;
-        var actors = state.Scene.SelectedChoreographyId;
 
-        Assert.Null(SelfTestStaging.SelectCases(state, state.NewChoreography));
+        Assert.Null(state.SelectChoreography(SelfTestChecks.RegressionTimeline));
 
-        Assert.Equal(SelfTestChecks.RegressionPlaylist, state.Scene.SelectedPlaylistId);
-        var selected = ChoreographyEditing.Selected(state.Scene);
-        Assert.Empty(selected.Actors);
-        Assert.Equal(SelfTestChecks.RegressionPlaylist, selected.PlaylistId);
-        var kept = state.Scene.Choreographies.Single(c => c.Id == actors);
-        Assert.Equal((shots, 2), (kept.PlaylistId, kept.Actors.Count));
-        AreAt([Feet], [state.Scene.Anchor.Position]);
-    }
-
-    [Fact]
-    public void TheCasesArentSelectedWhenTheTimelineIsRefusedOrOutsideEdit()
-    {
-        var state = Editing();
-        var shots = state.Scene.SelectedPlaylistId;
-
-        Assert.Equal("no", SelfTestStaging.SelectCases(state, _ => "no"));
-        Assert.Equal("Playlists can only be switched while editing.", SelfTestStaging.SelectCases(Opened(), _ => null));
-        Assert.Equal(shots, state.Scene.SelectedPlaylistId);
+        Assert.Equal(new Guid("5e1f7e57-0000-0000-0003-000000000001"), state.Scene.SelectedPlaylistId);
+        Assert.Equal(new Guid("5e1f7e57-0000-0000-0004-000000000001"), state.Scene.SelectedChoreographyId);
+        Assert.Empty(ChoreographyEditing.Selected(state.Scene).Actors);
+        Assert.Equal(2, state.Scene.Choreographies.Count);
+        var actors = state.Scene.Choreographies[0];
+        Assert.Equal(new Guid("5e1f7e57-0000-0000-0003-000000000000"), actors.PlaylistId);
+        Assert.Equal(["Lead", "Partner"], actors.Actors.Select(a => a.Actor.Label));
+        // The lead's walk, wave and run; the partner's wave.
+        Assert.Equal([3, 1], actors.Actors.Select(a => a.Actor.Actions.Count));
     }
 }
 #endif

@@ -93,12 +93,7 @@ internal static class RegressionScene
         new("Look At from a flat spiral wound in to the middle: no whip at the end", FlatSpiral(), 0),
         new("Loop-de-loop shape: upside down over the top, no roll as it points straight up or down", LoopShape(), 0),
         // The repeat's one cut back to the start is two snaps: the position's and the facing's.
-        new(
-            "Watch Target played twice (pick your character as its target): cuts back once, level straight away",
-            WatchedFromAbove(),
-            2,
-            Repeats: 2
-        ),
+        new("Watch Target played twice: cuts back once, level straight away", WatchedFromAbove(), 2, Repeats: 2),
     ];
 
     /// <summary>10 yalms across in 2 s, watching Guard standing at the anchor from 3 yalms above their aim point: about 20° down, and 80° of yaw from end to end. The recorded aim looks the same way for when they aren't found.</summary>

@@ -50,7 +50,7 @@ Everything targets .NET 10, as Dalamud does.
 
 **Every fixed camera bug gets a camera regression case** (`tests/Vista.Tests/Regression/RegressionScene.cs`) with its expected number of snaps. Run `make self-test-scene` and commit the files it rewrites with it.
 
-**The self-test (Debug, Run self-test) is a smoke test of Vista in the game; keep it small.** A fixed bug gets a check or a scene case there (`tests/Vista.Tests/SelfTest/SelfTestScene.cs`, then `make self-test-scene`) only when it shows only in the game and a run would have caught it. Whatever a Core test can pin gets the Core test and nothing there.
+**The self-test (Debug, Run self-test) is a smoke test of Vista in the game; keep it small.** A fixed bug gets a check or a scene case there (`tests/Vista.Tests/SelfTest/SelfTestScene.cs`, then `make self-test-scene`) only when it shows only in the game and a run would have caught it. Whatever a Core test can pin gets the Core test and nothing there. Camera regression cases, above, are the exception.
 
 **Shared fixtures** live in a fixtures file per test area, or `tests/Vista.Tests/Fixtures.cs` when used across areas. Move a helper there rather than copying it.
 

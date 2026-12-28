@@ -106,7 +106,7 @@ public class SelfTestCaseRunsTests
         Assert.Null(state.LoadScene(SelfTestScene.Read()));
         state.Edit();
         Assert.Null(SelfTestStaging.Set(state, new Vector3(120f, 4f, -80f), "Wol", null));
-        Assert.Null(SelfTestStaging.SelectCases(state, state.NewChoreography));
+        Assert.Null(state.SelectChoreography(SelfTestChecks.RegressionTimeline));
         state.Release();
         var cases = SelfTestCase.Read(File.ReadAllText(RegressionScene.CasesFilePath()));
         var items = state.PlaylistItems(PlaylistEditing.Selected(state.Scene));

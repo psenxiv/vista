@@ -48,14 +48,14 @@ internal sealed class SelfTestStage(
             );
     }
 
-    /// <summary>Selects the camera regression cases' playlist in the open scene, ending in Off, with the Timeline's call made through <paramref name="act"/>. Returns why it was refused, or null.</summary>
+    /// <summary>Selects the open scene's empty timeline, and with it the camera regression cases' playlist, ending in Off, with the Timeline's call made through <paramref name="act"/>. Returns why it was refused, or null.</summary>
     public string? SelectCases(Action<Action> act) =>
         InEdit(
             CameraMode.Off,
             () =>
             {
                 string? refusal = null;
-                act(() => refusal = SelfTestStaging.SelectCases(game.State, choreography.NewChoreography));
+                act(() => refusal = choreography.SelectChoreography(SelfTestChecks.RegressionTimeline));
                 return refusal;
             }
         );

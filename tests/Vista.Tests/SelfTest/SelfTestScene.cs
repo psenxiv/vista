@@ -10,7 +10,7 @@ using Vista.Tests.Regression;
 
 namespace Vista.Tests.SelfTest;
 
-/// <summary>The self-test's scene: two actors' timeline, two shots that track the lead, and the camera regression cases above them, and its committed file.</summary>
+/// <summary>The self-test's scene: two actors' timeline, two shots that track the lead, the camera regression cases above them with an empty timeline, and its committed file.</summary>
 internal static class SelfTestScene
 {
     /// <summary>The scene file's name, which is also the scene's name in Vista's scene list.</summary>
@@ -41,6 +41,7 @@ internal static class SelfTestScene
                 new ActorEntry(SelfTestChecks.PartnerRow, Partner, PartnerActor()),
             ]
         );
+        var empty = new SceneChoreography(SelfTestChecks.RegressionTimeline, "Camera cases", cases.Id, []);
         return new Scene(
             [.. shots, .. RegressionScene.Tracks(Vector3.UnitY * SelfTestChecks.RegressionHeight)],
             new HashSet<Guid>(),
@@ -51,7 +52,7 @@ internal static class SelfTestScene
             AnchorPlaced: true
         )
         {
-            Choreographies = [timeline],
+            Choreographies = [timeline, empty],
             SelectedChoreographyId = timeline.Id,
         };
     }
@@ -62,8 +63,8 @@ internal static class SelfTestScene
     /// <summary>The scene as its committed file holds it.</summary>
     internal static Scene Read() => SceneJson.Read(File.ReadAllText(FilePath()));
 
-    /// <summary>The committed scene with the camera regression cases' playlist selected.</summary>
-    internal static Scene ReadOnCases() => PlaylistEditing.Select(Read(), SelfTestChecks.RegressionPlaylist);
+    /// <summary>The committed scene with the camera regression cases selected, as the run selects them.</summary>
+    internal static Scene ReadOnCases() => ChoreographyEditing.Select(Read(), SelfTestChecks.RegressionTimeline);
 
     /// <summary>The Watch Target and Follow Target shots' tracks in <paramref name="scene"/>.</summary>
     internal static IReadOnlyList<Track> Shots(Scene scene) =>

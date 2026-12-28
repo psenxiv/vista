@@ -31,6 +31,9 @@ public static class SelfTestChecks
     /// <summary>The scene's playlist of the camera regression cases.</summary>
     public static readonly Guid RegressionPlaylist = new("5e1f7e57-0000-0000-0003-000000000001");
 
+    /// <summary>The scene's timeline with no rows, which follows the camera regression cases' playlist so no actor plays with them.</summary>
+    public static readonly Guid RegressionTimeline = new("5e1f7e57-0000-0000-0004-000000000001");
+
     /// <summary>Where the lead starts, from the scene's anchor.</summary>
     public static readonly Vector3 LeadStart = Vector3.Zero;
 
