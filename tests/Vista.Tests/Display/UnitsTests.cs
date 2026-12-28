@@ -24,7 +24,9 @@ public class UnitsTests
     }
 
     [Theory]
-    // Three decimals below 0.1, two from there up: 0.0999 rounds to 0.100, and 0.1 itself reads 0.10.
+    // Three decimals above 0 and below 0.1, two otherwise: 0.0999 rounds to 0.100, and 0.1 itself reads 0.10.
+    [InlineData(0f, "0.00 y/s", "%.2f")]
+    [InlineData(0.001f, "0.001 y/s", "%.3f")]
     [InlineData(0.005f, "0.005 y/s", "%.3f")]
     [InlineData(0.0999f, "0.100 y/s", "%.3f")]
     [InlineData(0.1f, "0.10 y/s", "%.2f")]

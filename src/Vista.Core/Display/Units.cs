@@ -21,7 +21,7 @@ public static class Units
     /// <summary>ImGui's format for a count of turns: two decimals.</summary>
     public const string TurnsField = "%.2f";
 
-    // Speeds below this, in yalms per second, show a third decimal.
+    // Speeds above 0 and below this, in yalms per second, show a third decimal.
     private const float SlowSpeed = 0.1f;
 
     /// <summary>ImGui's format for an angle in degrees: one decimal.</summary>
@@ -63,12 +63,12 @@ public static class Units
     public static string Yalms(float yalms, string format) =>
         $"{yalms.ToString(format, CultureInfo.InvariantCulture)} y";
 
-    /// <summary>ImGui's format for a field showing <paramref name="speed"/> in yalms per second: two decimals, or three below 0.1.</summary>
-    public static string YalmsPerSecondField(float speed) => speed < SlowSpeed ? "%.3f" : "%.2f";
+    /// <summary>ImGui's format for a field showing <paramref name="speed"/> in yalms per second: two decimals, or three above 0 and below 0.1.</summary>
+    public static string YalmsPerSecondField(float speed) => IsSlow(speed) ? "%.3f" : "%.2f";
 
     /// <summary><paramref name="speed"/> in yalms per second as text with its unit, to <see cref="YalmsPerSecondField"/>'s precision.</summary>
     public static string YalmsPerSecond(float speed) =>
-        speed < SlowSpeed ? Invariant($"{speed:0.000} y/s") : Invariant($"{speed:0.00} y/s");
+        IsSlow(speed) ? Invariant($"{speed:0.000} y/s") : Invariant($"{speed:0.00} y/s");
 
     /// <summary><paramref name="degrees"/> as text with its unit, to <see cref="DegreesField"/>'s precision.</summary>
     public static string Degrees(float degrees) => Invariant($"{degrees:0.0}°");
@@ -87,4 +87,6 @@ public static class Units
 
     /// <summary><paramref name="degreesPerSecond"/> as text with its unit, to <see cref="TurnSpeedField"/>'s precision.</summary>
     public static string TurnSpeed(float degreesPerSecond) => Invariant($"{degreesPerSecond:0}°/s");
+
+    private static bool IsSlow(float speed) => speed is > 0f and < SlowSpeed;
 }
