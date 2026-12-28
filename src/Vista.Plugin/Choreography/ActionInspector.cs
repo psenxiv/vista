@@ -20,6 +20,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private const string GiveActionsTo = "Give their actions to";
     private const string SeatHeight = "Seat height";
     private const string SeatDepth = "Seat depth";
+    private const FontAwesomeIcon PoseIcon = FontAwesomeIcon.Child;
+    private const FontAwesomeIcon SeatHeightIcon = FontAwesomeIcon.ArrowsAltV;
+    private const FontAwesomeIcon SeatDepthIcon = FontAwesomeIcon.ArrowsAltH;
     private const string AimedRotation = "Turns to face the target";
 
     /// <summary>The kinds of length's labels, in <see cref="EmoteLengthKind"/>'s order.</summary>
@@ -71,6 +74,15 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             .Append(SeatHeight)
             .Append(SeatDepth)
             .Max(label => ImGui.CalcTextSize(label).X);
+
+    /// <summary>The width of the widest icon beside those names.</summary>
+    private static float PlayheadIconWidth =>
+        Enum.GetValues<FlagLane>()
+            .Select(FlagLaneNames.IconOf)
+            .Append(PoseIcon)
+            .Append(SeatHeightIcon)
+            .Append(SeatDepthIcon)
+            .Max(IconButton.GlyphWidth);
 
     private readonly PendingEdit<float> pending = new(() => choreography.CanEdit);
 
@@ -218,7 +230,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         if (!table)
             return;
         // As wide with the seat's fields as without, so that the lists don't shift as they come and go.
-        SetUpColumns(PlayheadLabelWidth);
+        SetUpColumns(PlayheadIconWidth, PlayheadLabelWidth);
         DrawTarget(row, target, enabled, choreography.AddTarget);
         DrawExpression(expression, enabled, choreography.AddExpression);
         DrawSitting(sitting.Kind, enabled, kind => choreography.AddSitting(new ActorSitting(kind)));
@@ -288,7 +300,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         using var table = ImRaii.Table("flag", 3, ImGuiTableFlags.SizingFixedFit);
         if (!table)
             return;
-        SetUpColumns(PlayheadLabelWidth);
+        SetUpColumns(PlayheadIconWidth, PlayheadLabelWidth);
         switch (flag.Lane)
         {
             case FlagLane.Target:
@@ -461,7 +473,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             id,
             SeatHeight,
             "height",
-            FontAwesomeIcon.ArrowsAltV,
+            SeatHeightIcon,
             shown.Height,
             SeatHeightRange,
             enabled,
@@ -473,7 +485,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             id,
             SeatDepth,
             "depth",
-            FontAwesomeIcon.ArrowsAltH,
+            SeatDepthIcon,
             shown.Depth,
             SeatDepthRange,
             enabled,
@@ -486,7 +498,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>The pose shown, as a list of the sit's own and its alternates by number, giving <paramref name="pick"/> the one picked.</summary>
     private void DrawPose(ActorSitting shown, SeatKind kind, bool enabled, Action<int> pick)
     {
-        Row(FontAwesomeIcon.Child, "Pose");
+        Row(PoseIcon, "Pose");
         using var disabled = ImRaii.Disabled(!enabled);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         using var combo = ImRaii.Combo("##pose", ChoreographySession.PoseName(shown.Pose));
@@ -537,10 +549,10 @@ internal sealed class ActionInspector(ChoreographySession choreography)
 
     private static readonly SeatKind?[] Kinds = [null, SeatKind.Chair, SeatKind.Ground];
 
-    /// <summary>The columns fields are laid out in: icon, name, and the field in the rest; the names <paramref name="labels"/> wide, or as wide as the widest drawn when that's 0.</summary>
-    private static void SetUpColumns(float labels = 0f)
+    /// <summary>The columns fields are laid out in: icon, name, and the field in the rest; the icons <paramref name="icons"/> and the names <paramref name="labels"/> wide, or as wide as the widest drawn when that's 0.</summary>
+    private static void SetUpColumns(float icons = 0f, float labels = 0f)
     {
-        ImGui.TableSetupColumn("##icon", ImGuiTableColumnFlags.WidthFixed);
+        ImGui.TableSetupColumn("##icon", ImGuiTableColumnFlags.WidthFixed, icons);
         ImGui.TableSetupColumn("##label", ImGuiTableColumnFlags.WidthFixed, labels);
         ImGui.TableSetupColumn("##field", ImGuiTableColumnFlags.WidthStretch);
     }
