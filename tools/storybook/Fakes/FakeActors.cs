@@ -31,6 +31,8 @@ internal static unsafe class GposeCharacters
         return Places[target.Index];
     }
 
+    public static bool IsHuman(GposeCharacter actor) => Everyone.Contains(actor);
+
     public static bool TryFind(
         GposeCharacter actor,
         out Character* character,

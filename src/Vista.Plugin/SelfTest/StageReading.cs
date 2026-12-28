@@ -22,8 +22,10 @@ internal static class StageReading
         return new SelfTestReadings(
             Plugin.ClientState.IsGPosing,
             state.Mode,
-            LeadReady: feet is not null,
-            PartnerReady: seen.Exists(character => character.Drawn && character.Actor.Equals(partner)),
+            LeadReady: feet is not null && GposeCharacters.IsHuman(lead!),
+            PartnerReady: seen.Exists(character =>
+                character.Drawn && character.Actor.Equals(partner) && GposeCharacters.IsHuman(character.Actor)
+            ),
             feet?.Y,
             underLead,
             places,

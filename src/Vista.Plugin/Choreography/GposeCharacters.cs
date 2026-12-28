@@ -51,6 +51,14 @@ internal static unsafe class GposeCharacters
         return found ? CharacterTable.Seen((GameObject*)character) : null;
     }
 
+#if DEBUG
+    /// <summary>True while <paramref name="actor"/> is in GPose with a human model drawn.</summary>
+    public static bool IsHuman(GposeCharacter actor) =>
+        At(actor.Index) is { } obj
+        && Is((GameObject*)obj.Address, actor)
+        && CharacterTable.HumanModel((GameObject*)obj.Address) != null;
+#endif
+
     /// <summary>Finds <paramref name="actor"/> in the object table now and checks everything that must hold before a write; with <paramref name="anyMode"/>, its mode isn't checked and mustn't be changed unless it's one of ours. The pointer is good only until the caller returns.</summary>
     public static bool TryFind(
         GposeCharacter actor,

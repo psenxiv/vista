@@ -1,6 +1,7 @@
-using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using Lumina.Excel.Sheets;
 using Vista.Core.Choreography;
+using Vista.Plugin.Game;
+using GameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace Vista.Plugin.Choreography;
 
@@ -40,11 +41,8 @@ internal sealed class EmoteLengths
     {
         if (!GposeCharacters.TryFind(actor, out var character, out _, anyMode: true))
             return new EmoteLengths(AnimationFile.MidlanderMan, emotes);
-        var drawn = character->DrawObject;
-        var human =
-            drawn->Object.GetObjectType() == ObjectType.CharacterBase
-            && ((CharacterBase*)drawn)->GetModelType() == CharacterBase.ModelType.Human;
-        return new EmoteLengths(human ? ((Human*)drawn)->RaceSexId : AnimationFile.MidlanderMan, emotes);
+        var human = CharacterTable.HumanModel((GameObject*)character);
+        return new EmoteLengths(human != null ? human->RaceSexId : AnimationFile.MidlanderMan, emotes);
     }
 
     /// <summary>The lengths as they are now, which what's seen later doesn't change.</summary>

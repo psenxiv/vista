@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
+using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using Vista.Core.Choreography;
 using Vista.Core.Tracks.Aiming;
 using GameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
@@ -52,6 +53,18 @@ internal static unsafe class CharacterTable
             (Vector3)model.Position - Turning.DrawOffset(character->DrawOffset, character->Rotation),
             Turning.FacingOf(model.Rotation)
         );
+    }
+
+    /// <summary>The character's model when it's a human one, or null when it's another or isn't drawn.</summary>
+    public static Human* HumanModel(GameObject* character)
+    {
+        var model = character->DrawObject;
+        return
+            model != null
+            && model->Object.GetObjectType() == ObjectType.CharacterBase
+            && ((CharacterBase*)model)->GetModelType() == CharacterBase.ModelType.Human
+            ? (Human*)model
+            : null;
     }
 
 #if DEBUG
