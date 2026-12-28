@@ -19,25 +19,29 @@ A flag marks where an actor starts: where they stood when you first selected the
 | **Place on ground** | Drops a start held above the ground onto it. |
 | **Move start to camera** | In Edit, puts the start on the ground under the camera, facing the way it looks. |
 
-## Targets
+## Targets, expressions and sitting
 
-A target is who an actor looks at and aims their emotes at: another actor, any character in GPose, the camera, or no one. Under an actor's actions, a row of flags sets who they target from each flag on.
+Under an actor's actions, rows of flags set who they target, the face they hold and whether they sit. Each flag lasts until the next one in its row.
 
-Their head and eyes follow the target. An emote aimed at a character, like a thrown snowball, turns them to face that character. **Target** in the Inspector sets the target from the playhead on, or changes the selected flag's.
+**Target**, **Expression** and **Sitting** in the Inspector, under **At playhead**, set each of these from the playhead on. A selected flag has its own settings below them.
 
-## Expressions
+### Targets
 
-An expression is a face an actor holds, such as a smile or a smirk. Under an actor's actions, a row of flags sets their expression from each flag on, over whatever their body is doing. An expression wins over an emote's own face, and **None** hands the face back to the game.
+A target is who an actor looks at and aims their emotes at: another actor, any character in GPose, the camera, or no one.
 
-**Expression** in the Inspector sets the expression from the playhead on, or changes the selected flag's.
+Their head and eyes follow the target. An emote aimed at a character, like a thrown snowball, turns them to face that character.
 
-## Sitting
+### Expressions
 
-An actor can sit in a chair or on the ground, and stand up again. Under an actor's actions, a row of flags sets whether they sit from each flag on.
+An expression is a face an actor holds, such as a smile or a smirk, over whatever their body is doing. It wins over an emote's own face, and **None** hands the face back to the game.
+
+### Sitting
+
+An actor can sit in a chair or on the ground, and stand up again.
 
 An actor's emotes play seated while they sit. An emote with no seated version, or a walk or a turn, stands them up for as long as it lasts. A {icon:Chair} on an emote in the search, or on its block on the Timeline, means it plays seated.
 
-**Sitting** in the Inspector sets it from the playhead on, or changes the selected flag's. While the actor sits, the Inspector also shows these, for the sit at the playhead or for the selected flag.
+While the actor sits, the Inspector also shows these.
 
 | Control | Does |
 |---|---|
@@ -49,4 +53,4 @@ A selected sitting flag for a chair shows the chair in the world, with a line to
 
 ## Next time
 
-Vista finds each actor's character again by name. Someone it can't find shows as (missing). **Give their actions to**, in the character list, hands their actions to another character.
+Vista finds each actor's character again by name. **Give their actions to** hands an actor's actions to another character. It is in the character list, and under that list when the actor's own character is missing.

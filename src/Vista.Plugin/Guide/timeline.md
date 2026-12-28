@@ -23,7 +23,7 @@ The Inspector, on the right, adds actions and holds the settings of whatever is 
 | {icon:Undo} | **Undo** / **Redo** | Undoes or redoes a change to the Timeline. |
 | {icon:ArrowsAlt} | **Move** | Sets the gizmo to move a mark or an actor's start. |
 | {icon:SyncAlt} | **Rotate** | Sets the gizmo to turn the way an actor faces. |
-| {icon:Trash} | **Delete action**, **Delete target**, **Delete expression** or **Delete sitting** | Deletes whatever is selected. |
+| {icon:Trash} | **Delete action**, **Delete actions**, **Delete target**, **Delete expression** or **Delete sitting** | Deletes whatever is selected. |
 | {icon:SlidersH} | **Show inspector** | Shows or hides the Inspector. |
 
 {key:Undo} and {key:Redo} undo and redo changes in the Timeline and the rest of Vista in the order you made them.
