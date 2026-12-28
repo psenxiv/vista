@@ -66,9 +66,6 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService]
     internal static IDataManager Data { get; private set; } = null!;
 
-    [PluginService]
-    internal static IGameGui GameGui { get; private set; } = null!;
-
 #if DEBUG
     [PluginService]
     internal static IChatGui ChatGui { get; private set; } = null!;
