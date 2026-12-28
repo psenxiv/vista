@@ -1,0 +1,315 @@
+{
+  "format": 3,
+  "anchor": {
+    "position": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "yaw": 0
+  },
+  "anchorPlaced": true,
+  "selectedPlaylist": "5e1f7e57-0000-0000-0003-000000000000",
+  "hidden": [],
+  "playlists": [
+    {
+      "id": "5e1f7e57-0000-0000-0003-000000000000",
+      "name": "Playlist 1",
+      "loops": false,
+      "entries": [
+        {
+          "id": "5e1f7e57-0000-0000-0002-000000000000",
+          "trackId": "5e1f7e57-0000-0000-0001-000000000000",
+          "loops": null,
+          "transition": "Cut"
+        },
+        {
+          "id": "5e1f7e57-0000-0000-0002-000000000001",
+          "trackId": "5e1f7e57-0000-0000-0001-000000000001",
+          "loops": null,
+          "transition": "Cut"
+        }
+      ]
+    }
+  ],
+  "tracks": [
+    {
+      "id": "5e1f7e57-0000-0000-0001-000000000000",
+      "name": "Watch the lead",
+      "anchor": {
+        "position": {
+          "x": 1,
+          "y": 0,
+          "z": 3
+        },
+        "yaw": 0
+      },
+      "anchorPlaced": true,
+      "speed": 5,
+      "aim": "WatchTarget",
+      "direction": "Forward",
+      "loop": false,
+      "lookAt": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "lookAtPlaced": false,
+      "targetName": "Self-test Lead",
+      "targetWorld": null,
+      "aimHeight": 1.3,
+      "smoothing": 0,
+      "followTurns": true,
+      "followLooks": true,
+      "points": [
+        {
+          "position": {
+            "x": 2,
+            "y": 2,
+            "z": -6
+          },
+          "yaw": 2.8198,
+          "pitch": -0.1102,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": 4,
+            "y": 2,
+            "z": -4
+          },
+          "yaw": 2.3562,
+          "pitch": -0.1231,
+          "fov": 0.78,
+          "roll": 0
+        }
+      ],
+      "timing": [
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": 0.2977291,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        }
+      ],
+      "lookAhead": 2.5
+    },
+    {
+      "id": "5e1f7e57-0000-0000-0001-000000000001",
+      "name": "Follow the lead",
+      "anchor": {
+        "position": {
+          "x": 1,
+          "y": 0,
+          "z": 3
+        },
+        "yaw": 0
+      },
+      "anchorPlaced": true,
+      "speed": 5,
+      "aim": "FollowTarget",
+      "direction": "Forward",
+      "loop": false,
+      "lookAt": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "lookAtPlaced": false,
+      "targetName": "Self-test Lead",
+      "targetWorld": null,
+      "aimHeight": 1.3,
+      "smoothing": 0,
+      "followTurns": true,
+      "followLooks": true,
+      "points": [
+        {
+          "position": {
+            "x": 0,
+            "y": 2,
+            "z": 3
+          },
+          "yaw": 0,
+          "pitch": -0.2292,
+          "fov": 0.78,
+          "roll": 0
+        }
+      ],
+      "timing": [
+        {
+          "legSpeed": null,
+          "hold": 8.5,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        }
+      ],
+      "lookAhead": 2.5
+    }
+  ],
+  "switchboard": {
+    "slots": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "directCut": false,
+    "keepRolling": false,
+    "autoNext": false,
+    "live": {
+      "program": null,
+      "next": null,
+      "programTime": 0,
+      "resume": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "enabled": false
+  },
+  "selectedChoreography": "5e1f7e57-0000-0000-0004-000000000000",
+  "choreographies": [
+    {
+      "id": "5e1f7e57-0000-0000-0004-000000000000",
+      "name": "Timeline 1",
+      "playlist": "5e1f7e57-0000-0000-0003-000000000000",
+      "actors": [
+        {
+          "id": 1,
+          "name": "Self-test Lead",
+          "world": 0,
+          "kind": "Player",
+          "race": 0,
+          "index": 201,
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": 0,
+          "actions": [
+            {
+              "kind": "walk",
+              "start": 1,
+              "rotation": null,
+              "turnSpeed": null,
+              "mark": {
+                "x": 4,
+                "y": 0,
+                "z": 3
+              }
+            },
+            {
+              "kind": "emote",
+              "start": 4.5,
+              "rotation": null,
+              "turnSpeed": null,
+              "emote": 16,
+              "length": {
+                "kind": "seconds",
+                "seconds": 4
+              }
+            },
+            {
+              "kind": "run",
+              "start": 10,
+              "rotation": null,
+              "turnSpeed": null,
+              "mark": {
+                "x": -2.3,
+                "y": 0,
+                "z": 3
+              }
+            }
+          ],
+          "targets": [
+            {
+              "time": 9,
+              "kind": "actor",
+              "row": 2
+            }
+          ],
+          "expressions": [
+            {
+              "time": 9.5,
+              "emote": 69
+            }
+          ],
+          "sitting": [
+            {
+              "time": 12,
+              "kind": "Chair",
+              "height": 0.3
+            }
+          ],
+          "label": "Lead"
+        },
+        {
+          "id": 2,
+          "name": "Self-test Partner",
+          "world": 0,
+          "kind": "Player",
+          "race": 0,
+          "index": 202,
+          "position": {
+            "x": -3,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": 0,
+          "actions": [
+            {
+              "kind": "emote",
+              "start": 2,
+              "rotation": null,
+              "turnSpeed": null,
+              "emote": 16,
+              "length": {
+                "kind": "seconds",
+                "seconds": 4
+              }
+            }
+          ],
+          "targets": [
+            {
+              "time": 7,
+              "kind": "actor",
+              "row": 1
+            }
+          ],
+          "label": "Partner"
+        }
+      ]
+    }
+  ]
+}

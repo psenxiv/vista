@@ -1,4 +1,4 @@
-.PHONY: help build test format lint verify soak mutate regression-scene sweep-report checks storybook storybook-shots package bump testing release
+.PHONY: help build test format lint verify soak mutate regression-scene self-test-scene sweep-report checks storybook storybook-shots package bump testing release
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
@@ -26,6 +26,9 @@ mutate: ## Mutation-test Core with Stryker; SINCE=<commit> for changes since it
 
 regression-scene: ## Rewrite the camera regression scene file from its cases
 	@scripts/regression-scene.sh
+
+self-test-scene: ## Rewrite the self-test's scene file from the scene the tests build
+	@scripts/self-test-scene.sh
 
 sweep-report: ## Run the movement sweep and write its report under tests/Vista.Tests/obj/sweep-reports
 	@scripts/sweep-report.sh
