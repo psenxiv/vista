@@ -362,6 +362,14 @@ internal sealed class TrackEditorWindow : Window
         set => menu.Timeline = value;
     }
 
+#if DEBUG
+    /// <summary>The Self-test window, which the Debug menu opens.</summary>
+    public Window SelfTest
+    {
+        set => menu.SelfTest = value;
+    }
+#endif
+
     /// <summary>LIVE and the gap after it.</summary>
     private static float LiveWidth() => ImGui.CalcTextSize("LIVE").X + ImGui.GetStyle().ItemSpacing.X;
 

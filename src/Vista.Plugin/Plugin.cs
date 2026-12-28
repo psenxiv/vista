@@ -66,11 +66,6 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService]
     internal static IDataManager Data { get; private set; } = null!;
 
-#if DEBUG
-    [PluginService]
-    internal static IChatGui ChatGui { get; private set; } = null!;
-#endif
-
     /// <summary>True while the game moves the player between areas.</summary>
     internal static bool BetweenAreas =>
         Condition[ConditionFlag.BetweenAreas] || Condition[ConditionFlag.BetweenAreas51];
@@ -198,6 +193,9 @@ public sealed class Plugin : IDalamudPlugin
             game,
             () => [.. LoadTouchPoints(), (CameraController.Name, Camera.Hooked == true)]
         );
+        var selfTestWindow = new SelfTestWindow(selfTest);
+        windows.AddWindow(selfTestWindow);
+        trackEditor.SelfTest = selfTestWindow;
 #endif
 
         PluginInterface.UiBuilder.DisableGposeUiHide = true;
@@ -227,11 +225,6 @@ public sealed class Plugin : IDalamudPlugin
 #endif
                 game.Release("command");
                 break;
-#if DEBUG
-            case "selftest":
-                selfTest.Start();
-                break;
-#endif
             case "timeline":
                 timelineWindow.Toggle();
                 break;

@@ -89,6 +89,9 @@ internal sealed class MainMenu
                 DrawPreview(editing);
                 monitor.Draw();
                 DrawHelp();
+#if DEBUG
+                DrawDebug();
+#endif
             }
         }
 
@@ -328,6 +331,20 @@ internal sealed class MainMenu
         if (Menu.Item(Feedback.Label))
             Feedback.Open();
     }
+
+#if DEBUG
+    /// <summary>The Self-test window, once there is one.</summary>
+    public Window? SelfTest { get; set; }
+
+    private void DrawDebug()
+    {
+        using var menu = ImRaii.Menu("Debug");
+        if (!menu)
+            return;
+        if (Menu.Item("Run self-test", SelfTest is not null) && SelfTest is { } window)
+            Show(window);
+    }
+#endif
 
     /// <summary>A ticked item that opens or closes <paramref name="window"/>.</summary>
     private static void WindowCheck(string label, Window window, bool enabled)

@@ -19,7 +19,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private const string RotationField = "rotation";
     private const string TimesFormat = "%.0f x";
     private const float TitleLeft = 9f;
-    private const string SelectCharacter = "Select a character";
+    internal const string SelectCharacter = "Select a character";
     private const string GiveActionsTo = "Give their actions to";
     private const string SeatHeight = "Seat height";
     private const string SeatDepth = "Seat depth";
@@ -164,12 +164,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         if (!combo)
             return;
         foreach (var (actor, _) in choreography.Actors)
-            if (
-                ImGui.Selectable(
-                    $"{actor.Name} ({actor.Index})",
-                    row is not null && choreography.RowOf(actor) == row.Id
-                )
-            )
+            if (ImGui.Selectable(actor.Listed, row is not null && choreography.RowOf(actor) == row.Id))
                 choreography.SelectActor(actor);
         if (row is not null && AnyoneElse(row))
             DrawOthers(row);
@@ -261,7 +256,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private void DrawTakers(ActorRow row)
     {
         foreach (var (actor, _) in choreography.Actors)
-            if (choreography.CanReassign(row.Id, actor) && ImGui.Selectable($"{actor.Name} ({actor.Index})##give"))
+            if (choreography.CanReassign(row.Id, actor) && ImGui.Selectable($"{actor.Listed}##give"))
                 choreography.Reassign(row.Id, actor);
     }
 
@@ -347,7 +342,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 yield return (new TargetRow(other.Id), choreography.NameOf(other.Id));
         foreach (var (actor, _) in choreography.Actors)
             if (!OnTimeline(row, actor.Who()))
-                yield return (new TargetCharacter(actor.Who() with { Index = 0 }), $"{actor.Name} ({actor.Index})");
+                yield return (new TargetCharacter(actor.Who() with { Index = 0 }), actor.Listed);
     }
 
     /// <summary>The expression shown, as a search over none and the game's expressions ranked together, giving <paramref name="pick"/> the one picked; Enter picks the first found.</summary>

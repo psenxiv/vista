@@ -5,12 +5,13 @@ using Vista.Core.Scenes;
 using Vista.Core.SelfTest;
 using Vista.Core.Session;
 using Vista.Core.Tracks.Playback;
+using Vista.Plugin.Choreography;
 using Vista.Plugin.Game;
 using Vista.Plugin.Session;
 
 namespace Vista.Plugin.SelfTest;
 
-/// <summary>Runs /vista selftest: seven checks one after another across frames, each line to chat and the log.</summary>
+/// <summary>Runs the self-test: its checks one after another across frames, each line to the Self-test window and the log.</summary>
 internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(string Name, bool Passed)>> touchPoints)
 {
     /// <summary>How many frames a check waits for the camera hook before giving up.</summary>
@@ -24,12 +25,22 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
     private readonly List<SelfTestResult> results = [];
     private IEnumerator<int>? steps;
     private bool stopNotified;
+    private string? cutShort;
+
+    /// <summary>The last run's lines as the window shows them, with any refusal since.</summary>
+    public List<string> Lines { get; } = [];
+
+    /// <summary>The character chosen to play the lead, or null with nobody to.</summary>
+    public GposeCharacter? Lead { get; private set; }
+
+    /// <summary>The character chosen to play the partner, or null for none.</summary>
+    public GposeCharacter? Partner { get; private set; }
 
     /// <summary>True from the start line until the end line.</summary>
     public bool Running => steps is not null;
 
-    /// <summary>Starts a run, or says in chat and the log why it can't.</summary>
-    public void Start()
+    /// <summary>Starts a run with the characters chosen, or says why it can't under the last run's lines.</summary>
+    public void Start(GposeCharacter? lead, GposeCharacter? partner)
     {
         var refusal = SelfTestRules.Refusal(
             Running,
@@ -41,14 +52,18 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
         );
         if (refusal is not null)
         {
-            Say(SelfTestReport.Line(refusal));
+            Say(refusal);
             return;
         }
 
+        Lines.Clear();
         results.Clear();
+        (Lead, Partner) = (lead, partner);
         stopNotified = false;
+        cutShort = null;
         game.SelfTestRunning = true;
-        Say(SelfTestReport.StartLine(Plugin.Build, DateTime.Now));
+        var now = DateTime.Now;
+        Say(SelfTestReport.WindowStartLine(Plugin.Build, now), SelfTestReport.StartLine(Plugin.Build, now));
         if (CameraAccess.ReadFovLimits() is { } limits)
             Plugin.Log.Information(
                 "[selftest] the game's field of view limits: {Min:G9} to {Max:G9}",
@@ -58,11 +73,25 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
         steps = Run().GetEnumerator();
     }
 
-    /// <summary>True while running, saying in chat and the log that a mode change must wait.</summary>
+    /// <summary>Ends the run at its next step, letting go of everything as a fault does, and reports it cut short by <paramref name="reason"/>.</summary>
+    public void Stop(string reason = "stopped")
+    {
+        if (Running)
+            cutShort ??= reason;
+    }
+
+    /// <summary>Adds a check's result to the run, with its line.</summary>
+    public void Report(SelfTestResult result)
+    {
+        results.Add(result);
+        Say(result.WindowLine, result.Line);
+    }
+
+    /// <summary>True while running, saying that what was asked for must wait.</summary>
     public bool Refuses()
     {
         if (Running)
-            Say(SelfTestReport.Line(SelfTestRules.Running));
+            Say(SelfTestRules.Running);
         return Running;
     }
 
@@ -73,13 +102,14 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
             return;
         try
         {
-            if (steps.MoveNext())
+            if (cutShort is null && steps.MoveNext() && cutShort is null)
                 return;
         }
         catch (Exception ex)
         {
             Plugin.Log.Error(ex, "[selftest] the run threw");
             Report(SelfTestResult.Fail("run", $"threw {ex.GetType().Name}: {ex.Message}"));
+            Stop("a check threw");
         }
 
         Finish();
@@ -99,6 +129,7 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
             GameUiCheck(),
             InputHooks(),
             DryRun(),
+            GposeChecks(),
             ErrorHandling(),
         ];
         foreach (var check in checks)
@@ -106,6 +137,7 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
             if (game.State.Stopped)
             {
                 Report(SelfTestResult.Fail("run", $"Vista stopped before the checks ended: {game.State.StopReason}"));
+                Stop("Vista stopped");
                 yield break;
             }
 
@@ -237,6 +269,17 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
         Report(run.Result(finished: ended && written is null));
     }
 
+    /// <summary>The checks run in GPose, each skipped outside it.</summary>
+    private IEnumerable<int> GposeChecks()
+    {
+        var skipped = Plugin.ClientState.IsGPosing
+            ? SelfTestChecks.InGpose.Select(check => SelfTestResult.Skip(check, "not built yet"))
+            : SelfTestChecks.SkippedOutsideGpose;
+        foreach (var result in skipped)
+            Report(result);
+        yield break;
+    }
+
     /// <summary>Check 7: holds everything as Live does, then makes the camera hook's work throw once and watches Vista stop.</summary>
     private IEnumerable<int> ErrorHandling()
     {
@@ -269,30 +312,31 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
     /// <summary>Hands everything back as a normal release does and writes the end line, whatever the run did.</summary>
     private void Finish()
     {
-        steps?.Dispose();
+        if (steps is { } ending)
+            Faults.Attempt("ending the self-test's checks", ending.Dispose);
         steps = null;
         Faults.Attempt("clearing the self-test probe", () => Plugin.Camera.SelfTestProbe(null, null));
         Faults.Attempt("releasing after the self-test", () => game.Release(Reason));
         Faults.Attempt("releasing the movement lock after the self-test", Plugin.Movement.Release);
         Faults.Attempt("restoring the game UI after the self-test", GameUi.Restore);
         game.SelfTestRunning = false;
-        Say(SelfTestReport.EndLine(results, game.State.Stopped));
+        if (cutShort is { } reason)
+            Say(SelfTestReport.CutShort(reason));
+        Say(SelfTestReport.Summary(results), SelfTestReport.EndLine(results, game.State.Stopped));
     }
 
     /// <summary>The camera as the hook last left it, field for field, with no rounding.</summary>
     private static CameraState? ReadBack() =>
         CameraAccess.Capture() is { } raw ? new CameraState(raw.Position, raw.LookAt, raw.Up, raw.Fov) : null;
 
-    private void Report(SelfTestResult result)
-    {
-        results.Add(result);
-        Say(result.Line);
-    }
+    /// <summary>Writes a line to the window, and to the log with the tag.</summary>
+    private void Say(string line) => Say(line, SelfTestReport.Line(line));
 
-    private static void Say(string line)
+    /// <summary>Writes a line to the window and the log, each in its own form.</summary>
+    private void Say(string line, string logged)
     {
-        Plugin.Log.Information("{Line:l}", line);
-        Plugin.ChatGui.Print(line);
+        Lines.Add(line);
+        Plugin.Log.Information("{Line:l}", logged);
     }
 }
 #endif

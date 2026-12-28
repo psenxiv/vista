@@ -14,6 +14,9 @@ internal sealed record GposeCharacter(int Index, string Name, ObjectKind Kind, u
     /// <summary>A player's home world, or 0.</summary>
     public required ushort WorldId { get; init; }
 
+    /// <summary>How the lists of characters write them, by name and table index, since two can have one name.</summary>
+    public string Listed => $"{Name} ({Index})";
+
     /// <summary>Who they are, with their race not known.</summary>
     public ActorCharacter Who() => who ??= new(Name, WorldId, KindOf(Kind), 0, Index);
 
