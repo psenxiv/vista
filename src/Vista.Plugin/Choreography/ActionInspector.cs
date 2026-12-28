@@ -284,7 +284,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             _ => throw new ArgumentOutOfRangeException(nameof(flag), flag, "There's no such row of flags."),
         };
         ImGui.Separator();
-        Title(row.Id, $"{FlagLaneNames.Of(flag.Lane)} at {Units.Seconds(time)}");
+        Title(row.Id, FlagLaneNames.Of(flag.Lane), time);
         using var table = ImRaii.Table("flag", 3, ImGuiTableFlags.SizingFixedFit);
         if (!table)
             return;
@@ -549,7 +549,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     {
         var move = shown.Action as MoveAction;
         var emote = shown.Action as EmoteAction;
-        Title(shown.Row, NameOf(shown.Schedule, shown.Index));
+        Title(shown.Row, NameOf(shown.Schedule, shown.Index), shown.Schedule.Blocks[shown.Index].Start);
         DrawProblem(choreography.ProblemOf(shown.Row));
         if (move is not null)
             DrawPlaceOnGround();
@@ -743,14 +743,15 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             );
     }
 
-    /// <summary>The actor's ring and what's selected, in their colour, cut to fit.</summary>
-    private static void Title(int row, string text)
+    /// <summary>The actor's ring, and what's selected and when it starts, in their colour; the name is cut to fit.</summary>
+    private static void Title(int row, string name, double time)
     {
         Ring(row);
         var colour = ActorColours.Of(row);
+        var at = $" at {Units.Seconds(time)}";
         ImGui.AlignTextToFramePadding();
         using (ImRaii.PushColor(ImGuiCol.Text, colour))
-            ImGui.TextUnformatted(RowText.Fit(text, ImGui.GetContentRegionAvail().X));
+            ImGui.TextUnformatted(RowText.Fit(name, ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(at).X) + at);
     }
 
     private static void Ring(int row)
