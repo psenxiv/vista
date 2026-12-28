@@ -24,7 +24,7 @@ soak: ## Run the property tests many times, stopping at a failure; RUNS=<n> for 
 mutate: ## Mutation-test Core with Stryker; SINCE=<commit> for changes since it
 	@scripts/mutate.sh $(SINCE)
 
-regression-scene: ## Rewrite the camera regression scene file from its cases
+regression-scene: ## Rewrite the camera regression scene file and its cases' snaps from its cases
 	@scripts/regression-scene.sh
 
 self-test-scene: ## Rewrite the self-test's scene file from the scene the tests build

@@ -33,7 +33,7 @@ public sealed class SelfTestDryRun(Scene scene, float fovFloor)
         Frames++;
         if (FirstFailure is not null)
             return;
-        if ((WellFormed.FirstBroken(written) ?? SelfTestRules.ReadBackMismatch(written, read, fovFloor)) is { } rule)
+        if (SelfTestRules.FrameFault(written, read, fovFloor) is { } rule)
             FirstFailure = string.Create(
                 CultureInfo.InvariantCulture,
                 $"{EntryLabel(entryId)} at {time:0.00} s: {rule}"
@@ -47,7 +47,7 @@ public sealed class SelfTestDryRun(Scene scene, float fovFloor)
         : Frames == 0 ? SelfTestResult.Fail(Name, "no frames checked")
         : SelfTestResult.Pass(Name, $"{Counted} well-formed and read back exactly");
 
-    private string Counted => Frames == 1 ? "1 frame" : $"{Frames} frames";
+    private string Counted => SelfTestReport.Counted(Frames, "frame");
 
     /// <summary>Entry <paramref name="entryId"/> as the player sees it: its place in the playlist and its track's name.</summary>
     private string EntryLabel(Guid entryId)

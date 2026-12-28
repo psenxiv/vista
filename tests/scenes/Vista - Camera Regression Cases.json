@@ -1,0 +1,114 @@
+[
+  {
+    "name": "Gentle curve: smooth throughout",
+    "snaps": 0
+  },
+  {
+    "name": "Hold at a sharp turn, look ahead 0: still through the hold",
+    "snaps": 0
+  },
+  {
+    "name": "Crane shot, look ahead 0: looks straight up, no spin",
+    "snaps": 0
+  },
+  {
+    "name": "Crane shot, look ahead 2.5: looks straight up, no spin",
+    "snaps": 0
+  },
+  {
+    "name": "Climb drifting across straight up: no flip, no spin",
+    "snaps": 0
+  },
+  {
+    "name": "Sharp turn in a vertical plane: no flip, no spin",
+    "snaps": 0
+  },
+  {
+    "name": "Hold partway up a climb: still through the hold",
+    "snaps": 0
+  },
+  {
+    "name": "Hairpin: turns smoothly",
+    "snaps": 0
+  },
+  {
+    "name": "Into and out of a hold: smooth",
+    "snaps": 0
+  },
+  {
+    "name": "Easing into the last point: settles without a step",
+    "snaps": 0
+  },
+  {
+    "name": "Recorded aim with field of view and roll: no pop on arrival",
+    "snaps": 0
+  },
+  {
+    "name": "Straight doubleback, look ahead 2.5: snaps round once",
+    "snaps": 1
+  },
+  {
+    "name": "Straight doubleback, look ahead 0: snaps round once",
+    "snaps": 1
+  },
+  {
+    "name": "Vertical loop: upside down over the top, smooth",
+    "snaps": 0
+  },
+  {
+    "name": "Recorded aim over the top: straight up, no swing",
+    "snaps": 0
+  },
+  {
+    "name": "Recorded aim up and over through a middle point: one steady turn",
+    "snaps": 0
+  },
+  {
+    "name": "Look At straight overhead: turns round from point to point, no flip",
+    "snaps": 0
+  },
+  {
+    "name": "Climbing turn: horizon stays level",
+    "snaps": 0
+  },
+  {
+    "name": "Uneven spacing: steady speed through its points",
+    "snaps": 0
+  },
+  {
+    "name": "Lap back to the start, look ahead 10: no flip as it sets off",
+    "snaps": 0
+  },
+  {
+    "name": "Hairpin crossing its own path, look ahead 8.47: one expected flip",
+    "snaps": 1
+  },
+  {
+    "name": "Field of view recorded at 3\u00B0 and 143\u00B0: zooms from 5\u00B0 to 120\u00B0 and back, no pop",
+    "snaps": 0
+  },
+  {
+    "name": "Direction of travel through a held corner, look ahead 5: holds its look, no swing",
+    "snaps": 0
+  },
+  {
+    "name": "Lap held at its start, look ahead 10: faces the way the lap finishes, no turn-round as it sets off",
+    "snaps": 0
+  },
+  {
+    "name": "Held where the path ends, look ahead 10: faces the way the lap finishes, no turn-round as it sets off",
+    "snaps": 0
+  },
+  {
+    "name": "Look At from a flat spiral wound in to the middle: no whip at the end",
+    "snaps": 0
+  },
+  {
+    "name": "Loop-de-loop shape: upside down over the top, no roll as it points straight up or down",
+    "snaps": 0
+  },
+  {
+    "name": "Watch Target played twice (pick your character as its target): cuts back once, level straight away",
+    "snaps": 2
+  }
+]

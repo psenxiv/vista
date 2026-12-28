@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json;
 using Vista.Core.Scenes;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
@@ -13,7 +14,10 @@ internal static class RegressionScene
     /// <summary>The scene file's name, which is also the scene's name in Vista's scene list.</summary>
     internal const string FileName = "Vista - Camera Regression.json";
 
-    /// <summary>The environment variable that makes the file test rewrite the file instead of checking it.</summary>
+    /// <summary>The file beside the scene's listing each case's name and snaps, for the self-test.</summary>
+    internal const string CasesFileName = "Vista - Camera Regression Cases.json";
+
+    /// <summary>The environment variable that makes the file tests rewrite the files instead of checking them.</summary>
     internal const string WriteVariable = "VISTA_WRITE_REGRESSION_SCENE";
 
     /// <summary>30 yalms above the demo scene's anchor, (-94.725105, 19.562155, -10.473951), over Limsa Lominsa Lower Decks.</summary>
@@ -197,7 +201,18 @@ internal static class RegressionScene
     }
 
     /// <summary>The committed scene file's path in the repository.</summary>
-    internal static string FilePath() => Path.Combine(Fixtures.RepositoryRoot(), "tests", "scenes", FileName);
+    internal static string FilePath() => InScenes(FileName);
+
+    /// <summary>The committed cases file's path in the repository.</summary>
+    internal static string CasesFilePath() => InScenes(CasesFileName);
+
+    /// <summary>The cases file's contents: each case's name and snaps, in playlist order.</summary>
+    internal static string BuildCases() =>
+        JsonSerializer.Serialize(Cases.Select(c => new { name = c.Name, snaps = c.Snaps }), CasesJson);
+
+    private static readonly JsonSerializerOptions CasesJson = new() { WriteIndented = true };
+
+    private static string InScenes(string name) => Path.Combine(Fixtures.RepositoryRoot(), "tests", "scenes", name);
 
     /// <summary>A fixed id: the kind (1 a track, 2 a playlist entry) and the case's index.</summary>
     private static Guid Id(int kind, int index) => new($"00000000-0000-0000-{kind:D4}-{index:D12}");

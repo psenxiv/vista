@@ -13,10 +13,15 @@ public class RegressionSceneTests
     private const float TiltFloor = 0.1f * Deg;
 
     [Fact]
-    public void TheSceneFileIsCurrent()
+    public void TheSceneFileIsCurrent() =>
+        FileIsCurrent(RegressionScene.FilePath(), SceneJson.Write(RegressionScene.Build()));
+
+    [Fact]
+    public void TheCasesFileIsCurrent() => FileIsCurrent(RegressionScene.CasesFilePath(), RegressionScene.BuildCases());
+
+    /// <summary>Checks the committed file at <paramref name="path"/> is as <paramref name="built"/>, or rewrites it when asked to.</summary>
+    private static void FileIsCurrent(string path, string built)
     {
-        var built = SceneJson.Write(RegressionScene.Build());
-        var path = RegressionScene.FilePath();
         if (Environment.GetEnvironmentVariable(RegressionScene.WriteVariable) == "1")
         {
             File.WriteAllText(path, built);

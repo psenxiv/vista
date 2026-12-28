@@ -42,6 +42,9 @@ public static class SelfTestReport
         return $"{passed} passed, {failed} failed";
     }
 
+    /// <summary><paramref name="count"/> of <paramref name="thing"/>, as "1 frame" or "2 frames".</summary>
+    public static string Counted(int count, string thing) => count == 1 ? $"1 {thing}" : $"{count} {thing}s";
+
     /// <summary>What follows the counts of a run that ended early; a failed line gives why.</summary>
     public const string CutShort = "The run was cut short.";
 }
