@@ -113,6 +113,27 @@ public class AimTrackerTests
     }
 
     [Fact]
+    public void ForgettingTheUpStartsUprightAndKeepsTheSmoothing()
+    {
+        // The guard jumps from (−10, −10, 0) to (0, −10, −10), 45° down either way; at smoothing 1, 0.5 s eases the aim
+        // 1 − e⁻¹ = 0.63212 of the way, to (−3.6788, −10, −6.3212).
+        var characters = new NearbyCharacters();
+        GuardAt(characters, new Vector3(-10f, -10f, 0f));
+        var tracker = new AimTracker(characters);
+        var track = Watching(smoothing: 1f);
+        Frame(tracker, track);
+        GuardAt(characters, new Vector3(0f, -10f, -10f));
+
+        tracker.ForgetUp();
+        var frame = Frame(tracker, track, 0.5f);
+
+        // Upright leans the way it faces: level part (−3.6788, −6.3212) is 7.3138 long, whole length 12.3893, so the up is
+        // (−3.6788, 0, −6.3212)/7.3138 · 10/12.3893 + (0, 7.3138/12.3893, 0).
+        AimsAt(new Vector3(-3.6788f, -10f, -6.3212f), frame, 3);
+        Near(new Vector3(-0.40600f, 0.59034f, -0.69762f), frame.Up, 1e-4f);
+    }
+
+    [Fact]
     public void FindingTheCharacterAgainEasesFromTheRecordedAim()
     {
         var characters = new NearbyCharacters();

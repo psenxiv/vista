@@ -580,4 +580,117 @@ public class TrackPlaybackTests
         // Smoothing 1 is a 0.5 s time constant, so 0.5 s moves the aim 1 − e⁻¹ = 0.63212 of the 10 yalms to Guard.
         AimsAt(new Vector3(6.3212f, 0f, -10f), frame, 3);
     }
+
+    // Guard with their aim point at the origin.
+    private static NearbyCharacters GuardAtTheOrigin()
+    {
+        var characters = new NearbyCharacters();
+        GuardAt(characters, Vector3.Zero);
+        return characters;
+    }
+
+    [Theory]
+    [InlineData(PlaybackDirection.Forward, 1f)]
+    [InlineData(PlaybackDirection.Reverse, -1f)]
+    public void ALoopingWatchShotStartsEachPassUpright(PlaybackDirection direction, float firstSide)
+    {
+        var playback = new TrackPlayback(PastGuard(3f, loop: true, direction), GuardAtTheOrigin());
+        Near(UprightPastGuard(firstSide), playback.Advance(0.02f)!.Value.Up, 1e-4f);
+
+        // 1.99 s is in the hold at the far end; 0.02 s on is 0.01 s into the second pass, held at the first point again.
+        Near(UprightPastGuard(-firstSide), playback.Advance(1.97f)!.Value.Up, 1e-4f);
+        var wrapped = playback.Advance(0.02f)!.Value;
+
+        Assert.Equal(5f * firstSide, wrapped.Position.X, 1e-4f);
+        Near(UprightPastGuard(firstSide), wrapped.Up, 1e-4f);
+    }
+
+    [Fact]
+    public void AnEyeLevelWatchShotStaysUprightEitherSideOfTheWrap()
+    {
+        var playback = new TrackPlayback(PastGuard(0f, loop: true), GuardAtTheOrigin());
+        playback.Advance(0.02f);
+
+        // Level with the aim point the up is world up at both ends, 1.99 s in and 0.01 s into the second pass.
+        var before = playback.Advance(1.97f)!.Value;
+        var after = playback.Advance(0.02f)!.Value;
+
+        Near(new Vector3(-5f, 0f, 6f), before.Position, 1e-4f);
+        Near(Vector3.UnitY, before.Up, 1e-6f);
+        AimsAt(Vector3.Zero, before, 5);
+        Near(new Vector3(5f, 0f, 6f), after.Position, 1e-4f);
+        Near(Vector3.UnitY, after.Up, 1e-6f);
+        AimsAt(Vector3.Zero, after, 5);
+    }
+
+    [Fact]
+    public void AWrapKeepsTheWatchedCharactersSmoothing()
+    {
+        var characters = GuardAt(0f);
+        var track = TrackEditing.SetLoop(WatchingGuard(smoothing: 1f, hold: 1f), true);
+        var playback = new TrackPlayback(track, characters);
+        playback.Advance(0.6f);
+
+        GuardAt(characters, 10f);
+        var wrapped = playback.Advance(0.5f)!.Value;
+
+        // Smoothing 1 is a 0.5 s time constant, so 0.5 s moves the aim 1 − e⁻¹ = 0.63212 of the 10 yalms to Guard.
+        Assert.Equal(0.1, playback.ShotTime, 1e-6);
+        AimsAt(new Vector3(6.3212f, 0f, -10f), wrapped, 3);
+    }
+
+    // Guard's aim point seen from PastGuard's first point 3 yalms up: swung to the far side, 79.6° of yaw round at the same 21.0° down.
+    private static readonly Vector3 SwungRound = new(10f, 0f, 0f);
+
+    // The up carried round that swing, then settled for 0.02 s. Swinging ψ of yaw at pitch p rolls the picture
+    // 2·atan(tan(ψ/2)·sin p): tan(ψ/2) = 5/6 and sin p = 3/√70, so 2·atan(0.29881) = 33.27°. It settles 180°·0.02 = 3.6°.
+    private const float CarriedRoll = 29.67f;
+
+    [Fact]
+    public void APingPongShotTurnsRoundAtItsStartWithoutLosingItsUp()
+    {
+        var characters = GuardAtTheOrigin();
+        var playback = new TrackPlayback(PastGuard(3f, loop: true, PlaybackDirection.PingPong), characters);
+        // Out and back is 4 s: 3.99 s is in the hold back at the first point, and 0.02 s on is in the next cycle's.
+        playback.Advance(3.99f);
+        GuardAt(characters, SwungRound);
+
+        var frame = playback.Advance(0.02f)!.Value;
+
+        Assert.Equal(0.01, playback.ShotTime, 1e-5);
+        Assert.Equal(CarriedRoll, MathF.Abs(frame.Roll) / Deg, 0.05f);
+    }
+
+    [Theory]
+    // On to the far end, from there back to the first point, and round to the start from the end as a repeat does.
+    [InlineData(0.1, 1.9, -1f)]
+    [InlineData(1.9, 0.1, 1f)]
+    [InlineData(1.99, 0.01, 1f)]
+    public void AJumpInAWatchShotLandsUpright(double from, double to, float side)
+    {
+        var playback = new TrackPlayback(PastGuard(3f), GuardAtTheOrigin());
+        playback.At(from, from, 0.02f);
+
+        var frame = playback.At(to, to, 0.02f)!.Value;
+
+        Near(UprightPastGuard(side), frame.Up, 1e-4f);
+    }
+
+    [Theory]
+    // A frame on, held, and on by the 0.1 s frame before, as a timeline a frame behind moves.
+    [InlineData(PlaybackDirection.Forward, 0.2, 0.22)]
+    [InlineData(PlaybackDirection.Forward, 0.2, 0.2)]
+    [InlineData(PlaybackDirection.Forward, 0.2, 0.3)]
+    [InlineData(PlaybackDirection.PingPong, 3.99, 0.01)]
+    public void AShotPutWhereItWasGoingKeepsItsUp(PlaybackDirection direction, double from, double to)
+    {
+        var characters = GuardAtTheOrigin();
+        var playback = new TrackPlayback(PastGuard(3f, direction: direction), characters);
+        playback.At(from, from, 0.1f);
+        GuardAt(characters, SwungRound);
+
+        var frame = playback.At(to, to, 0.02f)!.Value;
+
+        Assert.Equal(CarriedRoll, MathF.Abs(frame.Roll) / Deg, 0.05f);
+    }
 }

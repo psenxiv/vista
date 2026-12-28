@@ -93,6 +93,9 @@ public sealed class AimTracker
         lastFollow = null;
     }
 
+    /// <summary>Forgets only the up carried from the last frame, so the next frame starts upright while the smoothing carries on.</summary>
+    public void ForgetUp() => carried = null;
+
     /// <summary>A Follow Target frame: the offset from the character, turned with them or held, looking at them or along its recorded aim.</summary>
     private CameraState Follow(Track world, float dt)
     {

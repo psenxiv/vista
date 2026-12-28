@@ -1,3 +1,4 @@
+using System.Numerics;
 using CsCheck;
 using Vista.Core.Camera;
 using Vista.Core.Scenes;
@@ -55,6 +56,26 @@ internal static class PlaybackFixtures
         double clock,
         double passes = 1.0
     ) => EffectMotion.Apply(evaluator.Evaluate(shotTime)!.Value, track, evaluator, shotTime, clock, passes);
+
+    /// <summary>A 2 s track watching Guard without smoothing: held 0.5 s at (5, <paramref name="height"/>, 6), 1 s across to (−5, <paramref name="height"/>, 6), held 0.5 s there.</summary>
+    internal static Track PastGuard(
+        float height,
+        bool loop = false,
+        PlaybackDirection direction = PlaybackDirection.Forward
+    )
+    {
+        var track = TrackThrough([Point(5f, height, 6f), Point(-5f, height, 6f)], AimMode.WatchTarget);
+        track = TrackEditing.SetDirection(TrackEditing.SetLoop(track, loop), direction);
+        track = TrackEditing.SetHold(TrackEditing.SetHold(track, 0, 0.5f), 1, 0.5f);
+        return TrackEditing.SetLegDuration(track, 1, 1f) with { TargetName = "Guard", Smoothing = 0f };
+    }
+
+    /// <summary>The upright up at <see cref="PastGuard"/>'s ends from 3 yalms above an aim point at the origin, at x = 5 for <paramref name="side"/> 1 and −5 for −1.</summary>
+    internal static Vector3 UprightPastGuard(float side) =>
+        // From (5, 3, 6) the facing is f = (−5, −3, −6)/√70, 21.0° down, and the ends are 2·atan(5/6) = 79.6° of yaw apart.
+        // World up less its part along f is (0, 1, 0) + 3/70·(−5, −3, −6) = (−15, 61, −18)/70, √4270/70 long, so the up is
+        // (−15, 61, −18)/65.3452 = (−0.22955, 0.93350, −0.27546). The other end mirrors x.
+        new(-0.22955f * side, 0.93350f, -0.27546f);
 
     /// <summary>A playlist item playing <paramref name="track"/> under a new entry id, <paramref name="loops"/> times or following the track.</summary>
     internal static PlaylistItem Item(Track track, int? loops = null) => new(Guid.NewGuid(), track, loops);

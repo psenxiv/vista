@@ -72,7 +72,7 @@ public sealed class PlaylistPlayback
     /// <summary>Seconds through the playlist; over an entry looping forever it goes round that entry's segment.</summary>
     public double PlaylistTime => Timeline.TimeOf(Position);
 
-    /// <summary>Moves on by <paramref name="dt"/>, cutting to later entries as earlier ones finish, and returns the frame; a cut starts the smoothing afresh.</summary>
+    /// <summary>Moves on by <paramref name="dt"/>, cutting to later entries as earlier ones finish, and returns the frame; a cut starts the smoothing afresh, and a repeat only the up.</summary>
     public CameraState? Advance(float dt)
     {
         // A zero-length first entry gets its own frame before time starts moving.
@@ -84,6 +84,7 @@ public sealed class PlaylistPlayback
         }
 
         var step = Math.Max(dt, 0f);
+        var from = PassClock;
         effectClock += step;
         if (!IsFinished)
             clock += step;
@@ -140,6 +141,10 @@ public sealed class PlaylistPlayback
         {
             aim.Reset();
             effectClock = clock;
+        }
+        else if (!IsFinished && PlaybackClock.CutsBack(Direction, Cycle, from, step, PassClock))
+        {
+            aim.ForgetUp();
         }
 
         return Frame(dt);

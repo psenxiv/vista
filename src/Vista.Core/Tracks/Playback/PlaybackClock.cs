@@ -10,6 +10,10 @@ public static class PlaybackClock
     /// <summary><paramref name="clock"/> wrapped into a cycle <paramref name="cycle"/> seconds long; 0 for a cycle with no length.</summary>
     public static double Wrap(double clock, double cycle) => cycle > 0.0 ? clock % cycle : 0.0;
 
+    /// <summary>True when a clock that moved on by <paramref name="step"/>, from <paramref name="from"/> to <paramref name="to"/> in its cycle, cut back to the cycle's start on the way; Ping-pong turns round there instead.</summary>
+    public static bool CutsBack(PlaybackDirection direction, double cycle, double from, double step, double to) =>
+        direction != PlaybackDirection.PingPong && cycle > 0.0 && (to < from || step >= cycle);
+
     /// <summary>Where the camera is in the shot at <paramref name="clock"/>, which is clamped to the cycle.</summary>
     public static double ShotTime(PlaybackDirection direction, double length, double clock)
     {

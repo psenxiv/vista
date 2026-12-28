@@ -2,6 +2,7 @@ using System.Numerics;
 using Vista.Core.Camera;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
+using Vista.Core.Tracks.Playback;
 using static Vista.Tests.Fixtures;
 
 namespace Vista.Tests;
@@ -73,6 +74,24 @@ internal static class TrackRuns
                             .Time
                 ),
             ];
+        }
+
+        /// <summary>A playlist entry played from its start through all its passes at 60 fps, watching or following <paramref name="targets"/>, with no points.</summary>
+        internal Run(PlaylistItem item, NearbyCharacters targets)
+            : this(Playing(new PlaylistPlayback([item], targets: targets), out var duration), duration) { }
+
+        /// <summary>The frame <paramref name="playback"/> shows at a time, played there from the start at 60 fps, and how long it lasts.</summary>
+        private static Func<double, CameraState> Playing(PlaylistPlayback playback, out double duration)
+        {
+            duration = playback.Timeline.Total;
+            return time =>
+            {
+                playback.Restart();
+                var shown = playback.Advance(0f);
+                for (var at = 0.0; at < time; at += FrameSeconds)
+                    shown = playback.Advance((float)Math.Min(FrameSeconds, time - at));
+                return shown!.Value;
+            };
         }
 
         /// <summary>Hand-made motion of <paramref name="duration"/> seconds, with no points.</summary>
@@ -160,6 +179,17 @@ internal static class TrackRuns
                 At,
                 (a, b) =>
                     Twist(a.Forward, a.Up, b.Forward, b.Up) - (SpinPerTurn * Vectors.AngleBetween(a.Forward, b.Forward))
+            );
+
+        /// <summary>The furthest the picture leans off level in any 60 fps frame, in radians: how far its right side is above or below its middle.</summary>
+        internal float LargestTilt() =>
+            Largest(
+                Every(FrameSeconds, 0.0, Duration),
+                t =>
+                {
+                    var at = At(t);
+                    return MathF.Asin(MathF.Min(MathF.Abs(Vector3.Cross(at.Forward, at.Up).Y), 1f));
+                }
             );
 
         /// <summary>The largest turn of the facing between samples <paramref name="step"/> seconds apart from <paramref name="from"/> to <paramref name="to"/>, as the distance between unit directions, 2·sin(θ/2).</summary>

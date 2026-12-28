@@ -7,6 +7,9 @@ namespace Vista.Core.Tracks.Playback;
 /// <summary>Advances a track's playback clock frame by frame, by its direction and loop setting.</summary>
 public sealed class TrackPlayback
 {
+    /// <summary>How much further than a frame the clock may be put on by before it's a jump, in seconds: rounding.</summary>
+    private const double JumpSlack = 1e-6;
+
     private readonly Track _track;
     private readonly TrackEvaluator _evaluator;
     private readonly AimTracker aim;
@@ -14,6 +17,9 @@ public sealed class TrackPlayback
 
     /// <summary>Seconds the shot has played for its effects' sway, running on while a finished shot holds its end and never wrapped.</summary>
     private double effectClock;
+
+    /// <summary>The frame time <see cref="At"/> was last given.</summary>
+    private double lastStep;
 
     /// <summary>Where the camera is in the shot, from 0 to <see cref="TrackEvaluator.Duration"/>.</summary>
     public double ShotTime => PlaybackClock.ShotTime(_track.Direction, _evaluator.Duration, _clock);
@@ -35,7 +41,7 @@ public sealed class TrackPlayback
         aim = new AimTracker(targets);
     }
 
-    /// <summary>Adds <paramref name="dt"/> to the clock, stops it at the end of the cycle or wraps it once it moves past, and evaluates the shot time.</summary>
+    /// <summary>Adds <paramref name="dt"/> to the clock, stops it at the end of the cycle or wraps it once it moves past, a Forward or Reverse wrap starting the up afresh, and evaluates the shot time.</summary>
     public CameraState? Advance(float dt)
     {
         var cycle = Cycle;
@@ -46,7 +52,12 @@ public sealed class TrackPlayback
         if (_track.Loop)
         {
             if (step > 0f)
+            {
+                var from = _clock;
                 _clock = PlaybackClock.Wrap(next, cycle);
+                if (PlaybackClock.CutsBack(_track.Direction, cycle, from, step, _clock))
+                    aim.ForgetUp();
+            }
         }
         else if (next >= cycle)
         {
@@ -61,13 +72,28 @@ public sealed class TrackPlayback
         return Frame(step);
     }
 
-    /// <summary>Puts the clock at <paramref name="clock"/>, kept within the cycle, and the effects' clock at <paramref name="effects"/>, and evaluates the shot there, the smoothing moved on by <paramref name="dt"/>.</summary>
+    /// <summary>Puts the clock at <paramref name="clock"/>, kept within the cycle, and the effects' clock at <paramref name="effects"/>, and evaluates the shot there, the smoothing moved on by <paramref name="dt"/>; a jump starts the up afresh.</summary>
     public CameraState? At(double clock, double effects, float dt)
     {
-        _clock = Math.Clamp(double.IsFinite(clock) ? clock : 0.0, 0.0, Cycle);
+        var step = Math.Max(dt, 0f);
+        var to = Math.Clamp(double.IsFinite(clock) ? clock : 0.0, 0.0, Cycle);
+        if (Jumps(to, step))
+            aim.ForgetUp();
+        lastStep = step;
+        _clock = to;
         effectClock = double.IsFinite(effects) ? Math.Max(effects, 0.0) : 0.0;
         IsFinished = false;
-        return Frame(Math.Max(dt, 0f));
+        return Frame(step);
+    }
+
+    /// <summary>True when putting the clock at <paramref name="to"/> goes back, or on by more than a frame; Ping-pong going round to its start goes on.</summary>
+    private bool Jumps(double to, double step)
+    {
+        var moved = to - _clock;
+        if (moved < 0.0 && _track.Direction == PlaybackDirection.PingPong)
+            moved += Cycle;
+        // A timeline moves on after the frame it's read for, so its time is a frame behind.
+        return moved < 0.0 || moved > Math.Max(step, lastStep) + JumpSlack;
     }
 
     /// <summary>Puts the clock back to the start of the cycle, clears <see cref="IsFinished"/> and starts the smoothing afresh.</summary>

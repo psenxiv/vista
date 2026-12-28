@@ -1,5 +1,6 @@
 using System.Numerics;
 using Vista.Core.Tracks;
+using Vista.Core.Tracks.Aiming;
 using Vista.Core.Tracks.Playback;
 using Xunit;
 using static Vista.Tests.Fixtures;
@@ -636,5 +637,53 @@ public class PlaylistPlaybackTests
 
         // Smoothing 1 is a 0.5 s time constant, so 0.5 s moves the aim 1 − e⁻¹ = 0.63212 of the 10 yalms to Guard.
         AimsAt(new Vector3(6.3212f, 0f, -10f), frame, 3);
+    }
+
+    [Theory]
+    [InlineData(PlaybackDirection.Forward, 1f)]
+    [InlineData(PlaybackDirection.Reverse, -1f)]
+    public void ARepeatedWatchEntryStartsEachPassUpright(PlaybackDirection direction, float firstSide)
+    {
+        var characters = new NearbyCharacters();
+        GuardAt(characters, Vector3.Zero);
+        var playback = new PlaylistPlayback([Item(PastGuard(3f, direction: direction), 2)], targets: characters);
+        Near(UprightPastGuard(firstSide), playback.Advance(0.02f)!.Value.Up, 1e-4f);
+
+        // Two 2 s passes: 1.99 s is in the hold at the far end, and 0.02 s on is held at the second pass's first point.
+        Near(UprightPastGuard(-firstSide), playback.Advance(1.97f)!.Value.Up, 1e-4f);
+        var repeated = playback.Advance(0.02f)!.Value;
+
+        AssertPosition(new PlaylistPosition(0, 1, 0.01), playback.Position, 1e-5);
+        Assert.Equal(5f * firstSide, repeated.Position.X, 1e-4f);
+        Near(UprightPastGuard(firstSide), repeated.Up, 1e-4f);
+    }
+
+    [Fact]
+    public void ARepeatAfterSeekingToAPassesEndStartsUpright()
+    {
+        var characters = new NearbyCharacters();
+        GuardAt(characters, Vector3.Zero);
+        var playback = new PlaylistPlayback([Item(PastGuard(3f, loop: true))], targets: characters);
+
+        // The end of the one pass of an entry looping for ever, shown held there before time moves on.
+        playback.SeekPlaylist(99.0);
+        Near(UprightPastGuard(-1f), playback.Advance(0f)!.Value.Up, 1e-4f);
+
+        Near(UprightPastGuard(1f), playback.Advance(0.02f)!.Value.Up, 1e-4f);
+    }
+
+    [Fact]
+    public void ARepeatKeepsTheWatchedCharactersSmoothing()
+    {
+        var characters = GuardAt(0f);
+        var playback = new PlaylistPlayback([Item(Watch(), 2)], targets: characters);
+        playback.Advance(0.6f);
+
+        GuardAt(characters, 10f);
+        var repeated = playback.Advance(0.5f)!.Value;
+
+        // Smoothing 1 is a 0.5 s time constant, so 0.5 s moves the aim 1 − e⁻¹ = 0.63212 of the 10 yalms to Guard.
+        AssertPosition(new PlaylistPosition(0, 1, 0.1), playback.Position, 1e-6);
+        AimsAt(new Vector3(6.3212f, 0f, -10f), repeated, 3);
     }
 }

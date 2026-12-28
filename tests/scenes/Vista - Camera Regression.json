@@ -178,6 +178,12 @@
           "trackId": "00000000-0000-0000-0001-000000000026",
           "loops": null,
           "transition": "Cut"
+        },
+        {
+          "id": "00000000-0000-0000-0002-000000000027",
+          "trackId": "00000000-0000-0000-0001-000000000027",
+          "loops": 2,
+          "transition": "Cut"
         }
       ]
     }
@@ -3771,6 +3777,80 @@
         },
         {
           "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        }
+      ],
+      "lookAhead": 2.5
+    },
+    {
+      "id": "00000000-0000-0000-0001-000000000027",
+      "name": "Watch Target played twice (pick your character as its target): cuts back once, level straight away",
+      "anchor": {
+        "position": {
+          "x": 45,
+          "y": 0,
+          "z": 90
+        },
+        "yaw": 0
+      },
+      "anchorPlaced": true,
+      "speed": 5,
+      "aim": "WatchTarget",
+      "direction": "Forward",
+      "loop": false,
+      "lookAt": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "lookAtPlaced": false,
+      "targetName": "Guard",
+      "targetWorld": null,
+      "aimHeight": 1.3,
+      "smoothing": 0.3,
+      "followTurns": true,
+      "followLooks": true,
+      "points": [
+        {
+          "position": {
+            "x": 5,
+            "y": 4.3,
+            "z": 6
+          },
+          "yaw": 0.6947,
+          "pitch": -0.3667,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": -5,
+            "y": 4.3,
+            "z": 6
+          },
+          "yaw": -0.6947,
+          "pitch": -0.3667,
+          "fov": 0.78,
+          "roll": 0
+        }
+      ],
+      "timing": [
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": 5.000001,
           "hold": 0,
           "inMode": "Auto",
           "outMode": "Auto",

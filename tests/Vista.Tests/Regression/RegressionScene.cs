@@ -94,7 +94,29 @@ internal static class RegressionScene
         ),
         new("Look At from a flat spiral wound in to the middle: no whip at the end", FlatSpiral(), 0),
         new("Loop-de-loop shape: upside down over the top, no roll as it points straight up or down", LoopShape(), 0),
+        // The repeat's one cut back to the start is two snaps: the position's and the facing's.
+        new(
+            "Watch Target played twice (pick your character as its target): cuts back once, level straight away",
+            WatchedFromAbove(),
+            2,
+            Repeats: 2
+        ),
     ];
+
+    /// <summary>10 yalms across in 2 s, watching Guard standing at the anchor from 3 yalms above their aim point: about 20° down, and 80° of yaw from end to end. The recorded aim looks the same way for when they aren't found.</summary>
+    private static Track WatchedFromAbove()
+    {
+        // From (±5, 3, 6) back to the aim point: yaw ±atan(5/6) = ±0.6947, pitch −atan(3/√61) = −0.3667.
+        const float height = TrackEditing.DefaultAimHeight + 3f;
+        var track = Fixtures.TrackThrough(
+            [
+                new ControlPoint(new Vector3(5f, height, 6f), 0.6947f, -0.3667f, Fov),
+                new ControlPoint(new Vector3(-5f, height, 6f), -0.6947f, -0.3667f, Fov),
+            ],
+            AimMode.WatchTarget
+        );
+        return TrackEditing.SetTarget(TrackEditing.SetLegDuration(track, 1, 2f), "Guard", null);
+    }
 
     /// <summary>The Add shape window's loop-de-loop at its defaults, looking along its path.</summary>
     private static Track LoopShape() =>
@@ -159,7 +181,7 @@ internal static class RegressionScene
                     }
             )
             .ToArray();
-        var entries = tracks.Select((t, i) => new PlaylistEntry(Id(2, i), t.Id)).ToArray();
+        var entries = tracks.Select((t, i) => new PlaylistEntry(Id(2, i), t.Id, Cases[i].Repeats)).ToArray();
         var playlist = new Playlist(Id(3, 0), PlaylistEditing.FirstName, entries);
         var scene = new Scene(
             tracks,
