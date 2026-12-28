@@ -131,6 +131,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         DrawCharacter(row, acting);
         if (row is null)
             return;
+        DrawProblem(choreography.ProblemOf(row.Id));
+        if (choreography.IsMissing(row.Id) && row.Listed)
+            DrawGive(row);
         if (rows.Picked.Count > 1)
             DrawSeveral(rows.PickedInOrder);
         else if (action is { } index)
@@ -194,12 +197,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>What holds at the playhead for an actor with no action selected, then their selected flag or what can be done with their start.</summary>
     private void DrawActor(ActorRow row, FlagAt? flag, RowsSelection selection)
     {
-        var missing = choreography.IsMissing(row.Id);
-        DrawProblem(choreography.ProblemOf(row.Id));
-        if (missing && row.Listed)
-            DrawGive(row);
         // A pick at the playhead adds nothing for someone who isn't there.
-        DrawAtPlayhead(row, flag is null, choreography.CanEdit && !missing, selection);
+        DrawAtPlayhead(row, flag is null, choreography.CanEdit && !choreography.IsMissing(row.Id), selection);
         if (flag is { } selected)
         {
             DrawFlag(row, selected, selection);
@@ -562,7 +561,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         var move = shown.Action as MoveAction;
         var emote = shown.Action as EmoteAction;
         Title(shown.Row, NameOf(shown.Schedule, shown.Index), shown.Schedule.Blocks[shown.Index].Start);
-        DrawProblem(choreography.ProblemOf(shown.Row));
         if (move is not null)
             DrawPlaceOnGround();
 

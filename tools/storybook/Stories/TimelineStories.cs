@@ -776,6 +776,34 @@ internal sealed class TimelineWithAMissingActorsFlag : TimelineWithTargets
     }
 }
 
+/// <summary>An actor gone with one of their actions selected.</summary>
+internal sealed class TimelineWithAMissingActorsAction : TimelineWithActors
+{
+    public TimelineWithAMissingActorsAction()
+    {
+        GposeCharacters.Everyone.RemoveAt(4);
+        Join(6);
+        Session.SelectAction(5, 1);
+    }
+
+    public override string Name => "Timeline/An actor missing, an action selected";
+}
+
+/// <summary>An actor gone with several actions selected, the last of them theirs.</summary>
+internal sealed class TimelineWithAMissingActorsActions : TimelineWithActors
+{
+    public TimelineWithAMissingActorsActions()
+    {
+        GposeCharacters.Everyone.RemoveAt(4);
+        Join(6);
+        Session.SelectAction(2, 1);
+        Session.PickAction(5, 0);
+        Session.PickAction(5, 1);
+    }
+
+    public override string Name => "Timeline/An actor missing, several actions selected";
+}
+
 /// <summary>An actor selected, and the mouse over another's blocks.</summary>
 internal sealed class TimelineWithAnotherHovered : TimelineWithActors
 {
