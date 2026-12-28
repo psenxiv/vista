@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mutation-tests Vista.Core with Stryker and prints the score and each surviving mutant.
+# Mutation-tests Vista.Core with Stryker and prints the score and each surviving mutant not ruled harmless in mutation-rulings.json.
 # Given a commit, only files changed since it are mutated, and only survivors on lines changed since it are listed:
 # scripts/mutate.sh eb36714
 source "$(dirname "$0")/env.sh"
@@ -28,5 +28,5 @@ if ! dotnet stryker ${mutate[@]+"${mutate[@]}"} > StrykerOutput/run.log 2>&1; th
   exit 1
 fi
 
-python3 "$ROOT/scripts/survivors.py" StrykerOutput/*/reports/mutation-report.json $commit
+python3 "$ROOT/scripts/survivors.py" StrykerOutput/*/reports/mutation-report.json "$ROOT/tests/Vista.Tests/mutation-rulings.json" $commit
 rm -rf StrykerOutput
