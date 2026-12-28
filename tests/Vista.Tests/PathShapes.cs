@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Vista.Tests;
 
-/// <summary>The path shapes the movement sweep and the camera regression scene play, as positions in yalms, +y up.</summary>
+/// <summary>The path shapes the movement sweep and the camera regression cases play, as positions in yalms, +y up.</summary>
 internal static class PathShapes
 {
     /// <summary>The field of view every shape's points are recorded at, as the demo scene's points have.</summary>

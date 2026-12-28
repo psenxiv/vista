@@ -7,7 +7,7 @@ using Vista.Plugin.Session;
 
 namespace Vista.Plugin.SelfTest;
 
-/// <summary>Plays the camera regression scene's cases in Live, faster than real time, and reports each as it ends. Each frame Vista writes is judged once the camera hook reads it back.</summary>
+/// <summary>Plays the camera regression cases in Live, faster than real time, and reports each as it ends. Each frame Vista writes is judged once the camera hook reads it back.</summary>
 internal sealed class RegressionChecks(GameSession game)
 {
     /// <summary>How long, in milliseconds, the cases are given to finish: they take about 22 s, and longer only below ten frames a second.</summary>
@@ -26,7 +26,7 @@ internal sealed class RegressionChecks(GameSession game)
     /// <summary>Why the cases couldn't go on, or null.</summary>
     public string? Refusal { get; private set; }
 
-    /// <summary>Plays the open scene's cases from Off and back to it, each result given to <paramref name="report"/> as its case ends; stops with <see cref="Refusal"/> when they can't go on.</summary>
+    /// <summary>Plays the selected playlist's cases from Off and back to it, each result given to <paramref name="report"/> as its case ends; stops with <see cref="Refusal"/> when they can't go on.</summary>
     public IEnumerable<int> Run(Action<SelfTestResult> report)
     {
         (Refusal, written, finished, writes, longest) = (null, null, false, 0, 0f);
@@ -49,7 +49,7 @@ internal sealed class RegressionChecks(GameSession game)
         );
         try
         {
-            // A frame for the Timeline to notice the scene, and one to notice the mode.
+            // A frame for the Timeline to notice the playlist, and one to notice the mode.
             yield return 0;
             game.CueLive();
             Refusal = RunSteps.NotLive(game);

@@ -1,5 +1,4 @@
 #if DEBUG
-using System.Numerics;
 using Vista.Core.SelfTest;
 using Vista.Core.Session;
 using Vista.Plugin.Choreography;
@@ -9,7 +8,7 @@ using Vista.Plugin.Ui.Windows;
 
 namespace Vista.Plugin.SelfTest;
 
-/// <summary>Sets the self-test's stages in GPose: opens its scene, moves it to the lead, and gives its shots and rows to the characters chosen; then opens the camera regression scene over the lead.</summary>
+/// <summary>Sets the self-test's stage in GPose: opens its scene, moves it to the lead, and gives its shots and rows to the characters chosen; then selects the camera regression cases.</summary>
 internal sealed class SelfTestStage(
     GameSession game,
     SceneFiles files,
@@ -30,13 +29,7 @@ internal sealed class SelfTestStage(
     /// <summary>Sets the stage for <paramref name="lead"/> and <paramref name="partner"/>, ending in View, with the Timeline's calls made through <paramref name="act"/>; yields once per frame it waits, and stops at the first refusal.</summary>
     public IEnumerable<int> Set(GposeCharacter lead, GposeCharacter partner, Action<Action> act)
     {
-        Refusal =
-            OpenScene(SelfTestChecks.SceneName, SelfTestChecks.SceneName)
-            ?? MoveToLead(
-                lead,
-                CameraMode.View,
-                feet => SelfTestStaging.Set(game.State, feet, lead.Name, CharacterTable.WorldAt(lead.Index))
-            );
+        Refusal = OpenScene() ?? MoveToLead(lead);
         if (Refusal is not null)
             yield break;
 
@@ -55,10 +48,17 @@ internal sealed class SelfTestStage(
             );
     }
 
-    /// <summary>Opens the camera regression scene over <paramref name="lead"/>, ending in Off. Returns why it was refused, or null.</summary>
-    public string? SetRegression(GposeCharacter lead) =>
-        OpenScene(SelfTestChecks.RegressionName, SelfTestChecks.RegressionFile)
-        ?? MoveToLead(lead, CameraMode.Off, feet => SelfTestStaging.SetRegression(game.State, feet));
+    /// <summary>Selects the camera regression cases' playlist in the open scene, ending in Off, with the Timeline's call made through <paramref name="act"/>. Returns why it was refused, or null.</summary>
+    public string? SelectCases(Action<Action> act) =>
+        InEdit(
+            CameraMode.Off,
+            () =>
+            {
+                string? refusal = null;
+                act(() => refusal = SelfTestStaging.SelectCases(game.State, choreography.NewChoreography));
+                return refusal;
+            }
+        );
 
     /// <summary>What the file called <paramref name="name"/> that this build carries holds, or null when it carries none.</summary>
     public static string? Carried(string name)
@@ -70,21 +70,30 @@ internal sealed class SelfTestStage(
         return reader.ReadToEnd();
     }
 
-    /// <summary>Opens the scene called <paramref name="name"/> afresh from the <paramref name="file"/> this build carries. Returns why it was refused, or null.</summary>
-    private string? OpenScene(string name, string file) =>
-        Carried(file) is { } json ? files.Replace(name, json) : $"this build doesn't carry {file}";
+    /// <summary>Opens the test scene afresh from the file this build carries. Returns why it was refused, or null.</summary>
+    private string? OpenScene() =>
+        Carried(SelfTestChecks.SceneName) is { } json
+            ? files.Replace(SelfTestChecks.SceneName, json)
+            : $"this build doesn't carry {SelfTestChecks.SceneName}";
 
-    /// <summary>Moves the open scene to where <paramref name="lead"/> is seen to stand, as <paramref name="move"/> does it, visiting Edit within this one call and ending in <paramref name="to"/>. Returns why it was refused, or null.</summary>
-    private string? MoveToLead(GposeCharacter lead, CameraMode to, Func<Vector3, string?> move)
+    /// <summary>Moves the open scene to where <paramref name="lead"/> is seen to stand and puts its shots on them, ending in View. Returns why it was refused, or null.</summary>
+    private string? MoveToLead(GposeCharacter lead) =>
+        GposeCharacters.Where(lead, out var refused) is var (feet, _)
+            ? InEdit(
+                CameraMode.View,
+                () => SelfTestStaging.Set(game.State, feet, lead.Name, CharacterTable.WorldAt(lead.Index))
+            )
+            : NotTaken("lead", refused);
+
+    /// <summary>Makes <paramref name="change"/>, visiting Edit within this one call and ending in <paramref name="to"/>. Returns why it was refused, or null.</summary>
+    private string? InEdit(CameraMode to, Func<string?> change)
     {
-        if (GposeCharacters.Where(lead, out var refused) is not var (feet, _))
-            return NotTaken("lead", refused);
         game.EnterEdit();
         if (game.State.Mode != CameraMode.Editing)
             return "Vista couldn't go to Edit";
         try
         {
-            return move(feet);
+            return change();
         }
         finally
         {

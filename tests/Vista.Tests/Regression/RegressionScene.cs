@@ -8,20 +8,14 @@ using Vista.Core.Tracks.Timing;
 
 namespace Vista.Tests.Regression;
 
-/// <summary>The camera regression scene: one track per camera case, played in order, and its committed file.</summary>
+/// <summary>The camera regression cases, which the self-test's scene plays in order: one track each, and the committed list of their snaps.</summary>
 internal static class RegressionScene
 {
-    /// <summary>The scene file's name, which is also the scene's name in Vista's scene list.</summary>
-    internal const string FileName = "Vista - Camera Regression.json";
-
-    /// <summary>The file beside the scene's listing each case's name and snaps, for the self-test.</summary>
+    /// <summary>The file listing each case's name and snaps, for the self-test.</summary>
     internal const string CasesFileName = "Vista - Camera Regression Cases.json";
 
-    /// <summary>The environment variable that makes the file tests rewrite the files instead of checking them.</summary>
-    internal const string WriteVariable = "VISTA_WRITE_REGRESSION_SCENE";
-
-    /// <summary>30 yalms above the demo scene's anchor, (-94.725105, 19.562155, -10.473951), over Limsa Lominsa Lower Decks.</summary>
-    private static readonly Vector3 SceneAnchor = new(-94.725105f, 49.562155f, -10.473951f);
+    /// <summary>The environment variable that makes the self-test's file tests rewrite its files instead of checking them.</summary>
+    internal const string WriteVariable = "VISTA_WRITE_SELF_TEST_SCENE";
 
     /// <summary>Yalms between neighbouring track anchors in the grid.</summary>
     private const float GridSpacing = 30f;
@@ -170,41 +164,27 @@ internal static class RegressionScene
     private static ControlPoint[] RunIntoASharpTurn =>
         [P(0f, 0f, -70f), P(0f, 0f, -50f), P(0f, 0f, -30f), P(0f, 0f, -10f), P(0f, 0f, 10f), P(0.26f, 0f, -5f)];
 
-    /// <summary>The scene as the builder makes it, slot 1 on its playlist on Program, with fixed ids so its file only changes when a case does.</summary>
-    internal static Scene Build()
-    {
-        var tracks = Cases
-            .Select(
+    /// <summary>Each case's track, in the cases' order, their anchors in a grid centred on <paramref name="centre"/> from the scene's, with fixed ids so the scene's file only changes when a case does.</summary>
+    internal static Track[] Tracks(Vector3 centre) =>
+        [
+            .. Cases.Select(
                 (c, i) =>
                     c.Track with
                     {
                         Id = Id(1, i),
                         Name = c.Name,
-                        Anchor = new Anchor(GridSpot(i), 0f),
+                        Anchor = new Anchor(centre + GridSpot(i), 0f),
                         AnchorPlaced = true,
                     }
-            )
-            .ToArray();
-        var entries = tracks.Select((t, i) => new PlaylistEntry(Id(2, i), t.Id, Cases[i].Repeats)).ToArray();
-        var playlist = new Playlist(Id(3, 0), PlaylistEditing.FirstName, entries);
-        var scene = new Scene(
-            tracks,
-            new HashSet<Guid>(),
-            [playlist],
-            playlist.Id,
-            SwitchboardEditing.Empty(),
-            new Anchor(SceneAnchor, 0f),
-            AnchorPlaced: true
-        );
-        var board = SwitchboardEditing.Assign(scene, 0, playlist.Id).Switchboard;
-        return scene with { Switchboard = board with { Live = board.Live with { Program = 0 } } };
-    }
+            ),
+        ];
 
-    /// <summary>The committed scene file's path in the repository.</summary>
-    internal static string FilePath() => InScenes(FileName);
+    /// <summary>The playlist entry of each case's track, in the cases' order.</summary>
+    internal static PlaylistEntry[] Entries() =>
+        [.. Cases.Select((c, i) => new PlaylistEntry(Id(2, i), Id(1, i), c.Repeats))];
 
     /// <summary>The committed cases file's path in the repository.</summary>
-    internal static string CasesFilePath() => InScenes(CasesFileName);
+    internal static string CasesFilePath() => Path.Combine(Fixtures.RepositoryRoot(), "tests", "scenes", CasesFileName);
 
     /// <summary>The cases file's contents: each case's name and snaps, in playlist order.</summary>
     internal static string BuildCases() =>
@@ -212,12 +192,10 @@ internal static class RegressionScene
 
     private static readonly JsonSerializerOptions CasesJson = new() { WriteIndented = true };
 
-    private static string InScenes(string name) => Path.Combine(Fixtures.RepositoryRoot(), "tests", "scenes", name);
-
     /// <summary>A fixed id: the kind (1 a track, 2 a playlist entry) and the case's index.</summary>
     private static Guid Id(int kind, int index) => new($"00000000-0000-0000-{kind:D4}-{index:D12}");
 
-    /// <summary>Case <paramref name="index"/>'s track anchor, local to the scene anchor, in a grid centred on it.</summary>
+    /// <summary>Case <paramref name="index"/>'s track anchor, from the grid's centre.</summary>
     private static Vector3 GridSpot(int index)
     {
         var rows = (Cases.Count + GridColumns - 1) / GridColumns;

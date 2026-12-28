@@ -28,7 +28,7 @@ public class SelfTestCaseTests
     [Fact]
     public void TheCasesFileMatchesTheScenesPlaylistEntryForEntry()
     {
-        var scene = SceneJson.Read(File.ReadAllText(RegressionScene.FilePath()));
+        var scene = SelfTestScene.ReadOnCases();
         var cases = SelfTestCase.Read(File.ReadAllText(RegressionScene.CasesFilePath()));
 
         Assert.Equal(Entries(scene).Select(e => SceneEditing.Get(scene, e.TrackId).Name), cases.Select(c => c.Name));

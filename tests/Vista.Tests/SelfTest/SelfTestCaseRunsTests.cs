@@ -59,7 +59,7 @@ public class SelfTestCaseRunsTests
     [Fact]
     public void CasesThatDontMatchThePlaylistNameForNameAreRefused()
     {
-        const string refusal = "the regression scene's playlist isn't the cases listed";
+        const string refusal = "the camera cases' playlist isn't the cases listed";
 
         Assert.Null(SelfTestCaseRuns.Refusal(Cases, Items));
         Assert.Equal(refusal, SelfTestCaseRuns.Refusal(Cases, Items[..2]));
@@ -79,7 +79,7 @@ public class SelfTestCaseRunsTests
     [Fact]
     public void EveryCaseIsLongerThanTheLongestStep()
     {
-        var scene = SceneJson.Read(File.ReadAllText(RegressionScene.FilePath()));
+        var scene = SelfTestScene.ReadOnCases();
         var state = EmptyPlaylistSession();
         Assert.Null(state.LoadScene(scene));
 
@@ -103,9 +103,10 @@ public class SelfTestCaseRunsTests
     public void EveryRegressionCasePassesInLiveOverTheLead(float[] frames)
     {
         var state = EmptyPlaylistSession();
-        Assert.Null(state.LoadScene(SceneJson.Read(File.ReadAllText(RegressionScene.FilePath()))));
+        Assert.Null(state.LoadScene(SelfTestScene.Read()));
         state.Edit();
-        Assert.Null(SelfTestStaging.SetRegression(state, new Vector3(120f, 4f, -80f)));
+        Assert.Null(SelfTestStaging.Set(state, new Vector3(120f, 4f, -80f), "Wol", null));
+        Assert.Null(SelfTestStaging.SelectCases(state, state.NewChoreography));
         state.Release();
         var cases = SelfTestCase.Read(File.ReadAllText(RegressionScene.CasesFilePath()));
         var items = state.PlaylistItems(PlaylistEditing.Selected(state.Scene));

@@ -5,7 +5,7 @@ using Vista.Core.Tracks.Playback;
 
 namespace Vista.Core.SelfTest;
 
-/// <summary>The camera regression scene as Live plays it: gives each frame to the case whose playlist entry it's from, and says when each case is over.</summary>
+/// <summary>The camera regression cases as Live plays them: gives each frame to the case whose playlist entry it's from, and says when each case is over.</summary>
 public sealed class SelfTestCaseRuns
 {
     /// <summary>How many times faster than real time the cases play: their 221 s take about 22.</summary>
@@ -34,7 +34,7 @@ public sealed class SelfTestCaseRuns
         cases.Count > 0
         && cases.Select(c => c.Name).SequenceEqual(items.Select(i => i.Track.Name), StringComparer.Ordinal)
             ? null
-            : "the regression scene's playlist isn't the cases listed";
+            : "the camera cases' playlist isn't the cases listed";
 
     /// <summary>The entry <paramref name="shot"/> is playing, and the seconds into it through all its passes.</summary>
     public static (int Entry, double Time) At(IPlayingShot shot) =>

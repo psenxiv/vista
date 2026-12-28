@@ -6,17 +6,15 @@ using Vista.Core.SelfTest;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
 using Vista.Tests.Choreography;
+using Vista.Tests.Regression;
 
 namespace Vista.Tests.SelfTest;
 
-/// <summary>The self-test's scene: two actors' timeline and two shots that track the lead, and its committed file.</summary>
+/// <summary>The self-test's scene: two actors' timeline, two shots that track the lead, and the camera regression cases above them, and its committed file.</summary>
 internal static class SelfTestScene
 {
     /// <summary>The scene file's name, which is also the scene's name in Vista's scene list.</summary>
     internal const string FileName = $"{SelfTestChecks.SceneName}.json";
-
-    /// <summary>The environment variable that makes the file test rewrite the file instead of checking it.</summary>
-    internal const string WriteVariable = "VISTA_WRITE_SELF_TEST_SCENE";
 
     /// <summary>Stands in for the lead until one is chosen; no player has this name or world 0.</summary>
     internal static readonly ActorCharacter Lead = new("Self-test Lead", 0, CharacterKind.Player, 0, 201);
@@ -30,9 +28,10 @@ internal static class SelfTestScene
     /// <summary>The scene as the builder makes it, with its anchor at the origin and fixed ids so its file only changes when its content does.</summary>
     internal static Scene Build()
     {
-        Track[] tracks = [Watching(), Following()];
-        var entries = tracks.Select((t, i) => new PlaylistEntry(Id(2, i), t.Id)).ToArray();
+        Track[] shots = [Watching(), Following()];
+        var entries = shots.Select((t, i) => new PlaylistEntry(Id(2, i), t.Id)).ToArray();
         var playlist = new Playlist(Id(3, 0), PlaylistEditing.FirstName, entries);
+        var cases = new Playlist(SelfTestChecks.RegressionPlaylist, "Camera cases", RegressionScene.Entries());
         var timeline = new SceneChoreography(
             Id(4, 0),
             ChoreographyEditing.FirstName,
@@ -43,9 +42,9 @@ internal static class SelfTestScene
             ]
         );
         return new Scene(
-            tracks,
+            [.. shots, .. RegressionScene.Tracks(Vector3.UnitY * SelfTestChecks.RegressionHeight)],
             new HashSet<Guid>(),
-            [playlist],
+            [playlist, cases],
             playlist.Id,
             SwitchboardEditing.Empty(),
             Anchor.Origin,
@@ -59,6 +58,16 @@ internal static class SelfTestScene
 
     /// <summary>The committed scene file's path in the repository.</summary>
     internal static string FilePath() => Path.Combine(Fixtures.RepositoryRoot(), "tests", "scenes", FileName);
+
+    /// <summary>The scene as its committed file holds it.</summary>
+    internal static Scene Read() => SceneJson.Read(File.ReadAllText(FilePath()));
+
+    /// <summary>The committed scene with the camera regression cases' playlist selected.</summary>
+    internal static Scene ReadOnCases() => PlaylistEditing.Select(Read(), SelfTestChecks.RegressionPlaylist);
+
+    /// <summary>The Watch Target and Follow Target shots' tracks in <paramref name="scene"/>.</summary>
+    internal static IReadOnlyList<Track> Shots(Scene scene) =>
+        [SceneEditing.Get(scene, SelfTestChecks.WatchTrack), SceneEditing.Get(scene, SelfTestChecks.FollowTrack)];
 
     /// <summary>The rows the Timeline has once <paramref name="scene"/> is open.</summary>
     internal static ActorRows Restored(Scene scene)

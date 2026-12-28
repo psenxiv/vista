@@ -1,3 +1,4 @@
+using System.Numerics;
 using Vista.Core.Scenes;
 using Vista.Core.Tracks.Aiming;
 using Vista.Core.Tracks.Playback;
@@ -12,36 +13,25 @@ public class RegressionSceneTests
     /// <summary>The most a watched picture may tilt, 0.1° in radians: rounding.</summary>
     private const float TiltFloor = 0.1f * Deg;
 
-    [Fact]
-    public void TheSceneFileIsCurrent() =>
-        RegressionFileIsCurrent(RegressionScene.FilePath(), SceneJson.Write(RegressionScene.Build()));
+    /// <summary>Somewhere in a zone for the grid's centre, so that positions are rounded as they are there.</summary>
+    private static readonly Vector3 Centre = new(-95f, 50f, -10f);
 
     [Fact]
     public void TheCasesFileIsCurrent() =>
-        RegressionFileIsCurrent(RegressionScene.CasesFilePath(), RegressionScene.BuildCases());
-
-    private static void RegressionFileIsCurrent(string path, string built) =>
-        FileIsCurrent(path, built, RegressionScene.WriteVariable, "regression-scene");
-
-    [Fact]
-    public void TheSceneFileIsOffWithSlot1OnItsPlaylistOnProgram()
-    {
-        var scene = SceneJson.Read(File.ReadAllText(RegressionScene.FilePath()));
-
-        Assert.False(scene.Switchboard.Enabled);
-        var playlist = Assert.Single(scene.Playlists);
-        Assert.Equal(new Slot(null, null, playlist.Id), scene.Switchboard.Slots[0]);
-        SameAir(new OnAir(0, null, 0.0, new double?[10]), scene.Switchboard.Live);
-    }
+        FileIsCurrent(
+            RegressionScene.CasesFilePath(),
+            RegressionScene.BuildCases(),
+            RegressionScene.WriteVariable,
+            "self-test-scene"
+        );
 
     [Fact]
-    public void TheSceneHasOnlyItsDeclaredSnaps()
+    public void TheCasesHaveOnlyTheirDeclaredSnaps()
     {
-        var scene = SceneJson.Read(File.ReadAllText(RegressionScene.FilePath()));
-        Assert.Equal(RegressionScene.Cases.Count, scene.Tracks.Count);
+        var scene = EmptyPlaylistScene();
         var problems = new List<string>();
-        var entries = Assert.Single(scene.Playlists).Entries;
-        foreach (var ((track, expected), entry) in scene.Tracks.Zip(RegressionScene.Cases).Zip(entries))
+        var tracks = RegressionScene.Tracks(Centre);
+        foreach (var ((track, expected), entry) in tracks.Zip(RegressionScene.Cases).Zip(RegressionScene.Entries()))
         {
             var world = SceneGeometry.InWorld(scene, track);
             // A watched track plays as its playlist entry does, with Guard standing at its anchor.

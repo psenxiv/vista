@@ -926,7 +926,7 @@ public class TrackEvaluatorTests
     [Fact]
     public void DirectionOfTravelIsUpsideDownAtTheTopOfALoopAndUprightAfter()
     {
-        // A loop in the plane z = 0, as the regression scene's. At its top point, (0, 16, 0), Catmull-Rom's tangent is
+        // A loop in the plane z = 0, as the regression case's. At its top point, (0, 16, 0), Catmull-Rom's tangent is
         // ((-7, 10) - (7, 10)) / 2, straight along -x, and the way out of the climb's vertical passage reversed the way
         // in, so up is the level up inverted: (0, -1, 0). Down the far side the second passage rights it, and along the
         // last leg, straight along +x (points 7 to 9 in a line), up is (0, 1, 0). The look-at point sits 10 yalms along the facing.

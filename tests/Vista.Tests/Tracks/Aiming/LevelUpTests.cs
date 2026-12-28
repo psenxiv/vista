@@ -116,7 +116,7 @@ public class LevelUpTests
     [Fact]
     public void LookAtUnderItsPointTurnsRoundFromPointToPoint()
     {
-        // The regression scene's shot: along x at 5 yalms a second from -10 to 20, passing points at x = -10, 0 and 20 (0, 2
+        // The regression case's shot: along x at 5 yalms a second from -10 to 20, passing points at x = -10, 0 and 20 (0, 2
         // and 6 s), facing its point at (0, 10, 0): (-x, 10, 0). The view is α = atan2(10, -x) from +x, 45° at the first
         // point. The passage is |x| < 10 tan 15° = 2.68; its span starts at the first point, the last left before it, and
         // ends where the view leaves 60° from straight up, x = 10 / tan 30° = 17.32 (α = 150°), short of the last point

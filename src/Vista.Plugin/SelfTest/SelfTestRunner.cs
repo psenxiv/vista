@@ -351,10 +351,10 @@ internal sealed class SelfTestRunner(
             CutShort(ended);
     }
 
-    /// <summary>Opens the camera regression scene over the lead and plays its cases in Live, a line for each.</summary>
+    /// <summary>Selects the camera regression cases in the open scene and plays them in Live, a line for each.</summary>
     private IEnumerable<int> RegressionCases()
     {
-        if (stage.SetRegression(Lead!) is { } unset)
+        if (stage.SelectCases(Act) is { } unset)
         {
             CutShort(unset);
             yield break;

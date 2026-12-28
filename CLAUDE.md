@@ -48,7 +48,7 @@ Everything targets .NET 10, as Dalamud does.
 
 **Mutation testing is slow: it runs once per piece of work, by whoever does the final review, never by an implementer or a fixer.** `make soak` is slow too: an implementer runs `make verify`, then `make soak` once just before committing, never repeatedly while iterating; a fixer or reviewer runs `make verify` only and never re-runs soak. The final review re-runs `make soak` only if Core changed since the last soak, then runs `make mutate SINCE=<base commit>` once over all the changed Core files. Each survivor gets a test or an entry in `tests/Vista.Tests/mutation-rulings.json` saying why it changes nothing. There's no score to reach.
 
-**Every fixed camera bug gets a case in the camera regression scene** (`tests/Vista.Tests/Regression/RegressionScene.cs`) with its expected number of snaps. Run `make regression-scene` and commit the rewritten file with it.
+**Every fixed camera bug gets a camera regression case** (`tests/Vista.Tests/Regression/RegressionScene.cs`) with its expected number of snaps. Run `make self-test-scene` and commit the files it rewrites with it.
 
 **The self-test (Debug, Run self-test) is a smoke test of Vista in the game; keep it small.** A fixed bug gets a check or a scene case there (`tests/Vista.Tests/SelfTest/SelfTestScene.cs`, then `make self-test-scene`) only when it shows only in the game and a run would have caught it. Whatever a Core test can pin gets the Core test and nothing there.
 
@@ -97,7 +97,7 @@ Versions are SemVer's `X.Y.Z` plus `N`, which goes up by one for every shipped b
 
 In-game verification is the user's. For big work, write a checklist in `tests/in-game/cases/` (gitignored) and list it in `cases/manifest.json`; `tests/in-game/README.md` gives the format. Never overwrite one that hasn't been run. Delete it once its results are in.
 
-A checklist for any change to aim, timing or paths includes one pass of the camera regression scene (`tests/scenes/Vista - Camera Regression.json`), copied into the save folder's `vistaxiv/scenes/` and played in Live. Point at the scene rather than repeating its cases.
+A checklist for any change to aim, timing or paths asks for one run of the self-test (Debug, Run self-test), which plays every camera regression case.
 
 Game logs: `~/Library/Application Support/XIV on Mac/logs/dalamud.log`.
 

@@ -8,22 +8,11 @@ namespace Vista.Tests.SelfTest;
 public class SelfTestChecksTests
 {
     [Fact]
-    public void TheScenesHaveTheirReservedNames() =>
-        Assert.Equal(
-            ("Vista - Self Test", "Vista - Self Test Cameras"),
-            (SelfTestChecks.SceneName, SelfTestChecks.RegressionName)
-        );
+    public void TheSceneHasItsReservedName() => Assert.Equal("Vista - Self Test", SelfTestChecks.SceneName);
 
     [Fact]
-    public void ThePlayersOwnCopyOfTheRegressionSceneIsntReplaced() =>
-        Assert.NotEqual(RegressionScene.FileName, $"{SelfTestChecks.RegressionName}.json");
-
-    [Fact]
-    public void TheRegressionFilesAreTheOnesGenerated() =>
-        Assert.Equal(
-            (RegressionScene.FileName, RegressionScene.CasesFileName),
-            ($"{SelfTestChecks.RegressionFile}.json", $"{SelfTestChecks.RegressionCases}.json")
-        );
+    public void TheCasesFileIsTheOneGenerated() =>
+        Assert.Equal(RegressionScene.CasesFileName, $"{SelfTestChecks.RegressionCases}.json");
 
     [Fact]
     public void TheLeadsFurthestFromTheShotsIsTheirSecondMarkOnASlope() =>

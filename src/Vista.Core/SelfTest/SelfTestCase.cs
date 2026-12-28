@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Vista.Core.SelfTest;
 
-/// <summary>One case of the camera regression scene: its track's name, and how many snaps it has by design over every pass its playlist entry plays.</summary>
+/// <summary>One camera regression case: its track's name, and how many snaps it has by design over every pass its playlist entry plays.</summary>
 public sealed record SelfTestCase(string Name, int Snaps)
 {
     private static readonly JsonSerializerOptions Options = new()

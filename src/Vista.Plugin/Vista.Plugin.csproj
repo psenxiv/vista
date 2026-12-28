@@ -18,7 +18,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(Configuration)' != 'Release'">
     <EmbeddedResource
-      Include="..\..\tests\scenes\Vista - Self Test.json;..\..\tests\scenes\Vista - Camera Regression.json;..\..\tests\scenes\Vista - Camera Regression Cases.json"
+      Include="..\..\tests\scenes\Vista - Self Test.json;..\..\tests\scenes\Vista - Camera Regression Cases.json"
       LogicalName="Vista.SelfTest.%(Filename)%(Extension)"
     />
   </ItemGroup>

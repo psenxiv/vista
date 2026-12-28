@@ -5,6 +5,7 @@ using Vista.Core.Scenes;
 using Vista.Core.SelfTest;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
+using Vista.Tests.Regression;
 using Xunit;
 using static Vista.Tests.Choreography.ChoreographyFixtures;
 
@@ -26,14 +27,14 @@ public class SelfTestSceneTests
         Fixtures.FileIsCurrent(
             SelfTestScene.FilePath(),
             SceneJson.Write(SelfTestScene.Build()),
-            SelfTestScene.WriteVariable,
+            RegressionScene.WriteVariable,
             "self-test-scene"
         );
 
     [Fact]
     public void TheRowsAreLabelledAndGivenToCharactersWhoCantExist()
     {
-        var actors = Assert.Single(Read().Choreographies).Actors;
+        var actors = Assert.Single(SelfTestScene.Read().Choreographies).Actors;
 
         Assert.Equal([SelfTestChecks.LeadRow, SelfTestChecks.PartnerRow], actors.Select(a => a.Id));
         Assert.Equal(["Lead", "Partner"], actors.Select(a => a.Actor.Label));
@@ -44,7 +45,7 @@ public class SelfTestSceneTests
     [Fact]
     public void TheLeadWalksWavesRunsAndSitsAtFixedTimes()
     {
-        var lead = SelfTestScene.Rows(Read()).Lead;
+        var lead = SelfTestScene.Rows(SelfTestScene.Read()).Lead;
 
         StartsAre(lead.Actor, 1.0, 4.5, 10.0);
         // 5 yalms at a walk's 2 a second.
@@ -63,7 +64,7 @@ public class SelfTestSceneTests
     [Fact]
     public void EachActorLooksAtTheOthersRowOnlyOnceTheirOwnWaveIsOver()
     {
-        var (lead, partner) = SelfTestScene.Rows(Read());
+        var (lead, partner) = SelfTestScene.Rows(SelfTestScene.Read());
 
         StartsAre(partner.Actor, 2.0);
         BlockIs(partner, 0, 2.0, 6.0);
@@ -80,7 +81,7 @@ public class SelfTestSceneTests
     [Fact]
     public void ThePlayheadIsPutInsideThreeOfTheLeadsActionsAndPastTheirTargetFlag()
     {
-        var lead = SelfTestScene.Rows(Read()).Lead;
+        var lead = SelfTestScene.Rows(SelfTestScene.Read()).Lead;
 
         Assert.Equal(
             [Activity.Running, Activity.Walking, Activity.Emoting],
@@ -93,7 +94,7 @@ public class SelfTestSceneTests
     [Fact]
     public void EveryStartAndMarkIsOnTheGroundNearTheAnchor()
     {
-        var scene = Read();
+        var scene = SelfTestScene.Read();
         Assert.True(scene.AnchorPlaced);
 
         foreach (var actor in Assert.Single(scene.Choreographies).Actors.Select(a => a.Actor))
@@ -114,10 +115,9 @@ public class SelfTestSceneTests
     [Fact]
     public void TheLeadIsAlwaysNearerEachShotsAnchorThanThePartner()
     {
-        var scene = Read();
+        var scene = SelfTestScene.Read();
         var (lead, partner) = SelfTestScene.Rows(scene);
-        var anchors = scene.Tracks.Select(t => SceneGeometry.WorldAnchor(scene, t).Position).ToList();
-        Assert.Equal(2, anchors.Count);
+        var anchors = SelfTestScene.Shots(scene).Select(t => SceneGeometry.WorldAnchor(scene, t).Position).ToList();
 
         foreach (var time in Times(LongestSeconds))
         foreach (var anchor in anchors)
@@ -134,7 +134,7 @@ public class SelfTestSceneTests
     [Fact]
     public void ThePlaylistOutlastsTheActorsAndEndsWithinAMinute()
     {
-        var scene = Read();
+        var scene = SelfTestScene.Read();
         var state = Fixtures.EmptyPlaylistSession();
         Assert.Null(state.LoadScene(scene));
         var (playlist, loops) = state.SelectedPlaylistRow!.Value;
@@ -151,29 +151,27 @@ public class SelfTestSceneTests
     [Fact]
     public void TheShotsWatchThenFollowThePlaceholderLeadWithNoSmoothing()
     {
-        var scene = Read();
+        var scene = SelfTestScene.Read();
 
         Assert.False(scene.Switchboard.Enabled);
-        var playlist = Assert.Single(scene.Playlists);
+        var playlist = PlaylistEditing.Selected(scene);
+        var shots = SelfTestScene.Shots(scene);
         Assert.Equal([SelfTestChecks.WatchTrack, SelfTestChecks.FollowTrack], playlist.Entries.Select(e => e.TrackId));
         Assert.Equal(playlist.Id, scene.Choreographies[0].PlaylistId);
-        Assert.Equal([AimMode.WatchTarget, AimMode.FollowTarget], scene.Tracks.Select(t => t.Aim));
-        Assert.All(
-            scene.Tracks,
-            t => Assert.Equal(("Self-test Lead", null, 0f), (t.TargetName, t.TargetWorld, t.Smoothing))
-        );
+        Assert.Equal([AimMode.WatchTarget, AimMode.FollowTarget], shots.Select(t => t.Aim));
+        Assert.All(shots, t => Assert.Equal(("Self-test Lead", null, 0f), (t.TargetName, t.TargetWorld, t.Smoothing)));
         // The shot rules turn the second's one point with the lead.
-        Assert.Single(scene.Tracks[1].Points);
-        Assert.True(scene.Tracks[1].FollowTurns);
+        Assert.Single(shots[1].Points);
+        Assert.True(shots[1].FollowTurns);
     }
 
     [Fact]
     public void TheCameraStaysNearTheAnchorAndClearOfTheLead()
     {
-        var scene = Read();
+        var scene = SelfTestScene.Read();
         var lead = SelfTestScene.Rows(scene).Lead;
         var cut = 0.0;
-        foreach (var track in scene.Tracks.Select(t => SceneGeometry.InWorld(scene, t)))
+        foreach (var track in SelfTestScene.Shots(scene).Select(t => SceneGeometry.InWorld(scene, t)))
         {
             var evaluator = new TrackEvaluator(track);
             var characters = new NearbyCharacters();
@@ -192,7 +190,20 @@ public class SelfTestSceneTests
         }
     }
 
-    private static Scene Read() => SceneJson.Read(File.ReadAllText(SelfTestScene.FilePath()));
+    [Fact]
+    public void TheSecondPlaylistHoldsTheCameraCasesWellAboveTheGround()
+    {
+        var scene = SelfTestScene.Read();
+
+        Assert.Equal(2, scene.Playlists.Count);
+        var entries = scene.Playlists[1].Entries;
+        Assert.Equal(SelfTestChecks.RegressionPlaylist, scene.Playlists[1].Id);
+        Assert.Equal(28, entries.Count);
+        var cases = entries.Select(e => SceneGeometry.InWorld(scene, SceneEditing.Get(scene, e.TrackId))).ToList();
+        Assert.All(cases, track => Assert.Equal(30f, track.Anchor.Position.Y));
+        // The lowest point is 10 y below its anchor.
+        Assert.Equal(20f, cases.SelectMany(track => track.Points).Min(point => point.Position.Y), 1e-3f);
+    }
 
     private static IEnumerable<double> Times(double end) =>
         Enumerable.Range(0, (int)(end / Step) + 1).Select(i => i * Step);

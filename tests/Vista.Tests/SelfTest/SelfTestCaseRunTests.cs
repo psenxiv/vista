@@ -177,13 +177,13 @@ public class SelfTestCaseRunTests
     [Theory]
     [MemberData(nameof(FrameTimes))]
     public void EveryRegressionCasePassesWhateverTheFrameTimes(float[] steps) =>
-        AssertEveryCasePasses(SceneJson.Read(File.ReadAllText(RegressionScene.FilePath())), null, steps);
+        AssertEveryCasePasses(SelfTestScene.ReadOnCases(), null, steps);
 
     [Fact]
     public void EveryRegressionCasePassesWhereverTheSceneIsPut()
     {
         // About as far out as the game's zones go, where a position is rounded to 6e-5 yalms.
-        var scene = SceneJson.Read(File.ReadAllText(RegressionScene.FilePath()));
+        var scene = SelfTestScene.ReadOnCases();
 
         AssertEveryCasePasses(
             scene with
@@ -198,7 +198,7 @@ public class SelfTestCaseRunTests
     [Fact]
     public void EveryRegressionCasePassesWithTheWatchedCharacterThere()
     {
-        var scene = SceneJson.Read(File.ReadAllText(RegressionScene.FilePath()));
+        var scene = SelfTestScene.ReadOnCases();
         var watched = SceneGeometry.InWorld(scene, scene.Tracks[^1]);
 
         AssertEveryCasePasses(scene, GuardStanding(watched.Anchor.Position), 1f / 60f);

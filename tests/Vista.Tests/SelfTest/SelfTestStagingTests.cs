@@ -1,10 +1,8 @@
 #if DEBUG
 using System.Numerics;
 using Vista.Core.Choreography;
-using Vista.Core.Scenes;
 using Vista.Core.SelfTest;
 using Vista.Core.Session;
-using Vista.Tests.Regression;
 using Xunit;
 
 namespace Vista.Tests.SelfTest;
@@ -70,11 +68,16 @@ public class SelfTestStagingTests
         var state = Editing();
         Assert.Null(state.SwitchTrack(following ? SelfTestChecks.FollowTrack : SelfTestChecks.WatchTrack));
         var points = state.Scene.Tracks.SelectMany(t => t.Points).ToList();
+        var cases = state.Scene.Tracks.Skip(2).ToList();
 
         Assert.Null(SelfTestStaging.Set(state, Feet, "Wol", "Omega"));
 
-        Assert.All(state.Scene.Tracks, t => Assert.Equal(("Wol", "Omega"), (t.TargetName, t.TargetWorld)));
+        Assert.All(
+            SelfTestScene.Shots(state.Scene),
+            t => Assert.Equal(("Wol", "Omega"), (t.TargetName, t.TargetWorld))
+        );
         Assert.Equal(points, state.Scene.Tracks.SelectMany(t => t.Points));
+        Assert.Equal(cases, state.Scene.Tracks.Skip(2));
     }
 
     [Fact]
@@ -107,57 +110,34 @@ public class SelfTestStagingTests
     public void OutsideEditItsRefused() =>
         Assert.Equal("Anchors can only be selected while editing.", SelfTestStaging.Set(Opened(), Feet, "Wol", null));
 
-    /// <summary>The camera regression scene open, in Edit.</summary>
-    private static SessionState EditingRegression()
+    [Fact]
+    public void TheCasesAreSelectedWithAnEmptyTimelineAndTheActorsKeepsItsPlaylist()
     {
-        var state = Fixtures.EmptyPlaylistSession();
-        Assert.Null(state.LoadScene(RegressionScene.Build()));
-        state.Edit();
-        return state;
+        var state = Editing();
+        Assert.Null(SelfTestStaging.Set(state, Feet, "Wol", "Omega"));
+        var shots = state.Scene.Playlists[0].Id;
+        var actors = state.Scene.SelectedChoreographyId;
+
+        Assert.Null(SelfTestStaging.SelectCases(state, state.NewChoreography));
+
+        Assert.Equal(SelfTestChecks.RegressionPlaylist, state.Scene.SelectedPlaylistId);
+        var selected = ChoreographyEditing.Selected(state.Scene);
+        Assert.Empty(selected.Actors);
+        Assert.Equal(SelfTestChecks.RegressionPlaylist, selected.PlaylistId);
+        var kept = state.Scene.Choreographies.Single(c => c.Id == actors);
+        Assert.Equal((shots, 2), (kept.PlaylistId, kept.Actors.Count));
+        AreAt([Feet], [state.Scene.Anchor.Position]);
     }
 
     [Fact]
-    public void TheRegressionSceneMovesOverTheLeadWithEveryTrack()
+    public void TheCasesArentSelectedWhenTheTimelineIsRefusedOrOutsideEdit()
     {
-        var state = EditingRegression();
-        var stored = state.Scene.Tracks;
+        var state = Editing();
+        var shots = state.Scene.SelectedPlaylistId;
 
-        Assert.Null(SelfTestStaging.SetRegression(state, Feet));
-
-        // 30 y above (100, 5, -20). The tracks are stored from the scene's anchor, so unchanged they have moved with it.
-        AreAt([new Vector3(100f, 35f, -20f)], [state.Scene.Anchor.Position]);
-        Assert.Equal(stored, state.Scene.Tracks);
-        Assert.Null(state.Selection.Anchor);
-    }
-
-    [Fact]
-    public void NoTrackOfTheRegressionSceneComesNearTheGround()
-    {
-        var state = EditingRegression();
-
-        Assert.Null(SelfTestStaging.SetRegression(state, Vector3.Zero));
-
-        // The lowest point is 10 y below the anchor, which is 30 y up.
-        var lowest = state
-            .Scene.Tracks.Select(track => SceneGeometry.InWorld(state.Scene, track))
-            .SelectMany(track => track.Points.Select(point => point.Position.Y))
-            .Min();
-        Assert.Equal(20f, lowest, 1e-3f);
-    }
-
-    [Fact]
-    public void TheRegressionSceneIsntMovedToNowhereOrOutsideEdit()
-    {
-        var state = EditingRegression();
-        var before = state.Scene;
-
-        Assert.Equal(
-            "where the lead stands isn't a number",
-            SelfTestStaging.SetRegression(state, new Vector3(0f, float.NaN, 0f))
-        );
-        Assert.Same(before, state.Scene);
-        state.Release();
-        Assert.Equal("Anchors can only be selected while editing.", SelfTestStaging.SetRegression(state, Feet));
+        Assert.Equal("no", SelfTestStaging.SelectCases(state, _ => "no"));
+        Assert.Equal("Playlists can only be switched while editing.", SelfTestStaging.SelectCases(Opened(), _ => null));
+        Assert.Equal(shots, state.Scene.SelectedPlaylistId);
     }
 }
 #endif
