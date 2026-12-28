@@ -60,6 +60,24 @@ internal static class SelfTestScene
     /// <summary>The committed scene file's path in the repository.</summary>
     internal static string FilePath() => Path.Combine(Fixtures.RepositoryRoot(), "tests", "scenes", FileName);
 
+    /// <summary>The rows the Timeline has once <paramref name="scene"/> is open.</summary>
+    internal static ActorRows Restored(Scene scene)
+    {
+        var rows = new ActorRows();
+        rows.Restore(
+            new ChoreographySnapshot(ChoreographyPlaces.Entries(scene), null, null),
+            ChoreographyFixtures.RunsOf
+        );
+        return rows;
+    }
+
+    /// <summary>Both rows' schedules, their targets placed as the Timeline places them.</summary>
+    internal static (ActorSchedule Lead, ActorSchedule Partner) Rows(Scene scene)
+    {
+        var rows = Restored(scene);
+        return (rows.Find(SelfTestChecks.LeadRow)!.Schedule, rows.Find(SelfTestChecks.PartnerRow)!.Schedule);
+    }
+
     /// <summary>A fixed id: the kind (2 a playlist entry, 3 a playlist, 4 a timeline) and its index.</summary>
     private static Guid Id(int kind, int index) => new($"5e1f7e57-0000-0000-{kind:D4}-{index:D12}");
 

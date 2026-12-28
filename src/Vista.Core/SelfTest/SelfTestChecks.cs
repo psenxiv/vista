@@ -55,5 +55,8 @@ public static class SelfTestChecks
     public const string TargetAndExpression = "target and expression";
     public const string Scrubbing = "scrubbing";
     public const string WindowClosed = "window closed";
+    public const string LiveWithTimeline = "live with the timeline";
+    public const string WatchTarget = "watch target";
+    public const string FollowTarget = "follow target";
 }
 #endif

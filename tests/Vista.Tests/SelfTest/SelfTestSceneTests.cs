@@ -51,7 +51,7 @@ public class SelfTestSceneTests
     [Fact]
     public void TheLeadWalksWavesRunsAndSitsAtFixedTimes()
     {
-        var lead = Rows(Read()).Lead;
+        var lead = SelfTestScene.Rows(Read()).Lead;
 
         StartsAre(lead.Actor, 1.0, 4.5, 10.0);
         // 5 yalms at a walk's 2 a second.
@@ -70,7 +70,7 @@ public class SelfTestSceneTests
     [Fact]
     public void EachActorLooksAtTheOthersRowOnlyOnceTheirOwnWaveIsOver()
     {
-        var (lead, partner) = Rows(Read());
+        var (lead, partner) = SelfTestScene.Rows(Read());
 
         StartsAre(partner.Actor, 2.0);
         BlockIs(partner, 0, 2.0, 6.0);
@@ -87,7 +87,7 @@ public class SelfTestSceneTests
     [Fact]
     public void ThePlayheadIsPutInsideThreeOfTheLeadsActionsAndPastTheirTargetFlag()
     {
-        var lead = Rows(Read()).Lead;
+        var lead = SelfTestScene.Rows(Read()).Lead;
 
         Assert.Equal(
             [Activity.Running, Activity.Walking, Activity.Emoting],
@@ -122,7 +122,7 @@ public class SelfTestSceneTests
     public void TheLeadIsAlwaysNearerEachShotsAnchorThanThePartner()
     {
         var scene = Read();
-        var (lead, partner) = Rows(scene);
+        var (lead, partner) = SelfTestScene.Rows(scene);
         var anchors = scene.Tracks.Select(t => SceneGeometry.WorldAnchor(scene, t).Position).ToList();
         Assert.Equal(2, anchors.Count);
 
@@ -145,7 +145,7 @@ public class SelfTestSceneTests
         var state = Fixtures.EmptyPlaylistSession();
         Assert.Null(state.LoadScene(scene));
         var (playlist, loops) = state.SelectedPlaylistRow!.Value;
-        var ends = Restored(scene).Ends;
+        var ends = SelfTestScene.Restored(scene).Ends;
 
         // 9.5 s watching, then 8.5 s following.
         Assert.Equal(18.0, playlist.Total, 0.01);
@@ -169,13 +169,16 @@ public class SelfTestSceneTests
             scene.Tracks,
             t => Assert.Equal(("Self-test Lead", null, 0f), (t.TargetName, t.TargetWorld, t.Smoothing))
         );
+        // The shot rules turn the second's one point with the lead.
+        Assert.Single(scene.Tracks[1].Points);
+        Assert.True(scene.Tracks[1].FollowTurns);
     }
 
     [Fact]
     public void TheCameraStaysNearTheAnchorAndClearOfTheLead()
     {
         var scene = Read();
-        var lead = Rows(scene).Lead;
+        var lead = SelfTestScene.Rows(scene).Lead;
         var cut = 0.0;
         foreach (var track in scene.Tracks.Select(t => SceneGeometry.InWorld(scene, t)))
         {
@@ -197,21 +200,6 @@ public class SelfTestSceneTests
     }
 
     private static Scene Read() => SceneJson.Read(File.ReadAllText(SelfTestScene.FilePath()));
-
-    /// <summary>The rows the Timeline has once <paramref name="scene"/> is open.</summary>
-    private static ActorRows Restored(Scene scene)
-    {
-        var rows = new ActorRows();
-        rows.Restore(new ChoreographySnapshot(ChoreographyPlaces.Entries(scene), null, null), RunsOf);
-        return rows;
-    }
-
-    /// <summary>Both rows' schedules, their targets placed as the Timeline places them.</summary>
-    private static (ActorSchedule Lead, ActorSchedule Partner) Rows(Scene scene)
-    {
-        var rows = Restored(scene);
-        return (rows.Find(SelfTestChecks.LeadRow)!.Schedule, rows.Find(SelfTestChecks.PartnerRow)!.Schedule);
-    }
 
     private static IEnumerable<double> Times(double end) =>
         Enumerable.Range(0, (int)(end / Step) + 1).Select(i => i * Step);
