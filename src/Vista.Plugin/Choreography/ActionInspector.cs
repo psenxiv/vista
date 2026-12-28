@@ -74,6 +74,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
 
     private readonly PendingEdit<float> pending = new(() => choreography.CanEdit);
 
+    private string targetSearch = string.Empty;
     private string expressionSearch = string.Empty;
 
     // The expressions found for the search text, found afresh each time a list opens.
@@ -268,34 +269,50 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         }
     }
 
-    /// <summary>The target shown, as a list of nobody, the camera, the timeline's other actors and GPose's characters not on it, giving <paramref name="pick"/> the one picked.</summary>
+    /// <summary>The target shown, as a search over nobody, the camera, the timeline's other actors and GPose's characters not on it, giving <paramref name="pick"/> the one picked; Enter picks the first found.</summary>
     private void DrawTarget(ActorRow row, ActorTarget shown, bool enabled, Action<ActorTarget> pick)
     {
         Row(FlagLaneNames.IconOf(FlagLane.Target), FlagLaneNames.Of(FlagLane.Target));
         using var disabled = ImRaii.Disabled(!enabled);
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
-        using var combo = ImRaii.Combo("##target", choreography.TargetName(shown));
+        using var combo = ImRaii.Combo("##target", choreography.TargetName(shown), ImGuiComboFlags.HeightLarge);
         if (!combo)
             return;
-        // Picked once the list is drawn, since picking changes the rows listed.
-        var item = 0;
+        var entered = SearchBox.Draw(ref targetSearch, ImGuiInputTextFlags.EnterReturnsTrue);
+        var text = targetSearch.Trim();
+        var found = EmoteSearch.Of([.. Targets(row)], target => target.Name, text);
+        if (found.Count == 0)
+            SearchBox.Nothing("No matches");
         ActorTarget? picked = null;
-        Choice(ref item, ref picked, ActorTarget.Nobody, choreography.TargetName(ActorTarget.Nobody), shown);
-        Choice(ref item, ref picked, ActorTarget.Camera, choreography.TargetName(ActorTarget.Camera), shown);
-        foreach (var other in choreography.Rows.Rows)
-            if (other.Listed && other.Id != row.Id)
-                Choice(ref item, ref picked, new TargetRow(other.Id), choreography.NameOf(other.Id), shown);
-        foreach (var (actor, _) in choreography.Actors)
-            if (!OnTimeline(row, actor.Who()))
-                Choice(
-                    ref item,
-                    ref picked,
-                    new TargetCharacter(actor.Who() with { Index = 0 }),
-                    $"{actor.Name} ({actor.Index})",
-                    shown
-                );
+        if (entered && text.Length > 0 && found.Count > 0)
+        {
+            picked = found[0].Target;
+            ImGui.CloseCurrentPopup();
+        }
+
+        for (var i = 0; i < found.Count; i++)
+        {
+            // Two characters can have one name.
+            using var id = ImRaii.PushId(i);
+            if (ImGui.Selectable(found[i].Name, found[i].Target == shown))
+                picked = found[i].Target;
+        }
+
         if (picked is not null)
             pick(picked);
+    }
+
+    /// <summary>What an actor can target, each with the name it's listed by.</summary>
+    private IEnumerable<(ActorTarget Target, string Name)> Targets(ActorRow row)
+    {
+        yield return (ActorTarget.Nobody, choreography.TargetName(ActorTarget.Nobody));
+        yield return (ActorTarget.Camera, choreography.TargetName(ActorTarget.Camera));
+        foreach (var other in choreography.Rows.Rows)
+            if (other.Listed && other.Id != row.Id)
+                yield return (new TargetRow(other.Id), choreography.NameOf(other.Id));
+        foreach (var (actor, _) in choreography.Actors)
+            if (!OnTimeline(row, actor.Who()))
+                yield return (new TargetCharacter(actor.Who() with { Index = 0 }), $"{actor.Name} ({actor.Index})");
     }
 
     /// <summary>The expression shown, as a search over none and the game's expressions ranked together, giving <paramref name="pick"/> the one picked; Enter picks the first found.</summary>
@@ -448,20 +465,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             if (other.Listed && other.Who.Resembles(who))
                 return true;
         return false;
-    }
-
-    /// <summary>One of the Target list's items, ticked when it's the one shown, setting <paramref name="picked"/> when it's picked.</summary>
-    private static void Choice(
-        ref int item,
-        ref ActorTarget? picked,
-        ActorTarget target,
-        string name,
-        ActorTarget shown
-    )
-    {
-        using var id = ImRaii.PushId(item++);
-        if (ImGui.Selectable(name, target == shown))
-            picked = target;
     }
 
     private static readonly SeatKind?[] Kinds = [null, SeatKind.Chair, SeatKind.Ground];

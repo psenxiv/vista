@@ -482,6 +482,55 @@ internal sealed class TimelineWithAnActorSelected : TimelineWithActors
     public override string Name => "Timeline/An actor selected";
 }
 
+/// <summary>The Target list open, with its search, over the other actors and a character not on the timeline.</summary>
+internal class TimelineSearchingTargets : TimelineWithActors
+{
+    // Where the Inspector's Target list is in the picture.
+    private static readonly Vector2 Target = new(850f, 250f);
+
+    public TimelineSearchingTargets()
+    {
+        Join(6);
+        Session.SelectRow(4);
+    }
+
+    public override string Name => "Timeline/Searching targets";
+
+    protected int Frame { get; private set; }
+
+    public override void Draw(Vector2 origin, Vector2 size, float dt)
+    {
+        Click(Frame++, Target);
+        base.Draw(origin, size, dt);
+    }
+}
+
+/// <summary>The same with "l" typed: Lina first, whose name starts with it, then those whose names contain it.</summary>
+internal class TimelineWithTargetsFound : TimelineSearchingTargets
+{
+    // The first frame the search has the keyboard; a picture is taken so soon after that it still shows the hint.
+    private const int Types = 4;
+
+    protected virtual char Typed => 'l';
+
+    public override string Name => "Timeline/Searching targets, found";
+
+    public override void Draw(Vector2 origin, Vector2 size, float dt)
+    {
+        if (Frame == Types)
+            ImGui.GetIO().AddInputCharacter(Typed);
+        base.Draw(origin, size, dt);
+    }
+}
+
+/// <summary>The same with a letter in nobody's name typed.</summary>
+internal sealed class TimelineWithNoTargetsFound : TimelineWithTargetsFound
+{
+    protected override char Typed => 'z';
+
+    public override string Name => "Timeline/Searching targets, none found";
+}
+
 internal sealed class TimelineWithTwentyActors : TimelineWithActors
 {
     public TimelineWithTwentyActors()
