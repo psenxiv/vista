@@ -16,7 +16,6 @@ internal static class Services
         Set(Fake.Of<INotificationManager>());
         Set(Fake.Of<IFramework>());
         Set(Fake.Of<IDalamudPluginInterface>());
-        Set(Fake.Of<IFramework>());
     }
 
     /// <summary>Whether the game says it's in GPose.</summary>
