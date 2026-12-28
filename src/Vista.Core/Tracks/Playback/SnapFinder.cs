@@ -118,8 +118,8 @@ public sealed class SnapFinder(
         }
     }
 
-    /// <summary>True when the change of <paramref name="left"/> from <paramref name="a"/> to <paramref name="b"/> is over a quarter of all the change from a window before to a window after, or isn't a number.</summary>
-    /// <remarks>Measured about the change itself, not over the window it was found in: a fast turn moves in small steps from rounding, and a window that only caught its tail would take one for a snap.</remarks>
+    /// <summary>True when the change of <paramref name="left"/> from <paramref name="a"/> to <paramref name="b"/> is over a quarter of the change over the window centred on it, or isn't a number.</summary>
+    /// <remarks>Centred on the change, not the window it was found in: a fast turn moves in small steps from rounding, and a window holding only its first or last few would take one for a snap. The change on either side counts when it's more than the whole window's, as where a turn comes straight back.</remarks>
     private bool StandsOut(
         Func<CameraState, CameraState, float> distance,
         (double Time, CameraState Frame) a,
@@ -127,9 +127,11 @@ public sealed class SnapFinder(
         float left
     )
     {
-        var before = distance(frame(Math.Max(a.Time - StepWindow, 0.0)), a.Frame);
-        var after = distance(b.Frame, frame(Math.Min(b.Time + StepWindow, duration)));
-        return !(left <= (before + left + after) / 4);
+        var middle = (a.Time + b.Time) / 2;
+        var first = frame(Math.Max(middle - (StepWindow / 2), 0.0));
+        var last = frame(Math.Min(middle + (StepWindow / 2), duration));
+        var eitherSide = MathF.Max(distance(first, a.Frame), distance(b.Frame, last));
+        return !(left <= MathF.Max(distance(first, last), eitherSide) / 4);
     }
 
     private static float Turn(CameraState a, CameraState b) => Vector3.Distance(a.Forward, b.Forward);
