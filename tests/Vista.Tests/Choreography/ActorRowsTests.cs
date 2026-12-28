@@ -1081,7 +1081,7 @@ public class ActorRowsTests
         rows.SelectFlag(second, new FlagAt(FlagLane.Sitting, 1));
         var other = rows.Find(second)!.Schedule;
 
-        rows.SetSeat(first, 1.0, Raised);
+        rows.SetSeat(first, 1.0, Raised, rows.Selection);
 
         Assert.Equal(
             [
@@ -1104,12 +1104,46 @@ public class ActorRowsTests
         rows.Remove(second);
         var (version, schedule) = (rows.Version, rows.Find(first)!.Schedule);
 
-        rows.SetSeat(first, 1.0, Raised);
-        rows.SetSeat(first, 0.0, Raised);
-        rows.SetSeat(second, 1.0, Raised);
+        rows.SetSeat(first, 1.0, Raised, rows.Selection);
+        rows.SetSeat(first, 0.0, Raised, rows.Selection);
+        rows.SetSeat(second, 1.0, Raised, rows.Selection);
 
         Assert.Equal(version, rows.Version);
         Assert.Same(schedule, rows.Find(first)!.Schedule);
+    }
+
+    [Fact]
+    public void NothingTypedInOneChoreographyLandsOnARowOfAnother()
+    {
+        var (rows, first, _) = TwoSeated();
+        rows.Select(first);
+        var typed = rows.Selection;
+        // A duplicate's rows have the same ids and actors as the ones typed in.
+        var copy = rows.Snapshot();
+        rows.Clear();
+        rows.Restore(copy, RunsOf);
+        var (version, schedule) = (rows.Version, rows.Find(first)!.Schedule);
+
+        Assert.False(rows.SeatFrom(first, 5.0, Raised, typed));
+        rows.SetSeat(first, 1.0, Raised, typed);
+        rows.Revise(first, new Actor(Vector3.Zero, 0f, []), typed);
+
+        Assert.Equal(version, rows.Version);
+        Assert.Same(schedule, rows.Find(first)!.Schedule);
+        SelectedIs(rows, first);
+        Assert.Null(rows.SelectedFlag);
+    }
+
+    [Fact]
+    public void WhatWasTypedStillLandsOnceTheSameChoreographyIsRestored()
+    {
+        var (rows, first, _) = TwoSeated();
+        rows.Select(first);
+        var typed = rows.Selection;
+
+        rows.Restore(rows.Snapshot(), RunsOf);
+
+        Assert.True(rows.SeatFrom(first, 5.0, Raised, typed));
     }
 
     [Fact]

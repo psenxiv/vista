@@ -19,6 +19,9 @@ public sealed class ActorRows
     private readonly List<ActorCharacter> moved = [];
     private int lastId;
     private int lastCasting;
+
+    // One more each time the rows are cleared for another choreography or scene.
+    private int choreography;
     private int? selected;
 
     // The actions Ctrl added to the selection, besides the selected one.
@@ -48,7 +51,7 @@ public sealed class ActorRows
         selected is { } row && SelectedAction is { } action ? [.. picked, (row, action)] : picked;
 
     /// <summary>What's selected now, kept as it is when the selection changes.</summary>
-    public RowsSelection Selection => new(selected, SelectedAction, SelectedFlag, [.. Picked]);
+    public RowsSelection Selection => new(choreography, selected, SelectedAction, SelectedFlag, [.. Picked]);
 
     /// <summary>When each listed row ends, its last flag and room for its name counted, and whether it's endless, in a list filled afresh at each call.</summary>
     public IReadOnlyList<(double End, bool Endless)> Ends
@@ -155,6 +158,13 @@ public sealed class ActorRows
             selected,
             SelectedAction
         );
+
+    /// <summary>Takes every row away, for another choreography's or scene's to be put in.</summary>
+    public void Clear()
+    {
+        Restore(new ChoreographySnapshot([], null, null), _ => _ => default);
+        choreography++;
+    }
 
     /// <summary>Puts the listed rows and the selection back as they were; a row that's gone is laid out with <paramref name="runs"/> and <paramref name="emotes"/>.</summary>
     public void Restore(
@@ -305,19 +315,23 @@ public sealed class ActorRows
             SelectedFlag = null;
     }
 
-    /// <summary>Gives a row another actor with as many actions and flags, as <see cref="Set"/> does while the selection is still <paramref name="typed"/>, and leaving what's selected as it is otherwise.</summary>
+    /// <summary>Gives a row the actor a field typed with <paramref name="typed"/> selected made, changing the selection only while it's still that; dropped once the rows are of another choreography.</summary>
     public void Revise(int id, Actor actor, RowsSelection typed)
     {
         if (Selection == typed)
             Set(id, actor);
-        else if (Find(id) is { } row)
+        else if (typed.Choreography == choreography && Find(id) is { } row)
             Give(row, actor);
     }
 
-    /// <summary>Changes how a row's actor is seated from <paramref name="time"/>, selecting the flag that does while the selection is still <paramref name="typed"/>, and leaving what's selected as it is otherwise; false when the row is gone, they aren't seated then, or nothing changes.</summary>
+    /// <summary>Changes how a row's actor is seated from <paramref name="time"/>, selecting the flag that does only while <paramref name="typed"/> is still selected; false when nothing changes.</summary>
     public bool SeatFrom(int id, double time, Func<ActorSitting, ActorSitting> change, RowsSelection typed)
     {
-        if (Find(id) is not { } row || row.Schedule.SittingAt(time) is not { Seated: true } now)
+        if (
+            typed.Choreography != choreography
+            || Find(id) is not { } row
+            || row.Schedule.SittingAt(time) is not { Seated: true } now
+        )
             return false;
         var before = row.Schedule.Actor;
         var (actor, flag) = FlagEditing.AddSitting(before, time, change(now));
@@ -341,10 +355,14 @@ public sealed class ActorRows
         return true;
     }
 
-    /// <summary>Changes the seat of a row's sitting flag at <paramref name="time"/>, leaving what's selected as it is, unless the row or the flag is gone.</summary>
-    public void SetSeat(int id, double time, Func<ActorSitting, ActorSitting> change)
+    /// <summary>Changes the seat of a row's sitting flag at <paramref name="time"/>, unless it's gone or the rows are of another choreography than <paramref name="typed"/>.</summary>
+    public void SetSeat(int id, double time, Func<ActorSitting, ActorSitting> change, RowsSelection typed)
     {
-        if (Find(id) is not { } row || row.Schedule.Actor.Sitting.IndexAt(time) is not { } flag)
+        if (
+            typed.Choreography != choreography
+            || Find(id) is not { } row
+            || row.Schedule.Actor.Sitting.IndexAt(time) is not { } flag
+        )
             return;
         var actor = row.Schedule.Actor;
         var found = actor.Sitting.Points[flag];

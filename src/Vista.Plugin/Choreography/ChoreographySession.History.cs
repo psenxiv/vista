@@ -30,9 +30,13 @@ internal sealed partial class ChoreographySession
     /// <summary>Redoes the last edit of the actions that was undone, ending a drag.</summary>
     public void Redo() => Step(history.Redo);
 
+    /// <summary>Raised before the choreographies are changed or another is selected, for a field's held value to be applied first.</summary>
+    public event EventHandler? Changing;
+
     /// <summary>Selects choreography <paramref name="id"/> and puts its actors into the rows. Not a step to undo. Returns why it was refused, or null.</summary>
     public string? SelectChoreography(Guid id)
     {
+        Changing?.Invoke(this, EventArgs.Empty);
         Dragging = false;
         Follow();
         var refusal = game.State.SelectChoreography(id);
@@ -56,6 +60,7 @@ internal sealed partial class ChoreographySession
     /// <summary>Runs a choreography operation as one step to undo, with the rows written into the scene before it and read from it after.</summary>
     private string? Operate(Func<string?> operation)
     {
+        Changing?.Invoke(this, EventArgs.Empty);
         Dragging = false;
         Follow();
         string? refusal = null;
@@ -129,7 +134,7 @@ internal sealed partial class ChoreographySession
         if (follower.Switched(game.State))
         {
             // Emptied first, so that no row of the last one is kept for one of the same id.
-            Rows.Restore(new ChoreographySnapshot([], null, null), RunsOf, Emotes.Find);
+            Rows.Clear();
             cast.Recast(rows.Actors);
             moved = true;
         }

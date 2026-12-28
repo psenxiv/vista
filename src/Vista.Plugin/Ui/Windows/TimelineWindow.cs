@@ -59,6 +59,7 @@ internal sealed class TimelineWindow : Window
         this.guide = guide;
         timeline = new TimelineRows(game, choreography);
         inspector = new ActionInspector(choreography);
+        choreography.Changing += (_, _) => inspector.Close();
         emotes = new EmotePicker(choreography);
         RespectCloseHotkey = false;
         // The wheel zooms and scrolls the timeline; it must never scroll the window as well.
@@ -110,6 +111,7 @@ internal sealed class TimelineWindow : Window
         timeline.Draw(new Vector2(MathF.Max(1f, width), height));
         if (showInspector)
             DrawInspector(height);
+        inspector.SettleUnshown();
         compartments.Resize();
     }
 

@@ -37,7 +37,7 @@ internal static class PendingField
             )
         )
             edit.Hold(id, value, current, apply);
-        Settle(edit, id);
+        edit.Settle(id, ImGui.IsItemActive());
     }
 
     /// <summary>True while drag field <paramref name="id"/>, in the window and id scope being drawn, is being typed into.</summary>
@@ -80,14 +80,6 @@ internal static class PendingField
         var value = edit.ValueOr(id, current);
         if (field(ref value))
             edit.Hold(id, value, current, apply);
-        Settle(edit, id);
-    }
-
-    /// <summary>Applies field <paramref name="id"/>'s held value once the item just drawn is no longer active.</summary>
-    private static void Settle<T>(PendingEdit<T> edit, string id)
-        where T : IEqualityOperators<T, T, bool>
-    {
-        if (!ImGui.IsItemActive())
-            edit.Commit(id);
+        edit.Settle(id, ImGui.IsItemActive());
     }
 }

@@ -88,6 +88,39 @@ public class PendingEditTests
     }
 
     [Fact]
+    public void AValueIsAppliedInTheFrameItsFieldStopsBeingShown()
+    {
+        var applied = new List<float>();
+        var edit = new PendingEdit<float>(() => true);
+
+        // Typed into on the first frame, and shown still active on the second.
+        edit.Hold("height", 0.3f, 0f, applied.Add);
+        edit.Settle("height", active: true);
+        edit.SettleUnshown();
+        edit.Settle("height", active: true);
+        edit.SettleUnshown();
+        Assert.Empty(applied);
+
+        // Only another field is shown on the third.
+        edit.Settle("depth", active: false);
+        edit.SettleUnshown();
+        Assert.Equal([0.3f], applied);
+        Assert.Null(edit.HeldBy);
+    }
+
+    [Fact]
+    public void AShownFieldsValueIsAppliedOnceItIsLetGo()
+    {
+        var applied = new List<float>();
+        var edit = new PendingEdit<float>(() => true);
+        edit.Hold("height", 0.3f, 0f, applied.Add);
+
+        edit.Settle("height", active: false);
+
+        Assert.Equal([0.3f], applied);
+    }
+
+    [Fact]
     public void ClearDropsTheHeldValue()
     {
         var applied = new List<float>();

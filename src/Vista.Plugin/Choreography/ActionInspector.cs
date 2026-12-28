@@ -72,11 +72,14 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     // What was selected at the last draw, which a value typed then was typed with.
     private RowsSelection? last;
 
-    /// <summary>Applies a field still held, since a closed window never reports it let go.</summary>
+    /// <summary>Applies a field still held, before what it was typed for goes or since a closed window never reports it let go.</summary>
     public void Close()
     {
         pending.Commit();
     }
+
+    /// <summary>Applies a held field that wasn't drawn this frame. Call each frame, after <see cref="Draw"/> if that's called.</summary>
+    public void SettleUnshown() => pending.SettleUnshown();
 
     /// <summary>Draws the selected block's fields, the selected flag's, the selected actor's, or who there is to select.</summary>
     public void Draw()
@@ -93,7 +96,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         if (row is null)
             return;
         if (selectedFlag is { } flag)
-            DrawFlag(row, flag);
+            DrawFlag(row, flag, selection);
         else if (action is { } index)
             using (ImRaii.Disabled(!choreography.CanEdit))
                 DrawAction(new Shown(row.Id, index, row.Schedule, selection));
@@ -180,7 +183,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     }
 
     /// <summary>A flag's time and the target, expression or sitting it sets, or nothing when the row hasn't got it.</summary>
-    private void DrawFlag(ActorRow row, FlagAt flag)
+    private void DrawFlag(ActorRow row, FlagAt flag, RowsSelection selection)
     {
         if (!row.Has(flag))
             return;
@@ -213,7 +216,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 );
                 break;
             case FlagLane.Sitting:
-                DrawSeat(row, index);
+                DrawSeat(row, index, selection);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(flag), flag, "There's no such row of flags.");
@@ -306,7 +309,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     }
 
     /// <summary>A sitting flag's kind and, for a seat, its pose and, for a chair, its height and depth.</summary>
-    private void DrawSeat(ActorRow row, int index)
+    private void DrawSeat(ActorRow row, int index, RowsSelection selection)
     {
         var (time, shown) = row.Schedule.Actor.Sitting.Points[index];
         DrawSitting(shown.Kind, kind => choreography.SetSitting(row.Id, index, new ActorSitting(kind)));
@@ -316,7 +319,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 seat,
                 $"{row.Id}-{index}",
                 sitting => choreography.SetSitting(row.Id, index, sitting),
-                change => choreography.SetSeat(row.Id, time, change)
+                change => choreography.SetSeat(row.Id, time, change, selection)
             );
     }
 

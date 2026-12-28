@@ -8,6 +8,9 @@ public sealed class PendingEdit<T>(Func<bool> canApply)
 {
     private (string Id, T Value, T Shown, Action<T> Apply)? pending;
 
+    // Whether the field holding a value has been shown since the last SettleUnshown.
+    private bool shown;
+
     /// <summary>The field holding a value, or null.</summary>
     public string? HeldBy => pending?.Id;
 
@@ -32,6 +35,24 @@ public sealed class PendingEdit<T>(Func<bool> canApply)
     {
         if (pending is { } p && p.Id == id)
             Commit();
+    }
+
+    /// <summary>Notes that field <paramref name="id"/> is shown this frame, applying its held value unless it's still <paramref name="active"/>.</summary>
+    public void Settle(string id, bool active)
+    {
+        if (HeldBy != id)
+            return;
+        shown = true;
+        if (!active)
+            Commit();
+    }
+
+    /// <summary>Applies the held value if its field wasn't shown since the last call. Call at the end of each frame.</summary>
+    public void SettleUnshown()
+    {
+        if (!shown)
+            Commit();
+        shown = false;
     }
 
     /// <summary>Drops the held value without applying it.</summary>

@@ -28,11 +28,11 @@ internal sealed partial class ChoreographySession
         actor.Asked = true;
     }
 
-    /// <summary>Changes the seat of a row's sitting flag at <paramref name="time"/>, leaving what's selected as it is.</summary>
-    public void SetSeat(int row, double time, Func<ActorSitting, ActorSitting> change)
+    /// <summary>Changes the seat of a row's sitting flag at <paramref name="time"/>, by a field typed with <paramref name="typed"/> selected.</summary>
+    public void SetSeat(int row, double time, Func<ActorSitting, ActorSitting> change, RowsSelection typed)
     {
         if (CanEdit)
-            Change(() => Rows.SetSeat(row, time, change));
+            Change(() => Rows.SetSeat(row, time, change, typed));
     }
 
     /// <summary>The name a sitting is shown by: Standing, Chair or Ground, then its pose unless it's the Default.</summary>
