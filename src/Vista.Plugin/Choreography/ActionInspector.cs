@@ -334,17 +334,15 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         using var combo = ImRaii.Combo("##target", choreography.TargetName(shown), ImGuiComboFlags.HeightLarge);
         if (!combo)
             return;
-        var entered = SearchBox.Draw(ref targetSearch, ImGuiInputTextFlags.EnterReturnsTrue);
-        var text = targetSearch.Trim();
-        var found = EmoteSearch.Of([.. Targets(row)], target => target.Name, text);
-        if (found.Count == 0)
-            SearchBox.Nothing("No matches");
         ActorTarget? picked = null;
-        if (entered && text.Length > 0 && found.Count > 0)
-        {
+        if (
+            SearchBox.Find(
+                ref targetSearch,
+                text => EmoteSearch.Of([.. Targets(row)], target => target.Name, text),
+                out var found
+            )
+        )
             picked = found[0].Target;
-            ImGui.CloseCurrentPopup();
-        }
 
         for (var i = 0; i < found.Count; i++)
         {
@@ -383,22 +381,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         // The list for the playhead and a selected flag's share this, and only one is open at a time.
         if (ImGui.IsWindowAppearing())
             expressionFound = null;
-        var entered = SearchBox.Draw(ref expressionSearch, ImGuiInputTextFlags.EnterReturnsTrue);
-        var text = expressionSearch.Trim();
-        if (expressionFound is not { } cached || cached.Text != text)
-        {
-            var every = choreography.Expressions.Search(string.Empty).Select(e => new ActorExpression(e.Id)).ToArray();
-            expressionFound = (text, EmoteSearch.Of(ActorExpression.None, every, choreography.ExpressionName, text));
-        }
-        var found = expressionFound.Value.Found;
-        if (found.Count == 0)
-            SearchBox.Nothing("No matches");
         ActorExpression? picked = null;
-        if (entered && text.Length > 0 && found.Count > 0)
-        {
+        if (SearchBox.Find(ref expressionSearch, ExpressionsFound, out var found))
             picked = found[0];
-            ImGui.CloseCurrentPopup();
-        }
 
         foreach (var expression in found)
             if (
@@ -407,6 +392,17 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 picked = expression;
         if (picked is not null)
             pick(picked);
+    }
+
+    /// <summary>None and the game's expressions whose names match <paramref name="text"/>, kept until the text changes.</summary>
+    private IReadOnlyList<ActorExpression> ExpressionsFound(string text)
+    {
+        if (expressionFound is { } cached && cached.Text == text)
+            return cached.Found;
+        var every = choreography.Expressions.Search(string.Empty).Select(e => new ActorExpression(e.Id)).ToArray();
+        var found = EmoteSearch.Of(ActorExpression.None, every, choreography.ExpressionName, text);
+        expressionFound = (text, found);
+        return found;
     }
 
     /// <summary>The sitting shown, as a list of standing, a chair and the ground, giving <paramref name="pick"/> the kind picked.</summary>

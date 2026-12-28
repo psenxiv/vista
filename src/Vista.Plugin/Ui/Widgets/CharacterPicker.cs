@@ -25,7 +25,7 @@ internal static class CharacterPicker
         var listed = characters.Listed(search);
 
         if (listed.Count == 0)
-            SearchBox.Nothing(filter.Length == 0 ? "No characters nearby" : "No matches");
+            SearchBox.Nothing(filter.Length == 0 ? "No characters nearby" : SearchBox.NoMatches);
 
         string? refusal = null;
         for (var i = 0; i < listed.Count; i++)

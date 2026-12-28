@@ -74,7 +74,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Choreography/TimelineLength`: the shortest timeline, its end from its rows, the room a row's last flag and its name are given (`FlagsEnd`), and when two times on it are the same.
 - `Choreography/LengthChoice`: which kind an emote's length is, and the length it starts with when another kind is chosen for it.
 - `Choreography/ActionEditing`: the limits of an action's speed, turn speed and length, holding an action to them, and whether it's within them.
-- `Choreography/EmoteSearch`: emotes by name as it's typed, the best matches first, with one given first ranked among them.
+- `Choreography/EmoteSearch`: emotes, expressions or targets by name as it's typed, the best matches first, with one given first ranked among them.
 - `Choreography/Catalogue`: the game's emotes or expressions by id and by name, the first of each name kept, with a cached search by name.
 - `Display/ActiveFrame` and `FrameGuides`: the custom frame's and the guides' defaults and ranges, and clamping to them.
 - `Display/SettingRange`: a saved setting kept in its range, or its default when it isn't finite.
@@ -153,7 +153,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Ui/Widgets/Compartments`: a window's side panels, as the Vista window's Hierarchy and Playlist and the Timeline's Inspector are: their show and hide toggles, the edge that drags a panel's width within its `Display/PanelWidth` range, and the window growing or shrinking by a panel's width as it shows or hides.
 - `Ui/Widgets/NameStrip`: the band under a side panel's heading that names its open scene or selected playlist, and opens the list to choose another when clicked.
 - `Ui/Widgets/DragRows` and `RowText`: dragging list rows, their drag source, the space under a list and reading a row's click, and a row's fitted name, inside the item just drawn or an explicit rectangle; text cut with an ellipsis to its room, and text's size at a height in a font.
-- `Ui/Widgets/SearchBox`: the search at the top of a drop-down's list, emptied and focused as it opens, and the line saying it found nothing.
+- `Ui/Widgets/SearchBox`: the search at the top of a drop-down's list, emptied and focused as it opens, what it finds with Enter picking the first, and the line saying it found nothing.
 - `Ui/Widgets/CharacterPicker` and `Refusal`: the character drop-down, and telling the player why an action was refused (the log and a notification).
 - `Ui/Widgets/Notice`: a warning notification that fades, which `Refusal` and the scene files' unreadable-file notices show.
 - `Ui/Widgets/PromptDialog`, `NamePrompt` and `DeleteConfirm`: a modal's begin, its Cancel (the button or Escape) and whether one is open, a name prompt (Ok or Replace, checked against a caller-given refusal and notice), and a delete confirmation; each instance keeps its own popup id.

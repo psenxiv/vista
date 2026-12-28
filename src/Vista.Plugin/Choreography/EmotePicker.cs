@@ -37,16 +37,8 @@ internal sealed class EmotePicker(ChoreographySession choreography)
         using var combo = ImRaii.Combo("##all-emotes", "Search emotes", ImGuiComboFlags.HeightLarge);
         if (!combo)
             return;
-        var entered = SearchBox.Draw(ref search, ImGuiInputTextFlags.EnterReturnsTrue);
-        var text = search.Trim();
-        var found = choreography.Emotes.Search(text);
-        if (found.Count == 0)
-            SearchBox.Nothing("No matches");
-        if (entered && text.Length > 0 && found.Count > 0)
-        {
+        if (SearchBox.Find(ref search, choreography.Emotes.Search, out var found))
             choreography.AddEmote(found[0]);
-            ImGui.CloseCurrentPopup();
-        }
 
         foreach (var emote in found)
         {
