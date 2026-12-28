@@ -33,6 +33,7 @@ internal sealed class MainMenu
     private readonly FilePickerWindow picker;
     private readonly ShapeWindow shapes;
     private readonly PresetSave presetSave;
+    private readonly MenuSave save;
     private readonly MonitorMenu monitor;
     private readonly NamePrompt namePrompt = new("scene");
     private readonly DeleteConfirm deleteConfirm = new("scene");
@@ -69,7 +70,8 @@ internal sealed class MainMenu
         this.picker = picker;
         this.shapes = shapes;
         this.presetSave = presetSave;
-        monitor = new MonitorMenu(game, config);
+        save = new MenuSave(config);
+        monitor = new MonitorMenu(game, config, save);
     }
 
     /// <summary>Draws the menu bar; View's Hierarchy and Playlist items flip <paramref name="showHierarchy"/> and <paramref name="showPlaylist"/>.</summary>
@@ -79,6 +81,7 @@ internal sealed class MainMenu
         {
             if (bar)
             {
+                save.CatchUp();
                 var editing = session.Mode == CameraMode.Editing;
                 DrawScene(editing);
                 DrawEdit(editing);
@@ -227,31 +230,27 @@ internal sealed class MainMenu
             config.Save();
         }
         var percent = TrackNameSize.Percent(config.TrackNameScale);
-        if (
-            Menu.Slider(
-                "Track name size",
-                ref percent,
-                TrackNameSize.Percent(TrackNameSize.Min),
-                TrackNameSize.Percent(TrackNameSize.Max),
-                Units.PercentField
-            )
-        )
+        var changed = Menu.Slider(
+            "Track name size",
+            ref percent,
+            TrackNameSize.Percent(TrackNameSize.Min),
+            TrackNameSize.Percent(TrackNameSize.Max),
+            Units.PercentField
+        );
+        if (changed)
             config.TrackNameScale = TrackNameSize.FromPercent(percent);
-        if (ImGui.IsItemDeactivatedAfterEdit())
-            config.Save();
+        save.WhenLetGo(changed);
         var cameraPercent = CameraSize.Percent(config.CameraScale);
-        if (
-            Menu.Slider(
-                "Camera size",
-                ref cameraPercent,
-                CameraSize.Percent(CameraSize.Min),
-                CameraSize.Percent(CameraSize.Max),
-                Units.PercentField
-            )
-        )
+        changed = Menu.Slider(
+            "Camera size",
+            ref cameraPercent,
+            CameraSize.Percent(CameraSize.Min),
+            CameraSize.Percent(CameraSize.Max),
+            Units.PercentField
+        );
+        if (changed)
             config.CameraScale = CameraSize.FromPercent(cameraPercent);
-        if (ImGui.IsItemDeactivatedAfterEdit())
-            config.Save();
+        save.WhenLetGo(changed);
 
         ImGui.Separator();
         var heat = layer.Heat;

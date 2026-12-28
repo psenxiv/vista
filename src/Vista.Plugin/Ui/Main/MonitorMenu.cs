@@ -9,20 +9,15 @@ using Vista.Plugin.Ui.Widgets;
 namespace Vista.Plugin.Ui.Main;
 
 /// <summary>The Monitor menu: clean feed, the framing guides and their style, and the slate.</summary>
-internal sealed class MonitorMenu(GameSession game, Configuration config)
+internal sealed class MonitorMenu(GameSession game, Configuration config, MenuSave save)
 {
     private readonly SessionState session = game.State;
-    private bool unsaved;
 
     // True when a field or colour drawn this frame is being dragged.
     private bool dragging;
 
     public void Draw()
     {
-        // A menu that closes while a field or colour is held never says it was let go.
-        if (unsaved && !ImGui.IsAnyItemActive())
-            Save();
-
         dragging = false;
         using var menu = ImRaii.Menu("Monitor");
         if (!menu)
@@ -63,7 +58,7 @@ internal sealed class MonitorMenu(GameSession game, Configuration config)
             if (!Menu.Choice(ActiveFrame.Label(choice), choice == config.Aspect))
                 continue;
             config.Aspect = choice;
-            Save();
+            save.Now();
         }
 
         ImGui.Separator();
@@ -179,21 +174,13 @@ internal sealed class MonitorMenu(GameSession game, Configuration config)
         if (!Menu.Check(label, ref on, keepOpen: true))
             return;
         set(on);
-        Save();
+        save.Now();
     }
 
     /// <summary>Notes whether the field or colour just drawn is being dragged, and saves once it's let go.</summary>
     private void SaveWhenLetGo(bool changed)
     {
-        unsaved |= changed;
         dragging |= ImGui.IsItemActive() && ImGui.IsMouseDown(ImGuiMouseButton.Left);
-        if (ImGui.IsItemDeactivatedAfterEdit())
-            Save();
-    }
-
-    private void Save()
-    {
-        config.Save();
-        unsaved = false;
+        save.WhenLetGo(changed);
     }
 }

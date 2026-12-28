@@ -147,6 +147,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Ui/Widgets/PlaylistBar`: the scrub bar over a playing shot, drawn by the Switchboard window for its Program shot and by the Vista window for Live's playlist.
 - `Ui/Widgets/Tooltip` and `Menu`: a tooltip on the item just drawn, shown even while disabled, and a menu's items: plain, ticked, one of several choices, with an icon, and a labelled slider, number field or colour; and a menu ignoring the mouse while one is held.
 - `Ui/Widgets/LiveUiMenu`: the choice of what playing in Live hides: its three icons and its menu, shared by the top row's button and the View menu.
+- `Ui/Main/MenuSave`: saving the settings a menu's field changes once the field is let go, even when the menu closes first, shared by the View and Monitor menus.
 - `Ui/Main/AddPointItems`: the three ways to add a point at the camera as menu items, shared by the Edit menu and the track row's add menu.
 - `Ui/Widgets/PoseGrid`: the Point and Camera windows' shared layout and fields.
 - `Ui/Widgets/BorderedField`, `PendingField`, `LiveDrag` and `TextEdit`: a bordered number field, a field drawn for a `PendingEdit` (with `DrawLabelled` and `Label` for an icon-labelled field), a field previewed live as one undo step, and text edited in place; with `FieldDraw`, `PendingField` and `LiveDrag` run a field the caller draws.
