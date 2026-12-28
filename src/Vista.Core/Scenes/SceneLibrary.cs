@@ -8,16 +8,24 @@ public sealed class SceneLibrary
 
     private readonly Func<Scene> scene;
     private readonly Func<Scene, string?> load;
+    private readonly Func<string?> loadRefusal;
     private readonly UnreadableNotices notices;
     private SaveDebounce? debounce;
     private Scene? saved;
 
-    /// <summary>Keeps <paramref name="folder"/>'s scenes, reading the session's scene from <paramref name="scene"/> and loading through <paramref name="load"/>; <paramref name="notices"/> is shared by libraries that tell the same player.</summary>
-    public SceneLibrary(SceneFolder folder, Func<Scene> scene, Func<Scene, string?> load, UnreadableNotices notices)
+    /// <summary>Keeps <paramref name="folder"/>'s scenes, reading the session's scene from <paramref name="scene"/> and loading through <paramref name="load"/>; <paramref name="loadRefusal"/> says why the session can't load any scene now, or null, and changes nothing; <paramref name="notices"/> is shared by libraries that tell the same player.</summary>
+    public SceneLibrary(
+        SceneFolder folder,
+        Func<Scene> scene,
+        Func<Scene, string?> load,
+        Func<string?> loadRefusal,
+        UnreadableNotices notices
+    )
     {
         Folder = folder;
         this.scene = scene;
         this.load = load;
+        this.loadRefusal = loadRefusal;
         this.notices = notices;
     }
 
@@ -166,13 +174,21 @@ public sealed class SceneLibrary
         : sceneOpen ? FolderChange.Recreate
         : FolderChange.Reopen;
 
-    /// <summary>Leaves this folder for <paramref name="next"/>'s: saves the open scene here and opens <paramref name="next"/>'s first scene, or carries the scene into <paramref name="next"/> when saving here is refused. Not moved only when neither save works, and then nothing changed.</summary>
+    /// <summary>Why this folder can't be left for another now, or null; decided without writing anything. Only a scene whose folder has gone can move without the session loading one.</summary>
+    public string? MoveRefusal() =>
+        CurrentName.Length > 0 && !Directory.Exists(Folder.ScenesDir) ? null : loadRefusal();
+
+    /// <summary>Leaves this folder for <paramref name="next"/>'s: saves the open scene here and opens <paramref name="next"/>'s first scene, or carries the scene into <paramref name="next"/> when saving here is refused. When not moved, this library is still the one in use, and with a <see cref="MoveRefusal"/> nothing was written.</summary>
     public (bool Moved, string? Refusal) MoveTo(SceneLibrary next)
     {
+        var refusal = MoveRefusal();
+        if (refusal is not null)
+            return (false, refusal);
         // Written even when unchanged, since the file may have gone with the folder.
-        if (CurrentName.Length == 0 || Save(CurrentName, scene()) is null)
-            return (true, next.Open(null));
-        var refusal = next.Carry(CurrentName, scene());
+        refusal =
+            CurrentName.Length == 0 || Save(CurrentName, scene()) is null
+                ? next.Open(null)
+                : next.Carry(CurrentName, scene());
         return (refusal is null, refusal);
     }
 

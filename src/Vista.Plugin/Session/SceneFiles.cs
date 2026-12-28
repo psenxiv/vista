@@ -170,9 +170,14 @@ internal sealed class SceneFiles
             Dalamud.Utility.Util.OpenLink(presets ? l.Folder.PresetsDir : l.Folder.ScenesDir);
     }
 
-    /// <summary>Creates <paramref name="parent"/>'s vistaxiv folder, upgrades its older scenes when the settings record of the scene format is behind, and uses it: for a move, leaves the current library for it; otherwise opens <paramref name="last"/>. A refused move leaves <see cref="library"/> and the chosen folder untouched.</summary>
+    /// <summary>Creates <paramref name="parent"/>'s vistaxiv folder, upgrades its older scenes when the settings record of the scene format is behind, and uses it: for a move, leaves the current library for it; otherwise opens <paramref name="last"/>. A refused move, or a session that can't load a scene now, leaves <see cref="library"/> and the chosen folder untouched.</summary>
     private string? Use(string parent, bool move, string? last)
     {
+        // Asked before the folder is created or upgraded, so a refusal changes nothing in it.
+        var blocked = move && library is { } leaving ? leaving.MoveRefusal() : LoadRefusal();
+        if (blocked is not null)
+            return Checked(blocked);
+
         SceneFolder? folder = null;
         folder = new SceneFolder(
             SceneFolder.RootFor(parent),
@@ -202,7 +207,7 @@ internal sealed class SceneFiles
             config.Save();
         }
 
-        var next = new SceneLibrary(folder, () => session.Scene, session.LoadScene, unreadableNotices);
+        var next = new SceneLibrary(folder, () => session.Scene, session.LoadScene, LoadRefusal, unreadableNotices);
         string? opened;
         if (move && library is { } current)
         {
@@ -227,6 +232,9 @@ internal sealed class SceneFiles
             AddDemo(folder);
         return refusal;
     }
+
+    /// <summary>The session's own refusal while Live, when loading does nothing else, or null.</summary>
+    private string? LoadRefusal() => session.Mode == CameraMode.Live ? session.LoadScene(session.Scene) : null;
 
     /// <summary>Adds the demo scene the plugin carries, unless a scene has its name, and records that it has been added.</summary>
     private void AddDemo(SceneFolder folder)
