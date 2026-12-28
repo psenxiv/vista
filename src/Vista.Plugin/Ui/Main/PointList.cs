@@ -364,6 +364,8 @@ internal sealed class PointList
             .Push(ImGuiStyleVar.FramePadding, framePadding with { Y = framePadding.Y + RowPadding });
         using var colour = ImRaii.PushColor(ImGuiCol.FrameBg, rowHovered ? UiColours.FrameHint() : 0u);
         var click = DragRows.Click();
+        // Keeps Shift+click and Ctrl+click from starting typing; on a field already typed into, it would end the typing.
+        var noInput = click != RowClick.Plain && !PendingField.Typing(id);
         fields.Draw(
             id,
             current,
@@ -371,7 +373,7 @@ internal sealed class PointList
             width,
             range,
             apply,
-            click == RowClick.Plain ? ImGuiSliderFlags.None : ImGuiSliderFlags.NoInput
+            noInput ? ImGuiSliderFlags.NoInput : ImGuiSliderFlags.None
         );
         if (ImGui.IsItemClicked())
             session.Selection.ClickPoint(index, click);

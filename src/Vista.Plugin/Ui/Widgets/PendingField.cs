@@ -27,7 +27,7 @@ internal static class PendingField
         ImGui.SetNextItemWidth(width);
         if (
             ImGui.DragFloat(
-                $"##{id}",
+                DragLabel(id),
                 ref value,
                 range.Speed,
                 range.Min,
@@ -39,6 +39,12 @@ internal static class PendingField
             edit.Hold(id, value, current, apply);
         Settle(edit, id);
     }
+
+    /// <summary>True while drag field <paramref name="id"/>, in the window and id scope being drawn, is being typed into.</summary>
+    public static bool Typing(string id) => ImGuiP.TempInputIsActive(ImGui.GetID(DragLabel(id)));
+
+    /// <summary>A drag field's hidden ImGui label, which its ImGui id comes from.</summary>
+    private static string DragLabel(string id) => $"##{id}";
 
     /// <summary>An icon, then a drag field as <see cref="Draw(PendingEdit{float}, string, float, string, float, Range, Action{float}, ImGuiSliderFlags)"/> draws it; both show <paramref name="tooltip"/>, even while disabled.</summary>
     public static void DrawLabelled(
