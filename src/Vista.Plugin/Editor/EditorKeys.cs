@@ -51,18 +51,11 @@ internal sealed class EditorKeys
             if (!pressed || HotkeyResolver.Resolve(watched.Key, modifiers, acting) is not { Acts: true } press)
                 continue;
             // Settled before the timeline's offered the press, since a field edit applied now is what Undo should undo.
-            if (Settles(press.Entry))
-                commands.Settle();
+            commands.Settle(press.HeldEdit);
             if (layer.Actors?.Press(press) != true && !press.ForTimeline)
                 Act(game, commands, gizmo, layer, press.Entry);
         }
     }
-
-    private static bool Settles(HotkeyEntry entry) =>
-        entry == HotkeyTable.Undo
-        || entry == HotkeyTable.Redo
-        || entry == HotkeyTable.Play
-        || entry == HotkeyTable.GoToStart;
 
     private static void Act(
         GameSession game,

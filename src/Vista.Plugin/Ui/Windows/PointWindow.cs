@@ -10,6 +10,7 @@ using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
 using Vista.Plugin.Editor;
 using Vista.Plugin.Session;
+using Vista.Plugin.Ui.Main;
 using Vista.Plugin.Ui.Widgets;
 using static Vista.Plugin.Ui.Widgets.Refusal;
 
@@ -20,6 +21,7 @@ internal sealed class PointWindow : Window
 {
     private readonly GameSession game;
     private readonly SessionState session;
+    private readonly EditCommands commands;
     private readonly PointGizmo gizmo;
     private (int? Point, AnchorKind? Anchor, Guid Track) shown;
     private float gridWidth;
@@ -27,11 +29,12 @@ internal sealed class PointWindow : Window
     private uint? held;
     private bool openedLastFrame;
 
-    public PointWindow(GameSession game, PointGizmo gizmo)
+    public PointWindow(GameSession game, EditCommands commands, PointGizmo gizmo)
         : base("Point###vista-point", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse)
     {
         this.game = game;
         session = game.State;
+        this.commands = commands;
         this.gizmo = gizmo;
         RespectCloseHotkey = false;
     }
@@ -132,7 +135,7 @@ internal sealed class PointWindow : Window
                 Report(session.ReplacePoint(target, c));
                 break;
             case PoseGrid.Clip.Delete when pointIndex is not null:
-                Report(session.DeleteSelected());
+                commands.DeleteSelected();
                 return false;
         }
 

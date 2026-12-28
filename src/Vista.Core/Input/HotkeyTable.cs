@@ -13,8 +13,12 @@ public static class HotkeyTable
     public static readonly HotkeyEntry RollRight = new(nameof(RollRight), new Hotkey(Key.E, Modifiers.Ctrl));
     public static readonly HotkeyEntry LevelRoll = new(nameof(LevelRoll), new Hotkey(Key.R, Modifiers.Alt));
     public static readonly HotkeyEntry FlyFaster = new(nameof(FlyFaster), new Hotkey(Key.Shift));
-    public static readonly HotkeyEntry Play = new(nameof(Play), new Hotkey(Key.Space));
-    public static readonly HotkeyEntry GoToStart = new(nameof(GoToStart), new Hotkey(Key.Space, Modifiers.Ctrl));
+    public static readonly HotkeyEntry Play = new(nameof(Play), new Hotkey(Key.Space), HeldEdit.Applied);
+    public static readonly HotkeyEntry GoToStart = new(
+        nameof(GoToStart),
+        new Hotkey(Key.Space, Modifiers.Ctrl),
+        HeldEdit.Applied
+    );
     public static readonly HotkeyEntry AddToEnd = new(nameof(AddToEnd), new Hotkey(Key.Backtick));
     public static readonly HotkeyEntry AddAfterSelected = new(
         nameof(AddAfterSelected),
@@ -29,10 +33,11 @@ public static class HotkeyTable
     public static readonly HotkeyEntry CleanFeed = new(nameof(CleanFeed), new Hotkey(Key.C, Modifiers.Alt));
     public static readonly HotkeyEntry DeleteSelectedPoints = new(
         nameof(DeleteSelectedPoints),
-        new Hotkey(Key.Delete, Alternate: Key.Backspace)
+        new Hotkey(Key.Delete, Alternate: Key.Backspace),
+        HeldEdit.Dropped
     );
-    public static readonly HotkeyEntry Undo = new(nameof(Undo), new Hotkey(Key.Z, Modifiers.Ctrl));
-    public static readonly HotkeyEntry Redo = new(nameof(Redo), new Hotkey(Key.Y, Modifiers.Ctrl));
+    public static readonly HotkeyEntry Undo = new(nameof(Undo), new Hotkey(Key.Z, Modifiers.Ctrl), HeldEdit.Applied);
+    public static readonly HotkeyEntry Redo = new(nameof(Redo), new Hotkey(Key.Y, Modifiers.Ctrl), HeldEdit.Applied);
 
     // Escape while Live brings back the game UI Vista hid; Plugin.cs watches for it like any other bound key.
     public static readonly HotkeyEntry RestoreGameUi = new(nameof(RestoreGameUi), new Hotkey(Key.Escape));

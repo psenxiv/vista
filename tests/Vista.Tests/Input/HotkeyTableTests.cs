@@ -57,6 +57,23 @@ public class HotkeyTableTests
     }
 
     [Fact]
+    public void UndoRedoPlayAndGoToStartApplyAHeldFieldEditDeleteDropsItAndNoOtherTouchesIt()
+    {
+        // Undo should take back the edit just made, and playing should play it; a deleted point's edit has nowhere to go.
+        var expected = new Dictionary<HotkeyEntry, HeldEdit>
+        {
+            [HotkeyTable.Undo] = HeldEdit.Applied,
+            [HotkeyTable.Redo] = HeldEdit.Applied,
+            [HotkeyTable.Play] = HeldEdit.Applied,
+            [HotkeyTable.GoToStart] = HeldEdit.Applied,
+            [HotkeyTable.DeleteSelectedPoints] = HeldEdit.Dropped,
+        };
+
+        foreach (var entry in HotkeyTable.All)
+            Assert.Equal((entry, expected.GetValueOrDefault(entry, HeldEdit.Kept)), (entry, entry.HeldEdit));
+    }
+
+    [Fact]
     public void EveryEntryIsFindableByItsName()
     {
         Assert.Equal(HotkeyTable.GoToStart, HotkeyTable.Find("GoToStart"));

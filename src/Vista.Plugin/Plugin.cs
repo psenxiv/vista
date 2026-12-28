@@ -141,7 +141,7 @@ public sealed class Plugin : IDalamudPlugin
         slate = new SlateOverlay(game.State.Slate, config, PluginInterface.UiBuilder.FontAtlas);
 
         setupWindow = new SetupWindow(sceneFiles, OpenTrackEditor);
-        pointWindow = new PointWindow(game, pointGizmo);
+        pointWindow = new PointWindow(game, commands, pointGizmo);
         timingWindow = new TimingWindow(game);
         cameraWindow = new CameraWindow(game);
         switchboardWindow = new SwitchboardWindow(game, fields, PluginInterface.UiBuilder.FontAtlas);

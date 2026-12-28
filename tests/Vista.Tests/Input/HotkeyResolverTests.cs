@@ -496,6 +496,22 @@ public class HotkeyResolverTests
     }
 
     [Fact]
+    public void APressForTheTimelineAppliesAHeldFieldEditButNeverDropsIt()
+    {
+        // Deleting an action leaves the points, and so the edit, alone; playing the timeline can play the edited track.
+        var timeline = Edit with
+        {
+            Timeline = new TimelineKeys(true, CanDelete: true, GizmoShown: false),
+        };
+        Assert.Equal(HeldEdit.Kept, HotkeyResolver.Resolve(Key.Delete, Modifiers.None, timeline)?.HeldEdit);
+        Assert.Equal(HeldEdit.Applied, HotkeyResolver.Resolve(Key.Space, Modifiers.None, timeline)?.HeldEdit);
+        Assert.Equal(
+            HeldEdit.Dropped,
+            HotkeyResolver.Resolve(Key.Delete, Modifiers.None, timeline with { PointsSelected = true })?.HeldEdit
+        );
+    }
+
+    [Fact]
     public void DeleteWithPointsSelectedStaysThePointsInEditOnly()
     {
         var timeline = new TimelineKeys(true, CanDelete: true, GizmoShown: true);

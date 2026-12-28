@@ -1,8 +1,10 @@
 using System.Numerics;
 using Storybook.Fakes;
+using Vista.Core.Editing;
 using Vista.Core.Session;
 using Vista.Plugin.Editor;
 using Vista.Plugin.Session;
+using Vista.Plugin.Ui.Main;
 using Vista.Plugin.Ui.Windows;
 
 namespace Storybook.Stories;
@@ -16,7 +18,7 @@ internal sealed class PointSelected : Story
     {
         GameSession game = FakeGame.In(CameraMode.Editing);
         game.State.Selection.Select(1);
-        window = new PointWindow(game, new PointGizmo());
+        window = new PointWindow(game, new EditCommands(game, new PendingEdit<float>(() => true)), new PointGizmo());
     }
 
     public override string Name => "Point/Selected";
