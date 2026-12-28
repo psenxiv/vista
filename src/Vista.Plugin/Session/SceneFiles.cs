@@ -125,13 +125,14 @@ internal sealed class SceneFiles
             Plugin.Log.Warning("[scenes] {Refusal}", refusal);
     }
 
-    /// <summary>Saves the open scene once it has been still long enough. Call once a frame; a failing save retries each frame but warns the player once.</summary>
+    /// <summary>Saves the open scene once it has been still long enough. Call once a frame; a failing save retries each frame but is logged once an edit and warns the player once.</summary>
     public void Tick()
     {
-        if (library?.Tick(clock.Elapsed.TotalSeconds) is not { } refusal)
+        if (library?.Tick(clock.Elapsed.TotalSeconds) is not { } failure)
             return;
-        Warn(refusal);
-        Checked(refusal);
+        if (failure.Tell)
+            Notice.Warn(failure.Refusal);
+        Logged(failure.Refusal);
     }
 
     /// <summary>Saves track <paramref name="trackId"/> as the preset <paramref name="name"/>, replacing one of that name.</summary>
@@ -167,14 +168,9 @@ internal sealed class SceneFiles
             Dalamud.Utility.Util.OpenLink(presets ? l.Folder.PresetsDir : l.Folder.ScenesDir);
     }
 
-    /// <summary>Creates <paramref name="parent"/>'s vistaxiv folder, upgrades its older scenes when the settings record of the scene format is behind, and uses it: for a move, leaves the current library for it; otherwise opens <paramref name="last"/>. A refused move, or a session that can't load a scene now, leaves <see cref="library"/> and the chosen folder untouched.</summary>
+    /// <summary>Prepares <paramref name="parent"/>'s vistaxiv folder and uses it: for a move, leaves the current library for it; otherwise opens <paramref name="last"/>. A refused move, or a session that can't load a scene now, leaves <see cref="library"/> and the chosen folder untouched.</summary>
     private string? Use(string parent, bool move, string? last)
     {
-        // Asked before the folder is created or upgraded, so a refusal changes nothing in it.
-        var blocked = move && library is { } leaving ? leaving.MoveRefusal() : LoadRefusal();
-        if (blocked is not null)
-            return Checked(blocked);
-
         SceneFolder? folder = null;
         folder = new SceneFolder(
             SceneFolder.RootFor(parent),
@@ -187,33 +183,24 @@ internal sealed class SceneFiles
             (path, e) => Plugin.Log.Warning("[scenes] opened {Path} without upgrading it: {Error}", path, e.Message)
         );
         var created = !Directory.Exists(folder.Root);
-        try
-        {
-            folder.Create();
-        }
-        catch (Exception e) when (SceneFolder.IsFileError(e))
-        {
-            return Checked($"Could not create {folder.Root}: {e.Message}");
-        }
-
-        if (FormatVersions.SceneUpgradeDue(config.Versions.AsReadOnly()))
-        {
-            foreach (var failed in folder.UpgradeAll())
-                Plugin.Log.Warning("[scenes] {Refusal}", failed);
-            FormatVersions.RecordScenes(config.Versions);
-            config.Save();
-        }
-
-        var next = new SceneLibrary(folder, () => session.Scene, session.LoadScene, LoadRefusal, unreadableNotices);
+        var next = new SceneLibrary(
+            folder,
+            () => session.Scene,
+            session.LoadScene,
+            () => session.LoadRefusal,
+            unreadableNotices
+        );
         string? opened;
         if (move && library is { } current)
         {
-            (var moved, opened) = current.MoveTo(next);
+            (var moved, opened) = current.MoveTo(next, () => Prepare(folder));
             if (!moved)
                 return Checked(opened);
         }
         else
         {
+            if ((session.LoadRefusal ?? Prepare(folder)) is { } blocked)
+                return Checked(blocked);
             opened = next.Open(last);
         }
 
@@ -230,8 +217,28 @@ internal sealed class SceneFiles
         return refusal;
     }
 
-    /// <summary>The session's own refusal while Live, when loading does nothing else, or null.</summary>
-    private string? LoadRefusal() => session.Mode == CameraMode.Live ? session.LoadScene(session.Scene) : null;
+    /// <summary>Creates <paramref name="folder"/> and, when the settings record of the scene format is behind, upgrades its older scenes. Returns why it couldn't be created, or null.</summary>
+    private string? Prepare(SceneFolder folder)
+    {
+        try
+        {
+            folder.Create();
+        }
+        catch (Exception e) when (SceneFolder.IsFileError(e))
+        {
+            return $"Could not create {folder.Root}: {e.Message}";
+        }
+
+        if (FormatVersions.SceneUpgradeDue(config.Versions.AsReadOnly()))
+        {
+            foreach (var failed in folder.UpgradeAll())
+                Plugin.Log.Warning("[scenes] {Refusal}", failed);
+            FormatVersions.RecordScenes(config.Versions);
+            config.Save();
+        }
+
+        return null;
+    }
 
     /// <summary>Adds the demo scene the plugin carries, unless a scene has its name, and records that it has been added.</summary>
     private void AddDemo(SceneFolder folder)
@@ -319,7 +326,7 @@ internal sealed class SceneFiles
         return refusal;
     }
 
-    /// <summary>Logs a refusal no caller reports, from opening the last scene or adding the demo, and asks for Setup when the folder has gone.</summary>
+    /// <summary>Logs a refusal no caller reports, from loading or saving on its own, and asks for Setup when the folder has gone.</summary>
     private void Logged(string? refusal)
     {
         if (refusal is not null)

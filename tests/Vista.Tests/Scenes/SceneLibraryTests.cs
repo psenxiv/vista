@@ -21,10 +21,16 @@ public sealed class SceneLibraryTests : IDisposable
             temp.Folder,
             () => state.Scene,
             state.LoadScene,
-            LoadRefusal,
+            () => state.LoadRefusal,
             new UnreadableNotices()
         );
-        next = new SceneLibrary(other.Folder, () => state.Scene, state.LoadScene, LoadRefusal, new UnreadableNotices());
+        next = new SceneLibrary(
+            other.Folder,
+            () => state.Scene,
+            state.LoadScene,
+            () => state.LoadRefusal,
+            new UnreadableNotices()
+        );
     }
 
     public void Dispose()
@@ -33,8 +39,8 @@ public sealed class SceneLibraryTests : IDisposable
         other.Dispose();
     }
 
-    /// <summary>The session's own refusal while Live, when loading does nothing else, or null.</summary>
-    private string? LoadRefusal() => state.Mode == CameraMode.Live ? state.LoadScene(state.Scene) : null;
+    /// <summary>Moves to <paramref name="to"/>, whose folder needs nothing done to it first.</summary>
+    private (bool Moved, string? Refusal) MoveTo(SceneLibrary to) => library.MoveTo(to, () => null);
 
     private string EditedTrackName => state.Scene.Tracks[0].Name;
 
@@ -196,7 +202,7 @@ public sealed class SceneLibraryTests : IDisposable
     public void TheStartupNoticeCountsAsTellingThePlayerAboutThatFile()
     {
         var notices = new UnreadableNotices();
-        var told = new SceneLibrary(temp.Folder, () => state.Scene, state.LoadScene, LoadRefusal, notices);
+        var told = new SceneLibrary(temp.Folder, () => state.Scene, state.LoadScene, () => state.LoadRefusal, notices);
         File.WriteAllText(temp.ScenePath("Broken"), "{");
         Save("Dawn", "Crane");
 
@@ -631,7 +637,7 @@ public sealed class SceneLibraryTests : IDisposable
     }
 
     [Fact]
-    public void AFailingAutosaveIsReportedOnceUntilASaveSucceeds()
+    public void AFailingAutosaveIsSignalledAfterEachEditAndToldOnceUntilASaveSucceeds()
     {
         Save("Dawn", "Crane");
         library.Open("Dawn");
@@ -640,25 +646,34 @@ public sealed class SceneLibraryTests : IDisposable
 
         // Each change is due SaveDebounce.DelaySeconds (1 s) after it is first seen: 10 + 1 = 11 s.
         Assert.Null(library.Tick(10.0));
-        Assert.StartsWith("Could not save Dawn:", library.Tick(11.0));
+        AssertFailed(tell: true, library.Tick(11.0));
         Assert.Null(library.Tick(11.1));
 
         // Another change waits its own second, 20 + 1 = 21 s, then fails the same way.
         RenameFirstTrack("Dolly");
         Assert.Null(library.Tick(20.0));
-        Assert.Null(library.Tick(21.0));
+        AssertFailed(tell: false, library.Tick(21.0));
+        Assert.Null(library.Tick(21.1));
         Assert.Equal("Crane", FirstTrackIn(temp, "Dawn"));
 
         // The failed save is still being retried, so it goes through as soon as it can.
         temp.UnblockSaving("Dawn");
-        Assert.Null(library.Tick(21.1));
+        Assert.Null(library.Tick(21.2));
         Assert.Equal("Dolly", FirstTrackIn(temp, "Dawn"));
 
         // 30 + 1 = 31 s.
         temp.BlockSaving("Dawn");
         RenameFirstTrack("Slider");
         Assert.Null(library.Tick(30.0));
-        Assert.StartsWith("Could not save Dawn:", library.Tick(31.0));
+        AssertFailed(tell: true, library.Tick(31.0));
+    }
+
+    /// <summary>Asserts <paramref name="failure"/> is a failed save of Dawn, to be told to the player or not.</summary>
+    private static void AssertFailed(bool tell, AutosaveFailure? failure)
+    {
+        Assert.NotNull(failure);
+        Assert.StartsWith("Could not save Dawn:", failure.Value.Refusal);
+        Assert.Equal(tell, failure.Value.Tell);
     }
 
     [Fact]
@@ -801,7 +816,7 @@ public sealed class SceneLibraryTests : IDisposable
         RenameFirstTrack("Jib");
         other.Folder.SaveScene("Alpha", Named("Dolly"));
 
-        Assert.Equal((true, null), library.MoveTo(next));
+        Assert.Equal((true, null), MoveTo(next));
 
         Assert.Equal("Jib", FirstTrackIn(temp, "Dawn"));
         Assert.Equal("Alpha", next.CurrentName);
@@ -816,7 +831,7 @@ public sealed class SceneLibraryTests : IDisposable
         RenameFirstTrack("Jib");
         Directory.Delete(temp.Folder.Root, recursive: true);
 
-        Assert.Equal((true, null), library.MoveTo(next));
+        Assert.Equal((true, null), MoveTo(next));
 
         Assert.Equal("Dawn", next.CurrentName);
         Assert.Equal(["Dawn.json"], other.SceneFiles());
@@ -832,7 +847,7 @@ public sealed class SceneLibraryTests : IDisposable
         Assert.Null(library.SaveNow());
         Directory.Delete(temp.Folder.Root, recursive: true);
 
-        Assert.Equal((true, null), library.MoveTo(next));
+        Assert.Equal((true, null), MoveTo(next));
 
         // Nothing changed since the last save, but that file went with the folder.
         Assert.Equal("Crane", FirstTrackIn(other, "Dawn"));
@@ -847,7 +862,7 @@ public sealed class SceneLibraryTests : IDisposable
         other.Folder.SaveScene("Dawn", Named("Dolly"));
         Directory.Delete(temp.Folder.Root, recursive: true);
 
-        Assert.Equal((true, null), library.MoveTo(next));
+        Assert.Equal((true, null), MoveTo(next));
 
         // SceneNames.CopyOf appends " copy" to the name, then a number, the first not taken
         // (Numbered("Dawn copy", existing)). Only "Dawn" exists in other's folder, so "Dawn copy" is free.
@@ -864,7 +879,7 @@ public sealed class SceneLibraryTests : IDisposable
         library.Open("Dawn");
         other.Folder.SaveScene("Dawn", Named("Dolly"));
         Directory.Delete(temp.Folder.Root, recursive: true);
-        Assert.Equal((true, null), library.MoveTo(next));
+        Assert.Equal((true, null), MoveTo(next));
         RenameFirstTrack("Jib");
 
         // The change is first seen at 10 s, so it is due at 10 + SaveDebounce.DelaySeconds (1 s) = 11 s.
@@ -881,7 +896,7 @@ public sealed class SceneLibraryTests : IDisposable
         Save("Dawn", "Crane");
         library.Open("Dawn");
         Directory.Delete(temp.Folder.Root, recursive: true);
-        Assert.Equal((true, null), library.MoveTo(next));
+        Assert.Equal((true, null), MoveTo(next));
         var file = Path.Combine(other.Scenes, "Dawn.json");
         File.Delete(file);
 
@@ -900,7 +915,7 @@ public sealed class SceneLibraryTests : IDisposable
         Directory.Delete(temp.Folder.Root, recursive: true);
         Directory.Delete(other.Folder.Root, recursive: true);
 
-        var (moved, refusal) = library.MoveTo(next);
+        var (moved, refusal) = MoveTo(next);
 
         Assert.False(moved);
         Assert.StartsWith("Could not save Dawn:", refusal);
@@ -913,7 +928,7 @@ public sealed class SceneLibraryTests : IDisposable
     {
         other.Folder.SaveScene("Alpha", Named("Dolly"));
 
-        Assert.Equal((true, null), library.MoveTo(next));
+        Assert.Equal((true, null), MoveTo(next));
 
         Assert.Equal("Alpha", next.CurrentName);
     }
@@ -925,20 +940,20 @@ public sealed class SceneLibraryTests : IDisposable
         library.Open("Dawn");
         other.Folder.SaveScene("Alpha", Named("Dolly"));
         LiveTwoPoints(state);
-        var here = File.ReadAllBytes(temp.ScenePath("Dawn"));
         var there = File.ReadAllBytes(other.ScenePath("Alpha"));
 
-        Assert.Equal((false, "A scene can't be loaded while Live."), library.MoveTo(next));
+        Assert.Equal((false, "A scene can't be loaded while Live."), MoveTo(next));
 
-        // Going Live added points and a playlist entry that aren't saved yet, so a write here would change the file.
-        Assert.Equal(here, File.ReadAllBytes(temp.ScenePath("Dawn")));
         Assert.Equal(["Alpha.json"], other.SceneFiles());
         Assert.Equal(there, File.ReadAllBytes(other.ScenePath("Alpha")));
         Assert.Equal("Dawn", library.CurrentName);
 
-        // LiveTwoPoints gives the edited track two points; the file had none.
+        // The file is gone, so only a save here can put the edited scene back.
+        File.Delete(temp.ScenePath("Dawn"));
+        state.Edit();
+        RenameFirstTrack("Jib");
         Assert.Null(library.SaveNow());
-        Assert.Equal(2, temp.Folder.LoadScene("Dawn").Tracks[0].Points.Count);
+        Assert.Equal("Jib", FirstTrackIn(temp, "Dawn"));
         Assert.Equal(["Alpha.json"], other.SceneFiles());
     }
 
@@ -949,10 +964,63 @@ public sealed class SceneLibraryTests : IDisposable
         library.Open("Dawn");
         LiveTwoPoints(state);
 
-        Assert.Equal((false, "A scene can't be loaded while Live."), library.MoveTo(next));
+        Assert.Equal((false, "A scene can't be loaded while Live."), MoveTo(next));
 
         Assert.Empty(other.SceneFiles());
         Assert.Equal("Dawn", library.CurrentName);
+    }
+
+    [Fact]
+    public void AMoveRefusedWhileLiveNeverPreparesTheNewFolder()
+    {
+        Save("Dawn", "Crane");
+        library.Open("Dawn");
+        LiveTwoPoints(state);
+        var prepared = false;
+
+        library.MoveTo(
+            next,
+            () =>
+            {
+                prepared = true;
+                return null;
+            }
+        );
+
+        Assert.False(prepared);
+    }
+
+    [Fact]
+    public void MovingIsRefusedWhenTheNewFolderCantBePrepared()
+    {
+        Save("Dawn", "Crane");
+        library.Open("Dawn");
+
+        Assert.Equal((false, "No room."), library.MoveTo(next, () => "No room."));
+
+        Assert.Empty(other.SceneFiles());
+        AssertStillSavesHere();
+    }
+
+    [Fact]
+    public void MovingWhileLiveFromAFolderThatRefusesWritesCarriesTheOpenScene()
+    {
+        Save("Dawn", "Crane");
+        library.Open("Dawn");
+        other.Folder.SaveScene("Alpha", Named("Dolly"));
+        LiveTwoPoints(state);
+        temp.BlockSaving("Dawn");
+
+        Assert.Equal((true, null), MoveTo(next));
+
+        Assert.Equal("Dawn", next.CurrentName);
+        Assert.Equal(["Alpha.json", "Dawn.json"], other.SceneFiles());
+        Assert.Equal("Crane", FirstTrackIn(other, "Dawn"));
+
+        state.Edit();
+        RenameFirstTrack("Jib");
+        Assert.Null(next.SaveNow());
+        Assert.Equal("Jib", FirstTrackIn(other, "Dawn"));
     }
 
     [Fact]
@@ -960,7 +1028,7 @@ public sealed class SceneLibraryTests : IDisposable
     {
         LiveTwoPoints(state);
 
-        Assert.Equal((false, "A scene can't be loaded while Live."), library.MoveTo(next));
+        Assert.Equal((false, "A scene can't be loaded while Live."), MoveTo(next));
 
         Assert.Empty(other.SceneFiles());
     }
@@ -973,7 +1041,7 @@ public sealed class SceneLibraryTests : IDisposable
         LiveTwoPoints(state);
         Directory.Delete(temp.Folder.Root, recursive: true);
 
-        Assert.Equal((true, null), library.MoveTo(next));
+        Assert.Equal((true, null), MoveTo(next));
 
         Assert.Equal("Dawn", next.CurrentName);
         Assert.Equal("Crane", FirstTrackIn(other, "Dawn"));
@@ -996,11 +1064,11 @@ public sealed class SceneLibraryTests : IDisposable
             breaking,
             () => state.Scene,
             state.LoadScene,
-            LoadRefusal,
+            () => state.LoadRefusal,
             new UnreadableNotices()
         );
 
-        var (moved, refusal) = library.MoveTo(broken);
+        var (moved, refusal) = MoveTo(broken);
 
         Assert.False(moved);
         Assert.StartsWith($"Could not open {Path.GetFileNameWithoutExtension(files[0])}:", refusal);
@@ -1014,7 +1082,7 @@ public sealed class SceneLibraryTests : IDisposable
         library.Open("Dawn");
         other.BlockSaving("Scene 1");
 
-        var (moved, refusal) = library.MoveTo(next);
+        var (moved, refusal) = MoveTo(next);
 
         Assert.False(moved);
         Assert.StartsWith("Could not save Scene 1:", refusal);

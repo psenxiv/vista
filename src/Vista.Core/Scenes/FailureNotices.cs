@@ -5,13 +5,13 @@ public sealed class FailureNotices
 {
     private string? reported;
 
-    /// <summary>What to tell the player about <paramref name="failure"/>, or null when it was the last one reported and hasn't cleared since.</summary>
-    public string? Failed(string failure)
+    /// <summary>True when <paramref name="failure"/> should be reported, which then counts as reporting it; false when it was the last one reported and hasn't cleared since.</summary>
+    public bool Failed(string failure)
     {
         if (failure == reported)
-            return null;
+            return false;
         reported = failure;
-        return failure;
+        return true;
     }
 
     /// <summary>Records a success, so the next failure is reported whatever its reason.</summary>

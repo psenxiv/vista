@@ -13,6 +13,7 @@ public sealed class SceneLibrary
     private readonly FailureNotices autosaveFailures = new();
     private SaveDebounce? debounce;
     private Scene? saved;
+    private string? tickRefusal;
 
     /// <summary>Keeps <paramref name="folder"/>'s scenes, reading the session's scene from <paramref name="scene"/> and loading through <paramref name="load"/>; <paramref name="loadRefusal"/> says why the session can't load any scene now, or null, and changes nothing; <paramref name="notices"/> is shared by libraries that tell the same player.</summary>
     public SceneLibrary(
@@ -175,21 +176,13 @@ public sealed class SceneLibrary
         : sceneOpen ? FolderChange.Recreate
         : FolderChange.Reopen;
 
-    /// <summary>Why this folder can't be left for another now, or null; decided without writing anything. Only a scene whose folder has gone can move without the session loading one.</summary>
-    public string? MoveRefusal() =>
-        CurrentName.Length > 0 && !Directory.Exists(Folder.ScenesDir) ? null : loadRefusal();
-
-    /// <summary>Leaves this folder for <paramref name="next"/>'s: saves the open scene here and opens <paramref name="next"/>'s first scene, or carries the scene into <paramref name="next"/> when saving here is refused. When not moved, this library is still the one in use, and with a <see cref="MoveRefusal"/> nothing was written.</summary>
-    public (bool Moved, string? Refusal) MoveTo(SceneLibrary next)
+    /// <summary>Leaves this folder for <paramref name="next"/>'s: saves the open scene here and opens <paramref name="next"/>'s first scene, or carries the scene into <paramref name="next"/> when saving here is refused. <paramref name="prepare"/> readies <paramref name="next"/>'s folder, returning why it can't or null, and is only called once the session is known to allow the move; nothing is written there before it. When not moved, this library is still the one in use.</summary>
+    public (bool Moved, string? Refusal) MoveTo(SceneLibrary next, Func<string?> prepare)
     {
-        var refusal = MoveRefusal();
-        if (refusal is not null)
-            return (false, refusal);
         // Written even when unchanged, since the file may have gone with the folder.
-        refusal =
-            CurrentName.Length == 0 || Save(CurrentName, scene()) is null
-                ? next.Open(null)
-                : next.Carry(CurrentName, scene());
+        var opens = CurrentName.Length == 0 || Save(CurrentName, scene()) is null;
+        var refusal =
+            (opens ? loadRefusal() : null) ?? prepare() ?? (opens ? next.Open(null) : next.Carry(CurrentName, scene()));
         return (refusal is null, refusal);
     }
 
@@ -230,11 +223,16 @@ public sealed class SceneLibrary
         return ReferenceEquals(current, saved) ? null : Save(CurrentName, current);
     }
 
-    /// <summary>Saves the open scene once it has been unchanged for SaveDebounce.DelaySeconds after a change, at time <paramref name="now"/> in seconds; a refused save is tried again on every call. Returns why it was refused, once until the reason changes or a save succeeds, or null.</summary>
-    public string? Tick(double now) =>
-        debounce is not null && debounce.Due(scene(), now) && SaveNow() is { } refusal
-            ? autosaveFailures.Failed(refusal)
+    /// <summary>Saves the open scene once it has been unchanged for SaveDebounce.DelaySeconds after a change, at time <paramref name="now"/> in seconds; a refused save is tried again on every call. Returns the failure when it starts, its reason changes or another edit fails, and null otherwise; it is only to be told again once the reason changes or a save succeeds.</summary>
+    public AutosaveFailure? Tick(double now)
+    {
+        var refusal = debounce is not null && debounce.Due(scene(), now) ? SaveNow() : null;
+        var fresh = refusal != tickRefusal;
+        tickRefusal = refusal;
+        return fresh && refusal is not null
+            ? new AutosaveFailure(refusal, Tell: autosaveFailures.Failed(refusal))
             : null;
+    }
 
     private string? Create(string name)
     {

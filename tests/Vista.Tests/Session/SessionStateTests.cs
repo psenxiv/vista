@@ -466,6 +466,26 @@ public class SessionStateTests
     }
 
     [Fact]
+    public void OnlyLiveRefusesToLoadAScene()
+    {
+        var state = new SessionState();
+        Assert.Equal(CameraMode.Off, state.Mode);
+        Assert.Null(state.LoadRefusal);
+
+        state.Release(CameraMode.View);
+        Assert.Equal(CameraMode.View, state.Mode);
+        Assert.Null(state.LoadRefusal);
+
+        state.Edit();
+        Assert.Equal(CameraMode.Editing, state.Mode);
+        Assert.Null(state.LoadRefusal);
+
+        LiveTwoPoints(state);
+        Assert.Equal(CameraMode.Live, state.Mode);
+        Assert.Equal("A scene can't be loaded while Live.", state.LoadRefusal);
+    }
+
+    [Fact]
     public void LoadingASceneStopsAPreview()
     {
         var state = EditingTwoPoints();

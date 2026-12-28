@@ -684,11 +684,14 @@ public sealed class SessionState
         return PlayOutcome.Previewed;
     }
 
+    /// <summary>Why a scene can't be loaded now, or null.</summary>
+    public string? LoadRefusal => Mode == CameraMode.Live ? "A scene can't be loaded while Live." : null;
+
     /// <summary>Opens <paramref name="scene"/> editing its first track, shown if hidden, clearing the selection, scrub head, undo history and Edit's switchboard; the mode stays. Returns why it was refused, or null.</summary>
     public string? LoadScene(Scene scene)
     {
-        if (Mode == CameraMode.Live)
-            return "A scene can't be loaded while Live.";
+        if (LoadRefusal is { } refusal)
+            return refusal;
         Transport.StopPreview();
         liveEditStart = null;
         var first = scene.Tracks[0].Id;

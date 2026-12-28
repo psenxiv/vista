@@ -11,15 +11,15 @@ public class FailureNoticesTests
     private readonly FailureNotices notices = new();
 
     [Fact]
-    public void TheFirstFailureIsReported() => Assert.Equal(Full, notices.Failed(Full));
+    public void TheFirstFailureIsReported() => Assert.True(notices.Failed(Full));
 
     [Fact]
     public void TheSameFailureIsNotReportedAgain()
     {
         notices.Failed(Full);
 
-        Assert.Null(notices.Failed(Full));
-        Assert.Null(notices.Failed(Full));
+        Assert.False(notices.Failed(Full));
+        Assert.False(notices.Failed(Full));
     }
 
     [Fact]
@@ -27,8 +27,8 @@ public class FailureNoticesTests
     {
         notices.Failed(Full);
 
-        Assert.Equal(Locked, notices.Failed(Locked));
-        Assert.Null(notices.Failed(Locked));
+        Assert.True(notices.Failed(Locked));
+        Assert.False(notices.Failed(Locked));
     }
 
     [Fact]
@@ -37,6 +37,6 @@ public class FailureNoticesTests
         notices.Failed(Full);
         notices.Cleared();
 
-        Assert.Equal(Full, notices.Failed(Full));
+        Assert.True(notices.Failed(Full));
     }
 }
