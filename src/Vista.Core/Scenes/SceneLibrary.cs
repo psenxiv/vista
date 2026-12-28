@@ -168,6 +168,10 @@ public sealed class SceneLibrary
         return Open(null);
     }
 
+    /// <summary>Starts using this folder: readies it with <paramref name="prepare"/>, which returns why it can't or null, then opens <paramref name="last"/> as <see cref="Open"/> does. Not used, with nothing written, when the session can't load a scene now; nor when the folder can't be readied.</summary>
+    public (bool Used, string? Refusal) Start(string? last, Func<string?> prepare) =>
+        (loadRefusal() ?? prepare()) is { } refusal ? (false, refusal) : (true, Open(last));
+
     /// <summary>What choosing <paramref name="chosen"/> does, with <paramref name="current"/> chosen before (null for none), <paramref name="ready"/> when its folder is open and there, and <paramref name="sceneOpen"/> when a scene is open in it.</summary>
     public static FolderChange Change(string? current, string chosen, bool ready, bool sceneOpen) =>
         current is null ? FolderChange.Reopen
@@ -176,13 +180,14 @@ public sealed class SceneLibrary
         : sceneOpen ? FolderChange.Recreate
         : FolderChange.Reopen;
 
-    /// <summary>Leaves this folder for <paramref name="next"/>'s: saves the open scene here and opens <paramref name="next"/>'s first scene, or carries the scene into <paramref name="next"/> when saving here is refused. <paramref name="prepare"/> readies <paramref name="next"/>'s folder, returning why it can't or null, and is only called once the session is known to allow the move; nothing is written there before it. When not moved, this library is still the one in use.</summary>
+    /// <summary>Saves the open scene here and starts <paramref name="next"/> at its first scene, or carries the scene into <paramref name="next"/> when saving here is refused; <paramref name="prepare"/> readies <paramref name="next"/>'s folder. When not moved, this library is still the one in use.</summary>
     public (bool Moved, string? Refusal) MoveTo(SceneLibrary next, Func<string?> prepare)
     {
         // Written even when unchanged, since the file may have gone with the folder.
-        var opens = CurrentName.Length == 0 || Save(CurrentName, scene()) is null;
         var refusal =
-            (opens ? loadRefusal() : null) ?? prepare() ?? (opens ? next.Open(null) : next.Carry(CurrentName, scene()));
+            CurrentName.Length == 0 || Save(CurrentName, scene()) is null
+                ? next.Start(null, prepare).Refusal
+                : prepare() ?? next.Carry(CurrentName, scene());
         return (refusal is null, refusal);
     }
 

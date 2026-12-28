@@ -883,6 +883,65 @@ public sealed class SceneLibraryTests : IDisposable
         );
 
     [Fact]
+    public void StartingWhileLiveIsRefusedAndNeverPreparesTheFolder()
+    {
+        LiveTwoPoints(state);
+        var prepared = false;
+
+        var result = library.Start(
+            "Dawn",
+            () =>
+            {
+                prepared = true;
+                return null;
+            }
+        );
+
+        Assert.Equal((false, "A scene can't be loaded while Live."), result);
+        Assert.False(prepared);
+        Assert.Empty(temp.SceneFiles());
+    }
+
+    [Fact]
+    public void StartingIsRefusedWhenTheFolderCantBePrepared()
+    {
+        Assert.Equal((false, "No room."), library.Start(null, () => "No room."));
+
+        Assert.Empty(temp.SceneFiles());
+        Assert.Equal("", library.CurrentName);
+    }
+
+    [Fact]
+    public void StartingPreparesTheFolderThenOpensTheLastScene()
+    {
+        // Dawn comes first by name, so opening Dusk shows the last scene was asked for; both only exist once prepared.
+        var result = library.Start(
+            "Dusk",
+            () =>
+            {
+                Save("Dawn", "Crane");
+                Save("Dusk", "Dolly");
+                return null;
+            }
+        );
+
+        Assert.Equal((true, null), result);
+        Assert.Equal("Dusk", library.CurrentName);
+        Assert.Equal("Dolly", EditedTrackName);
+    }
+
+    [Fact]
+    public void StartingUsesAFolderWhoseSceneCantBeOpened()
+    {
+        temp.BlockSaving("Scene 1");
+
+        var (used, refusal) = library.Start(null, () => null);
+
+        Assert.True(used);
+        Assert.StartsWith("Could not save Scene 1:", refusal);
+    }
+
+    [Fact]
     public void MovingSavesTheOpenSceneHereAndOpensTheNewFoldersFirstScene()
     {
         Save("Dawn", "Crane");

@@ -190,19 +190,12 @@ internal sealed class SceneFiles
             () => session.LoadRefusal,
             unreadableNotices
         );
-        string? opened;
-        if (move && library is { } current)
-        {
-            (var moved, opened) = current.MoveTo(next, () => Prepare(folder));
-            if (!moved)
-                return Checked(opened);
-        }
-        else
-        {
-            if ((session.LoadRefusal ?? Prepare(folder)) is { } blocked)
-                return Checked(blocked);
-            opened = next.Open(last);
-        }
+        var (used, opened) =
+            move && library is { } current
+                ? current.MoveTo(next, () => Prepare(folder))
+                : next.Start(last, () => Prepare(folder));
+        if (!used)
+            return Checked(opened);
 
         library = next;
         config.SaveFolder = parent;
