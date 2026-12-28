@@ -5,6 +5,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Vista.Core.Choreography;
 using Vista.Core.Display;
+using Vista.Core.Editing;
 using Vista.Core.Scenes;
 using Vista.Plugin.Editor;
 using Vista.Plugin.Session;
@@ -82,6 +83,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private readonly ChangeRow targetRow = FlagRow(choreography, FlagLane.Target);
     private readonly ChangeRow expressionRow = FlagRow(choreography, FlagLane.Expression);
     private readonly ChangeRow sittingRow = FlagRow(choreography, FlagLane.Sitting);
+    private readonly ClickSelection space = new();
     private readonly HashSet<int> folded = [];
 
     /// <summary>The label a target's flag shows.</summary>
@@ -123,6 +125,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     {
         drag.End();
         EndFlags();
+        space.Reset();
         scrubbing = false;
     }
 
@@ -359,6 +362,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         }
 
         DrawUnlisted(row);
+        ReadSpace();
         DrawCarried(row);
         if (drag.Stuck)
             ImGui.SetTooltip(ReorderHint);
@@ -371,6 +375,17 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         else if (empty)
             DrawInvitation(row, ImGui.GetCursorScreenPos().Y, top + height);
         DrawPlayhead(row, top, top + height);
+    }
+
+    /// <summary>Selects nobody on a plain click in the empty space under the rows; a drag from there moves the window instead.</summary>
+    private void ReadSpace()
+    {
+        var mouse = ImGui.GetMousePos();
+        var over = ImGui.IsWindowHovered() && mouse.Y >= ImGui.GetCursorScreenPos().Y;
+        var takes = over && choreography.CanEdit && DragRows.Click() == RowClick.Plain;
+        var click = space.Update(ImGui.IsMouseDown(ImGuiMouseButton.Left), mouse, default, !takes, false, null);
+        if (click.Kind == ClickKind.Deselect)
+            choreography.SelectActor(null);
     }
 
     /// <summary>A dim row for each character in GPose with nothing yet, selecting them when pressed.</summary>
