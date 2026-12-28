@@ -109,6 +109,24 @@ internal sealed partial class ChoreographySession
             Change(() => Rows.Revise(row, actor, typed));
     }
 
+    /// <summary>Gives what a field's drag is for its next <paramref name="value"/>; call each time it changes, while <see cref="Dragging"/>.</summary>
+    public void MoveField(FieldDrag drag, float value)
+    {
+        if (CanEdit && Dragging && Change(() => drag.To(Rows, value)) && drag.Time is not null)
+            ClearPoints();
+    }
+
+    /// <summary>Has the actor a field's drag seated taken hold of, as one given a flag is. Call as it ends.</summary>
+    public void EndField(FieldDrag drag)
+    {
+        if (
+            drag is { Time: not null, Changed: true }
+            && drag.CanGoOn(Rows)
+            && cast.Of(drag.Row) is { Present: true } actor
+        )
+            actor.Asked = true;
+    }
+
     /// <summary>Moves actor row <paramref name="row"/> beside <paramref name="onto"/>, as one step to undo.</summary>
     public void MoveRow(int row, int onto)
     {

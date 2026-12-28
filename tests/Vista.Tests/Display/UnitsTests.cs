@@ -103,4 +103,17 @@ public class UnitsTests
     // The tick labels pass the step's own format: 1 yalm at a 0.5 step's "0.0" reads "1.0 y", with a full stop.
     [Fact]
     public void YalmsTakeTheFormatTheyAreGiven() => Assert.Equal("1.0 y", Units.Yalms(1f, "0.0"));
+
+    [Theory]
+    // Two decimals: 0.304 reads 0.30 and 0.306 reads 0.31.
+    [InlineData(0.3f, 0.304f, Units.YalmsUnitField, true)]
+    [InlineData(0.3f, 0.306f, Units.YalmsUnitField, false)]
+    // One decimal: 44.32 reads 44.3.
+    [InlineData(44.3f, 44.32f, Units.DegreesField, true)]
+    [InlineData(44.4f, 44.32f, Units.DegreesField, false)]
+    // Whole numbers: 179.6 reads 180.
+    [InlineData(180f, 179.6f, Units.TurnSpeedField, true)]
+    [InlineData(179f, 179.6f, Units.TurnSpeedField, false)]
+    public void ValuesReadTheSameToAFieldsDecimals(float a, float b, string format, bool same) =>
+        Assert.Equal(same, Units.ReadSame(a, b, format));
 }

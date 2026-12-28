@@ -88,5 +88,12 @@ public static class Units
     /// <summary><paramref name="degreesPerSecond"/> as text with its unit, to <see cref="TurnSpeedField"/>'s precision.</summary>
     public static string TurnSpeed(float degreesPerSecond) => Invariant($"{degreesPerSecond:0}°/s");
 
+    /// <summary>True when a field with ImGui number <paramref name="format"/>, which gives its decimals, shows both values as the same text.</summary>
+    public static bool ReadSame(float a, float b, string format)
+    {
+        var scale = Math.Pow(10.0, format[format.IndexOf('.') + 1] - '0');
+        return Math.Round(a * scale).Equals(Math.Round(b * scale));
+    }
+
     private static bool IsSlow(float speed) => speed is > 0f and < SlowSpeed;
 }

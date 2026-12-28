@@ -105,7 +105,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 ### Formatting
 
-- `Display/Units`: how seconds, yalms, speeds, degrees, percentages, paces and turns are shown, as ImGui field formats and as text, always with a full stop; a fraction of 1 to a percentage and back.
+- `Display/Units`: how seconds, yalms, speeds, degrees, percentages, paces and turns are shown, as ImGui field formats and as text, always with a full stop; whether two values read the same in a field's format; a fraction of 1 to a percentage and back.
 - `Display/AimNames`: what each aim mode is called, in the aim menu and the Shape window.
 - `Display/Ticks`: tick spacing and the label format for it, on both axes of the timing graph.
 - `Display/RowFit`: cutting a row's name to fit with an ellipsis, and scrolling it while hovered.
@@ -149,7 +149,7 @@ Put general logic in the home for its kind; add a home here when a new kind need
 - `Ui/Main/MenuSave`: saving the settings a menu's field changes once the field is let go, even when the menu closes first, shared by the View and Monitor menus.
 - `Ui/Main/AddPointItems`: the three ways to add a point at the camera as menu items, shared by the Edit menu and the track row's add menu.
 - `Ui/Widgets/PoseGrid`: the Point and Camera windows' shared layout and fields.
-- `Ui/Widgets/BorderedField`, `PendingField`, `LiveDrag` and `TextEdit`: a bordered number field, a field drawn for a `PendingEdit` (with `DrawLabelled` and `Label` for an icon-labelled field), a field previewed live as one undo step, and text edited in place; with `FieldDraw`, `PendingField` and `LiveDrag` run a field the caller draws.
+- `Ui/Widgets/BorderedField`, `PendingField`, `LiveDrag` and `TextEdit`: a bordered number field, a field drawn for a `PendingEdit` (with `DrawLabelled` and `Label` for an icon-labelled field, and optionally giving each value the mouse drags it to at once), a field previewed live as one undo step, and text edited in place; with `FieldDraw`, `PendingField` and `LiveDrag` run a field the caller draws.
 - `Ui/Widgets/Compartments`: a window's side panels, as the Vista window's Hierarchy and Playlist and the Timeline's Inspector are: their show and hide toggles, the edge that drags a panel's width within its `Display/PanelWidth` range, and the window growing or shrinking by a panel's width as it shows or hides.
 - `Ui/Widgets/NameStrip`: the band under a side panel's heading that names its open scene or selected playlist, and opens the list to choose another when clicked.
 - `Ui/Widgets/DragRows` and `RowText`: dragging list rows, their drag source, the space under a list and reading a row's click, and a row's fitted name, inside the item just drawn or an explicit rectangle; text cut with an ellipsis to its room, and text's size at a height in a font.

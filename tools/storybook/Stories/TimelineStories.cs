@@ -175,6 +175,21 @@ internal abstract class TimelineStory : Story
             io.AddMouseButtonEvent(0, frame == 1);
     }
 
+    /// <summary>Drags the mouse over a story's first frames: from <paramref name="at"/> to <paramref name="by"/> pixels right of it, and let go only after its picture is taken. Call each frame with its number from 0, after drawing.</summary>
+    protected static void DragRight(int frame, Vector2 at, float by)
+    {
+        var io = ImGui.GetIO();
+        if (frame == 0)
+            io.AddMousePosEvent(at.X, at.Y);
+        else if (frame == 1)
+            io.AddMouseButtonEvent(0, true);
+        else if (frame == 2)
+            // In one step, leaving a frame for the rows, drawn before the Inspector, to show what the drag made.
+            io.AddMousePosEvent(at.X + by, at.Y);
+        else if (frame == 5)
+            io.AddMouseButtonEvent(0, false);
+    }
+
     protected static string NameOf(int i)
     {
         string[] names = ["Mira Vale", "Tomas Reed", "Old Guard", "Bard", "Innkeep", "Lina"];
@@ -455,6 +470,60 @@ internal sealed class TimelineWithAMoveSelected : TimelineWithActors
     public TimelineWithAMoveSelected() => Session.SelectAction(2, 2);
 
     public override string Name => "Timeline/A move selected";
+}
+
+/// <summary>Cheer's Times field dragged from 3 to 6 and still held, with its block six runs long.</summary>
+internal class TimelineDraggingTimes : TimelineWithActors
+{
+    private int frame;
+
+    public TimelineDraggingTimes() => Session.SelectAction(2, 1);
+
+    public override string Name => "Timeline/Dragging a field, times";
+
+    /// <summary>Where the field is in the picture.</summary>
+    protected virtual Vector2 Field => new(800f, 278f);
+
+    /// <summary>How far it's dragged: here three more runs, at 20 pixels a run.</summary>
+    protected virtual float By => 60f;
+
+    public override void Draw(Vector2 origin, Vector2 size, float dt)
+    {
+        base.Draw(origin, size, dt);
+        DragRight(frame++, Field, By);
+    }
+}
+
+/// <summary>The first walk's Speed field dragged down and still held, pushing along the walk and the emotes joined after it.</summary>
+internal sealed class TimelineDraggingSpeed : TimelineDraggingTimes
+{
+    public TimelineDraggingSpeed() => Session.SelectAction(1, 0);
+
+    public override string Name => "Timeline/Dragging a field, speed";
+
+    // Clear of the field the last story pressed, or this press would be a double-click.
+    protected override Vector2 Field => new(830f, 280f);
+
+    protected override float By => -60f;
+}
+
+/// <summary>The seat height at the playhead dragged and still held, with only the actor selected as it began: the flag it adds is on the row, and the Inspector stays as it was.</summary>
+internal class TimelineDraggingASeat : TimelineWithSitting
+{
+    private int frame;
+
+    public TimelineDraggingASeat() => Session.Drag(4.0);
+
+    public override string Name => "Timeline/Dragging a field, a seat at the playhead";
+
+    /// <summary>Where the field is in the picture.</summary>
+    protected virtual Vector2 Field => new(800f, 358f);
+
+    public override void Draw(Vector2 origin, Vector2 size, float dt)
+    {
+        base.Draw(origin, size, dt);
+        DragRight(frame++, Field, 50f);
+    }
 }
 
 internal sealed class TimelineWithTheInspectorHidden : TimelineWithActors

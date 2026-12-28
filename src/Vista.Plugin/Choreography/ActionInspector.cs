@@ -74,6 +74,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
 
     private readonly PendingEdit<float> pending = new(() => choreography.CanEdit);
 
+    // The field the mouse is dragging, which changes what it's for at once.
+    private readonly InspectorDrag drag = new(choreography);
+
     private string targetSearch = string.Empty;
     private string expressionSearch = string.Empty;
 
@@ -87,10 +90,15 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     public void Close()
     {
         pending.Commit();
+        drag.End();
     }
 
-    /// <summary>Applies a held field that wasn't drawn this frame. Call each frame, after <see cref="Draw"/> if that's called.</summary>
-    public void SettleUnshown() => pending.SettleUnshown();
+    /// <summary>Applies a held field that wasn't drawn this frame, and ends a drag of one. Call each frame, after <see cref="Draw"/> if that's called.</summary>
+    public void SettleUnshown()
+    {
+        pending.SettleUnshown();
+        drag.SettleUndrawn();
+    }
 
     /// <summary>Draws the selected block's fields, the selected flag's, the selected actor's, or who there is to select.</summary>
     public void Draw()
@@ -99,7 +107,12 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         if (last != rows.Selection)
             pending.Commit();
         // Read only now, since the value applied may have changed them.
-        var (row, action, selectedFlag) = (rows.Selected, rows.SelectedAction, rows.SelectedFlag);
+        // A field dragged at the playhead stays there until it's let go, though the flag it adds is selected.
+        var (row, action, selectedFlag) = (
+            rows.Selected,
+            rows.SelectedAction,
+            drag.Time is null ? rows.SelectedFlag : null
+        );
         var selection = last = rows.Selection;
 
         var acting = row is not null && selectedFlag is null && action is null;
@@ -165,7 +178,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>The playhead's time, and the target, expression and sitting there, each setting its lane from the playhead on; with the seat's own fields when <paramref name="seatFields"/>, and all greyed unless <paramref name="enabled"/>.</summary>
     private void DrawAtPlayhead(ActorRow row, bool seatFields, bool enabled, RowsSelection selection)
     {
-        var playhead = choreography.Playhead;
+        // Where it was as a field dragged there began to change, since the timeline may be playing.
+        var playhead = drag.Time ?? choreography.Playhead;
         ImGui.AlignTextToFramePadding();
         using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Muted()))
             ImGui.TextUnformatted($"At playhead {Units.Clock(playhead)}");
@@ -188,7 +202,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 $"actor-{row.Id}",
                 enabled,
                 choreography.AddSitting,
-                change => choreography.SeatFrom(row.Id, playhead, change, selection)
+                change => choreography.SeatFrom(row.Id, playhead, change, selection),
+                (shown, change) =>
+                    FieldDrag.SeatFrom(choreography.Rows, row, playhead, shown, Units.YalmsUnitField, change)
             );
     }
 
@@ -388,18 +404,27 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 $"{row.Id}-{index}",
                 choreography.CanEdit,
                 sitting => choreography.SetSitting(row.Id, index, sitting),
-                change => choreography.SetSeat(row.Id, time, change, selection)
+                change => choreography.SetSeat(row.Id, time, change, selection),
+                (from, change) =>
+                    FieldDrag.Of(
+                        choreography.Rows,
+                        row,
+                        from,
+                        Units.YalmsUnitField,
+                        (s, value) => FlagEditing.SetSitting(s.Actor, index, change(shown, value))
+                    )
             );
     }
 
-    /// <summary>A seat's pose, and for a chair its height and depth, giving <paramref name="pick"/> the sitting with the pose picked and <paramref name="apply"/> how a field let go changes it.</summary>
+    /// <summary>A seat's pose, and for a chair its height and depth, giving <paramref name="pick"/> the sitting with the pose picked and <paramref name="apply"/> how a typed field changes it; <paramref name="begin"/> begins a field's drag from the value shown.</summary>
     private void DrawSeatFields(
         ActorSitting shown,
         SeatKind kind,
         string id,
         bool enabled,
         Action<ActorSitting> pick,
-        Action<Func<ActorSitting, ActorSitting>> apply
+        Action<Func<ActorSitting, ActorSitting>> apply,
+        Func<float, Func<ActorSitting, float, ActorSitting>, FieldDrag> begin
     )
     {
         DrawPose(shown, kind, enabled, pose => pick(shown with { Pose = pose }));
@@ -413,7 +438,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             shown.Height,
             SeatHeightRange,
             enabled,
-            value => apply(now => now with { Height = value })
+            (now, value) => now with { Height = value },
+            apply,
+            begin
         );
         SeatField(
             id,
@@ -423,7 +450,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             shown.Depth,
             SeatDepthRange,
             enabled,
-            value => apply(now => now with { Depth = value })
+            (now, value) => now with { Depth = value },
+            apply,
+            begin
         );
     }
 
@@ -441,7 +470,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 pick(pose);
     }
 
-    /// <summary>A seat's height or depth as a drag field in yalms, giving <paramref name="apply"/> the value when the field is let go.</summary>
+    /// <summary>A seat's height or depth as a drag field in yalms, which <paramref name="change"/> gives a sitting: <paramref name="apply"/> takes a typed one, and <paramref name="begin"/> begins a drag.</summary>
     private void SeatField(
         string id,
         string label,
@@ -450,12 +479,22 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         float current,
         PendingField.Range range,
         bool enabled,
-        Action<float> apply
+        Func<ActorSitting, float, ActorSitting> change,
+        Action<Func<ActorSitting, ActorSitting>> apply,
+        Func<float, Func<ActorSitting, float, ActorSitting>, FieldDrag> begin
     )
     {
         Row(icon, label);
         using var disabled = ImRaii.Disabled(!enabled);
-        pending.Draw($"{name}-{id}", current, Units.YalmsUnitField, FieldWidth, range, apply);
+        Field(
+            $"{name}-{id}",
+            current,
+            Units.YalmsUnitField,
+            range,
+            enabled,
+            value => apply(now => change(now, value)),
+            () => begin(current, change)
+        );
     }
 
     /// <summary>True when <paramref name="who"/> is the selected row's actor or a listed row's.</summary>
@@ -618,7 +657,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 EditLimits.AngleDegrees(facing),
                 Units.DegreesField,
                 RotationRange,
-                (s, value) => ActionEditing.SetRotation(s, shown.Index, Angles.Radians(value))
+                (s, value) => ActionEditing.SetRotation(s, shown.Index, Angles.Radians(value)),
+                enabled: !aimed
             );
         if (aimed)
             Tooltip.OnHover(AimedRotation);
@@ -710,26 +750,56 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         );
     }
 
-    /// <summary>A field filling its cell up to the room kept for its button.</summary>
+    /// <summary>A field of an action, changed by <paramref name="change"/>.</summary>
     private void Field(
         Shown shown,
         string name,
         float current,
         string format,
         PendingField.Range range,
-        Func<ActorSchedule, float, Actor> change
+        Func<ActorSchedule, float, Actor> change,
+        bool enabled = true
     ) =>
+        Field(
+            $"{name}-{shown.Row}-{shown.Index}",
+            current,
+            format,
+            range,
+            enabled,
+            value =>
+                Change(shown, s => change(s, value), (row, actor) => choreography.Revise(row, actor, shown.Selection)),
+            () =>
+                choreography.Rows.Find(shown.Row) is { } row && ReferenceEquals(row.Schedule, shown.Schedule)
+                    ? FieldDrag.Of(choreography.Rows, row, current, format, change)
+                    : null
+        );
+
+    /// <summary>A field filling its cell up to the room kept for its button: a typed value is given to <paramref name="apply"/> once it's let go, and what <paramref name="begin"/> gives takes each one it's dragged to.</summary>
+    private void Field(
+        string id,
+        float current,
+        string format,
+        PendingField.Range range,
+        bool enabled,
+        Action<float> apply,
+        Func<FieldDrag?> begin
+    )
+    {
         pending.Draw(
-            FieldId(shown, name),
+            id,
             current,
             format,
             FieldWidth,
             range,
-            value =>
-                Change(shown, s => change(s, value), (row, actor) => choreography.Revise(row, actor, shown.Selection))
+            apply,
+            dragged: value =>
+            {
+                if (enabled)
+                    drag.To(id, value, begin);
+            }
         );
-
-    private static string FieldId(Shown shown, string name) => $"{name}-{shown.Row}-{shown.Index}";
+        drag.Settle(id, ImGui.IsItemActive(), enabled);
+    }
 
     /// <summary>Changes an action as it's drawn now, leaving only the selected one picked.</summary>
     private void Change(Shown shown, Func<ActorSchedule, Actor> change) =>

@@ -325,6 +325,14 @@ public sealed class ActorRows
             SelectedFlag = null;
     }
 
+    /// <summary>Gives a row back the actor and the placing it has in <paramref name="was"/>, selecting it and no flag for <paramref name="flagless"/>, or keeping what's selected.</summary>
+    public void PutBack(ActorRow was, bool flagless)
+    {
+        Set(was.Id, was.Schedule.Actor, flag: flagless ? new FlagAt(FlagLane.Sitting, -1) : null);
+        if (Find(was.Id) is { } row)
+            Replace(row with { Placed = was.Placed });
+    }
+
     /// <summary>Gives a row the actor a field typed with <paramref name="typed"/> selected made, changing the selection only while it's still that; dropped once the rows are of another choreography.</summary>
     public void Revise(int id, Actor actor, RowsSelection typed)
     {

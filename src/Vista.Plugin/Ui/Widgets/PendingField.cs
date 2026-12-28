@@ -11,7 +11,7 @@ internal static class PendingField
     /// <summary>How far a field moves per pixel dragged, and the values it stops at.</summary>
     public readonly record struct Range(float Speed, float Min, float Max);
 
-    /// <summary>Draws a drag field showing <paramref name="current"/> within <paramref name="range"/>; double-click to type, unless <paramref name="flags"/> say otherwise. Applies the new value once the field is let go.</summary>
+    /// <summary>Draws a drag field showing <paramref name="current"/> within <paramref name="range"/>; double-click to type, unless <paramref name="flags"/> say otherwise. Applies the new value once the field is let go, except that each one the mouse drags it to goes to <paramref name="dragged"/> at once when given.</summary>
     public static void Draw(
         this PendingEdit<float> edit,
         string id,
@@ -20,22 +20,24 @@ internal static class PendingField
         float width,
         Range range,
         Action<float> apply,
-        ImGuiSliderFlags flags = ImGuiSliderFlags.None
+        ImGuiSliderFlags flags = ImGuiSliderFlags.None,
+        Action<float>? dragged = null
     )
     {
         var value = edit.ValueOr(id, current);
         ImGui.SetNextItemWidth(width);
-        if (
-            ImGui.DragFloat(
-                DragLabel(id),
-                ref value,
-                range.Speed,
-                range.Min,
-                range.Max,
-                format,
-                ImGuiSliderFlags.AlwaysClamp | flags
-            )
-        )
+        var changed = ImGui.DragFloat(
+            DragLabel(id),
+            ref value,
+            range.Speed,
+            range.Min,
+            range.Max,
+            format,
+            ImGuiSliderFlags.AlwaysClamp | flags
+        );
+        if (changed && dragged is not null && ByMouse(id))
+            dragged(value);
+        else if (changed)
             edit.Hold(id, value, current, apply);
         edit.Settle(id, ImGui.IsItemActive());
     }
@@ -43,10 +45,15 @@ internal static class PendingField
     /// <summary>True while drag field <paramref name="id"/>, in the window and id scope being drawn, is being typed into.</summary>
     public static bool Typing(string id) => ImGuiP.TempInputIsActive(ImGui.GetID(DragLabel(id)));
 
+    /// <summary>True while the mouse, not typing or a gamepad, changes drag field <paramref name="id"/>, the item just drawn.</summary>
+    // ImGui has let go of a typed field by the time it gives the value Enter ends it with, and of a dragged one only once the mouse is up, when its value no longer changes.
+    private static bool ByMouse(string id) =>
+        ImGui.IsItemActive() && ImGui.GetCurrentContext().ActiveIdSource == ImGuiInputSource.Mouse && !Typing(id);
+
     /// <summary>A drag field's hidden ImGui label, which its ImGui id comes from.</summary>
     private static string DragLabel(string id) => $"##{id}";
 
-    /// <summary>An icon, then a drag field as <see cref="Draw(PendingEdit{float}, string, float, string, float, Range, Action{float}, ImGuiSliderFlags)"/> draws it; both show <paramref name="tooltip"/>, even while disabled.</summary>
+    /// <summary>An icon, then a drag field as <see cref="Draw(PendingEdit{float}, string, float, string, float, Range, Action{float}, ImGuiSliderFlags, Action{float})"/> draws it; both show <paramref name="tooltip"/>, even while disabled.</summary>
     public static void DrawLabelled(
         this PendingEdit<float> edit,
         FontAwesomeIcon icon,
