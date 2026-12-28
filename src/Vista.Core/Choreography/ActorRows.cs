@@ -57,6 +57,10 @@ public sealed class ActorRows
     public IReadOnlyList<(int Row, int Action)> Picked =>
         selected is { } row && SelectedAction is { } action ? [.. picked, (row, action)] : picked;
 
+    /// <summary>Every selected action, by row and index, as they're on the timeline: from the top row down, and in time order along each.</summary>
+    public IReadOnlyList<(int Row, int Action)> PickedInOrder =>
+        [.. Picked.OrderBy(pick => IndexOf(pick.Row)).ThenBy(pick => pick.Action)];
+
     /// <summary>What's selected now, kept as it is when the selection changes.</summary>
     public RowsSelection Selection => new(choreography, selected, SelectedAction, SelectedFlag, [.. Picked]);
 

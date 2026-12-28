@@ -10,7 +10,7 @@ using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>The selected block's fields, the selected flag's target, expression or sitting, or the selected actor's character and what can be done with them, one to a line; an actor's or a flag's under what holds at the playhead.</summary>
+/// <summary>The selected block's fields, or which blocks are selected when there are several, the selected flag's target, expression or sitting, or the selected actor's character and what can be done with them, one to a line; an actor's or a flag's under what holds at the playhead.</summary>
 internal sealed class ActionInspector(ChoreographySession choreography)
 {
     private const string RotationField = "rotation";
@@ -100,7 +100,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         drag.SettleUndrawn();
     }
 
-    /// <summary>Draws the selected block's fields, the selected flag's, the selected actor's, or who there is to select.</summary>
+    /// <summary>Draws the selected block's fields, the list of several, the selected flag's, the selected actor's, or who there is to select.</summary>
     public void Draw()
     {
         var rows = choreography.Rows;
@@ -119,7 +119,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         DrawCharacter(row, acting);
         if (row is null)
             return;
-        if (action is { } index)
+        if (rows.Picked.Count > 1)
+            DrawSeveral(rows.PickedInOrder);
+        else if (action is { } index)
             using (ImRaii.Disabled(!choreography.CanEdit))
                 DrawAction(new Shown(row.Id, index, row.Schedule, selection));
         else
@@ -150,6 +152,31 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 choreography.SelectActor(actor);
         if (row is not null && AnyoneElse(row))
             DrawOthers(row);
+    }
+
+    /// <summary>How many actions are selected, each with its actor, and a button that deletes them.</summary>
+    private void DrawSeveral(IReadOnlyList<(int Row, int Action)> picked)
+    {
+        ImGui.AlignTextToFramePadding();
+        using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Muted()))
+            ImGui.TextUnformatted($"{picked.Count} actions selected");
+        foreach (var (id, action) in picked)
+            if (choreography.Rows.Find(id) is { } row)
+                DrawPicked(NameOf(row.Schedule, action), choreography.NameOf(id), ActorColours.Of(id));
+        using (ImRaii.Disabled(!choreography.CanDelete))
+            if (Layout.TextButton("Delete actions", ImGui.GetContentRegionAvail().X))
+                choreography.DeleteSelected();
+    }
+
+    /// <summary>An action's name and its actor's in their colour, on a line; both cut to fit, the actor's keeping up to half the room.</summary>
+    private static void DrawPicked(string action, string actor, uint colour)
+    {
+        var room = ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X;
+        var kept = MathF.Min(ImGui.CalcTextSize(actor).X, room / 2f);
+        ImGui.TextUnformatted(RowText.Fit(action, room - kept));
+        ImGui.SameLine();
+        using (ImRaii.PushColor(ImGuiCol.Text, colour))
+            ImGui.TextUnformatted(RowText.Fit(actor, ImGui.GetContentRegionAvail().X));
     }
 
     /// <summary>What holds at the playhead for an actor with no action selected, then their selected flag or what can be done with their start.</summary>
@@ -261,7 +288,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         using var table = ImRaii.Table("flag", 3, ImGuiTableFlags.SizingFixedFit);
         if (!table)
             return;
-        SetUpColumns();
+        SetUpColumns(PlayheadLabelWidth);
         switch (flag.Lane)
         {
             case FlagLane.Target:
@@ -522,10 +549,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     {
         var move = shown.Action as MoveAction;
         var emote = shown.Action as EmoteAction;
-        var title = move is not null
-            ? $"{move.Gait} to mark {shown.Mark}"
-            : choreography.Emotes.Find(emote!.Emote)?.Name ?? "Emote";
-        Title(shown.Row, title);
+        Title(shown.Row, NameOf(shown.Schedule, shown.Index));
         DrawProblem(choreography.ProblemOf(shown.Row));
         if (move is not null)
             DrawPlaceOnGround();
@@ -548,6 +572,15 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         DrawRotation(shown);
         DrawTurnSpeed(shown);
     }
+
+    /// <summary>What an action is called: a move by its gait and mark, an emote by its name in the game.</summary>
+    private string NameOf(ActorSchedule schedule, int action) =>
+        schedule.Actor.Actions[action] switch
+        {
+            MoveAction move => $"{move.Gait} to mark {schedule.Actor.MarkOf(action)}",
+            EmoteAction emote => choreography.Emotes.Find(emote.Emote)?.Name ?? "Emote",
+            var other => throw new ArgumentOutOfRangeException(nameof(action), other, "There's no such action."),
+        };
 
     private void DrawPlaceOnGround()
     {
@@ -832,9 +865,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private readonly record struct Shown(int Row, int Index, ActorSchedule Schedule, RowsSelection Selection)
     {
         public ActorAction Action => Schedule.Actor.Actions[Index];
-
-        /// <summary>Which of the actor's marks the action goes to, counting from 1.</summary>
-        public int Mark => Schedule.Actor.MarkOf(Index);
 
         /// <summary>The way the actor faces once the action has turned them.</summary>
         public float Facing => Schedule.Turned(Index).Rotation;

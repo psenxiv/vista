@@ -959,6 +959,21 @@ public class ActorRowsTests
     }
 
     [Fact]
+    public void PickedActionsAreListedFromTheTopRowDownAndInTimeOrder()
+    {
+        var rows = new ActorRows();
+        var (first, second) = (rows.Add(Someone, Two()), rows.Add(Someone, Two()));
+        // The second row goes to the top, so its id is no guide to where it is.
+        rows.Move(first, second);
+        rows.SelectAction(first, 1);
+
+        rows.Pick(second, 1);
+        rows.Pick(first, 0);
+
+        Assert.Equal([(second, 1), (first, 0), (first, 1)], rows.PickedInOrder);
+    }
+
+    [Fact]
     public void PickingOneAgainTakesItOut()
     {
         var rows = new ActorRows();

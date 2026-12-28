@@ -526,6 +526,32 @@ internal class TimelineDraggingASeat : TimelineWithSitting
     }
 }
 
+internal sealed class TimelineWithSeveralActionsSelected : TimelineWithActors
+{
+    public TimelineWithSeveralActionsSelected() => PickThree(Session);
+
+    public override string Name => "Timeline/Three actions selected";
+
+    /// <summary>Selects a dance, a cheer and then a wave, whose actors' rows are in the other order.</summary>
+    internal static void PickThree(ChoreographySession session)
+    {
+        session.SelectAction(4, 1);
+        session.PickAction(2, 1);
+        session.PickAction(1, 2);
+    }
+}
+
+internal sealed class TimelineWithSeveralActionsNarrowest : TimelineWithActors
+{
+    public TimelineWithSeveralActionsNarrowest()
+    {
+        Config.InspectorWidth = PanelWidth.Inspector.Min;
+        TimelineWithSeveralActionsSelected.PickThree(Session);
+    }
+
+    public override string Name => "Timeline/Three actions selected, narrowest";
+}
+
 internal sealed class TimelineWithTheInspectorHidden : TimelineWithActors
 {
     public TimelineWithTheInspectorHidden()
