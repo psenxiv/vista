@@ -292,6 +292,15 @@ public class TimingEditingTests
     }
 
     [Fact]
+    public void RipplingAKeyOnOneSpotStopsAtTheSlowestSpeed()
+    {
+        // Points on one spot count as 0.1 yalm apart: 0.1 / 0.001 yalms a second, the slowest speed, is 100 s.
+        var track = TrackEditing.Append(TrackEditing.Append(TrackEditing.Empty(), Point(0f)), Point(0f));
+
+        Assert.Equal(100f, Times(RippleKey(track, 1, 200f))[1], 0.01f);
+    }
+
+    [Fact]
     public void RipplingRefusesTheFirstKeyAndANonFiniteTime()
     {
         var track = Build3PointTrack();

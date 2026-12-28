@@ -287,15 +287,7 @@ internal sealed class PointList
 
         ImGui.TableNextColumn();
         if (index > 0)
-            DrawValueCell(
-                index,
-                $"leg-speed{index}",
-                evaluator.LegLength(index) / evaluator.LegSeconds(index),
-                Units.YalmsPerSecondField,
-                TrackEditorWindow.SpeedRange,
-                v => Report(session.SetLegSpeed(index, v)),
-                rowHovered
-            );
+            DrawLegSpeed(evaluator, index, rowHovered);
 
         ImGui.TableNextColumn();
         DrawValueCell(
@@ -342,6 +334,22 @@ internal sealed class PointList
             )
         )
             commands.DeletePoints([index]);
+    }
+
+    /// <summary>The leg's speed, with the decimals its shown value needs.</summary>
+    private void DrawLegSpeed(TrackEvaluator evaluator, int index, bool rowHovered)
+    {
+        var id = $"leg-speed{index}";
+        var speed = evaluator.LegLength(index) / evaluator.LegSeconds(index);
+        DrawValueCell(
+            index,
+            id,
+            speed,
+            Units.YalmsPerSecondField(fields.ValueOr(id, speed)),
+            TrackEditorWindow.SpeedRange,
+            v => Report(session.SetLegSpeed(index, v)),
+            rowHovered
+        );
     }
 
     /// <summary>Point <paramref name="index"/>'s value field, filling its cell and highlighted while the row is hovered; a click also selects the row.</summary>

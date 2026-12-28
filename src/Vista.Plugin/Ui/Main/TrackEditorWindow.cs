@@ -553,7 +553,7 @@ internal sealed class TrackEditorWindow : Window
             "Track speed",
             "track-speed",
             session.Track.Speed,
-            Units.YalmsPerSecondField,
+            Units.YalmsPerSecondField(fields.ValueOr("track-speed", session.Track.Speed)),
             Layout.FieldWidth,
             SpeedRange,
             v => Report(session.SetTrackSpeed(v))

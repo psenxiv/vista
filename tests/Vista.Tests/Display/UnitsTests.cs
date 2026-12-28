@@ -24,6 +24,18 @@ public class UnitsTests
     }
 
     [Theory]
+    // Three decimals below 0.1, two from there up: 0.0999 rounds to 0.100, and 0.1 itself reads 0.10.
+    [InlineData(0.005f, "0.005 y/s", "%.3f")]
+    [InlineData(0.0999f, "0.100 y/s", "%.3f")]
+    [InlineData(0.1f, "0.10 y/s", "%.2f")]
+    [InlineData(5f, "5.00 y/s", "%.2f")]
+    public void ASlowSpeedShowsAThirdDecimal(float speed, string text, string field)
+    {
+        Assert.Equal(text, Units.YalmsPerSecond(speed));
+        Assert.Equal(field, Units.YalmsPerSecondField(speed));
+    }
+
+    [Theory]
     // A percentage is a hundred times its fraction of 1: 0.25 is 25%, 1 is 100%.
     [InlineData(0f, 0f)]
     [InlineData(0.25f, 25f)]
@@ -80,7 +92,6 @@ public class UnitsTests
     {
         Assert.Equal("%.2f s", Units.SecondsField);
         Assert.Equal("%.2f", Units.YalmsField);
-        Assert.Equal("%.2f", Units.YalmsPerSecondField);
         Assert.Equal("%.1f°", Units.DegreesField);
         Assert.Equal("%.0f°/s", Units.TurnSpeedField);
         Assert.Equal("%.0f%%", Units.PercentField);

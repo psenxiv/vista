@@ -21,8 +21,8 @@ public static class Units
     /// <summary>ImGui's format for a count of turns: two decimals.</summary>
     public const string TurnsField = "%.2f";
 
-    /// <summary>ImGui's format for a speed in yalms per second: two decimals.</summary>
-    public const string YalmsPerSecondField = "%.2f";
+    // Speeds below this, in yalms per second, show a third decimal.
+    private const float SlowSpeed = 0.1f;
 
     /// <summary>ImGui's format for an angle in degrees: one decimal.</summary>
     public const string DegreesField = "%.1f°";
@@ -63,8 +63,12 @@ public static class Units
     public static string Yalms(float yalms, string format) =>
         $"{yalms.ToString(format, CultureInfo.InvariantCulture)} y";
 
+    /// <summary>ImGui's format for a field showing <paramref name="speed"/> in yalms per second: two decimals, or three below 0.1.</summary>
+    public static string YalmsPerSecondField(float speed) => speed < SlowSpeed ? "%.3f" : "%.2f";
+
     /// <summary><paramref name="speed"/> in yalms per second as text with its unit, to <see cref="YalmsPerSecondField"/>'s precision.</summary>
-    public static string YalmsPerSecond(float speed) => Invariant($"{speed:0.00} y/s");
+    public static string YalmsPerSecond(float speed) =>
+        speed < SlowSpeed ? Invariant($"{speed:0.000} y/s") : Invariant($"{speed:0.00} y/s");
 
     /// <summary><paramref name="degrees"/> as text with its unit, to <see cref="DegreesField"/>'s precision.</summary>
     public static string Degrees(float degrees) => Invariant($"{degrees:0.0}°");

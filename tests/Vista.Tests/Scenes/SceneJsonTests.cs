@@ -738,10 +738,12 @@ public class SceneJsonTests
     public static TheoryData<string, Func<Track, Track>> OutOfRange =>
         new()
         {
-            // TrackEditing's speed range is 0.01 to 100 yalms per second, for the track and a pinned leg.
+            // TrackEditing's speed range is 0.001 to 100 yalms per second, for the track and a pinned leg.
             { "track speed 0", t => t with { Speed = 0f } },
+            { "track speed 0.0009", t => t with { Speed = 0.0009f } },
             { "track speed 101", t => t with { Speed = 101f } },
             { "leg speed 0", t => WithTiming(t, new PointTiming(LegSpeed: 0f)) },
+            { "leg speed 0.0009", t => WithTiming(t, new PointTiming(LegSpeed: 0.0009f)) },
             // A hold runs 0 to 600 seconds.
             { "hold -1", t => WithTiming(t, new PointTiming(Hold: -1f)) },
             { "hold 601", t => WithTiming(t, new PointTiming(Hold: 601f)) },
@@ -778,12 +780,17 @@ public class SceneJsonTests
                 AimHeight = 3f,
                 Smoothing = 1f,
             },
-            new PointTiming(LegSpeed: 0.01f, Hold: 600f)
+            new PointTiming(LegSpeed: 0.001f, Hold: 600f)
         );
         track = WithPoint(track, Point(0f, pitch: 1.56f, fov: 2.5f));
 
         Assert.Single(SceneJson.Read(SceneOf(track, 99)).Tracks);
         Assert.Single(SceneJson.Read(SceneOf(track, 1)).Tracks);
+        Assert.Equal(
+            0.001f,
+            SceneJson.ReadPreset(SceneJson.WritePreset(new Preset(track, 0f))).Track.Timing[1].LegSpeed!.Value,
+            1e-7f
+        );
     }
 
     [Theory]

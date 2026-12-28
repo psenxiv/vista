@@ -13,7 +13,6 @@ namespace Vista.Plugin.Choreography;
 /// <summary>The selected block's fields, the selected flag's target, expression or sitting, or the selected actor's character and what can be done with them, one to a line.</summary>
 internal sealed class ActionInspector(ChoreographySession choreography)
 {
-    private const string SpeedFormat = Units.YalmsPerSecondField + " y/s";
     private const string RotationField = "rotation";
     private const string TimesFormat = "%.0f x";
     private const float TitleLeft = 9f;
@@ -490,7 +489,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             shown,
             "speed",
             speed,
-            SpeedFormat,
+            Units.YalmsPerSecondField(speed) + " y/s",
             SpeedRange,
             (s, value) => ActionEditing.SetSpeed(s, shown.Index, value)
         );

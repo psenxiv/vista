@@ -16,7 +16,7 @@ public static class TrackEditing
     public const float DefaultSpeed = 5f;
 
     /// <summary>The slowest track or leg speed, in yalms per second.</summary>
-    public const float MinSpeed = 0.01f;
+    public const float MinSpeed = 0.001f;
 
     /// <summary>The fastest track or leg speed, in yalms per second.</summary>
     public const float MaxSpeed = 100f;

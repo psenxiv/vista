@@ -238,6 +238,18 @@ public class TrackEditingTests
         Assert.Equal(600f, LegSeconds(TrackEditing.SetLegDuration(track, 1, 9999f), 1), 1);
     }
 
+    [Theory]
+    // Points on one spot count as 0.1 yalm apart: 0.1 / 0.001 yalms a second, the slowest speed, is 100 s.
+    [InlineData(0f, 100f, 100f)]
+    [InlineData(0f, 200f, 100f)]
+    // 0.6 / 0.001 is 600 s, MaxSeconds.
+    [InlineData(0.6f, 600f, 600f)]
+    public void AShortLegLastsAsLongAsTheSlowestSpeedAllows(float yalms, float asked, float seconds)
+    {
+        var track = TrackEditing.Append(TrackEditing.Append(TrackEditing.Empty(), Point(0f)), Point(yalms));
+        Assert.Equal(seconds, LegSeconds(TrackEditing.SetLegDuration(track, 1, asked), 1), 0.01f);
+    }
+
     // Duration
 
     [Fact]
