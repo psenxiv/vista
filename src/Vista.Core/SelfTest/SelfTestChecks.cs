@@ -38,10 +38,22 @@ public static class SelfTestChecks
         .Prepend(LeadStart)
         .Max(place => Vector3.Distance(place, ShotAnchor));
 
+    /// <summary>Where the playhead is put by hand, in seconds: in the lead's run, back in their walk, then in their wave.</summary>
+    public static readonly IReadOnlyList<double> ScrubTimes = [10.5, 2.25, 5.5];
+
+    /// <summary>Where the timeline is played from as its window is closed, in seconds: past the lead's target flag, with time to spare before the end.</summary>
+    public const double WindowTime = 13.0;
+
     public const string Ground = "ground";
     public const string Placing = "placing";
     public const string ModelPutBack = "model put back";
     public const string ModelSeen = "model seen";
     public const string LettingGo = "letting go";
+    public const string Playback = "playback";
+    public const string Animations = "animations";
+    public const string Sitting = "sitting";
+    public const string TargetAndExpression = "target and expression";
+    public const string Scrubbing = "scrubbing";
+    public const string WindowClosed = "window closed";
 }
 #endif

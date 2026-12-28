@@ -85,6 +85,19 @@ public class SelfTestSceneTests
     }
 
     [Fact]
+    public void ThePlayheadIsPutInsideThreeOfTheLeadsActionsAndPastTheirTargetFlag()
+    {
+        var lead = Rows(Read()).Lead;
+
+        Assert.Equal(
+            [Activity.Running, Activity.Walking, Activity.Emoting],
+            SelfTestChecks.ScrubTimes.Select(t => lead.At(t).Activity)
+        );
+        // The flag is at 9 s and the timeline ends at 18 s.
+        Assert.InRange(SelfTestChecks.WindowTime, 9.5, 14.0);
+    }
+
+    [Fact]
     public void EveryStartAndMarkIsOnTheGroundNearTheAnchor()
     {
         var scene = Read();
