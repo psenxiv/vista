@@ -30,7 +30,13 @@
     <Reference Include="$(Dalamud)Lumina.Excel.dll" />
     <Reference Include="$(Dalamud)Newtonsoft.Json.dll" />
     <None Remove="native/cimgui.so" />
-    <Content Include="native/cimgui.so" CopyToOutputDirectory="PreserveNewest" TargetPath="cimgui.so" />
+    <!-- Compiling needs no ImGui; scripts/storybook.sh builds it before running. -->
+    <Content
+      Include="native/cimgui.so"
+      Condition="Exists('native/cimgui.so')"
+      CopyToOutputDirectory="PreserveNewest"
+      TargetPath="cimgui.so"
+    />
   </ItemGroup>
   <!-- Dalamud's own libraries are marked x64 but hold no x64 code, so the copies here are marked for this processor. -->
   <Target Name="MarkForArm" AfterTargets="Build">

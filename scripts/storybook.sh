@@ -15,18 +15,6 @@ export DALAMUD_ASSETS="${DALAMUD_ASSETS:-$(ls -d "$DALAMUD_HOME"/../../../dalamu
 # The game's own files, for the emotes' names and lengths.
 export FFXIV_SQPACK="${FFXIV_SQPACK:-$HOME/Library/Application Support/FINAL FANTASY XIV ONLINE/Bottles/published_Final_Fantasy/drive_c/Program Files (x86)/SquareEnix/FINAL FANTASY XIV - A Realm Reborn/game/sqpack}"
 
-# Names the icons the plugin's sources use, since the whole icon font doesn't bake cleanly.
-list_icons() {
-  {
-    echo "using Dalamud.Interface;"
-    echo "namespace Storybook.App;"
-    echo "/// <summary>The icons the plugin's sources name; written by scripts/storybook.sh.</summary>"
-    echo "internal static class UsedIcons { public static readonly FontAwesomeIcon[] All = ["
-    grep -rhoE 'FontAwesomeIcon\.[A-Z][A-Za-z0-9]*' "$ROOT/src/Vista.Plugin" --include='*.cs' | sort -u | sed 's/$/,/'
-    echo "]; }"
-  } > "$BOOK/native/UsedIcons.cs"
-}
-
 # Builds Dalamud's ImGui for this machine, once.
 build_imgui() {
   [ -f "$BOOK/native/cimgui.so" ] && return
@@ -45,7 +33,7 @@ build_imgui() {
 
 mkdir -p "$BOOK/native"
 build_imgui
-list_icons
+"$ROOT/scripts/storybook-icons.sh"
 if [ "${1:-}" = "--shots" ]; then
   dotnet run --project "$BOOK/Storybook.csproj" -- "$@"
 else
