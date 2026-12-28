@@ -5,6 +5,14 @@
 - Added ready-made shapes for new tracks, such as circles and loops.
 - Added a size setting for the cameras drawn at each point.
 - Added a highlight in the points table for the leg that's playing.
+- Added a warning when a scene can't be saved automatically.
+- Changed the slowest track speed to allow much longer pans.
+- Fixed a typed seat height going to the wrong actor in the Timeline.
+- Fixed actors losing their target when the Timeline window is closed.
+- Fixed Escape not cancelling a delete or name prompt.
+- Fixed the camera coming back level after leaving Edit.
+- Fixed a repeating Watch Target shot starting each pass tilted.
+- Fixed several small faults with typed fields, hotkeys and saving.
 
 ## 0.18.0.1
 
