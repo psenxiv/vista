@@ -193,7 +193,8 @@ public sealed class Plugin : IDalamudPlugin
             game,
             () => [.. LoadTouchPoints(), (CameraController.Name, Camera.Hooked == true)],
             choreography,
-            new SelfTestStage(game, sceneFiles, choreography, timelineWindow)
+            new SelfTestStage(game, sceneFiles, choreography, timelineWindow),
+            new TimelineChecks(game, choreography, timelineWindow)
         );
         setupWindow.SelfTestRunning = () => game.SelfTestRunning;
         var selfTestWindow = new SelfTestWindow(selfTest);
@@ -246,6 +247,10 @@ public sealed class Plugin : IDalamudPlugin
     {
         faults.Guard("stopping after a fault", StopAfterFaults);
         faults.Guard("releasing on an area transition", ReleaseBetweenAreas);
+#if DEBUG
+        // Before anything of the Timeline's writes to an actor, so that what's read is what the game made of the last frame.
+        faults.Guard("the self-test's reading", selfTest.Read);
+#endif
         faults.Guard("letting go of the actors", choreography.Watch);
         faults.Guard("syncing the input hooks", Input.SyncHookState);
         faults.Guard("watching the movement counter", NoticeCounterCleared);

@@ -30,6 +30,16 @@ internal static unsafe class ActorReading
         );
     }
 
+    /// <summary>The game object id of the target <paramref name="who"/> holds now, or null while they can't be read.</summary>
+    public static ulong? Target(GposeCharacter who) =>
+        GposeCharacters.TryFind(who, out var character, out _, anyMode: true) ? ActorGaze.Read(character).Target : null;
+
+    /// <summary>Whether the face of <paramref name="who"/> plays <paramref name="expression"/> now, or null while they can't be read.</summary>
+    public static bool? Shows(GposeCharacter who, GameExpression expression) =>
+        GposeCharacters.TryFind(who, out var character, out _, anyMode: true)
+            ? ActorFace.Shows(character, expression.Timeline)
+            : null;
+
     /// <summary>True while <paramref name="who"/> is in GPose, even while they can't be read.</summary>
     public static bool InGpose(GposeCharacter who) =>
         GposeCharacters.TryFind(who, out _, out var refused, anyMode: true) || !refused.Gone;

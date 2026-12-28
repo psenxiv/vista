@@ -36,7 +36,7 @@ internal abstract class SelfTestStory : Story
         Join(201, "Merle Tolk");
         Join(202, Player);
         Join(203, Player);
-        runner = new SelfTestRunner(game, () => [], null!, null!);
+        runner = new SelfTestRunner(game, () => [], null!, null!, null!);
         window = new SelfTestWindow(runner);
     }
 

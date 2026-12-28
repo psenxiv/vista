@@ -15,7 +15,8 @@ internal sealed class SelfTestRunner(
     GameSession game,
     Func<IReadOnlyList<(string Name, bool Passed)>> touchPoints,
     ChoreographySession choreography,
-    SelfTestStage stage
+    SelfTestStage stage,
+    TimelineChecks timeline
 )
 {
     /// <summary>How many frames a check waits for the camera hook before giving up.</summary>
@@ -134,6 +135,22 @@ internal sealed class SelfTestRunner(
         steps = null;
         Faults.Attempt("letting go of the self-test's lead", () => LetGo("plugin unload"));
         gameSide.Forget("they couldn't be put back before unloading");
+    }
+
+    /// <summary>Reads what the game made of the last frame's placing, while the checks play the Timeline. Call first in the framework update, before the Timeline writes to anyone.</summary>
+    public void Read()
+    {
+        if (steps is null || cutShort || game.State.Stopped)
+            return;
+        try
+        {
+            timeline.Read();
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, "[selftest] reading the actors threw");
+            CutShort($"reading the actors threw {ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     /// <summary>Takes the run's next step, or its ending's. Call once a frame from the framework update, after everything else of Vista's.</summary>
@@ -332,7 +349,7 @@ internal sealed class SelfTestRunner(
         Report(run.Result(finished: ended && written is null));
     }
 
-    /// <summary>Sets the stage, then checks the game's side on it.</summary>
+    /// <summary>Sets the stage, then checks the game's side on it and plays its timeline.</summary>
     private IEnumerable<int> GposeChecks()
     {
         // Both are chosen, or the run couldn't have started.
@@ -358,7 +375,15 @@ internal sealed class SelfTestRunner(
         foreach (var frame in gameSide.Run(lead, Report))
             yield return frame;
         if (gameSide.Refusal is { } refused)
+        {
             CutShort(refused);
+            yield break;
+        }
+
+        foreach (var frame in timeline.Run(lead, partner, Act, Report))
+            yield return frame;
+        if (timeline.Refusal is { } stopped)
+            CutShort(stopped);
     }
 
     /// <summary>The last check: holds everything as Live does, then makes the camera hook's work throw once and watches Vista stop.</summary>

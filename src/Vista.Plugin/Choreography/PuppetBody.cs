@@ -20,8 +20,12 @@ internal sealed unsafe class PuppetBody(GposeCharacter target, ActorObserver obs
     private const ushort SheatheTimeline = 2;
     private const ushort TurnLeft = 7;
     private const ushort TurnRight = 8;
-    private const ushort Walk = 13;
-    private const ushort Run = 22;
+
+    /// <summary>The game's walk timeline.</summary>
+    internal const ushort Walk = 13;
+
+    /// <summary>The game's run timeline.</summary>
+    internal const ushort Run = 22;
 
     /// <summary>How long, in seconds, a started animation is waited for before whatever the body plays is read and moved instead.</summary>
     private const double LoadWait = 0.5;

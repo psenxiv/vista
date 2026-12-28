@@ -146,6 +146,14 @@ internal sealed partial class ChoreographySession
 #if DEBUG
     /// <summary>True until the Timeline has let go of every actor.</summary>
     public bool HoldsAnyone => cast.HoldsAnyone;
+
+    private readonly List<(ActorRow Row, double Time)> placed = [];
+
+    /// <summary>The rows whose actors the last framework update placed, as they were laid out then, and the time each was placed at.</summary>
+    public IReadOnlyList<(ActorRow Row, double Time)> Placed => placed;
+
+    /// <summary>True while the actor of a row is held and written to.</summary>
+    public bool Holds(int row) => cast.Of(row) is { Puppet.Holds: true };
 #endif
 
     /// <summary>Plays or pauses: Live where the timeline follows it, or the timeline alone outside it and past a finished playlist.</summary>
@@ -311,6 +319,9 @@ internal sealed partial class ChoreographySession
     /// <summary>Puts the actors where the timeline has them. Runs each framework update, after the keys.</summary>
     public void Place()
     {
+#if DEBUG
+        placed.Clear();
+#endif
         Watch();
         ReadActors();
         FollowGait();
@@ -374,6 +385,9 @@ internal sealed partial class ChoreographySession
             var face = direction.Face is { } id ? Expressions.Find(id) : null;
             var aimAt = direction.Aim is null ? null : GazeOf(direction.Aim)?.Character;
             actor.Puppet.Place(direction, gaze, face, aimAt, still: dragging || !clock.Playing, dragging, restart);
+#if DEBUG
+            placed.Add((row, time));
+#endif
             // One who's gone joins in again when they're back.
             actor.Asked |= !actor.Puppet.Busy;
             if (actor.Puppet.Measured is { } measure)
