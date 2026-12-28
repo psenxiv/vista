@@ -28,6 +28,7 @@ internal sealed class ShapeWindow : Window
 
     private const string ShapeLabel = "Shape";
     private const string AimLabel = "Aim";
+    private const string LookAtLabel = "Look At";
     private const string RadiusLabel = "Radius";
     private const string StartRadiusLabel = "Start radius";
     private const string EndRadiusLabel = "End radius";
@@ -45,6 +46,7 @@ internal sealed class ShapeWindow : Window
     [
         ShapeLabel,
         AimLabel,
+        LookAtLabel,
         RadiusLabel,
         StartRadiusLabel,
         EndRadiusLabel,
@@ -191,6 +193,8 @@ internal sealed class ShapeWindow : Window
     private ShapeSettings DrawSettings(ShapeSettings s, float width)
     {
         s = s with { Aim = DrawAim(s.Aim, width) };
+        if (ShapeTrack.ShowsSpot(s.Aim))
+            DrawRecentre(width);
         s = s.Kind switch
         {
             ShapeKind.Circle => s with
@@ -248,6 +252,16 @@ internal sealed class ShapeWindow : Window
 
         ImGui.EndCombo();
         return aim;
+    }
+
+    /// <summary>The button that puts a moved Look At spot back in the middle of the shape, where it follows the shape's size again.</summary>
+    private void DrawRecentre(float width)
+    {
+        Label(LookAtLabel);
+        ImGui.BeginDisabled(spots[(int)kind] is null);
+        if (ImGui.Button("Re-centre", new Vector2(width, 0f)))
+            spots[(int)kind] = null;
+        ImGui.EndDisabled();
     }
 
     /// <summary>What an aim choice is called: the name of the track aim it gives.</summary>

@@ -22,6 +22,9 @@ internal sealed class EditorLayer
     /// <summary>How near a marker's centre, in pixels, the mouse must be to be over it.</summary>
     public const float HitRadius = Overlay.MarkerRadius + 4f;
 
+    /// <summary>Tells a click on the shape preview's unselected mark apart from one on a track's or an actor's.</summary>
+    private const int ShapeMarker = -2;
+
     private const ImGuiWindowFlags BaseFlags =
         ImGuiWindowFlags.NoBackground
         | ImGuiWindowFlags.NoDecoration
@@ -37,6 +40,7 @@ internal sealed class EditorLayer
     private readonly PointGizmo gizmo;
     private readonly AnchorGizmo anchorGizmo;
     private readonly ShapeGizmo shapeGizmo = new();
+    private readonly ShapeSelection shapeSelection = new();
     private readonly Overlay overlay = new();
     private readonly ClickSelection clicks = new();
     private PreviewedShape? shapePreview;
@@ -52,13 +56,14 @@ internal sealed class EditorLayer
         set
         {
             shapePreview = value;
+            shapeSelection.Keep(value?.Spot is not null);
             if (value is null)
                 shapeDrag = null;
         }
     }
 
-    /// <summary>True while a shape preview shows, so its gizmo is the one drawn in Edit.</summary>
-    public bool PlacingShape => ShapePreview is not null;
+    /// <summary>True while a shape preview shows with its anchor selected, which its gizmo can turn.</summary>
+    public bool TurnsShape => ShapePreview is not null && !shapeSelection.LookAt;
 
     /// <summary>Where the last drag of the shape preview's gizmo moved its anchor or spot, once; null when it hasn't moved since.</summary>
     public ShapeDrag? TakeShapeDrag()
@@ -167,7 +172,7 @@ internal sealed class EditorLayer
                 )
             );
         if (ShapePreview is { } shape)
-            overlay.DrawPreview(view, shape.Track, shape.Spot);
+            overlay.DrawPreview(view, shape.Track, shape.Spot, shapeSelection.LookAt);
     }
 
     /// <summary>True when the cursor was over a gizmo, or dragging it, at the last draw.</summary>
@@ -183,6 +188,10 @@ internal sealed class EditorLayer
         if (Actors is { Switched: true })
             clicks.Reset();
         hovered ??= Actors?.Hover(io.MousePos, clicks.HoldingMarker);
+        var placing = editing ? ShapePreview : null;
+        var overOther = placing is { } shown && !shapeGizmo.Dragging && OverOtherMark(view, shown, io.MousePos);
+        if (overOther)
+            hovered = ShapeMarker;
 
         // The window takes the mouse only over a marker, so those clicks never reach the game.
         var flags = BaseFlags;
@@ -197,12 +206,12 @@ internal sealed class EditorLayer
         {
             ImGuizmo.BeginFrame();
             // Two gizmos at once would fight over the mouse, so a shape being placed has the only one.
-            var placing = editing ? ShapePreview : null;
             if (placing is { } shape)
             {
                 gizmo.Cancel();
                 anchorGizmo.Cancel(session);
-                if (shapeGizmo.Draw(view, shape.Anchor, shape.Spot, gizmo.Mode) is { } drag)
+                var spot = shapeSelection.LookAt ? shape.Spot : null;
+                if (shapeGizmo.Draw(view, shape.Anchor, spot, gizmo.Mode, yielding: overOther) is { } drag)
                     shapeDrag = drag;
             }
             else
@@ -237,6 +246,12 @@ internal sealed class EditorLayer
                 GizmoHot,
                 hovered
             );
+            if (outcome is { Kind: ClickKind.Select, Index: ShapeMarker })
+            {
+                shapeSelection.Switch();
+                outcome = default;
+            }
+
             if (Actors?.Take(outcome, io.MousePos) == true || !editing)
                 outcome = default;
             Apply(outcome, markers);
@@ -245,6 +260,11 @@ internal sealed class EditorLayer
         ImGui.End();
         ImGui.PopStyleVar();
     }
+
+    /// <summary>True when <paramref name="cursor"/> is over the mark of <paramref name="shape"/> that isn't selected.</summary>
+    private bool OverOtherMark(EditorView view, PreviewedShape shape, Vector2 cursor) =>
+        shapeSelection.Other(shape.Anchor.Position, shape.Spot) is { } other
+        && MarkerHitTest.Nearest([view.ToScreen(other)], cursor, HitRadius) is not null;
 
     /// <summary>Draws a track's anchor, with its name while names are shown, and Look At point where placed, adding their markers.</summary>
     private void DrawAnchors(

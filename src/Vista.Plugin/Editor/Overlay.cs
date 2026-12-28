@@ -110,15 +110,21 @@ internal sealed class Overlay
             list.AddCircleFilled(dot, GhostSpotRadius, EditorColours.Ghost);
     }
 
-    /// <summary>A track not yet added: its path, a camera at each point, its anchor and its Look At <paramref name="spot"/> when given, all in the preview colour, with no numbers.</summary>
-    public void DrawPreview(EditorView view, Track track, Vector3? spot)
+    /// <summary>A track not yet added: its path, a camera at each point, its anchor and its Look At <paramref name="spot"/> when given, all in the preview colour but the selected mark, the spot when <paramref name="lookAtSelected"/>, with no numbers.</summary>
+    public void DrawPreview(EditorView view, Track track, Vector3? spot, bool lookAtSelected)
     {
         var list = ImGui.GetBackgroundDrawList();
         DrawLines(list, view, track, previewCache, Palette.Preview, [], AimTracker.AimPoint(track, null), heat: false);
-        DrawAnchorMark(list, view, track.Anchor, EditorColours.Preview, LineThickness);
+        var (colour, thickness) = PreviewMark(!lookAtSelected);
+        DrawAnchorMark(list, view, track.Anchor, colour, thickness);
+        (colour, thickness) = PreviewMark(lookAtSelected);
         if (spot is { } at)
-            DrawLookAtMark(list, view, at, EditorColours.Preview, LineThickness);
+            DrawLookAtMark(list, view, at, colour, thickness);
     }
+
+    /// <summary>A shape preview's anchor's or Look At spot's colour and thickness.</summary>
+    private static (uint Colour, float Thickness) PreviewMark(bool selected) =>
+        selected ? (EditorColours.Selected, SelectedLineThickness) : (EditorColours.Preview, LineThickness);
 
     /// <summary>Forgets cached paths of tracks not in <paramref name="ids"/>.</summary>
     public void Prune(IReadOnlySet<Guid> ids)

@@ -4,72 +4,64 @@ using Vista.Core.Tracks;
 
 namespace Vista.Plugin.Editor;
 
-/// <summary>The handles on a shape preview: the move gizmo, in world or the anchor's own space, and yaw ring on its anchor, and the move gizmo on its Look At spot; a drag moves only the preview.</summary>
+/// <summary>The gizmo on a shape preview's selected mark: move arrows, in world or the anchor's own space, or yaw ring on its anchor, or move arrows on its Look At spot; a drag moves only the preview.</summary>
 internal sealed class ShapeGizmo
 {
     private const int MoveId = 30;
     private const int YawId = 31;
-    private const int SpotId = 32;
 
-    private readonly GizmoHandle anchorHandle = new(MoveId, YawId);
-    private readonly GizmoHandle spotHandle = new(SpotId);
+    private readonly GizmoHandle handle = new(MoveId, YawId);
+    private bool dragsSpot;
     private bool waitForRelease;
 
-    /// <summary>True when the cursor was over either handle, or dragging one, at the last draw.</summary>
+    /// <summary>True when the cursor was over the gizmo, or dragging it, at the last draw.</summary>
     public bool Hot { get; private set; }
+
+    /// <summary>True while a drag is in progress.</summary>
+    public bool Dragging => handle.Dragging;
 
     /// <summary>Ends a drag in progress, keeping what it moved, for when the gizmo isn't drawn.</summary>
     public void Cancel()
     {
-        if (anchorHandle.Dragging || spotHandle.Dragging)
-            Drop();
+        if (handle.Dragging)
+        {
+            handle.End();
+            Gizmo.Drop(ref waitForRelease);
+        }
+
         Hot = false;
     }
 
-    /// <summary>Draws the handles on <paramref name="anchor"/> and, when given, the Look At <paramref name="spot"/>, both in the world, returning where a drag moved either this frame. Call inside the editor window.</summary>
-    public ShapeDrag? Draw(EditorView view, Anchor anchor, Vector3? spot, GizmoMode mode)
+    /// <summary>Draws the gizmo on <paramref name="spot"/> when given, else on <paramref name="anchor"/>, both in the world, returning where a drag moved it this frame. While <paramref name="yielding"/> it's greyed and leaves the mouse to the mark under the cursor. Call inside the editor window.</summary>
+    public ShapeDrag? Draw(EditorView view, Anchor anchor, Vector3? spot, GizmoMode mode, bool yielding)
     {
-        if (spot is null && spotHandle.Dragging)
-            Drop();
+        if (dragsSpot != spot is not null)
+            Cancel();
+        dragsSpot = spot is not null;
 
-        var usingBefore = ImGuizmo.IsUsing();
+        var claimed = ImGuizmo.IsUsing();
         Gizmo.Begin(view);
-        var claimed = usingBefore || spotHandle.Dragging || anchorHandle.Dragging;
-        var over = false;
-        // The spot starts straight above the anchor, inside its up arrow, so it's drawn first to win a click on both.
-        if (spot is { } at)
-        {
-            claimed |= spotHandle.Draw(view, new Anchor(at, 0f), rotateRing: false, ownSpace: false, claimed);
-            over = spotHandle.Over;
-        }
-
-        anchorHandle.Draw(
+        ImGuizmo.Enable(!yielding);
+        // The spot has no heading, so it has no ring and its own axes are the world's.
+        handle.Draw(
             view,
-            anchor,
-            rotateRing: mode == GizmoMode.Rotate,
-            ownSpace: mode == GizmoMode.MoveLocal,
+            spot is { } at ? new Anchor(at, 0f) : anchor,
+            rotateRing: spot is null && mode == GizmoMode.Rotate,
+            ownSpace: spot is null && mode == GizmoMode.MoveLocal,
             claimed
         );
+        ImGuizmo.Enable(true);
         var usingNow = ImGuizmo.IsUsing();
-        Hot = usingNow || over || anchorHandle.Over;
+        Hot = !yielding && (usingNow || handle.Over);
 
         if (Gizmo.StillHeld(ref waitForRelease, usingNow) || !usingNow)
         {
-            anchorHandle.End();
-            spotHandle.End();
+            handle.End();
             return null;
         }
 
-        if (anchorHandle.Dragging)
-            return new ShapeDrag(anchorHandle.Moved, null);
-        return spotHandle.Dragging ? new ShapeDrag(null, spotHandle.Moved.Position) : null;
-    }
-
-    /// <summary>Ends both handles' drags and waits for the mouse to let go.</summary>
-    private void Drop()
-    {
-        anchorHandle.End();
-        spotHandle.End();
-        Gizmo.Drop(ref waitForRelease);
+        if (!handle.Dragging)
+            return null;
+        return spot is null ? new ShapeDrag(handle.Moved, null) : new ShapeDrag(null, handle.Moved.Position);
     }
 }

@@ -13,10 +13,6 @@ internal sealed class GizmoHandle(int moveId, int yawId)
     private bool rotate;
     private bool local;
 
-    /// <summary>A handle with move arrows only.</summary>
-    public GizmoHandle(int moveId)
-        : this(moveId, moveId) { }
-
     /// <summary>True while this handle is being dragged.</summary>
     public bool Dragging { get; private set; }
 
@@ -26,8 +22,8 @@ internal sealed class GizmoHandle(int moveId, int yawId)
     /// <summary>Where the drag has moved the anchor it started on.</summary>
     public Anchor Moved => GizmoEdit.MoveAnchor(start, matrix, rotate);
 
-    /// <summary>Draws the handle on <paramref name="at"/>: its yaw ring when <paramref name="rotateRing"/>, else its arrows, in the anchor's own space when <paramref name="ownSpace"/>; a drag keeps the mode it started in. Returns true when this draw started a drag, which it can only do unless <paramref name="claimed"/>.</summary>
-    /// <remarks>Dalamud's ImGuizmo reports IsUsing for any gizmo, so the caller says whether a drag was already under way or another handle took it this frame.</remarks>
+    /// <summary>Draws the handle on <paramref name="at"/>: its yaw ring when <paramref name="rotateRing"/>, else its arrows, in the anchor's own space when <paramref name="ownSpace"/>; a drag keeps the mode it started in. Returns true when this draw started a drag.</summary>
+    /// <remarks>Dalamud's ImGuizmo reports IsUsing for any gizmo, so the caller says when one was already in use, with <paramref name="claimed"/>, and no drag starts here.</remarks>
     public bool Draw(EditorView view, Anchor at, bool rotateRing, bool ownSpace, bool claimed)
     {
         if (!Dragging)

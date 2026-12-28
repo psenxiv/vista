@@ -35,7 +35,7 @@ internal sealed class EditorKeys
         var context = HotkeyContext.Of(game.State);
         context = context with
         {
-            GizmoTarget = context.GizmoTarget || layer.PlacingShape,
+            GizmoTarget = context.GizmoTarget || layer.TurnsShape,
             Timeline = layer.Actors?.Keys ?? default,
         };
 

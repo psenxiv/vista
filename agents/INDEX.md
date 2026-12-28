@@ -166,8 +166,9 @@ Put general logic in the home for its kind; add a home here when a new kind need
 
 ### Gizmos
 
+- `Editing/ShapeSelection`: which of a shape preview's marks, its anchor or its Look At point, has the gizmo.
 - `Editing/GizmoEdit` and `ActorHandle`: a dragged gizmo turned into a point or anchor, when two angles are the same within round-off and keeping the one there so it doesn't flip, and what the actors' gizmo is put on.
-- `Editor/Gizmo` and `GizmoHandle`: the ImGuizmo setup and calls the point, anchor and shape preview gizmos share, and waiting out a drag one of them dropped; one handle on an anchor (its move arrows or yaw ring, and the start, matrix and mode it keeps while dragged), shared by the anchor gizmo and the shape preview's anchor and Look At spot.
+- `Editor/Gizmo` and `GizmoHandle`: the ImGuizmo setup and calls the point, anchor and shape preview gizmos share, and waiting out a drag one of them dropped; one handle on an anchor (its move arrows or yaw ring, and the start, matrix and mode it keeps while dragged), shared by the anchor gizmo and the shape preview's.
 - `Editor/Overlay`: the line thicknesses the overlay and the Timing window's key rings draw with.
 
 ### Play and scrub
