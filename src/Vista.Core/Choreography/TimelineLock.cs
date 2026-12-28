@@ -15,4 +15,10 @@ public readonly record struct TimelineLock(string Text, bool Plays)
         : mode == CameraMode.Off ? new TimelineLock(Off, Plays: false)
         : mode == CameraMode.Live ? new TimelineLock(Live, Plays: true)
         : null;
+
+    /// <summary>Whether a start can be brought to the camera in <paramref name="mode"/>, in GPose or not, while Vista is <paramref name="blocked"/> or not and an actor <paramref name="listed"/> on the Timeline is selected or not.</summary>
+    public static CameraStart StartToCamera(CameraMode mode, bool gposing, bool blocked, bool listed) =>
+        Of(CameraMode.Editing, gposing) is not null || blocked || !listed ? CameraStart.Never
+        : mode == CameraMode.Editing ? CameraStart.Now
+        : CameraStart.OnlyInEdit;
 }

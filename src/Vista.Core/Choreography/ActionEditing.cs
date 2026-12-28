@@ -61,6 +61,13 @@ public static class ActionEditing
         return (JoinedWhereTouching(s, actor, index, were), index);
     }
 
+    /// <summary>When an action would start once put in another place in the order.</summary>
+    public static double StartReordered(ActorSchedule s, int action, TimelineSlot to)
+    {
+        var (actor, index) = Reorder(s, action, to);
+        return s.With(actor).Blocks[index].Start;
+    }
+
     /// <summary>Moves a block by <paramref name="by"/> seconds from where it's drawn, with its chain, or with everything after it for <paramref name="rest"/>; within <paramref name="snap"/> seconds of where a run of an open emote before it ends, it goes there, and with no snap an open emote's first run may be cut short.</summary>
     public static Actor Drag(ActorSchedule s, int action, double by, bool rest, double snap)
     {

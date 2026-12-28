@@ -34,7 +34,7 @@ internal sealed class ActionDrag(ChoreographySession choreography)
             { Kind: BlockDragKind.Shift or BlockDragKind.ShiftWithRest } p
                 when choreography.Rows.Find(p.Row) is { } row && p.ActionIndex < row.Schedule.Blocks.Count =>
                 row.Schedule.Blocks[p.ActionIndex].Start,
-            { Kind: BlockDragKind.Carry, To: { } to } p => StartAt(p, to),
+            { Kind: BlockDragKind.Carry, To: { } to } p => ActionEditing.StartReordered(p.Schedule, p.ActionIndex, to),
             { Kind: BlockDragKind.Carry } p => p.Schedule.Blocks[p.ActionIndex].Start,
             _ => null,
         };
@@ -143,13 +143,6 @@ internal sealed class ActionDrag(ChoreographySession choreography)
         p.Laid.Slot(p.Blocks, p.ActionIndex, ImGui.GetMousePos().X) is { } slot && slot.Moves(p.ActionIndex)
             ? slot
             : null;
-
-    /// <summary>When the block carried would start in another place in the order.</summary>
-    private static double StartAt(Press p, TimelineSlot to)
-    {
-        var (actor, action) = ActionEditing.Reorder(p.Schedule, p.ActionIndex, to);
-        return p.Schedule.With(actor).Blocks[action].Start;
-    }
 
     /// <summary>Puts the block carried where it was carried to.</summary>
     private void Drop(Press p)

@@ -69,6 +69,19 @@ public class ActionReorderTests
         BlockIs(s, 2, 6.0, 9.0);
     }
 
+    [Fact]
+    public void WhereItWouldStartIsReadFromTheNewOrder() =>
+        // Waves of 1.5, 3 and 4.5 s from 0: with the second carried last, the third closes up to 1.5 and ends at 6.
+        Assert.Equal(
+            6.0,
+            ActionEditing.StartReordered(
+                Schedule([Waves(1, start: 0.0), Waves(2), Waves(3)]),
+                1,
+                new TimelineSlot(2, After)
+            ),
+            1e-9
+        );
+
     [Theory]
     // In the gap between 1.5 and 10, after the one it begins with it's joined to it, and before the one it ends with it takes its start.
     [InlineData(0, After, null, 10.0)]

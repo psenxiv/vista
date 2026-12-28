@@ -1,7 +1,6 @@
 using System.Numerics;
 using Vista.Core.Camera;
 using Vista.Core.Choreography;
-using Vista.Core.Session;
 using Vista.Plugin.Game;
 
 namespace Vista.Plugin.Choreography;
@@ -203,16 +202,18 @@ internal sealed partial class ChoreographySession
     public bool CanPlaceOnGround => CanEdit && Rows.SelectedFloats is true;
 
     /// <summary>True when the selected actor's start can be brought to the camera: in Edit, with them listed.</summary>
-    public bool CanBringStartToCamera => CouldBringStartToCamera && game.State.Mode == CameraMode.Editing;
+    public bool CanBringStartToCamera => StartToCamera == CameraStart.Now;
 
     /// <summary>True when only the mode keeps the selected actor's start from being brought to the camera: it would be in Edit.</summary>
-    public bool BringsStartOnlyInEdit => CouldBringStartToCamera && game.State.Mode != CameraMode.Editing;
+    public bool BringsStartOnlyInEdit => StartToCamera == CameraStart.OnlyInEdit;
 
-    /// <summary>True when the selected actor's start can be brought to the camera whenever the mode is Edit.</summary>
-    private bool CouldBringStartToCamera =>
-        TimelineLock.Of(CameraMode.Editing, Plugin.ClientState.IsGPosing) is null
-        && !Blocked
-        && Rows.Selected is { Listed: true };
+    private CameraStart StartToCamera =>
+        TimelineLock.StartToCamera(
+            game.State.Mode,
+            Plugin.ClientState.IsGPosing,
+            Blocked,
+            Rows.Selected is { Listed: true }
+        );
 
     /// <summary>Puts the selected start, or the selected move's mark, on the ground under it.</summary>
     public void PlaceOnGround()
