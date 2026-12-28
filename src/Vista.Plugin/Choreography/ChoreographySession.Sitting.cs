@@ -15,14 +15,17 @@ internal sealed partial class ChoreographySession
     public void SetSitting(int row, int flag, ActorSitting sitting) =>
         SetFlag(row, actor => FlagEditing.SetSitting(actor, flag, sitting));
 
-    /// <summary>Changes how a row's actor is seated from <paramref name="time"/>, leaving what's selected as it is.</summary>
-    public void SeatFrom(int row, double time, Func<ActorSitting, ActorSitting> change)
+    /// <summary>Changes how a row's actor is seated from <paramref name="time"/>, by a field typed with <paramref name="typed"/> selected.</summary>
+    public void SeatFrom(int row, double time, Func<ActorSitting, ActorSitting> change, RowsSelection typed)
     {
         if (!CanEdit || cast.Of(row) is not { Present: true } actor)
             return;
-        var seated = false;
-        if (Change(() => seated = Rows.SeatFrom(row, time, change)) && seated)
-            actor.Asked = true;
+        var (seated, unchanged) = (false, Rows.Selection == typed);
+        if (!Change(() => seated = Rows.SeatFrom(row, time, change, typed)) || !seated)
+            return;
+        if (unchanged)
+            ClearPoints();
+        actor.Asked = true;
     }
 
     /// <summary>Changes the seat of a row's sitting flag at <paramref name="time"/>, leaving what's selected as it is.</summary>

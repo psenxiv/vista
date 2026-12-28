@@ -47,6 +47,9 @@ public sealed class ActorRows
     public IReadOnlyList<(int Row, int Action)> Picked =>
         selected is { } row && SelectedAction is { } action ? [.. picked, (row, action)] : picked;
 
+    /// <summary>What's selected now, kept as it is when the selection changes.</summary>
+    public RowsSelection Selection => new(selected, SelectedAction, SelectedFlag, [.. Picked]);
+
     /// <summary>When each listed row ends, its last flag and room for its name counted, and whether it's endless, in a list filled afresh at each call.</summary>
     public IReadOnlyList<(double End, bool Endless)> Ends
     {
@@ -302,15 +305,17 @@ public sealed class ActorRows
             SelectedFlag = null;
     }
 
-    /// <summary>Gives a row another actor with as many actions and flags, leaving everything selected as it is.</summary>
-    public void Revise(int id, Actor actor)
+    /// <summary>Gives a row another actor with as many actions and flags, as <see cref="Set"/> does while the selection is still <paramref name="typed"/>, and leaving what's selected as it is otherwise.</summary>
+    public void Revise(int id, Actor actor, RowsSelection typed)
     {
-        if (Find(id) is { } row)
+        if (Selection == typed)
+            Set(id, actor);
+        else if (Find(id) is { } row)
             Give(row, actor);
     }
 
-    /// <summary>Changes how a row's actor is seated from <paramref name="time"/>, leaving what's selected as it is; false when the row is gone, they aren't seated then, or nothing changes.</summary>
-    public bool SeatFrom(int id, double time, Func<ActorSitting, ActorSitting> change)
+    /// <summary>Changes how a row's actor is seated from <paramref name="time"/>, selecting the flag that does while the selection is still <paramref name="typed"/>, and leaving what's selected as it is otherwise; false when the row is gone, they aren't seated then, or nothing changes.</summary>
+    public bool SeatFrom(int id, double time, Func<ActorSitting, ActorSitting> change, RowsSelection typed)
     {
         if (Find(id) is not { } row || row.Schedule.SittingAt(time) is not { Seated: true } now)
             return false;
@@ -318,7 +323,13 @@ public sealed class ActorRows
         var (actor, flag) = FlagEditing.AddSitting(before, time, change(now));
         if (flag < 0)
             return false;
-        Revise(id, actor);
+        if (Selection == typed)
+        {
+            Set(id, actor, flag: new FlagAt(FlagLane.Sitting, flag));
+            return true;
+        }
+
+        Give(row, actor);
         // A flag put in before the selected one moves it along.
         if (
             id == selected
@@ -333,11 +344,12 @@ public sealed class ActorRows
     /// <summary>Changes the seat of a row's sitting flag at <paramref name="time"/>, leaving what's selected as it is, unless the row or the flag is gone.</summary>
     public void SetSeat(int id, double time, Func<ActorSitting, ActorSitting> change)
     {
-        if (Find(id)?.Schedule.Actor is not { } actor || actor.Sitting.IndexAt(time) is not { } flag)
+        if (Find(id) is not { } row || row.Schedule.Actor.Sitting.IndexAt(time) is not { } flag)
             return;
+        var actor = row.Schedule.Actor;
         var found = actor.Sitting.Points[flag];
         if (Math.Abs(found.Time - time) < TimelineLength.SameSeconds)
-            Revise(id, FlagEditing.SetSitting(actor, flag, change(found.Value)));
+            Give(row, FlagEditing.SetSitting(actor, flag, change(found.Value)));
     }
 
     /// <summary>Gives a row another actor and marks it placed, so that it's listed with no actions.</summary>

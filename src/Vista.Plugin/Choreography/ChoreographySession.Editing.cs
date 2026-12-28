@@ -102,11 +102,11 @@ internal sealed partial class ChoreographySession
             Change(() => Rows.Set(row, actor, action));
     }
 
-    /// <summary>Gives a row the actor a held field made, leaving everything selected as it is.</summary>
-    public void Revise(int row, Actor actor)
+    /// <summary>Gives a row the actor a field made that was typed with <paramref name="typed"/> selected.</summary>
+    public void Revise(int row, Actor actor, RowsSelection typed)
     {
         if (CanEdit)
-            Change(() => Rows.Revise(row, actor));
+            Change(() => Rows.Revise(row, actor, typed));
     }
 
     /// <summary>Moves actor row <paramref name="row"/> beside <paramref name="onto"/>, as one step to undo.</summary>

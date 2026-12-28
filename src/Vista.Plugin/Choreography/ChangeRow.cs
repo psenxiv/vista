@@ -123,7 +123,7 @@ internal sealed class ChangeRow(
         if (press is not { } p)
             return;
         hold.Drawn();
-        if (!held || !choreography.CanEdit || hold.Lost || selectedOf(p.Row) is null)
+        if (!held || !choreography.CanEdit || hold.Lost || selectedOf(p.Row) is not { } flag)
         {
             End();
             return;
@@ -134,6 +134,8 @@ internal sealed class ChangeRow(
         {
             if (MathF.Abs(by) <= BlockDrag.BeginsAfter)
                 return;
+            // Read now, since a field let go by the press may have added a flag before it.
+            p.Flag = flag;
             p.Moving = true;
             hold.Begin();
         }
@@ -202,7 +204,7 @@ internal sealed class ChangeRow(
         public int Row { get; } = row;
 
         /// <summary>The flag's index as the drag began.</summary>
-        public int Flag { get; } = flag;
+        public int Flag { get; set; } = flag;
 
         /// <summary>The flag's time as the drag began.</summary>
         public double From { get; } = from;

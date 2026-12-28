@@ -70,8 +70,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     // The expressions found for the search text, kept while the list is open.
     private (string Text, IReadOnlyList<ActorExpression> Found)? expressionFound;
 
-    // What was selected at the last draw.
-    private (int? Row, int? ActionIndex, FlagAt? Flag) last;
+    // What was selected at the last draw, which a value typed then was typed with.
+    private RowsSelection? last;
 
     /// <summary>Applies a field still held, since a closed window never reports it let go.</summary>
     public void Close()
@@ -83,11 +83,11 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     public void Draw()
     {
         var rows = choreography.Rows;
-        if (last != (rows.Selected?.Id, rows.SelectedAction, rows.SelectedFlag))
+        if (last != rows.Selection)
             pending.Commit();
         // Read only now, since the value applied may have changed them.
         var (row, action, selectedFlag) = (rows.Selected, rows.SelectedAction, rows.SelectedFlag);
-        last = (row?.Id, action, selectedFlag);
+        var selection = last = rows.Selection;
 
         var acting = row is not null && selectedFlag is null && action is null;
         DrawCharacter(row, acting);
@@ -97,9 +97,9 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             DrawFlag(row, flag);
         else if (action is { } index)
             using (ImRaii.Disabled(!choreography.CanEdit))
-                DrawAction(new Shown(row.Id, index, row.Schedule));
+                DrawAction(new Shown(row.Id, index, row.Schedule, selection));
         else
-            DrawActor(row);
+            DrawActor(row, selection);
     }
 
     /// <summary>The selected actor's character, or a prompt to select one, as a list that selects anyone in GPose and gives the actor's actions to those with none; with the actor's ring while <paramref name="ring"/>.</summary>
@@ -129,7 +129,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     }
 
     /// <summary>What can be done with an actor with no action selected, and why they can't be given any if so.</summary>
-    private void DrawActor(ActorRow row)
+    private void DrawActor(ActorRow row, RowsSelection selection)
     {
         if (!choreography.IsMissing(row.Id))
             DrawProblem(choreography.ProblemOf(row.Id));
@@ -151,7 +151,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                         seat,
                         $"actor-{row.Id}",
                         choreography.AddSitting,
-                        change => choreography.SeatFrom(row.Id, playhead, change)
+                        change => choreography.SeatFrom(row.Id, playhead, change, selection)
                     );
             }
 
@@ -661,7 +661,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             format,
             FieldWidth,
             range,
-            value => Change(shown, s => change(s, value), choreography.Revise)
+            value =>
+                Change(shown, s => change(s, value), (row, actor) => choreography.Revise(row, actor, shown.Selection))
         );
 
     private static string FieldId(Shown shown, string name) => $"{name}-{shown.Row}-{shown.Index}";
@@ -693,8 +694,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         return IconButton.Draw(id, icon, tooltip);
     }
 
-    /// <summary>An action as it's shown, and the row it was found in.</summary>
-    private readonly record struct Shown(int Row, int Index, ActorSchedule Schedule)
+    /// <summary>An action as it's shown, the row it was found in, and what was selected then.</summary>
+    private readonly record struct Shown(int Row, int Index, ActorSchedule Schedule, RowsSelection Selection)
     {
         public ActorAction Action => Schedule.Actor.Actions[Index];
 
