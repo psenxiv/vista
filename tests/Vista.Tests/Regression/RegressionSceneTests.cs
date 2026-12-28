@@ -14,24 +14,14 @@ public class RegressionSceneTests
 
     [Fact]
     public void TheSceneFileIsCurrent() =>
-        FileIsCurrent(RegressionScene.FilePath(), SceneJson.Write(RegressionScene.Build()));
+        RegressionFileIsCurrent(RegressionScene.FilePath(), SceneJson.Write(RegressionScene.Build()));
 
     [Fact]
-    public void TheCasesFileIsCurrent() => FileIsCurrent(RegressionScene.CasesFilePath(), RegressionScene.BuildCases());
+    public void TheCasesFileIsCurrent() =>
+        RegressionFileIsCurrent(RegressionScene.CasesFilePath(), RegressionScene.BuildCases());
 
-    /// <summary>Checks the committed file at <paramref name="path"/> is as <paramref name="built"/>, or rewrites it when asked to.</summary>
-    private static void FileIsCurrent(string path, string built)
-    {
-        if (Environment.GetEnvironmentVariable(RegressionScene.WriteVariable) == "1")
-        {
-            File.WriteAllText(path, built);
-            return;
-        }
-
-        // Git may check the file out with either line ending.
-        var committed = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : "";
-        Assert.True(committed == built.ReplaceLineEndings("\n"), "Run `make regression-scene`");
-    }
+    private static void RegressionFileIsCurrent(string path, string built) =>
+        FileIsCurrent(path, built, RegressionScene.WriteVariable, "regression-scene");
 
     [Fact]
     public void TheSceneFileIsOffWithSlot1OnItsPlaylistOnProgram()

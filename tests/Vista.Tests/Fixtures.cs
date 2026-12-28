@@ -24,6 +24,20 @@ internal static class Fixtures
         return folder.FullName;
     }
 
+    /// <summary>Checks the committed file at <paramref name="path"/> is as <paramref name="built"/>, or rewrites it when the environment variable <paramref name="write"/> is 1, as the make target <paramref name="target"/> sets it.</summary>
+    internal static void FileIsCurrent(string path, string built, string write, string target)
+    {
+        if (Environment.GetEnvironmentVariable(write) == "1")
+        {
+            File.WriteAllText(path, built);
+            return;
+        }
+
+        // Git may check the file out with either line ending.
+        var committed = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : "";
+        Assert.True(committed == built.ReplaceLineEndings("\n"), $"Run `make {target}`");
+    }
+
     /// <summary>Where each failing property's input is written, one file per property. Gitignored, and emptied at the start of every property run by scripts/verify.sh and scripts/soak.sh.</summary>
     internal static string CounterexampleFolder =>
         Path.Combine(RepositoryRoot(), "tests", "Vista.Tests", "obj", "counterexamples");

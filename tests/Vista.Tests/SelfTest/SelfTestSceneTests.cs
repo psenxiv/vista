@@ -22,20 +22,13 @@ public class SelfTestSceneTests
     private const double Step = 0.05;
 
     [Fact]
-    public void TheSceneFileIsCurrent()
-    {
-        var built = SceneJson.Write(SelfTestScene.Build());
-        var path = SelfTestScene.FilePath();
-        if (Environment.GetEnvironmentVariable(SelfTestScene.WriteVariable) == "1")
-        {
-            File.WriteAllText(path, built);
-            return;
-        }
-
-        // Git may check the file out with either line ending.
-        var committed = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : "";
-        Assert.True(committed == built.ReplaceLineEndings("\n"), "Run `make self-test-scene`");
-    }
+    public void TheSceneFileIsCurrent() =>
+        Fixtures.FileIsCurrent(
+            SelfTestScene.FilePath(),
+            SceneJson.Write(SelfTestScene.Build()),
+            SelfTestScene.WriteVariable,
+            "self-test-scene"
+        );
 
     [Fact]
     public void TheRowsAreLabelledAndGivenToCharactersWhoCantExist()
