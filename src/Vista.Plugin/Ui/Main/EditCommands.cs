@@ -8,7 +8,7 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace Vista.Plugin.Ui.Main;
 
-/// <summary>Undo, Redo, Play/Pause and Go to start and deleting points as the toolbar, menus and hotkeys run them, settling the held field edit first.</summary>
+/// <summary>Undo, Redo, Play/Pause, Go to start and deleting points as the toolbar, menus and hotkeys run them, settling the held field edit first.</summary>
 internal sealed class EditCommands(GameSession game, PendingEdit<float> fields)
 {
     /// <summary>Applies, drops or keeps the held field edit, as <paramref name="held"/> says.</summary>
@@ -44,14 +44,14 @@ internal sealed class EditCommands(GameSession game, PendingEdit<float> fields)
         game.GoToStart();
     }
 
-    /// <summary>Deletes points <paramref name="indices"/>, dropping the held field edit first, as its point may be going.</summary>
+    /// <summary>Deletes points <paramref name="indices"/>, dropping the held field edit first.</summary>
     public void DeletePoints(IReadOnlyCollection<int> indices)
     {
         Settle(HotkeyTable.DeleteSelectedPoints.HeldEdit);
         Report(game.State.DeletePoints(indices));
     }
 
-    /// <summary>Drops the held field edit first, as its point may be going.</summary>
+    /// <summary>Deletes the selected points, dropping the held field edit first.</summary>
     public void DeleteSelected()
     {
         Settle(HotkeyTable.DeleteSelectedPoints.HeldEdit);

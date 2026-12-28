@@ -118,7 +118,7 @@ public sealed class Plugin : IDalamudPlugin
     private static readonly VirtualKey EscapeKey = HotkeyKeys.Virtual(HotkeyTable.RestoreGameUi.Hotkey.Key);
 
     private readonly WheelSteps wheel = new();
-    private bool escapeWasDown;
+    private readonly PressEdge escapeEdge = new();
 
     // True when the last frame drawn had a text field or a popup open, whose Escape is its own.
     private bool escapeIsUis;
@@ -372,10 +372,9 @@ public sealed class Plugin : IDalamudPlugin
                 is { Entry: var entry, Acts: true }
             && entry == HotkeyTable.RestoreGameUi;
         GameUi.NoticeShown();
-        if (escape && !escapeWasDown && restore && !escapeIsUis)
+        if (escapeEdge.Read(escape, listening: !escapeIsUis) && restore)
             GameUi.Restore();
         escapeIsUis = false;
-        escapeWasDown = escape;
         blockEscape = GameUi.HiddenByUs || PromptDialog.IsOpen || (blockEscape && escape);
         // Dalamud stops drawing a plugin while the game UI is hidden unless the plugin says otherwise.
         PluginInterface.UiBuilder.DisableUserUiHide = game.KeepsDrawing;
