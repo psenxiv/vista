@@ -95,7 +95,7 @@ internal sealed class FollowTargetWindow : TargetWindow
             value,
             (ref float edited) => BorderedField.Draw(id, name, border, ref edited, speed, format, width),
             edited => _ = session.PreviewFollowOrbit(set(edited)),
-            ref dragging
+            ref held
         );
     }
 }

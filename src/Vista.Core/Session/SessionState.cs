@@ -27,6 +27,9 @@ public sealed class SessionState
     private int? linked;
     private CameraState? linkHanded;
 
+    // The field whose live edit is on, which counts only while that edit is.
+    private uint? liveField;
+
     /// <summary>How far, in yalms or radians, the camera can be from the frame a link handed it and still not have moved: round-off, and less than anyone could see.</summary>
     private const float LinkRoundOff = 1e-3f;
     private CameraState? heldFrame;
@@ -1230,7 +1233,23 @@ public sealed class SessionState
             EndLiveEdit();
         Transport.StopPreview();
         if (Mode == CameraMode.Editing && liveEditStart is null)
-            (liveEditStart, linked) = (Current, null);
+            (liveEditStart, linked, liveField) = (Current, null, null);
+    }
+
+    /// <summary>Starts a live edit for the field <paramref name="field"/>, ending one another field still holds as its own undo step.</summary>
+    public void BeginFieldEdit(uint field)
+    {
+        if (liveField is { } holder && holder != field)
+            EndLiveEdit();
+        BeginLiveEdit();
+        liveField = field;
+    }
+
+    /// <summary>Ends the live edit when the field <paramref name="field"/> is let go, unless it ended before or is no longer that field's.</summary>
+    public void EndFieldEdit(uint field)
+    {
+        if (liveField == field)
+            EndLiveEdit();
     }
 
     /// <summary>The point that follows the camera, or null; whatever ends a live edit ends it.</summary>

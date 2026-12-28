@@ -529,4 +529,52 @@ public class SessionEditingTests
         state.Undo();
         Assert.Equal(10f, state.Track.Points[1].Position.X);
     }
+
+    [Fact]
+    public void AFieldPickedUpWhileAnotherIsHeldEndsThatFieldsEditAndKeepsItsOwn()
+    {
+        // Points at x = 0, 10, 20: field 1 takes point 1 to 12, then field 2 takes point 2 to 25 before field 1 is let go.
+        var state = EditingThreePoints();
+        state.BeginFieldEdit(1);
+        state.PreviewPoint(1, Point(12f));
+        state.BeginFieldEdit(2);
+        state.EndFieldEdit(1);
+        Assert.Null(state.PreviewPoint(2, Point(25f)));
+        state.EndFieldEdit(2);
+        Assert.False(state.LiveEditing);
+
+        // A step each, the second field's undone first.
+        Assert.True(state.Undo());
+        Assert.Equal(20f, state.Track.Points[2].Position.X);
+        Assert.Equal(12f, state.Track.Points[1].Position.X);
+        Assert.True(state.Undo());
+        Assert.Equal(10f, state.Track.Points[1].Position.X);
+        Assert.Equal(3, state.Track.Points.Count);
+    }
+
+    [Fact]
+    public void AnUndoWhileAFieldIsHeldLeavesTheRestOfItsDragDoingNothing()
+    {
+        var state = EditingThreePoints();
+        state.BeginFieldEdit(1);
+        state.PreviewPoint(1, Point(12f));
+        Assert.True(state.Undo());
+
+        Assert.NotNull(state.PreviewPoint(1, Point(13f)));
+        state.EndFieldEdit(1);
+        Assert.Equal(10f, state.Track.Points[1].Position.X);
+        Assert.True(state.CanRedo);
+    }
+
+    [Fact]
+    public void LettingGoOfAFieldLeavesALinkMadeSinceAlone()
+    {
+        var state = EditingThreePoints();
+        state.BeginFieldEdit(1);
+        state.LinkPoint(1);
+
+        state.EndFieldEdit(1);
+
+        Assert.Equal(1, state.LinkedPoint);
+    }
 }

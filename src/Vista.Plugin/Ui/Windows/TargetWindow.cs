@@ -21,8 +21,8 @@ internal abstract class TargetWindow : Window
     private string search = string.Empty;
     private Guid openedFor;
 
-    /// <summary>True while a drag field of this window is held; shared so a close ends whichever one it is.</summary>
-    protected bool dragging;
+    /// <summary>The id of this window's drag field that is held, or null; shared so a close ends whichever one it is.</summary>
+    protected uint? held;
 
     protected TargetWindow(
         SessionState session,
@@ -61,7 +61,7 @@ internal abstract class TargetWindow : Window
     public override void OnClose()
     {
         smoothing.Clear();
-        LiveDrag.End(session, ref dragging);
+        LiveDrag.End(session, ref held);
     }
 
     public override void Draw()
@@ -106,7 +106,7 @@ internal abstract class TargetWindow : Window
                     Layout.FieldWidth
                 ),
             height => _ = session.PreviewAimHeight(height),
-            ref dragging
+            ref held
         );
     }
 

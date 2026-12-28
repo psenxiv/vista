@@ -24,7 +24,7 @@ internal sealed class PointWindow : Window
     private (int? Point, AnchorKind? Anchor, Guid Track) shown;
     private float gridWidth;
     private ControlPoint? copied;
-    private bool dragging;
+    private uint? held;
     private bool openedLastFrame;
 
     public PointWindow(GameSession game, PointGizmo gizmo)
@@ -69,7 +69,7 @@ internal sealed class PointWindow : Window
     }
 
     /// <summary>Ends a drag in progress, since a closed window never reports the field letting go.</summary>
-    public override void OnClose() => LiveDrag.End(session, ref dragging);
+    public override void OnClose() => LiveDrag.End(session, ref held);
 
     public override void Draw()
     {
@@ -316,7 +316,7 @@ internal sealed class PointWindow : Window
                 if (TrackEditing.IsPoint(session.Track, index))
                     _ = session.PreviewPoint(index, set(session.Track.Points[index], edited));
             },
-            ref dragging
+            ref held
         );
     }
 
@@ -340,7 +340,7 @@ internal sealed class PointWindow : Window
                 if (session.Selection.AnchorInWorld is { } current)
                     _ = session.PreviewAnchor(set(current, edited), carry: true);
             },
-            ref dragging
+            ref held
         );
     }
 
@@ -357,7 +357,7 @@ internal sealed class PointWindow : Window
                 if (session.Selection.LookAtInWorld is { } current)
                     _ = session.PreviewLookAt(set(current, edited));
             },
-            ref dragging
+            ref held
         );
     }
 }
