@@ -22,6 +22,9 @@ internal static class Ground
             Y = Footing.Height(point.Y, Within(point, Footing.Reach)),
         };
 
+    /// <summary>Always null: nothing is picked from the storybook's world.</summary>
+    public static Vector3? Under(Vector2 screen) => null;
+
     public static float HeightAt(Vector3 point) => Shape(new Vector2(point.X, point.Z));
 
     /// <summary>A low hill.</summary>

@@ -16,6 +16,7 @@
 - Changed the Timeline's rows to make the selected actor easier to see.
 - Fixed a typed seat height going to the wrong actor in the Timeline.
 - Fixed actors losing their target when the Timeline window is closed.
+- Fixed walks in the Timeline going through rugs when you double-click them.
 - Fixed Escape opening the game's menu instead of closing a prompt.
 - Fixed various minor issues.
 

@@ -171,7 +171,7 @@ internal sealed class ChoreographyLayer(GameSession game, ChoreographySession ch
             return;
         if (pressedOn is { } window)
             Plugin.Log.Information("[actors] no mark placed: pressed on the game's {Window:l}", window);
-        else if (Plugin.GameGui.ScreenToWorld(cursor, out var mark))
+        else if (Ground.Under(cursor) is { } mark)
             choreography.AddMove(mark);
     }
 
