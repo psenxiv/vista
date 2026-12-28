@@ -12,6 +12,12 @@ public class SessionUndoStampTests
         Assert.Equal(redo, state.RedoStamp);
     }
 
+    private static void CanUndoAndRedo(SessionState state, bool undo, bool redo)
+    {
+        Assert.Equal(undo, state.CanUndo);
+        Assert.Equal(redo, state.CanRedo);
+    }
+
     [Fact]
     public void AnEditAnUndoAndARedoTakeTheNextStamp()
     {
@@ -103,5 +109,53 @@ public class SessionUndoStampTests
         Assert.True(state.CanRedo);
         Assert.True(state.Redo());
         Assert.Equal(2, state.StoredTrack.Points.Count);
+    }
+
+    [Fact]
+    public void ALinkedPointThatMovesAsTheFirstEditCanBeUndoneAndNotRedone()
+    {
+        // The scene is loaded with its two points at x = 0 and 10, so nothing is recorded before the link.
+        var state = EditingTwoPoints();
+        state.LoadScene(state.Scene);
+        state.LinkPoint(1);
+        CanUndoAndRedo(state, undo: false, redo: false);
+
+        state.FollowLinked(Point(12f));
+        CanUndoAndRedo(state, undo: true, redo: false);
+
+        Assert.True(state.Undo());
+        Assert.Equal(10f, state.Track.Points[1].Position.X, 1e-4f);
+    }
+
+    [Fact]
+    public void ALinkedPointThatMovesAfterAnUndoLeavesNothingToRedo()
+    {
+        // The points then the speed recorded, and the speed undone, so there's a step each way.
+        var state = EditingTwoPoints();
+        state.SetTrackSpeed(3f);
+        state.Undo();
+        state.LinkPoint(1);
+        CanUndoAndRedo(state, undo: true, redo: true);
+
+        state.FollowLinked(Point(12f));
+
+        CanUndoAndRedo(state, undo: true, redo: false);
+        Assert.False(state.Redo());
+    }
+
+    [Theory]
+    // The points are the only step: recorded it can only be undone, and undone it can only be redone.
+    [InlineData(false, true, false)]
+    [InlineData(true, false, true)]
+    public void ALiveEditThatHasChangedNothingLeavesUndoAndRedoAsTheHistorySays(bool undone, bool undo, bool redo)
+    {
+        var state = EditingTwoPoints();
+        if (undone)
+            state.Undo();
+
+        state.BeginLiveEdit();
+
+        Assert.True(state.LiveEditing);
+        CanUndoAndRedo(state, undo, redo);
     }
 }

@@ -200,11 +200,11 @@ public sealed class SessionState
         Transport.Previewing
         || (Mode == CameraMode.Live && (UsesBoard ? live.IsPlaying : playlistDirector.IsPlaying || Slate.Holding));
 
-    /// <summary>True while editing with a step to undo.</summary>
-    public bool CanUndo => Mode == CameraMode.Editing && history.CanUndo;
+    /// <summary>True while editing with a step to undo, or a live edit that has changed something.</summary>
+    public bool CanUndo => Mode == CameraMode.Editing && (history.CanUndo || LiveEditChanged);
 
-    /// <summary>True while editing with a step to redo.</summary>
-    public bool CanRedo => Mode == CameraMode.Editing && history.CanRedo;
+    /// <summary>True while editing with a step to redo, until a live edit changes something.</summary>
+    public bool CanRedo => Mode == CameraMode.Editing && history.CanRedo && !LiveEditChanged;
 
     /// <summary>Stamps the scene's edits, and those of whatever else is undone in one order with them.</summary>
     public EditOrder EditOrder { get; } = new();
