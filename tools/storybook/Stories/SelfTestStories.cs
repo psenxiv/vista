@@ -151,7 +151,7 @@ internal sealed class SelfTestOutsideGpose : SelfTestStory
     public override string Name => "Self-test/Outside GPose";
 }
 
-/// <summary>A run that finished, with more lines than the window has room for.</summary>
+/// <summary>A run that finished, with more lines than the window has room for, and one wider than it.</summary>
 internal sealed class SelfTestFinished : SelfTestStory
 {
     public SelfTestFinished()

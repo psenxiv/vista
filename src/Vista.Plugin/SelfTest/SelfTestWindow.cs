@@ -137,7 +137,17 @@ internal sealed class SelfTestWindow : Window
         var text = string.Join('\n', runner.Lines);
         // The length is in bytes, and the default would cut a run's lines short.
         var length = Encoding.UTF8.GetByteCount(text);
-        ImGui.InputTextMultiline("##lines", ref text, length, new Vector2(-1f, -1f), ImGuiInputTextFlags.ReadOnly);
+        using var child = ImRaii.Child("lines", Vector2.Zero, false, ImGuiWindowFlags.HorizontalScrollbar);
+        if (!child)
+            return;
+        // A multi-line field neither wraps nor has a scrollbar along it, so it's as large as its text and the child scrolls it.
+        var size = Vector2.Max(
+            ImGui.CalcTextSize(text) + (2f * ImGui.GetStyle().FramePadding),
+            ImGui.GetContentRegionAvail()
+        );
+        // The field takes itself to be wider than its frame by its padding, and would use a sideways wheel to scroll by that.
+        ImGui.SetNextWindowContentSize(new Vector2(1f, 0f));
+        ImGui.InputTextMultiline("##lines", ref text, length, size, ImGuiInputTextFlags.ReadOnly);
     }
 
     /// <summary>True for a copy of the user's own character, by name and home world.</summary>
