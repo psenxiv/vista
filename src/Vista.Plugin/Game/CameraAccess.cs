@@ -58,8 +58,15 @@ internal static unsafe class CameraAccess
         return (camera->MinFoV, camera->MaxFoV);
     }
 
-    /// <summary>Everything WriteState touches, so release can put it all back.</summary>
-    public readonly record struct Snapshot(Vector3 Position, Vector3 LookAt, Vector3 Up, float Fov);
+    /// <summary>Everything WriteState and WriteAngles touch, so release can put it all back.</summary>
+    public readonly record struct Snapshot(
+        Vector3 Position,
+        Vector3 LookAt,
+        Vector3 Up,
+        float Fov,
+        float DirH,
+        float DirV
+    );
 
     /// <summary>Captures the game's camera state before we start overwriting it.</summary>
     public static Snapshot? Capture()
@@ -68,10 +75,17 @@ internal static unsafe class CameraAccess
             return null;
 
         var scene = &camera->CameraBase.SceneCamera;
-        return new Snapshot(scene->Object.Position, scene->LookAtVector, scene->Vector_1, camera->FoV);
+        return new Snapshot(
+            scene->Object.Position,
+            scene->LookAtVector,
+            scene->Vector_1,
+            camera->FoV,
+            camera->DirH,
+            camera->DirV
+        );
     }
 
-    /// <summary>Puts back everything WriteState changed.</summary>
+    /// <summary>Puts back everything WriteState and WriteAngles changed.</summary>
     public static void Restore(Snapshot snapshot)
     {
         if (!TryGetWorldCamera(out var camera))
@@ -82,6 +96,8 @@ internal static unsafe class CameraAccess
         scene->LookAtVector = snapshot.LookAt;
         scene->Vector_1 = snapshot.Up;
         camera->FoV = snapshot.Fov;
+        camera->DirH = snapshot.DirH;
+        camera->DirV = snapshot.DirV;
     }
 
     /// <summary>Overwrites camera position, look-at and up; the up is written as given, so any orientation, inverted included, reaches the game.</summary>
