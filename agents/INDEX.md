@@ -130,11 +130,11 @@ Put general logic in the home for its kind; add a home here when a new kind need
 ### Timing
 
 - `Tracks/TrackEditing`: which timing key is a point or a hold end, and the keys a leg runs between.
-- `Tracks/TrackEvaluator`: leg lengths and times, point times, distance and speed along the path at a time, and the look-ahead spot a distance further along it; `Tracks/EvaluatorCache` keeps one track's evaluator until the track changes.
+- `Tracks/TrackEvaluator`: leg lengths and times, point times, distance and speed along the path at a time, whether going round to the start moves the camera, and the look-ahead spot a distance further along it; `Tracks/EvaluatorCache` keeps one track's evaluator until the track changes.
 
 ### Playback clock
 
-- `Tracks/Playback/PlaybackClock`: a cycle's length, wrapping a clock into its cycle, whether a wrap cut back to the start, and mapping a playback clock to a shot time and back.
+- `Tracks/Playback/PlaybackClock`: a cycle's length, wrapping a clock into its cycle, whether a step took it past its cycle's end, and mapping a playback clock to a shot time and back.
 - `Tracks/Playback/PlaylistTimeline`: each playlist entry's start, length and passes, the total, which entry the camera is on, and playlist time to and from an entry, pass and time.
 
 ### UI widgets

@@ -70,6 +70,30 @@ internal static class PlaybackFixtures
         return TrackEditing.SetLegDuration(track, 1, 1f) with { TargetName = "Guard", Smoothing = 0f };
     }
 
+    /// <summary><see cref="PastGuard"/> 3 yalms up with 1 s back to its first point, held 0.5 s there: 3.5 s round a closed path.</summary>
+    internal static Track ThereAndBackPastGuard(
+        bool loop = false,
+        PlaybackDirection direction = PlaybackDirection.Forward
+    )
+    {
+        var track = TrackEditing.Append(PastGuard(3f, loop, direction), Point(5f, 3f, 6f));
+        return TrackEditing.SetHold(TrackEditing.SetLegDuration(track, 2, 1f), 2, 0.5f);
+    }
+
+    /// <summary>Guard's aim point swung round <see cref="PastGuard"/>'s first point, 3 yalms up, from the origin to its far side: 79.6° of yaw at the same 21.0° down.</summary>
+    internal static readonly Vector3 SwungRound = new(10f, 0f, 0f);
+
+    /// <summary>The degrees of roll 0.02 s after Guard swings to <see cref="SwungRound"/>, with the up carried round and settling.</summary>
+    /// <remarks>Swinging ψ of yaw at pitch p rolls the picture 2·atan(tan(ψ/2)·sin p): tan(ψ/2) = 5/6 and sin p = 3/√70, so 2·atan(0.29881) = 33.27°, less 180°·0.02 = 3.6°.</remarks>
+    internal const float CarriedRoll = 29.67f;
+
+    /// <summary>Guard's aim point just before and just after passing straight over a camera at the origin, 5.7° short of overhead and 5.7° past it.</summary>
+    internal static readonly (Vector3 Before, Vector3 After) Overhead = (new(-1f, 10f, 0f), new(1f, 10f, 0f));
+
+    /// <summary>The up just after Guard passes <see cref="Overhead"/>, carried over from upright just before.</summary>
+    /// <remarks>Before, the facing is (−1, 10, 0)/√101 and upright is (10, 1, 0)/√101. Turning both the 2·atan(0.1) about z that takes the facing to (1, 10, 0)/√101 takes the up to (10, −1, 0)/√101. Within 15° of overhead it doesn't settle; upright there would be (−10, 1, 0)/√101.</remarks>
+    internal static readonly Vector3 CarriedOverhead = new(0.99504f, -0.09950f, 0f);
+
     /// <summary>The upright up at <see cref="PastGuard"/>'s ends from 3 yalms above an aim point at the origin, at x = 5 for <paramref name="side"/> 1 and −5 for −1.</summary>
     internal static Vector3 UprightPastGuard(float side) =>
         // From (5, 3, 6) the facing is f = (−5, −3, −6)/√70, 21.0° down, and the ends are 2·atan(5/6) = 79.6° of yaw apart.

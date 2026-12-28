@@ -1,6 +1,7 @@
 using System.Numerics;
 using Vista.Core.Camera;
 using Vista.Core.Tracks.Aiming;
+using Vista.Core.Tracks.Playback;
 using Vista.Core.Tracks.Spline;
 using Vista.Core.Tracks.Timing;
 
@@ -14,6 +15,9 @@ public sealed class TrackEvaluator
 
     /// <summary>Closer than this, in yalms, the look-ahead spot counts as on the camera: about sixteen float steps of a coordinate 1,000 yalms from the origin.</summary>
     private const float SpotOnCamera = 1e-3f;
+
+    /// <summary>A path whose ends are this close, in yalms, ends where it starts: too little to see.</summary>
+    private const float SamePlace = 0.01f;
 
     private readonly Track _track;
     private readonly Vector3[] _positions;
@@ -42,6 +46,9 @@ public sealed class TrackEvaluator
     /// <summary>The path's length as timing measures it, each segment at least <see cref="MinTimingLength"/>.</summary>
     public float TotalDistance => _distances[^1];
 
+    /// <summary>True when going round from the end of a pass to the start of the next moves the camera: the path's ends are apart, and it isn't Ping-pong.</summary>
+    public bool CutsAtWrap { get; }
+
     /// <summary>Builds the spline, arc-length table, compiled keys, distance timing curve and aim channels once for <paramref name="track"/>.</summary>
     public TrackEvaluator(Track track)
     {
@@ -64,6 +71,10 @@ public sealed class TrackEvaluator
         var fovs = track.Points.Select(p => p.PlayedFov).ToArray();
         if (track.Points.Count == 0)
             return;
+
+        CutsAtWrap =
+            track.Direction != PlaybackDirection.PingPong
+            && Vector3.Distance(_positions[0], _positions[^1]) > SamePlace;
 
         // Each point is reached at its key's time and left at its hold end's, or at once.
         _arrive = Enumerable.Range(0, track.Points.Count).Select(PointSeconds).ToArray();

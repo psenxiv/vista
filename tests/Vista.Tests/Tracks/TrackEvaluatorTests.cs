@@ -4,6 +4,7 @@ using Vista.Core.Camera;
 using Vista.Core.Editing;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
+using Vista.Core.Tracks.Playback;
 using Vista.Core.Tracks.Timing;
 using Xunit;
 using static Vista.Tests.Fixtures;
@@ -1367,5 +1368,27 @@ public class TrackEvaluatorTests
         Assert.Equal(10f, evaluator.LegSpan(2).End, 1e-4f);
         Assert.Equal(7f, held.LegSpan(2).Start, 1e-4f);
         Assert.Equal(12f, held.LegSpan(2).End, 1e-4f);
+    }
+
+    [Theory]
+    // The last point's x, back beside the first at 0: apart, on it, and 5 mm and 20 mm off, either side of 10 mm.
+    [InlineData(5f, PlaybackDirection.Forward, true)]
+    [InlineData(5f, PlaybackDirection.Reverse, true)]
+    [InlineData(5f, PlaybackDirection.PingPong, false)]
+    [InlineData(0f, PlaybackDirection.Forward, false)]
+    [InlineData(0.005f, PlaybackDirection.Forward, false)]
+    [InlineData(0.02f, PlaybackDirection.Forward, true)]
+    public void AWrapCutsOnlyWhenThePathsEndsAreApart(float lastX, PlaybackDirection direction, bool cuts)
+    {
+        var track = TrackEditing.SetDirection(TrackThrough([Point(0f), Point(10f), Point(lastX)]), direction);
+
+        Assert.Equal(cuts, new TrackEvaluator(track).CutsAtWrap);
+    }
+
+    [Fact]
+    public void AWrapOfOnePointOrNoneNeverCuts()
+    {
+        Assert.False(new TrackEvaluator(TrackThrough([Point(3f)])).CutsAtWrap);
+        Assert.False(new TrackEvaluator(TrackEditing.Empty()).CutsAtWrap);
     }
 }

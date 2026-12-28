@@ -639,12 +639,57 @@ public class TrackPlaybackTests
         AimsAt(new Vector3(6.3212f, 0f, -10f), wrapped, 3);
     }
 
-    // Guard's aim point seen from PastGuard's first point 3 yalms up: swung to the far side, 79.6° of yaw round at the same 21.0° down.
-    private static readonly Vector3 SwungRound = new(10f, 0f, 0f);
+    [Theory]
+    [InlineData(PlaybackDirection.Forward, true)]
+    [InlineData(PlaybackDirection.Reverse, true)]
+    [InlineData(PlaybackDirection.Forward, false)]
+    public void AStandingWatchShotTurnsWithACharacterPassingOverheadLoopingOrNot(PlaybackDirection direction, bool loop)
+    {
+        var characters = new NearbyCharacters();
+        GuardAt(characters, Overhead.Before);
+        var track = TrackEditing.SetLoop(WatchingGuard(hold: 1f), loop);
+        var playback = new TrackPlayback(TrackEditing.SetDirection(track, direction), characters);
+        playback.Advance(0.99f);
+        GuardAt(characters, Overhead.After);
 
-    // The up carried round that swing, then settled for 0.02 s. Swinging ψ of yaw at pitch p rolls the picture
-    // 2·atan(tan(ψ/2)·sin p): tan(ψ/2) = 5/6 and sin p = 3/√70, so 2·atan(0.29881) = 33.27°. It settles 180°·0.02 = 3.6°.
-    private const float CarriedRoll = 29.67f;
+        // 1.01 s is 0.01 s into the 1 s hold's second pass, or 0.01 s past the end without Loop.
+        var frame = playback.Advance(0.02f)!.Value;
+
+        Assert.Equal(!loop, playback.IsFinished);
+        Near(CarriedOverhead, frame.Up, 1e-4f);
+    }
+
+    [Fact]
+    public void AStandingWatchShotFollowingATimelineKeepsItsUpAsItRepeats()
+    {
+        var characters = new NearbyCharacters();
+        GuardAt(characters, Overhead.Before);
+        var playback = new TrackPlayback(WatchingGuard(hold: 1f), characters);
+        playback.At(0.99, 0.99, 0.02f);
+        GuardAt(characters, Overhead.After);
+
+        // A timeline 0.02 s on is 0.01 s into the next 1 s pass.
+        var frame = playback.At(0.01, 1.01, 0.02f)!.Value;
+
+        Near(CarriedOverhead, frame.Up, 1e-4f);
+    }
+
+    [Theory]
+    [InlineData(PlaybackDirection.Forward)]
+    [InlineData(PlaybackDirection.Reverse)]
+    public void AClosedWatchPathKeepsItsUpAsItLoops(PlaybackDirection direction)
+    {
+        var characters = GuardAtTheOrigin();
+        var playback = new TrackPlayback(ThereAndBackPastGuard(loop: true, direction), characters);
+        // 3.49 s of 3.5 is held back at the first point, and 0.02 s on is held there in the next pass.
+        playback.Advance(3.49f);
+        GuardAt(characters, SwungRound);
+
+        var frame = playback.Advance(0.02f)!.Value;
+
+        Near(new Vector3(5f, 3f, 6f), frame.Position, 1e-4f);
+        Assert.Equal(CarriedRoll, MathF.Abs(frame.Roll) / Deg, 0.05f);
+    }
 
     [Fact]
     public void APingPongShotTurnsRoundAtItsStartWithoutLosingItsUp()

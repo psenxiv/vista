@@ -41,7 +41,7 @@ public sealed class TrackPlayback
         aim = new AimTracker(targets);
     }
 
-    /// <summary>Adds <paramref name="dt"/> to the clock, stops it at the end of the cycle or wraps it once it moves past, a Forward or Reverse wrap starting the up afresh, and evaluates the shot time.</summary>
+    /// <summary>Adds <paramref name="dt"/> to the clock, stops it at the end of the cycle or wraps it once it moves past, a wrap that moves the camera starting the up afresh, and evaluates the shot time.</summary>
     public CameraState? Advance(float dt)
     {
         var cycle = Cycle;
@@ -55,7 +55,7 @@ public sealed class TrackPlayback
             {
                 var from = _clock;
                 _clock = PlaybackClock.Wrap(next, cycle);
-                if (PlaybackClock.CutsBack(_track.Direction, cycle, from, step, _clock))
+                if (_evaluator.CutsAtWrap && PlaybackClock.Wrapped(cycle, from, step, _clock))
                     aim.ForgetUp();
             }
         }
@@ -86,11 +86,11 @@ public sealed class TrackPlayback
         return Frame(step);
     }
 
-    /// <summary>True when putting the clock at <paramref name="to"/> goes back, or on by more than a frame; Ping-pong going round to its start goes on.</summary>
+    /// <summary>True when putting the clock at <paramref name="to"/> goes back, or on by more than a frame; going round to the start without a cut goes on.</summary>
     private bool Jumps(double to, double step)
     {
         var moved = to - _clock;
-        if (moved < 0.0 && _track.Direction == PlaybackDirection.PingPong)
+        if (moved < 0.0 && !_evaluator.CutsAtWrap)
             moved += Cycle;
         // A timeline moves on after the frame it's read for, so its time is a frame behind.
         return moved < 0.0 || moved > Math.Max(step, lastStep) + JumpSlack;

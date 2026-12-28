@@ -658,6 +658,45 @@ public class PlaylistPlaybackTests
         Near(UprightPastGuard(firstSide), repeated.Up, 1e-4f);
     }
 
+    [Theory]
+    [InlineData(PlaybackDirection.Forward)]
+    [InlineData(PlaybackDirection.Reverse)]
+    public void ARepeatedStandingWatchEntryTurnsWithACharacterPassingOverhead(PlaybackDirection direction)
+    {
+        var characters = new NearbyCharacters();
+        GuardAt(characters, Overhead.Before);
+        var track = TrackEditing.SetDirection(WatchingGuard(hold: 1f), direction);
+        var playback = new PlaylistPlayback([Item(track, 2)], targets: characters);
+        playback.Advance(0.99f);
+        GuardAt(characters, Overhead.After);
+
+        var frame = playback.Advance(0.02f)!.Value;
+
+        AssertPosition(new PlaylistPosition(0, 1, 0.01), playback.Position, 1e-5);
+        Near(CarriedOverhead, frame.Up, 1e-4f);
+    }
+
+    [Theory]
+    [InlineData(PlaybackDirection.Forward)]
+    [InlineData(PlaybackDirection.Reverse)]
+    public void ARepeatedClosedWatchPathKeepsItsUp(PlaybackDirection direction)
+    {
+        var characters = new NearbyCharacters();
+        GuardAt(characters, Vector3.Zero);
+        var playback = new PlaylistPlayback(
+            [Item(ThereAndBackPastGuard(direction: direction), 2)],
+            targets: characters
+        );
+        // 3.49 s of 3.5 is held back at the first point, and 0.02 s on is held there in the next pass.
+        playback.Advance(3.49f);
+        GuardAt(characters, SwungRound);
+
+        var frame = playback.Advance(0.02f)!.Value;
+
+        AssertPosition(new PlaylistPosition(0, 1, 0.01), playback.Position, 1e-5);
+        Assert.Equal(CarriedRoll, MathF.Abs(frame.Roll) / Deg, 0.05f);
+    }
+
     [Fact]
     public void ARepeatAfterSeekingToAPassesEndStartsUpright()
     {

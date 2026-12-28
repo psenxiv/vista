@@ -18,21 +18,14 @@ public class PlaybackClockTests
 
     [Theory]
     // In a 10 s cycle: 9 + 2 wraps to 1, 9 + 1 to 0 exactly, 3 + 12 passes the end though it lands ahead, at 5; 3 + 2 doesn't reach it.
-    [InlineData(PlaybackDirection.Forward, 10.0, 9.0, 2.0, 1.0, true)]
-    [InlineData(PlaybackDirection.Reverse, 10.0, 9.0, 1.0, 0.0, true)]
-    [InlineData(PlaybackDirection.Forward, 10.0, 3.0, 12.0, 5.0, true)]
-    [InlineData(PlaybackDirection.Forward, 10.0, 3.0, 2.0, 5.0, false)]
-    [InlineData(PlaybackDirection.PingPong, 10.0, 9.0, 2.0, 1.0, false)]
+    [InlineData(10.0, 9.0, 2.0, 1.0, true)]
+    [InlineData(10.0, 9.0, 1.0, 0.0, true)]
+    [InlineData(10.0, 3.0, 12.0, 5.0, true)]
+    [InlineData(10.0, 3.0, 2.0, 5.0, false)]
     // A cycle of no length stands still.
-    [InlineData(PlaybackDirection.Forward, 0.0, 0.0, 2.0, 0.0, false)]
-    public void OnlyAForwardOrReverseClockPassingItsEndCutsBack(
-        PlaybackDirection direction,
-        double cycle,
-        double from,
-        double step,
-        double to,
-        bool cuts
-    ) => Assert.Equal(cuts, PlaybackClock.CutsBack(direction, cycle, from, step, to));
+    [InlineData(0.0, 0.0, 2.0, 0.0, false)]
+    public void AClockWrapsWhenItPassesItsCyclesEnd(double cycle, double from, double step, double to, bool wrapped) =>
+        Assert.Equal(wrapped, PlaybackClock.Wrapped(cycle, from, step, to));
 
     [Theory]
     [InlineData(PlaybackDirection.Forward, 10.0)]
