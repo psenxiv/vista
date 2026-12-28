@@ -32,6 +32,11 @@ internal sealed class SetupWindow : Window
         RespectCloseHotkey = false;
     }
 
+#if DEBUG
+    /// <summary>Whether a self-test runs, which disables the window.</summary>
+    public Func<bool> SelfTestRunning { get; set; } = () => false;
+#endif
+
     /// <summary>Opens on the folder in use when it works, otherwise with nothing chosen.</summary>
     public override void OnOpen() => parent = files.Ready ? files.Chosen : null;
 
@@ -40,6 +45,9 @@ internal sealed class SetupWindow : Window
 
     public override void Draw()
     {
+#if DEBUG
+        using var disabled = ImRaii.Disabled(SelfTestRunning());
+#endif
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + Width);
         ImGui.TextUnformatted(files.Lost ? Gone : FirstRun);
         ImGui.Spacing();

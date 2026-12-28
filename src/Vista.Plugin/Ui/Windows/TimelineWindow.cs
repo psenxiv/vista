@@ -75,6 +75,9 @@ internal sealed class TimelineWindow : Window
         var beside = Compartments.Room(showInspector, config.InspectorWidth) / ImGuiHelpers.GlobalScale;
         SizeConstraints = Layout.AtLeast(new Vector2(MinWidth + beside, MinHeight));
         Size = OpenSize with { X = OpenSize.X + beside };
+#if DEBUG
+        ShowCloseButton = !game.SelfTestRunning;
+#endif
     }
 
     /// <summary>Shows or hides the Inspector, growing or shrinking the window by its width so the timeline keeps its size.</summary>

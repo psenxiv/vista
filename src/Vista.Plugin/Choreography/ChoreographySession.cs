@@ -3,6 +3,9 @@ using Vista.Core.Choreography;
 using Vista.Core.Session;
 using Vista.Plugin.Game;
 using Vista.Plugin.Session;
+#if DEBUG
+using Vista.Core.SelfTest;
+#endif
 
 namespace Vista.Plugin.Choreography;
 
@@ -124,9 +127,9 @@ internal sealed partial class ChoreographySession
 
     private bool Stopped => game.State.Stopped || faults.Any;
 
-    /// <summary>True while Vista is stopped or a self-test runs.</summary>
+    /// <summary>True while Vista is stopped, or a self-test runs and this isn't a call of its own.</summary>
 #if DEBUG
-    private bool Blocked => Stopped || game.SelfTestRunning;
+    private bool Blocked => Stopped || SelfTestLock.Blocks(game.SelfTestRunning, game.SelfTestActing);
 #else
     private bool Blocked => Stopped;
 #endif

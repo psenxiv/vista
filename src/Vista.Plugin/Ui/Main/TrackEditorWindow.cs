@@ -190,6 +190,9 @@ internal sealed class TrackEditorWindow : Window
         using var style = WindowStyle.Push();
         var editing = session.Mode == CameraMode.Editing;
         DrawMenuBar();
+#if DEBUG
+        using var selfTest = commands.SelfTestGuard();
+#endif
         DrawTopRow(editing);
 
         if (showHierarchy)
@@ -444,9 +447,6 @@ internal sealed class TrackEditorWindow : Window
     /// <summary>Play/Pause and Go to start, left of the scrub bar on the same line.</summary>
     private void DrawTransport()
     {
-#if DEBUG
-        using var selfTest = commands.SelfTestGuard();
-#endif
         var playing = session.IsPlaying;
         ImGui.BeginDisabled(!session.CanStart);
         if (
@@ -485,9 +485,6 @@ internal sealed class TrackEditorWindow : Window
             _ => 0,
         };
         ImGui.SetNextItemWidth(ModeWidth);
-#if DEBUG
-        using var selfTest = commands.SelfTestGuard();
-#endif
         if (!ImGui.BeginCombo("##mode", ModeNames[current]))
             return;
 

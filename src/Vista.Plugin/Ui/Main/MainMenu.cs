@@ -83,12 +83,17 @@ internal sealed class MainMenu
             {
                 save.CatchUp();
                 var editing = session.Mode == CameraMode.Editing;
-                DrawScene(editing);
-                DrawEdit(editing);
-                DrawView(editing, ref showHierarchy, ref showPlaylist);
-                DrawPreview(editing);
-                monitor.Draw();
-                DrawHelp();
+#if DEBUG
+                using (commands.SelfTestGuard())
+#endif
+                {
+                    DrawScene(editing);
+                    DrawEdit(editing);
+                    DrawView(editing, ref showHierarchy, ref showPlaylist);
+                    DrawPreview(editing);
+                    monitor.Draw();
+                    DrawHelp();
+                }
 #if DEBUG
                 DrawDebug();
 #endif
@@ -288,9 +293,6 @@ internal sealed class MainMenu
     /// <summary>Play / Pause and Go to start.</summary>
     private void DrawTransport()
     {
-#if DEBUG
-        using var selfTest = commands.SelfTestGuard();
-#endif
         if (Menu.Item("Play / Pause", session.CanStart, HotkeyTable.Play.Hotkey.DisplayName))
             commands.TogglePlay();
         if (Menu.Item("Go to start", session.CanGoToStart, HotkeyTable.GoToStart.Hotkey.DisplayName))

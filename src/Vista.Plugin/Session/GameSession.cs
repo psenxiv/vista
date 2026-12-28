@@ -7,6 +7,9 @@ using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
 using Vista.Plugin.Game;
 using Vista.Plugin.Ui.Widgets;
+#if DEBUG
+using Vista.Core.SelfTest;
+#endif
 
 namespace Vista.Plugin.Session;
 
@@ -33,13 +36,19 @@ internal sealed class GameSession
             Ground.Below,
             characters,
             () =>
-                new SlateSettings(
+            {
+                var slates = new SlateSettings(
                     config.StartSlate,
                     config.SlateCountIn,
                     config.EndSlate,
                     config.SlateFlash,
                     config.SlateChimes
-                )
+                );
+#if DEBUG
+                slates = SelfTestLock.Slates(SelfTestRunning, slates);
+#endif
+                return slates;
+            }
         );
     }
 
@@ -66,13 +75,20 @@ internal sealed class GameSession
     }
 
     /// <summary>True while Vista goes on drawing though the game UI is hidden.</summary>
-    public bool KeepsDrawing => LiveUiRules.KeepsDrawing(WhenLive, GameUi.HiddenByUs, state.SlateReady);
+    public bool KeepsDrawing => LiveUiRules.KeepsDrawing(WhenLiveNow, GameUi.HiddenByUs, state.SlateReady);
 
     /// <summary>True while Vista draws its windows; a game UI that can't be read counts as shown.</summary>
     public bool DrawsWindows =>
-        LiveUiRules.DrawsWindows(WhenLive, GameUi.HiddenByUs, GameUi.Visible == false, state.SlateReady);
+        LiveUiRules.DrawsWindows(WhenLiveNow, GameUi.HiddenByUs, GameUi.Visible == false, state.SlateReady);
 
-    private bool HidesGameUi => LiveUiRules.HidesGameUi(WhenLive);
+    /// <summary>What playing in Live hides now: the choice, or nothing while a self-test runs.</summary>
+#if DEBUG
+    private LiveUi WhenLiveNow => SelfTestLock.WhenLive(SelfTestRunning, WhenLive);
+#else
+    private LiveUi WhenLiveNow => WhenLive;
+#endif
+
+    private bool HidesGameUi => LiveUiRules.HidesGameUi(WhenLiveNow);
 
     /// <summary>The characters loaded nearby, as last read.</summary>
     public NearbyCharacters Characters => characters;
@@ -105,8 +121,11 @@ internal sealed class GameSession
 #if DEBUG
     private bool selfTestHolds;
 
-    /// <summary>True while a self-test runs; the window refuses mode changes until it ends.</summary>
+    /// <summary>True while a self-test runs; Vista's controls and hotkeys do nothing until it ends.</summary>
     public bool SelfTestRunning { get; set; }
+
+    /// <summary>True only during a call the self-test makes, which the lock lets through.</summary>
+    public bool SelfTestActing { get; set; }
 
     /// <summary>Takes the camera and holds movement as going to Edit or Live does, without changing mode, until the next release.</summary>
     public void SelfTestHold()

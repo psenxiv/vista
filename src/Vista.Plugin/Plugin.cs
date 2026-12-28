@@ -193,6 +193,7 @@ public sealed class Plugin : IDalamudPlugin
             game,
             () => [.. LoadTouchPoints(), (CameraController.Name, Camera.Hooked == true)]
         );
+        setupWindow.SelfTestRunning = () => game.SelfTestRunning;
         var selfTestWindow = new SelfTestWindow(selfTest);
         windows.AddWindow(selfTestWindow);
         trackEditor.SelfTest = selfTestWindow;
@@ -226,6 +227,10 @@ public sealed class Plugin : IDalamudPlugin
                 game.Release("command");
                 break;
             case "timeline":
+#if DEBUG
+                if (selfTest.Refuses())
+                    break;
+#endif
                 timelineWindow.Toggle();
                 break;
             default:
@@ -361,6 +366,9 @@ public sealed class Plugin : IDalamudPlugin
             )
                 is { Entry: var entry, Acts: true }
             && entry == HotkeyTable.RestoreGameUi;
+#if DEBUG
+        restore &= !game.SelfTestRunning;
+#endif
         GameUi.NoticeShown();
         if (escapeEdge.Read(escape, listening: !escapeIsUis) && restore)
             GameUi.Restore();

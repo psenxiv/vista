@@ -80,6 +80,20 @@ internal sealed class SelfTestRunner(GameSession game, Func<IReadOnlyList<(strin
             cutShort ??= reason;
     }
 
+    /// <summary>Makes <paramref name="call"/> into the session or the Timeline as the run's own, which the lock lets through.</summary>
+    public void Act(Action call)
+    {
+        game.SelfTestActing = true;
+        try
+        {
+            call();
+        }
+        finally
+        {
+            game.SelfTestActing = false;
+        }
+    }
+
     /// <summary>Adds a check's result to the run, with its line.</summary>
     public void Report(SelfTestResult result)
     {

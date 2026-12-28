@@ -48,6 +48,11 @@ internal sealed class EditorKeys
             // Behind a prompt our keys do nothing, but still don't reach the game.
             if (HotkeyResolver.Resolve(watched.Key, modifiers, context) is { Hidden: true })
                 PhysicalKeys.Hide(watched.Virtual);
+#if DEBUG
+            // As behind a prompt, our keys do nothing during a self-test but still don't reach the game.
+            if (game.SelfTestRunning)
+                continue;
+#endif
             if (!pressed || HotkeyResolver.Resolve(watched.Key, modifiers, acting) is not { Acts: true } press)
                 continue;
             // Settled before the timeline's offered the press, since a field edit applied now is what Undo should undo.

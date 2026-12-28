@@ -25,6 +25,9 @@ internal sealed class FilePickerWindow : Window
     private const float TracksColumnWidth = 70f;
     private const float ModifiedColumnWidth = 150f;
 
+#if DEBUG
+    private readonly GameSession game;
+#endif
     private readonly SessionState session;
     private readonly Dictionary<FilePickerKind, IPickerSource> sources;
     private readonly NamePrompt namePrompt = new("picker");
@@ -39,6 +42,9 @@ internal sealed class FilePickerWindow : Window
     public FilePickerWindow(GameSession game, SceneFiles files)
         : base(TitleId, ImGuiWindowFlags.NoCollapse)
     {
+#if DEBUG
+        this.game = game;
+#endif
         session = game.State;
         sources = new()
         {
@@ -82,6 +88,9 @@ internal sealed class FilePickerWindow : Window
 
     public override void Draw()
     {
+#if DEBUG
+        using var disabled = ImRaii.Disabled(game.SelfTestRunning);
+#endif
         var mode = session.Mode;
         var source = Source;
         DrawSearch();
@@ -97,6 +106,11 @@ internal sealed class FilePickerWindow : Window
         namePrompt.Draw();
         deleteConfirm.Draw();
 
+#if DEBUG
+        // Enter is read as a key, which disabling doesn't stop.
+        if (game.SelfTestRunning)
+            return;
+#endif
         if (
             visible is { } toOpen
             && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)
