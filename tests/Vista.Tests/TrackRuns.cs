@@ -16,32 +16,8 @@ internal static class TrackRuns
     /// <summary>A millisecond, in seconds: the fine fixed step.</summary>
     internal const double Millisecond = 1e-3;
 
-    /// <summary>Seconds a channel's change is first measured over when looking for steps.</summary>
-    private const double StepWindow = 0.01;
-
-    /// <summary>Halvings of a window that changes more than its floor, each keeping the half that changes more.</summary>
-    private const int StepHalvings = 8;
-
-    /// <summary>The facing's step floor, 0.3°, as the distance between unit directions, 2·sin(θ/2), which is θ to within 1e-7 here.</summary>
-    private const float FacingStepFloor = 0.3f * Deg;
-
-    /// <summary>The position's step floor, in yalms.</summary>
-    private const float PositionStepFloor = 0.05f;
-
-    /// <summary>The field of view's step floor, 0.1° in radians.</summary>
-    private const float FovStepFloor = 0.1f * Deg;
-
-    /// <summary>The smallest change in the picture's up, as the distance between unit ups, looked at for a step: 0.1°.</summary>
-    private const float UpStepFloor = 0.1f * Deg;
-
-    /// <summary>The most the picture may turn about its own centre from one 60 fps frame to the next beyond what keeping level asks of it (<see cref="SpinPerTurn"/>): 360° a second.</summary>
+    /// <summary>The most the picture may turn about its own centre from one 60 fps frame to the next beyond what keeping level asks of it (<see cref="SnapFinder.SpinPerTurn"/>): 360° a second.</summary>
     internal const float PictureSpinLimit = 6f * Deg;
-
-    /// <summary>How many times as far as the view itself turns the picture may turn to keep level near straight up: 10, above the 9 of a half turn planned over a vertical passage (half a turn over 30° of view, peaking at 1.5 times that average as it eases).</summary>
-    internal const float SpinPerTurn = 10f;
-
-    /// <summary>A sudden change in a channel: when it happens and how far it jumps.</summary>
-    internal readonly record struct Step(double Time, float Size);
 
     /// <summary>The largest value a measure took and when, in seconds; not a number when it isn't.</summary>
     internal readonly record struct Peak(float Value, double Time);
@@ -55,6 +31,7 @@ internal static class TrackRuns
         private readonly Func<double, CameraState> frame;
         private readonly double[] arrive;
         private readonly double[] depart;
+        private readonly SnapFinder finder;
 
         /// <summary>A track played as the evaluator plays it, aimed at the track's own aim point.</summary>
         internal Run(Track track)
@@ -63,6 +40,7 @@ internal static class TrackRuns
             var target = AimTracker.AimPoint(track, null);
             frame = t => evaluator.Evaluate(t, target)!.Value;
             Duration = evaluator.Duration;
+            finder = new SnapFinder(frame, Duration);
             var points = Enumerable.Range(0, track.Points.Count).ToArray();
             arrive = [.. points.Select(p => (double)evaluator.PointSeconds(p))];
             depart =
@@ -99,6 +77,7 @@ internal static class TrackRuns
         {
             this.frame = frame;
             Duration = duration;
+            finder = new SnapFinder(frame, duration);
             arrive = [];
             depart = [];
         }
@@ -131,45 +110,19 @@ internal static class TrackRuns
             };
         }
 
-        /// <summary>Every step in the facing, as the distance between unit directions.</summary>
-        internal List<Step> FacingSteps() => Steps(t => At(t).Forward, Vector3.Distance, FacingStepFloor, Duration);
+        /// <inheritdoc cref="SnapFinder.FacingSteps"/>
+        internal IReadOnlyList<MotionStep> FacingSteps() => finder.FacingSteps();
 
-        /// <summary>Every step in the position, in yalms.</summary>
-        internal List<Step> PositionSteps() =>
-            Steps(t => At(t).Position, Vector3.Distance, PositionStepFloor, Duration);
+        /// <inheritdoc cref="SnapFinder.UpSteps"/>
+        internal IReadOnlyList<MotionStep> UpSteps() => finder.UpSteps();
 
-        /// <summary>Every step in the field of view, in radians.</summary>
-        internal List<Step> FovSteps() => Steps(t => At(t).Fov, (a, b) => MathF.Abs(a - b), FovStepFloor, Duration);
+        /// <inheritdoc cref="SnapFinder.PictureSteps"/>
+        internal IReadOnlyList<MotionStep> PictureSteps() => finder.PictureSteps();
 
-        /// <summary>Every step in the picture's up, as the distance between unit ups, however far the facing turns with it.</summary>
-        internal List<Step> UpSteps() => Steps(t => At(t).Up, Vector3.Distance, UpStepFloor, Duration);
+        /// <inheritdoc cref="SnapFinder.Snaps"/>
+        internal IReadOnlyList<string> Snaps() => finder.Snaps();
 
-        /// <summary>Every step in the picture's up, leaving out any where the facing turns at least a tenth as far (<see cref="SpinPerTurn"/>) in the same moment: keeping level as the view whips round, as it does where a path doubles back.</summary>
-        internal List<Step> PictureSteps()
-        {
-            var moment = StepWindow / (1 << StepHalvings);
-            return
-            [
-                .. UpSteps()
-                    .Where(step =>
-                    {
-                        var (a, b) = (At(step.Time), At(step.Time + moment));
-                        var turn = Vector3.Distance(a.Forward, b.Forward);
-                        return !(step.Size <= turn * SpinPerTurn);
-                    }),
-            ];
-        }
-
-        /// <summary>Every snap in the facing, position, field of view and picture, described with its size and time.</summary>
-        internal List<string> Snaps() =>
-            [
-                .. FacingSteps().Select(s => $"facing turns {DistanceDegrees(s.Size):0.###}° at {s.Time:0.####} s"),
-                .. PositionSteps().Select(s => $"position jumps {s.Size:0.###} yalms at {s.Time:0.####} s"),
-                .. FovSteps().Select(s => $"field of view pops {s.Size / Deg:0.###}° at {s.Time:0.####} s"),
-                .. PictureSteps().Select(s => $"picture turns {DistanceDegrees(s.Size):0.###}° at {s.Time:0.####} s"),
-            ];
-
-        /// <summary>The most the picture turns about its own centre between 60 fps frames beyond <see cref="SpinPerTurn"/> times the facing's own turn, in radians: a whip, where the picture turns though the view barely does. Not a number once any frame isn't.</summary>
+        /// <summary>The most the picture turns about its own centre between 60 fps frames beyond <see cref="SnapFinder.SpinPerTurn"/> times the facing's own turn, in radians: a whip, where the picture turns though the view barely does. Not a number once any frame isn't.</summary>
         internal float LargestTwist() => LargestTwistAt().Value;
 
         /// <summary><see cref="LargestTwist"/> and the later frame's time.</summary>
@@ -178,7 +131,8 @@ internal static class TrackRuns
                 Every(FrameSeconds, 0.0, Duration),
                 At,
                 (a, b) =>
-                    Twist(a.Forward, a.Up, b.Forward, b.Up) - (SpinPerTurn * Vectors.AngleBetween(a.Forward, b.Forward))
+                    Twist(a.Forward, a.Up, b.Forward, b.Up)
+                    - (SnapFinder.SpinPerTurn * Vectors.AngleBetween(a.Forward, b.Forward))
             );
 
         /// <summary>The furthest the picture leans off level in any 60 fps frame, in radians: how far its right side is above or below its middle.</summary>
@@ -213,9 +167,6 @@ internal static class TrackRuns
         internal float Speed(double time, double h) =>
             Vector3.Distance(At(time - h).Position, At(time + h).Position) / (float)(2.0 * h);
     }
-
-    /// <summary>The angle, in degrees, between unit directions <paramref name="distance"/> apart.</summary>
-    internal static float DistanceDegrees(float distance) => 2f * MathF.Asin(MathF.Min(distance / 2f, 1f)) / Deg;
 
     /// <summary>Times <paramref name="step"/> apart from <paramref name="from"/> while short of <paramref name="to"/>, then <paramref name="to"/> itself.</summary>
     internal static IEnumerable<double> Every(double step, double from, double to)
@@ -284,45 +235,6 @@ internal static class TrackRuns
 
     /// <summary><paramref name="value"/> when it's larger than <paramref name="peak"/>'s or not a number, else null.</summary>
     private static float? Raises(Peak peak, float value) => !(value <= peak.Value) ? value : null;
-
-    /// <summary>Every step in <paramref name="sample"/> over its first <paramref name="duration"/> seconds, steps within 10 ms of each other counting once at the larger size.</summary>
-    private static List<Step> Steps<T>(Func<double, T> sample, Func<T, T, float> distance, float floor, double duration)
-    {
-        // A smooth change shrinks with the interval it's measured over; a step doesn't. Wherever the channel changes more
-        // than its floor in 10 ms, halve the interval 8 times, keeping the half that changes more: a smooth change falls to
-        // about 1/256 of what it was, a step stays whole. Anything above a quarter, or not a number, is a step.
-        var steps = new List<Step>();
-        var from = sample(0.0);
-        for (var i = 0; i * StepWindow < duration; i++)
-        {
-            var (a, b) = (i * StepWindow, Math.Min((i + 1) * StepWindow, duration));
-            var to = sample(b);
-            var change = distance(from, to);
-            if (!(change < floor))
-            {
-                var (sa, sb) = (from, to);
-                for (var h = 0; h < StepHalvings; h++)
-                {
-                    var m = (a + b) / 2;
-                    var sm = sample(m);
-                    (a, b, sa, sb) = distance(sa, sm) >= distance(sm, sb) ? (a, m, sa, sm) : (m, b, sm, sb);
-                }
-
-                var left = distance(sa, sb);
-                if (!(left <= change / 4))
-                {
-                    if (steps.Count > 0 && a - steps[^1].Time <= StepWindow)
-                        steps[^1] = steps[^1] with { Size = MathF.Max(steps[^1].Size, left) };
-                    else
-                        steps.Add(new Step(a, left));
-                }
-            }
-
-            from = to;
-        }
-
-        return steps;
-    }
 
     /// <summary>The unsigned angle, in radians, the picture turns about its own centre between two frames: <paramref name="upA"/> carried square to <paramref name="forwardB"/> by the minimal rotation from <paramref name="forwardA"/>, against <paramref name="upB"/>.</summary>
     internal static float Twist(Vector3 forwardA, Vector3 upA, Vector3 forwardB, Vector3 upB)

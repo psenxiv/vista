@@ -1,6 +1,7 @@
 using System.Numerics;
 using Vista.Core.Camera;
 using Vista.Core.Tracks.Aiming;
+using Vista.Core.Tracks.Playback;
 using Xunit;
 using static Vista.Tests.Fixtures;
 using static Vista.Tests.TrackRuns;
@@ -16,7 +17,7 @@ public class LevelUpTests
     private static Vector3 OverTheTop(double a) => new(0f, (float)Math.Sin(a), -(float)Math.Cos(a));
 
     // Each test's facing turns 90° a second, 0.09° a millisecond, and keeping level may turn up at most SpinPerTurn (10) times that, 0.9°.
-    private const float MostStepDegrees = 0.09f * SpinPerTurn;
+    private const float MostStepDegrees = 0.09f * SnapFinder.SpinPerTurn;
 
     // The largest angle, in degrees, up turns between samples a millisecond apart.
     private static float LargestStep(LevelUp level, Func<double, Vector3> facing, double duration) =>
