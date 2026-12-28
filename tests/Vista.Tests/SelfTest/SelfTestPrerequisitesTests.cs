@@ -65,12 +65,12 @@ public class SelfTestPrerequisitesTests
         Assert.False(SelfTestPrerequisites.AllMet(prerequisites));
     }
 
-    // The lead is at 10, so 10.29 and 9.71 are inside the 0.3 yalms allowed at a start or mark.
+    // The lead is at 10, so 11 and 9 are the 1 yalm allowed at a start or mark.
     [Theory]
-    [InlineData(10.29f, true)]
-    [InlineData(9.71f, true)]
-    [InlineData(10.31f, false)]
-    [InlineData(9.69f, false)]
+    [InlineData(11f, true)]
+    [InlineData(9f, true)]
+    [InlineData(11.01f, false)]
+    [InlineData(8.99f, false)]
     [InlineData(null, false)]
     public void GroundIsLevelWhenEveryPlaceIsNearTheLeadsHeight(float? mark, bool met) =>
         Assert.Equal(met, LevelGround(Ready with { Places = [("Lead's start", 10f), ("Lead's mark 1", mark)] }));

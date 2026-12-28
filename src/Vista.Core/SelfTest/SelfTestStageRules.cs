@@ -13,8 +13,8 @@ public static class SelfTestStageRules
     /// <summary>How far the ground may be from the lead's feet, in yalms.</summary>
     public const float GroundUnderLead = 0.05f;
 
-    /// <summary>How far the ground at a start or mark may be from the lead's height, in yalms.</summary>
-    public const float GroundAtPlace = 0.3f;
+    /// <summary>How far the ground at a start or mark may be from the lead's height, in yalms: well inside <see cref="Footing.Reach"/>, so feet follow a gentle slope to it, but not up a wall or into a pit.</summary>
+    public const float GroundAtPlace = 1f;
 
     /// <summary>How far an actor may be from where they should be, in yalms.</summary>
     public const float PlaceDistance = 0.01f;

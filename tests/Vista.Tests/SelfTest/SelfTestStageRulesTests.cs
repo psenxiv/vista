@@ -49,19 +49,15 @@ public class SelfTestStageRulesTests
         Passes(
             "ground",
             "0.00 y under the lead",
-            SelfTestStageRules.Ground(0f, 0f, [("Lead's start", 0.3f), ("Lead's mark 1", -0.3f)])
+            SelfTestStageRules.Ground(0f, 0f, [("Lead's start", 1f), ("Lead's mark 1", -1f)])
         );
 
     [Fact]
     public void TheFirstPlaceTooHighOrLowIsNamed() =>
         Fails(
             "ground",
-            "0.301 y under the lead at Lead's mark 1, expected within 0.3 y",
-            SelfTestStageRules.Ground(
-                0f,
-                0f,
-                [("Lead's start", 0.3f), ("Lead's mark 1", -0.301f), ("Lead's mark 2", 5f)]
-            )
+            "1.001 y under the lead at Lead's mark 1, expected within 1 y",
+            SelfTestStageRules.Ground(0f, 0f, [("Lead's start", 1f), ("Lead's mark 1", -1.001f), ("Lead's mark 2", 5f)])
         );
 
     [Fact]
@@ -69,7 +65,7 @@ public class SelfTestStageRulesTests
         // 12.5 is 2.5 above feet at 10.
         Fails(
             "ground",
-            "2.500 y above the lead at Lead's start, expected within 0.3 y",
+            "2.500 y above the lead at Lead's start, expected within 1 y",
             SelfTestStageRules.Ground(10f, 10f, [("Lead's start", 12.5f)])
         );
 
