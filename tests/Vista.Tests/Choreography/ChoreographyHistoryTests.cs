@@ -15,23 +15,11 @@ public class ChoreographyHistoryTests
     private readonly ActorRows rows;
     private readonly ChoreographyHistory history;
 
-    // In View, with the rows read into a step and restored from one as the Timeline does.
     public ChoreographyHistoryTests()
     {
         state = timeline.State;
         rows = timeline.Rows;
-        history = new ChoreographyHistory(
-            () => ChoreographyStep.Of(state.Scene, rows.Snapshot()),
-            Restore,
-            state.EditOrder
-        );
-        state.ChoreographiesReanchored += (_, e) => history.Reanchor(e.From, e.To);
-    }
-
-    private void Restore(ChoreographyStep step)
-    {
-        Assert.Null(state.RestoreChoreographies(step.Choreographies, step.Selected));
-        timeline.Reload(step.RowsIn(state.Scene));
+        history = timeline.History;
     }
 
     /// <summary>Writes the rows to the scene's selected choreography, as the Timeline does after each change.</summary>

@@ -336,9 +336,15 @@ internal static class ChoreographyFixtures
     {
         private readonly ChoreographyFollower follower = new();
 
-        /// <summary>Starts in View with the rows read from the loaded scene.</summary>
+        /// <summary>Starts in View with the rows read from the loaded scene and nothing to undo.</summary>
         internal FollowedTimeline()
         {
+            History = new ChoreographyHistory(
+                () => ChoreographyStep.Of(State.Scene, Rows.Snapshot()),
+                Restore,
+                State.EditOrder
+            );
+            State.ChoreographiesReanchored += (_, e) => History.Reanchor(e.From, e.To);
             State.Release(CameraMode.View);
             Assert.Equal(FollowOutcome.Load, Follow());
             Reload();
@@ -347,6 +353,9 @@ internal static class ChoreographyFixtures
         internal SessionState State { get; } = EmptyPlaylistSession();
 
         internal ActorRows Rows { get; } = new();
+
+        /// <summary>The undo steps, with the rows read into a step and restored from one as the Timeline does.</summary>
+        internal ChoreographyHistory History { get; }
 
         /// <summary>True when another scene was loaded or another choreography selected since the rows were last followed.</summary>
         internal bool Switched => follower.Switched(State);
@@ -370,6 +379,12 @@ internal static class ChoreographyFixtures
                 RunsOf
             );
             follower.Followed(State, Rows);
+        }
+
+        private void Restore(ChoreographyStep step)
+        {
+            Assert.Null(State.RestoreChoreographies(step.Choreographies, step.Selected));
+            Reload(step.RowsIn(State.Scene));
         }
     }
 }
