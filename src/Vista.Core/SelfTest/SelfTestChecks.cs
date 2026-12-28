@@ -9,6 +9,15 @@ public static class SelfTestChecks
     /// <summary>The scene the GPose checks play, replaced on every run.</summary>
     public const string SceneName = "Vista - Self Test";
 
+    /// <summary>The camera regression scene, replaced on every run.</summary>
+    public const string RegressionName = "Vista - Camera Regression";
+
+    /// <summary>The file listing the camera regression scene's cases.</summary>
+    public const string RegressionCases = "Vista - Camera Regression Cases";
+
+    /// <summary>How far above the lead's feet the camera regression scene's anchor goes, in yalms: its lowest point is 10 below it.</summary>
+    public const float RegressionHeight = 30f;
+
     /// <summary>The scene's row for the lead.</summary>
     public const int LeadRow = 1;
 

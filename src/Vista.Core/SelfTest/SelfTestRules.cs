@@ -42,9 +42,11 @@ public static class SelfTestRules
                 ),
         ];
 
-    /// <summary>What's wrong with a frame Vista played: the first well-formed rule <paramref name="written"/> breaks, else how <paramref name="read"/> differs from it; null when nothing is.</summary>
-    public static string? FrameFault(CameraState written, CameraState read, float fovFloor) =>
-        WellFormed.FirstBroken(written) ?? ReadBackMismatch(written, read, fovFloor);
+    /// <summary>What's wrong with a frame Vista played: that it wasn't <paramref name="read"/> back, else the first well-formed rule <paramref name="written"/> breaks, else how the two differ; null when nothing is.</summary>
+    public static string? FrameFault(CameraState written, CameraState? read, float fovFloor) =>
+        read is not { } back
+            ? "the camera wasn't read back"
+            : WellFormed.FirstBroken(written) ?? ReadBackMismatch(written, back, fovFloor);
 
     /// <summary>The first part of <paramref name="read"/> that isn't bit for bit what was <paramref name="written"/>, with both values, or null when all of it is.</summary>
     /// <remarks>A field of view written below <paramref name="fovFloor"/>, the game's MinFoV, may read back as the floor: the game raises it after drawing the frame, which still shows the written one (seen in game, 2026-09-27).</remarks>

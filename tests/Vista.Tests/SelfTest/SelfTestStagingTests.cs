@@ -1,8 +1,10 @@
 #if DEBUG
 using System.Numerics;
 using Vista.Core.Choreography;
+using Vista.Core.Scenes;
 using Vista.Core.SelfTest;
 using Vista.Core.Session;
+using Vista.Tests.Regression;
 using Xunit;
 
 namespace Vista.Tests.SelfTest;
@@ -101,5 +103,58 @@ public class SelfTestStagingTests
     [Fact]
     public void OutsideEditItsRefused() =>
         Assert.Equal("Anchors can only be selected while editing.", SelfTestStaging.Set(Opened(), Feet, "Wol", null));
+
+    /// <summary>The camera regression scene open, in Edit.</summary>
+    private static SessionState EditingRegression()
+    {
+        var state = Fixtures.EmptyPlaylistSession();
+        Assert.Null(state.LoadScene(RegressionScene.Build()));
+        state.Edit();
+        return state;
+    }
+
+    [Fact]
+    public void TheRegressionSceneMovesOverTheLeadWithEveryTrack()
+    {
+        var state = EditingRegression();
+        var stored = state.Scene.Tracks;
+
+        Assert.Null(SelfTestStaging.SetRegression(state, Feet));
+
+        // 30 y above (100, 5, -20). The tracks are stored from the scene's anchor, so unchanged they have moved with it.
+        AreAt([new Vector3(100f, 35f, -20f)], [state.Scene.Anchor.Position]);
+        Assert.Equal(stored, state.Scene.Tracks);
+        Assert.Null(state.Selection.Anchor);
+    }
+
+    [Fact]
+    public void NoTrackOfTheRegressionSceneComesNearTheGround()
+    {
+        var state = EditingRegression();
+
+        Assert.Null(SelfTestStaging.SetRegression(state, Vector3.Zero));
+
+        // The lowest point is 10 y below the anchor, which is 30 y up.
+        var lowest = state
+            .Scene.Tracks.Select(track => SceneGeometry.InWorld(state.Scene, track))
+            .SelectMany(track => track.Points.Select(point => point.Position.Y))
+            .Min();
+        Assert.Equal(20f, lowest, 1e-3f);
+    }
+
+    [Fact]
+    public void TheRegressionSceneIsntMovedToNowhereOrOutsideEdit()
+    {
+        var state = EditingRegression();
+        var before = state.Scene;
+
+        Assert.Equal(
+            "where the lead stands isn't a number",
+            SelfTestStaging.SetRegression(state, new Vector3(0f, float.NaN, 0f))
+        );
+        Assert.Same(before, state.Scene);
+        state.Release();
+        Assert.Equal("Anchors can only be selected while editing.", SelfTestStaging.SetRegression(state, Feet));
+    }
 }
 #endif

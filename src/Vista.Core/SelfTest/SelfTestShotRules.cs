@@ -54,17 +54,15 @@ public sealed class SelfTestShotRules(Scene scene, float fovFloor)
         live.Judge(
             shot,
             head,
-            read is not { } back
-                ? "the camera wasn't read back"
-                : SelfTestRules.FrameFault(written, back, fovFloor)
-                    ?? (
-                        // Written as "not within", so a reading that isn't a number is too far.
-                        !(off <= TimeApart)
-                            ? Invariant(
-                                $"the Timeline was at {playhead:0.000} s, expected {head:0.000} s within {TimeApart:0.###} s"
-                            )
-                            : null
-                    )
+            SelfTestRules.FrameFault(written, read, fovFloor)
+                ?? (
+                    // Written as "not within", so a reading that isn't a number is too far.
+                    !(off <= TimeApart)
+                        ? Invariant(
+                            $"the Timeline was at {playhead:0.000} s, expected {head:0.000} s within {TimeApart:0.###} s"
+                        )
+                        : null
+                )
         );
         (watching ? watch : follow).Judge(
             shot,

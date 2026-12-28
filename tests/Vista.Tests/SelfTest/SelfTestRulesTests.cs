@@ -191,6 +191,24 @@ public class SelfTestRulesTests
         [.. frames.Select(f => (f, f))];
 
     [Fact]
+    public void AFramesFaultIsThatItWasntReadBackThenItsBrokenRuleThenWhatDiffers()
+    {
+        // A 3 rad field of view is above the 120° (2.0944 rad) maximum, and doesn't match the 1 rad read back.
+        var wide = WellFormedFrame with
+        {
+            Fov = 3f,
+        };
+
+        Assert.Equal("the camera wasn't read back", SelfTestRules.FrameFault(wide, null, NoFloor));
+        Assert.Equal("the field of view is out of range (3)", SelfTestRules.FrameFault(wide, WellFormedFrame, NoFloor));
+        Assert.Equal(
+            "the field of view read back as 0.5, written 1",
+            SelfTestRules.FrameFault(WellFormedFrame, WellFormedFrame with { Fov = 0.5f }, NoFloor)
+        );
+        Assert.Null(SelfTestRules.FrameFault(WellFormedFrame, WellFormedFrame, NoFloor));
+    }
+
+    [Fact]
     public void AnExactRoundTripHandedBackWherePasses() =>
         Assert.Equal(
             SelfTestResult.Pass(

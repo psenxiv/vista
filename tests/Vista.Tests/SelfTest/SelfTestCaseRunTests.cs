@@ -36,12 +36,12 @@ public class SelfTestCaseRunTests
     public void ACasePlayedToItsEndWithItsDeclaredSnapsPasses() =>
         Assert.Equal(
             SelfTestResult.Pass("Straight", "2 frames read back exactly; 0 snaps, 0 declared"),
-            Played(0).Result(finished: true)
+            Played(0).Result()
         );
 
     [Fact]
     public void ACaseWithFewerSnapsThanDeclaredFails() =>
-        Assert.Equal(SelfTestResult.Fail("Straight", "0 snaps, 1 declared"), Played(1).Result(finished: true));
+        Assert.Equal(SelfTestResult.Fail("Straight", "0 snaps, 1 declared"), Played(1).Result());
 
     [Fact]
     public void ACaseWithMoreSnapsThanDeclaredFailsNamingThem()
@@ -63,7 +63,7 @@ public class SelfTestCaseRunTests
         var first = new TrackEvaluator(item.Track).Evaluate(0.0, null)!.Value;
         run.Check(0.0, first, first);
 
-        var result = run.Result(finished: true);
+        var result = run.Result();
 
         Assert.Equal(SelfTestOutcome.Fail, result.Outcome);
         Assert.Matches(
@@ -84,7 +84,7 @@ public class SelfTestCaseRunTests
         var run = new SelfTestCaseRun(new SelfTestCase("Straight", 0), Straight, null, 0f);
         run.Check(1.0, high, high);
 
-        var result = run.Result(finished: true);
+        var result = run.Result();
 
         Assert.Equal(SelfTestOutcome.Fail, result.Outcome);
         Assert.StartsWith("1 snap, 0 declared; position jumps 2 yalms at ", result.Detail, StringComparison.Ordinal);
@@ -102,7 +102,7 @@ public class SelfTestCaseRunTests
                 "Straight",
                 "4 frames checked; first failure at 1.25 s: the field of view read back as 0.5, written 1"
             ),
-            run.Result(finished: false)
+            run.Result()
         );
     }
 
@@ -122,7 +122,7 @@ public class SelfTestCaseRunTests
                 "Straight",
                 "1 frame checked; first failure at 0.50 s: the field of view is out of range (3)"
             ),
-            run.Result(finished: true)
+            run.Result()
         );
     }
 
@@ -133,26 +133,35 @@ public class SelfTestCaseRunTests
         var run = new SelfTestCaseRun(new SelfTestCase("Straight", 1), Straight, null, 0.69f);
         run.Check(1.0, FrameAt(1.0) with { Fov = 0.6f }, FrameAt(1.0) with { Fov = 0.69f });
 
-        Assert.Equal(SelfTestOutcome.Pass, run.Result(finished: true).Outcome);
+        Assert.Equal(SelfTestOutcome.Pass, run.Result().Outcome);
     }
 
     [Fact]
-    public void ACaseStoppedShortFailsSayingWhere()
+    public void AFrameNotReadBackFails()
     {
-        var run = new SelfTestCaseRun(new SelfTestCase("Straight", 0), Straight, null, 0f);
-        run.Check(0.5, FrameAt(0.5), FrameAt(0.5));
+        var run = Played(0);
+        run.Check(2.0, FrameAt(2.0), null);
 
         Assert.Equal(
-            SelfTestResult.Fail("Straight", "1 frame checked; stopped at 0.50 s of 2.00 s"),
-            run.Result(finished: false)
+            SelfTestResult.Fail("Straight", "3 frames checked; first failure at 2.00 s: the camera wasn't read back"),
+            run.Result()
         );
+    }
+
+    [Fact]
+    public void TheLogGivesACasesFramesAndSnapsThoughAFrameFailed()
+    {
+        var run = Played(1);
+        run.Check(2.0, FrameAt(2.0), null);
+
+        Assert.Equal("Straight: 3 frames; 0 snaps, 1 declared", run.Facts);
     }
 
     [Fact]
     public void ACaseWithNoFramesFails() =>
         Assert.Equal(
             SelfTestResult.Fail("Straight", "no frames checked"),
-            new SelfTestCaseRun(new SelfTestCase("Straight", 0), Straight, null, 0f).Result(finished: true)
+            new SelfTestCaseRun(new SelfTestCase("Straight", 0), Straight, null, 0f).Result()
         );
 
     /// <summary>Frame times in seconds: 60 fps, 30 fps, an uneven mix, and 60 fps and the mix at ten times real time.</summary>
@@ -216,7 +225,7 @@ public class SelfTestCaseRunTests
             runs[director.EntryIndex].Check(director.Head - start, frame, frame);
         }
 
-        var failed = runs.Select(run => run.Result(finished: true))
+        var failed = runs.Select(run => run.Result())
             .Where(result => result.Outcome != SelfTestOutcome.Pass)
             .Select(result => result.WindowLine)
             .ToArray();
