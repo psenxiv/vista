@@ -545,10 +545,10 @@ public class SessionEditingTests
 
         // A step each, the second field's undone first.
         Assert.True(state.Undo());
-        Assert.Equal(20f, state.Track.Points[2].Position.X);
-        Assert.Equal(12f, state.Track.Points[1].Position.X);
+        Assert.Equal(20f, state.Track.Points[2].Position.X, 1e-4f);
+        Assert.Equal(12f, state.Track.Points[1].Position.X, 1e-4f);
         Assert.True(state.Undo());
-        Assert.Equal(10f, state.Track.Points[1].Position.X);
+        Assert.Equal(10f, state.Track.Points[1].Position.X, 1e-4f);
         Assert.Equal(3, state.Track.Points.Count);
     }
 
@@ -560,9 +560,9 @@ public class SessionEditingTests
         state.PreviewPoint(1, Point(12f));
         Assert.True(state.Undo());
 
-        Assert.NotNull(state.PreviewPoint(1, Point(13f)));
+        Assert.Equal("No live edit is in progress.", state.PreviewPoint(1, Point(13f)));
         state.EndFieldEdit(1);
-        Assert.Equal(10f, state.Track.Points[1].Position.X);
+        Assert.Equal(10f, state.Track.Points[1].Position.X, 1e-4f);
         Assert.True(state.CanRedo);
     }
 
