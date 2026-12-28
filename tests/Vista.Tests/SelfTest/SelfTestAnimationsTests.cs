@@ -86,6 +86,15 @@ public class SelfTestAnimationsTests
         Asks("sit", 10.0, null, AskedAnimation.At(Lead, 11.0, WalkId, RunId, SeatedEmotes, NoSeats));
     }
 
+    [Fact]
+    public void ASitIsAskedForAsPlayedWithNoTarget()
+    {
+        // The chair's sit is 643 with no target; 644 is made up for one aimed at a target, which a seat never is.
+        GameEmote? Emotes(uint id) => SeatedEmotes(id) is { } emote ? emote with { AimedMain = 644 } : null;
+
+        Asks("sit", 10.0, 643, AskedAnimation.At(Lead, 15.0, WalkId, RunId, Emotes, Seats), opening: 642);
+    }
+
     private static readonly AskedAnimation Walking = new("walk", 1.0, 13);
 
     /// <summary>Reads <paramref name="count"/> frames of the lead's walk playing <paramref name="playing"/>, the first at <paramref name="from"/> s and 0.1 s apart.</summary>
@@ -132,16 +141,21 @@ public class SelfTestAnimationsTests
     public void EachPlayOfAnActionHasItsOwnFirstFrames()
     {
         var animations = new SelfTestAnimations(("Lead", "emote"));
-        foreach (var began in new[] { 3.0, 4.5 })
+        // The first run's animation shows from its fifth frame, the second's from its third.
+        foreach (var (began, late) in new[] { (3.0, 4), (4.5, 2) })
             for (var i = 0; i < 11; i++)
                 animations.Check(
                     "Lead",
                     began + (i * 0.1),
                     new AskedAnimation("emote", began, 100),
-                    i < 2 ? (ushort)3 : (ushort)100
+                    i < late ? (ushort)3 : (ushort)100
                 );
 
-        Assert.Equal(SelfTestResult.Pass("animations", "2 frames; each shown by its frame 3"), animations.Result());
+        Assert.Equal(SelfTestResult.Pass("animations", "2 frames; each shown by its frame 5"), animations.Result());
+        Assert.Equal(
+            "animations: first shown on frame 5 of 11 (Lead's emote from 3.00 s), 3 of 11 (Lead's emote from 4.50 s); 0 of 2 failed",
+            animations.Facts
+        );
     }
 
     /// <summary>Twelve frames of the lead's sit, playing its opening until <paramref name="main"/>, counted from 1, and then its main timeline.</summary>

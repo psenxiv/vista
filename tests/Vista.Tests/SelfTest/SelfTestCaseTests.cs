@@ -17,11 +17,13 @@ public class SelfTestCaseTests
             SelfTestCase.Read("""[{"name": "Pan at 3\u00B0", "snaps": 0}, {"name": "Whip", "snaps": 2}]""")
         );
 
-    [Theory]
-    [InlineData("null")]
-    [InlineData("""[{"name": "Whip"}]""")]
-    public void AListThatIsEmptyOrLacksANumberIsRefused(string json) =>
-        Assert.Throws<JsonException>(() => SelfTestCase.Read(json));
+    [Fact]
+    public void AListThatLacksANumberIsRefused() =>
+        Assert.Throws<JsonException>(() => SelfTestCase.Read("""[{"name": "Whip"}]"""));
+
+    [Fact]
+    public void AnEmptyFileIsRefusedSayingSo() =>
+        Assert.Equal("The file is empty.", Assert.Throws<JsonException>(() => SelfTestCase.Read("null")).Message);
 
     [Fact]
     public void TheCasesFileMatchesTheScenesPlaylistEntryForEntry()

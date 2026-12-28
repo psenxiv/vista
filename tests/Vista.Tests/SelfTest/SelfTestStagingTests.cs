@@ -62,10 +62,13 @@ public class SelfTestStagingTests
         AreAt(expected.Select(p => p.At), places.Select(p => p.At));
     }
 
-    [Fact]
-    public void BothShotsTrackTheLeadAndKeepTheirPoints()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BothShotsTrackTheLeadWhicheverIsEditedAndKeepTheirPoints(bool following)
     {
         var state = Editing();
+        Assert.Null(state.SwitchTrack(following ? SelfTestChecks.FollowTrack : SelfTestChecks.WatchTrack));
         var points = state.Scene.Tracks.SelectMany(t => t.Points).ToList();
 
         Assert.Null(SelfTestStaging.Set(state, Feet, "Wol", "Omega"));

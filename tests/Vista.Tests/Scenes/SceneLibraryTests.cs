@@ -1387,5 +1387,19 @@ public sealed class SceneLibraryTests : IDisposable
         Assert.Equal("Jib", EditedTrackName);
         Assert.Equal("Old", FirstTrackIn(temp, "Test"));
     }
+
+    [Fact]
+    public void ReplacingTheOpenSceneNeverTriesToSaveIt()
+    {
+        Save("Test", "Old");
+        library.Open("Test");
+        RenameFirstTrack("Edited");
+        temp.BlockSaving("Test");
+        // The same folder again where file names ignore case.
+        temp.BlockSaving("TEST");
+
+        // Refused for the replacement, in the case it was asked for by, not for the open scene.
+        Assert.StartsWith("Could not save TEST:", library.Replace("TEST", Named("New")), StringComparison.Ordinal);
+    }
 #endif
 }

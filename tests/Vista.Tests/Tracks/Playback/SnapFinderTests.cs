@@ -197,6 +197,36 @@ public class SnapFinderTests
         );
     }
 
+    [Theory]
+    [InlineData(1f, 3f)]
+    [InlineData(2f, 3f)]
+    public void JumpsWithin10MillisecondsAreOneSnapOfTheLarger(float middle, float end)
+    {
+        // At 0.702 and 0.711 s, 9 ms apart in neighbouring windows: 1 then 2 yalms, and 2 then 1.
+        CameraState Twice(double t) =>
+            Moved(
+                t < 0.702 ? 0f
+                : t < 0.711 ? middle
+                : end
+            );
+
+        Assert.Equal(["position jumps 2 yalms at 0.7 s"], Rounded(new SnapFinder(Twice, 1.0)));
+    }
+
+    [Fact]
+    public void JumpsExactly10MillisecondsApartAreOneSnap()
+    {
+        // Each 0.02 ms into the first two windows, so in their first 10/256 ms, and timed from the windows' starts: 0 and 0.01 s.
+        static CameraState Twice(double t) =>
+            Moved(
+                t < 0.00002 ? 0f
+                : t < 0.01002 ? 1f
+                : 3f
+            );
+
+        Assert.Equal(["position jumps 2 yalms at 0 s"], new SnapFinder(Twice, 1.0).Snaps());
+    }
+
     [Fact]
     public void EachPartOfAFrameHasItsOwnSnap()
     {

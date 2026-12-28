@@ -93,6 +93,15 @@ public class ActorLabelsTests
     public void ALabelIsAtMostThirtyTwoCharacters(int length, string? refusal) =>
         Assert.Equal(refusal, ActorLabels.Refusal($" {new string('a', length)} ", []));
 
+    [Fact]
+    public void ATooLongLabelAnotherActorShowsIsRefusedForItsLength()
+    {
+        // A character's own name may be longer than a label can be.
+        var name = new string('a', 33);
+
+        Assert.Equal("That name is too long.", ActorLabels.Refusal(name, [name]));
+    }
+
     [Theory]
     [InlineData("  Partner ", "Partner")]
     [InlineData("", null)]

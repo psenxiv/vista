@@ -70,6 +70,39 @@ public class SelfTestSittingTests
         );
     }
 
+    /// <summary>Seated on the ground at the origin facing +Z, their body on them.</summary>
+    private static readonly ActorRead OnGround = new(Vector3.Zero, 0f, Vector3.Zero, 0f, Vector3.Zero, Seated, 1, 654);
+
+    [Fact]
+    public void ABodyExactlyTheLimitOffPasses() =>
+        // From the origin, so 0.05 up is 0.05 off with nothing to round.
+        Assert.Equal(
+            SelfTestResult.Pass("sitting", "1 frame; in the seated mode, body within 0.050 y of its place"),
+            After(OnGround with { ModelPosition = new Vector3(0f, 0.05f, 0f) }, new ActorSitting(SeatKind.Ground))
+                .Result()
+        );
+
+    [Fact]
+    public void TheFirstRightFrameAndTheFirstOfEqualErrorsAreSaidInTheLog()
+    {
+        var sitting = new SelfTestSitting("Lead", Seated);
+        sitting.Check(12.0, Chair, null);
+        for (var i = 0; i < 9; i++)
+            sitting.Check(12.0, Chair, OnChair);
+        // Frames 11 and 12, the first two counted, both 0.01 above the body's place.
+        var raised = OnChair with
+        {
+            ModelPosition = new Vector3(0.8f, 2.31f, 3f),
+        };
+        sitting.Check(12.5, Chair, raised);
+        sitting.Check(13.0, Chair, raised);
+
+        Assert.Equal(
+            "sitting: largest 0.0100 y (Lead at 12.50 s); first right on frame 2 of 12; 0 of 2 failed",
+            sitting.Facts
+        );
+    }
+
     [Fact]
     public void ABodyLeftOnTheActorFails() =>
         // √(0.3² + 0.2²) = 0.361.
@@ -95,7 +128,8 @@ public class SelfTestSittingTests
                         ModelPosition = new Vector3(1f, 2f, 3f),
                         ModeParam = 1,
                     },
-                    new ActorSitting(SeatKind.Ground)
+                    // A height and depth belong to a chair, and move nobody on the ground.
+                    new ActorSitting(SeatKind.Ground, Height: 0.3f, Depth: 0.2f)
                 )
                 .Result()
                 .Outcome

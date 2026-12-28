@@ -41,6 +41,8 @@ public class SelfTestStageRulesTests
     [Theory]
     [InlineData(-0.051f, "0.051 y under the lead, expected within 0.05 y")]
     [InlineData(0.051f, "0.051 y above the lead, expected within 0.05 y")]
+    // Always to the millimetre.
+    [InlineData(-1.25f, "1.250 y under the lead, expected within 0.05 y")]
     public void GroundJustPastTheLimitUnderTheLeadFails(float ground, string detail) =>
         Fails("ground", detail, SelfTestStageRules.Ground(0f, ground, Level));
 
@@ -115,6 +117,16 @@ public class SelfTestStageRulesTests
             "placing",
             "place 1: actor turned 0.011 rad off, expected within 0.01 rad",
             SelfTestStageRules.Placing([(Vector3.Zero, 0f, AtOrigin with { Rotation = -0.011f })])
+        );
+
+    [Fact]
+    public void AnActorTurnedTooFarIsNamedBeforeTheirModel() =>
+        Fails(
+            "placing",
+            "place 1: actor turned 0.011 rad off, expected within 0.01 rad",
+            SelfTestStageRules.Placing([
+                (Vector3.Zero, 0f, AtOrigin with { Rotation = -0.011f, ModelPosition = Vector3.UnitY }),
+            ])
         );
 
     [Fact]

@@ -68,6 +68,10 @@ public class SelfTestActorsTests
     ) => Assert.Equal(expected, Namesakes(leadWorld, name, world, away));
 
     [Fact]
+    public void ALeadWhoHasLeftGposeHasNoNamesakes() =>
+        Assert.Equal(0, SelfTestActors.Namesakes([("other", "Me", "Home", ShotAnchor)], "lead", null, Feet));
+
+    [Fact]
     public void ThePartnerIsNoNamesake() => Assert.Equal(0, Namesakes("Home", "Me", "Home", 1f, partner: "other"));
 }
 #endif

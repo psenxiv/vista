@@ -121,6 +121,46 @@ public class SelfTestShotRulesTests
         );
 
     [Fact]
+    public void ErrorsOfExactlyTheLimitsPass()
+    {
+        // The lead at the origin facing +Z: the aim point is (0, 1.3, 0) and the camera's place (0, 2, -3), so every error is the literal itself.
+        var lead = At(Vector3.Zero, 0f);
+        var rules = Rules();
+        // 0.002 s at a head of 0; a line of sight along +Z, 0.002 y beside the aim point.
+        var watching = Camera(new Vector3(0.002f, 1.3f, -4f), new Vector3(0.002f, 1.3f, -3f));
+        rules.Check(Watch, 0.0, 0.002, watching, watching, lead);
+        var following = Camera(new Vector3(0.002f, 2f, -3f), new Vector3(0.002f, 2f, 7f));
+        rules.Check(Follow, 12.0, 12.0, following, following, lead);
+
+        Assert.Equal(
+            [
+                SelfTestResult.Pass(
+                    "live with the timeline",
+                    "2 frames; read back exactly, the Timeline within 0.002 s of Live"
+                ),
+                SelfTestResult.Pass(
+                    "watch target",
+                    "1 frame; the line of sight within 0.0020 y of the lead's aim point"
+                ),
+                SelfTestResult.Pass(
+                    "follow target",
+                    "1 frame; the camera within 0.0020 y of its place beside the lead"
+                ),
+            ],
+            rules.Results()
+        );
+    }
+
+    [Fact]
+    public void AFrameReadBackDifferentlyIsNamedBeforeATimelineOutOfStep()
+    {
+        var rules = Rules();
+        rules.Check(Watch, 3.2, 3.1, Watching(0f), Watching(0f) with { Fov = 0.5f }, Lead);
+
+        Assert.Equal(LiveFailed("the field of view read back as 0.5, written 1"), rules.Results()[0]);
+    }
+
+    [Fact]
     public void AFrameReadBackDifferentlyFails()
     {
         var rules = Rules();
@@ -177,6 +217,14 @@ public class SelfTestShotRulesTests
         Assert.Equal(
             WatchFailed("the line of sight passed 4.000 y from (4.000, 1.300, 3.000), expected within 0.002 y"),
             Of(Watch, Camera(new Vector3(4f, 1.3f, -1f), new Vector3(4f, 1.3f, -11f)), Lead)[1]
+        );
+
+    [Fact]
+    public void ACameraLookingAtItsOwnPlaceFailsByTheWholeDistance() =>
+        // 3 − (−1) = 4 from the aim point, with no line of sight to measure from.
+        Assert.Equal(
+            WatchFailed("the line of sight passed 4.000 y from (4.000, 1.300, 3.000), expected within 0.002 y"),
+            Of(Watch, Camera(new Vector3(4f, 1.3f, -1f), new Vector3(4f, 1.3f, -1f)), Lead)[1]
         );
 
     // A rotation of 0 faces +Z with -X on the right; a quarter turn faces +X with +Z on the right. The offset is 1 right, 2 up, 3 behind.

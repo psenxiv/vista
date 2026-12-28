@@ -59,5 +59,10 @@ public class SelfTestWaitTests
     [InlineData(4.5, "the Timeline stopped playing at 4.50 s, before its end")]
     public void WhatStopsBeforeItsEndIsntFinished(double at, string? expected) =>
         Assert.Equal(expected, new SelfTestWait("the Timeline", 0, 0.0).Stopped(at, 18.0));
+
+    [Fact]
+    public void WhatStopsExactlyAMillisecondBeforeItsEndIsFinished() =>
+        // A millisecond's Timeline stopped at 0, where the limit is met with nothing to round.
+        Assert.Null(new SelfTestWait("the Timeline", 0, 0.0).Stopped(0.0, 0.001));
 }
 #endif
