@@ -29,6 +29,7 @@ internal sealed class SelfTestRunner(
 
     private readonly List<SelfTestResult> results = [];
     private readonly GameSideChecks gameSide = new(game, choreography);
+    private readonly ShotChecks shots = new(game, choreography);
     private IEnumerator<int>? steps;
     private bool stopNotified;
     private bool cutShort;
@@ -349,7 +350,7 @@ internal sealed class SelfTestRunner(
         Report(run.Result(finished: ended && written is null));
     }
 
-    /// <summary>Sets the stage, then checks the game's side on it and plays its timeline.</summary>
+    /// <summary>Sets the stage, then checks the game's side on it, plays its timeline, and plays its shots in Live.</summary>
     private IEnumerable<int> GposeChecks()
     {
         // Both are chosen, or the run couldn't have started.
@@ -383,7 +384,15 @@ internal sealed class SelfTestRunner(
         foreach (var frame in timeline.Run(lead, partner, Act, Report))
             yield return frame;
         if (timeline.Refusal is { } stopped)
+        {
             CutShort(stopped);
+            yield break;
+        }
+
+        foreach (var frame in shots.Run(lead, partner, Act, Report))
+            yield return frame;
+        if (shots.Refusal is { } ended)
+            CutShort(ended);
     }
 
     /// <summary>The last check: holds everything as Live does, then makes the camera hook's work throw once and watches Vista stop.</summary>
@@ -458,7 +467,7 @@ internal sealed class SelfTestRunner(
     }
 
     /// <summary>The camera as the hook last left it, field for field, with no rounding.</summary>
-    private static CameraState? ReadBack() =>
+    internal static CameraState? ReadBack() =>
         CameraAccess.Capture() is { } raw ? new CameraState(raw.Position, raw.LookAt, raw.Up, raw.Fov) : null;
 
     /// <summary>Writes a line to the window, and to the log with the tag.</summary>

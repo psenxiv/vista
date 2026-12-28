@@ -13,9 +13,6 @@ namespace Vista.Plugin.SelfTest;
 /// <summary>The checks of the Timeline, made in View by playing and scrubbing the test scene through its own calls. What it places in one frame is judged by what the game holds as the next begins.</summary>
 internal sealed class TimelineChecks(GameSession game, ChoreographySession choreography, TimelineWindow window)
 {
-    /// <summary>How long, in milliseconds, each step waited for is given, and the playhead to move on: taking hold is tried every quarter of a second.</summary>
-    private const long StepWait = 5000;
-
     private const string Lead = "Lead";
     private const string Partner = "Partner";
 
@@ -84,7 +81,7 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
         window.IsOpen = true;
         // At least a frame, since the Timeline pauses itself as it notices the mode.
         yield return 0;
-        foreach (var frame in Until(() => choreography.PanelOpen))
+        foreach (var frame in RunSteps.Until(() => choreography.PanelOpen))
             yield return frame;
         if (!choreography.PanelOpen)
         {
@@ -94,14 +91,11 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
 
         act(choreography.GoToStart);
         var began = Environment.TickCount64;
-        foreach (var frame in Until(() => NotHeld() is null))
+        foreach (var frame in RunSteps.Until(() => RunSteps.NotTaken(choreography, lead!, partner!) is null))
             yield return frame;
-        if (NotHeld() is var (part, row))
-        {
-            Refusal =
-                $"the Timeline didn't take hold of the {part}: {choreography.ProblemOf(row) ?? "it gives no reason"}";
+        Refusal = RunSteps.NotTaken(choreography, lead!, partner!);
+        if (Refusal is not null)
             yield break;
-        }
 
         Plugin.Log.Information(
             "[selftest] the Timeline held both actors {Waited} ms after going to its start",
@@ -169,16 +163,16 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
                 placed.AddRange(choreography.Placed);
                 if (choreography.Playhead != head)
                     (head, movedAt) = (choreography.Playhead, Environment.TickCount64);
-                else if (choreography.Playing && Environment.TickCount64 - movedAt > StepWait)
+                else if (choreography.Playing && Environment.TickCount64 - movedAt > RunSteps.Wait)
                 {
-                    Refusal = $"the Timeline stood still at {Seconds(head)} while playing";
+                    Refusal = $"the Timeline stood still at {RunSteps.Seconds(head)} while playing";
                     yield break;
                 }
             }
 
             if (choreography.Playhead < choreography.End.Seconds - TimelineLength.SameSeconds)
             {
-                Refusal = $"the Timeline stopped playing at {Seconds(choreography.Playhead)}, before its end";
+                Refusal = $"the Timeline stopped playing at {RunSteps.Seconds(choreography.Playhead)}, before its end";
                 yield break;
             }
 
@@ -244,7 +238,7 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
 
         // What the window's own close button sets; it's told it has closed when it's next drawn.
         window.IsOpen = false;
-        foreach (var frame in Until(() => !choreography.PanelOpen))
+        foreach (var frame in RunSteps.Until(() => !choreography.PanelOpen))
             yield return frame;
         if (choreography.PanelOpen)
         {
@@ -261,7 +255,7 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
                 yield break;
             if (choreography.Playing)
                 continue;
-            Refusal = $"the Timeline stopped playing {Seconds(Since())} after its window closed";
+            Refusal = $"the Timeline stopped playing {RunSteps.Seconds(Since())} after its window closed";
             yield break;
         }
 
@@ -274,7 +268,7 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
         );
         report(SelfTestTimelineRules.WindowClosed(Since(), asked, before, leadTarget));
         window.IsOpen = true;
-        foreach (var frame in Until(() => choreography.PanelOpen))
+        foreach (var frame in RunSteps.Until(() => choreography.PanelOpen))
             yield return frame;
         if (!choreography.PanelOpen)
             Refusal = "the Timeline window didn't open again";
@@ -286,10 +280,9 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
         if (choreography.Playing)
             act(choreography.TogglePlay);
         game.Release("self-test");
-        foreach (var frame in Until(() => !choreography.HoldsAnyone))
+        foreach (var frame in RunSteps.Until(() => !choreography.HoldsAnyone))
             yield return frame;
-        if (choreography.HoldsAnyone)
-            Refusal = "the Timeline didn't let go of everyone";
+        Refusal = RunSteps.NotLetGo(choreography);
     }
 
     /// <summary>Judges a row's actor by where the schedule has them at <paramref name="time"/> and the ground there.</summary>
@@ -327,30 +320,11 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
     private (GposeCharacter Who, string Name) Of(ActorRow row) =>
         row.Id == SelfTestChecks.LeadRow ? (lead!, Lead) : (partner!, Partner);
 
-    /// <summary>The first part whose own actor the Timeline doesn't hold, and its row; null when it holds both.</summary>
-    private (string Part, int Row)? NotHeld() =>
-        !Holds(SelfTestChecks.LeadRow, lead!) ? ("lead", SelfTestChecks.LeadRow)
-        : !Holds(SelfTestChecks.PartnerRow, partner!) ? ("partner", SelfTestChecks.PartnerRow)
-        : null;
-
-    private bool Holds(int row, GposeCharacter who) => choreography.Holds(row) && choreography.RowOf(who) == row;
-
     /// <summary>True, with why, once the Timeline has let go of either actor.</summary>
     private bool LostHold()
     {
-        if (NotHeld() is not var (part, _))
-            return false;
-        Refusal = $"the Timeline let go of the {part} at {Seconds(choreography.Playhead)}";
-        return true;
+        Refusal = RunSteps.LostHold(choreography, lead!, partner!);
+        return Refusal is not null;
     }
-
-    /// <summary>Yields a frame at a time until <paramref name="met"/> or it has taken too long.</summary>
-    private static IEnumerable<int> Until(Func<bool> met)
-    {
-        for (var until = Environment.TickCount64 + StepWait; !met() && Environment.TickCount64 < until; )
-            yield return 0;
-    }
-
-    private static string Seconds(double time) => FormattableString.Invariant($"{time:0.00} s");
 }
 #endif

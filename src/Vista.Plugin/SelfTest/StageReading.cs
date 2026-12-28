@@ -39,9 +39,6 @@ internal static class StageReading
             : (null, []);
 
     /// <summary>How many others in GPose a shot could take for <paramref name="lead"/>, standing at <paramref name="feet"/>.</summary>
-    public static int Namesakes(GposeCharacter lead, GposeCharacter partner, Vector3 feet) =>
-        Namesakes(Everyone(), lead, partner, feet);
-
     private static int Namesakes(List<SeenCharacter> seen, GposeCharacter lead, GposeCharacter? partner, Vector3 feet)
     {
         var characters = seen.ConvertAll(character =>

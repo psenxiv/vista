@@ -24,9 +24,6 @@ internal sealed class SelfTestStage(
     /// <summary>Why the stage couldn't be set, or null.</summary>
     public string? Refusal { get; private set; }
 
-    /// <summary>How many others a tracking shot could take for the lead, as of the last stage set.</summary>
-    public int Namesakes { get; private set; }
-
     /// <summary>What a run says when Vista won't take <paramref name="part"/>.</summary>
     public static string NotTaken(string part, ActorRefusal? why) =>
         $"Vista can't take the {part}: {why?.Why ?? "they can't be read"}";
@@ -34,7 +31,7 @@ internal sealed class SelfTestStage(
     /// <summary>Sets the stage for <paramref name="lead"/> and <paramref name="partner"/>, ending in View, with the Timeline's calls made through <paramref name="act"/>; yields once per frame it waits, and stops at the first refusal.</summary>
     public IEnumerable<int> Set(GposeCharacter lead, GposeCharacter partner, Action<Action> act)
     {
-        Refusal = OpenScene() ?? MoveToLead(lead, partner);
+        Refusal = OpenScene() ?? MoveToLead(lead);
         if (Refusal is not null)
             yield break;
 
@@ -65,7 +62,7 @@ internal sealed class SelfTestStage(
     }
 
     /// <summary>Moves the scene to where <paramref name="lead"/> is seen to stand and its shots onto them, visiting Edit within this one call. Returns why it was refused, or null.</summary>
-    private string? MoveToLead(GposeCharacter lead, GposeCharacter partner)
+    private string? MoveToLead(GposeCharacter lead)
     {
         if (GposeCharacters.Where(lead, out var refused) is not var (feet, _))
             return NotTaken("lead", refused);
@@ -82,8 +79,6 @@ internal sealed class SelfTestStage(
             game.Release("self-test", CameraMode.View);
         }
 
-        Namesakes = StageReading.Namesakes(lead, partner, feet);
-        Plugin.Log.Information("[selftest] others a shot could take for the lead: {Count}", Namesakes);
         return null;
     }
 
