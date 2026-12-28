@@ -1,3 +1,5 @@
+using Vista.Plugin.Ui.Widgets;
+
 namespace Vista.Plugin.Choreography;
 
 /// <summary>The timeline's colours and the actors' in the world, other than each actor's own, as ImGui ABGR.</summary>
@@ -16,8 +18,11 @@ internal static class ActionColours
     /// <summary>A tick where a shot's camera reaches a point.</summary>
     public const uint PointTick = 0xFFD4CCC4;
 
-    /// <summary>The selected row and the one under the mouse, and the line between an actor's rows of flags.</summary>
-    public const uint SelectedRow = 0x0FFFFFFF;
+    /// <summary>How much of its actor's colour the selected row is filled with.</summary>
+    private const float SelectedShare = 0.2f;
+
+    /// <summary>The row under the mouse, and the line between an actor's rows of flags.</summary>
+    public const uint HoveredRow = 0x0FFFFFFF;
     public const uint RowLine = 0x12FFFFFF;
 
     /// <summary>The firmer line between two actors, full width.</summary>
@@ -40,4 +45,7 @@ internal static class ActionColours
 
     /// <summary>The ring in the world of a character with no actions, selected.</summary>
     public const uint NobodySelected = 0xFFFFFFFF;
+
+    /// <summary>The selected row of an actor whose colour is <paramref name="actor"/>.</summary>
+    public static uint SelectedRow(uint actor) => UiColours.Faded(actor, SelectedShare);
 }

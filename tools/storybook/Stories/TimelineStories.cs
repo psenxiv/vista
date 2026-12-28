@@ -193,7 +193,7 @@ internal abstract class TimelineStory : Story
         GposeCharacters.Places[FirstIndex + i] = (staging.Home(i), 0f);
     }
 
-    private static Vector3 HomeOf(int i) => new(-9f + (i % 8 * 2.6f), 0f, -6f + (i / 8 * 2.5f));
+    protected static Vector3 HomeOf(int i) => new(-9f + (i % 8 * 2.6f), 0f, -6f + (i / 8 * 2.5f));
 
     private ActorEntry Entry(
         int i,
@@ -405,8 +405,12 @@ internal class TimelineWithActors : TimelineStory
     public TimelineWithActors()
         : this(6) { }
 
-    protected TimelineWithActors(int characters)
-        : base(characters, (story, i) => Cast((TimelineWithActors)story, i)) { }
+    protected TimelineWithActors(
+        int characters,
+        Staging? staging = null,
+        Func<int, ChangePoints<ActorTarget>>? targets = null
+    )
+        : base(characters, (story, i) => Cast((TimelineWithActors)story, i), staging, targets: targets) { }
 
     public override string Name => "Timeline/Six actors";
 
@@ -677,6 +681,23 @@ internal sealed class TimelineWithAMissingActorsFlag : TimelineWithTargets
     }
 }
 
+/// <summary>An actor selected, and the mouse over another's blocks.</summary>
+internal sealed class TimelineWithAnotherHovered : TimelineWithActors
+{
+    // On Bard's Step Dance.
+    private static readonly Vector2 Mouse = new(400f, 299f);
+
+    public TimelineWithAnotherHovered() => Session.SelectRow(1);
+
+    public override string Name => "Timeline/An actor selected, another hovered";
+
+    public override void Draw(Vector2 origin, Vector2 size, float dt)
+    {
+        ImGui.GetIO().AddMousePosEvent(Mouse.X, Mouse.Y);
+        base.Draw(origin, size, dt);
+    }
+}
+
 /// <summary>An actor gone with nobody to take their actions.</summary>
 internal sealed class TimelineWithNobodyToTakeOver : TimelineWithActors
 {
@@ -687,6 +708,35 @@ internal sealed class TimelineWithNobodyToTakeOver : TimelineWithActors
     }
 
     public override string Name => "Timeline/An actor missing, nobody to take over";
+}
+
+/// <summary>Twenty actors of whom three are missing: one with no flags, and two with long names and a target, one of them folded.</summary>
+internal sealed class TimelineWithProblems : TimelineWithActors
+{
+    // From the last, so that taking one out leaves the others' places.
+    private static readonly int[] Missing = [6, 4, 2];
+
+    public TimelineWithProblems()
+        : base(20, new Staging(HomeOf, Called, Ground.Hill, 16f), TargetsOf)
+    {
+        foreach (var i in Missing)
+            GposeCharacters.Everyone.RemoveAt(i);
+        Fold(7);
+        Session.SelectRow(1);
+    }
+
+    public override string Name => "Timeline/Twenty actors, three missing";
+
+    private static string Called(int i) =>
+        i switch
+        {
+            4 => "Wilhelmina Featherstone",
+            6 => "Bartholomew Quickwater",
+            _ => NameOf(i),
+        };
+
+    private static ChangePoints<ActorTarget> TargetsOf(int i) =>
+        i is 4 or 6 ? new([new ChangePoint<ActorTarget>(3.0, ActorTarget.Camera)]) : ChangePoints<ActorTarget>.None;
 }
 
 internal class TimelineWorld : TimelineWithActors

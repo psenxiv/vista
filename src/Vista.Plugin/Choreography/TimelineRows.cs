@@ -53,6 +53,9 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     private const float FoldIconSize = 11f;
     private const float BandReach = 6f;
 
+    // The warning at the end of the name of an actor with a problem.
+    private const float WarningIconSize = 12f;
+
     // The grip an actor's row is dragged by, and the outline round the row it would be dropped on.
     private const float GripWidth = 19f;
     private const float GripIconSize = 11f;
@@ -387,11 +390,10 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                 continue;
             var own = choreography.RowOf(actor);
             var list = ImGui.GetWindowDrawList();
-            if (
-                own is not null && choreography.Rows.Selected?.Id == own
-                || ImGui.IsItemHovered() && choreography.CanEdit
-            )
-                list.AddRectFilled(min, max, ImGui.GetColorU32(ActionColours.SelectedRow));
+            if (own is { } known && choreography.Rows.Selected?.Id == known)
+                list.AddRectFilled(min, max, ImGui.GetColorU32(ActionColours.SelectedRow(ActorColours.Of(known))));
+            else if (ImGui.IsItemHovered() && choreography.CanEdit)
+                list.AddRectFilled(min, max, ImGui.GetColorU32(ActionColours.HoveredRow));
             using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Dim()))
                 DrawNameText(
                     key,
@@ -432,9 +434,11 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         );
         var under = targets.Count > 0 || expressions.Count > 0 || sittings.Count > 0;
         var shut = under && folded.Contains(actor.Id);
+        // Read before the row's buttons, since the one pressed takes the mouse from the rest of the row.
+        var lit = IsUnderMouse(new Vector2(left, top), new Vector2(row.Left + row.Width, top + height));
         var grip = DrawGrip(actor, height);
         ImGui.SameLine(0f, 0f);
-        DrawName(row, actor, selected, problem, colour, height, under ? Layout.Scaled(FoldWidth) : 0f, left);
+        DrawName(row, actor, selected, lit, problem, colour, height, under ? Layout.Scaled(FoldWidth) : 0f, left);
         if (under)
         {
             ImGui.SameLine(0f, 0f);
@@ -507,7 +511,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                 ImGui.GetColorU32(ActionColours.ActorLine)
             );
         var (rowMin, rowMax) = (new Vector2(left, top), new Vector2(row.Left + row.Width, bottom));
-        var hovered = ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(rowMin, rowMax);
+        var hovered = IsUnderMouse(rowMin, rowMax);
         DrawGripDots(grip.Min, grip.Max, choreography.CanEdit && (hovered || DragRows.Dragging(DragRows.Actor)));
         if (AcceptRow(actor.Id, rowMin, rowMax))
             DrawDropOutline(rowMin, rowMax);
@@ -543,12 +547,17 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
     /// <summary>The grip's dots, centred clear of the selected row's bar, brighter while <paramref name="lit"/>.</summary>
     private static void DrawGripDots(Vector2 min, Vector2 max, bool lit)
     {
-        var icon = FontAwesomeIcon.GripVertical.ToIconString();
-        var size = Layout.Scaled(GripIconSize);
-        var drawn = RowText.SizeAt(UiBuilder.IconFont, size, icon);
         var centre = new Vector2((min.X + Layout.Scaled(SelectedBar) + max.X) / 2f, (min.Y + max.Y) / 2f);
         var colour = ImGui.GetColorU32(lit ? UiColours.Muted() : UiColours.Dim());
-        ImGui.GetWindowDrawList().AddText(UiBuilder.IconFont, size, Vector2.Round(centre - (drawn / 2f)), colour, icon);
+        DrawIcon(FontAwesomeIcon.GripVertical, Layout.Scaled(GripIconSize), centre, colour);
+    }
+
+    /// <summary>An icon <paramref name="size"/> pixels high, centred on a point.</summary>
+    private static void DrawIcon(FontAwesomeIcon icon, float size, Vector2 centre, uint colour)
+    {
+        var text = icon.ToIconString();
+        var drawn = RowText.SizeAt(UiBuilder.IconFont, size, text);
+        ImGui.GetWindowDrawList().AddText(UiBuilder.IconFont, size, Vector2.Round(centre - (drawn / 2f)), colour, text);
     }
 
     /// <summary>Makes a whole actor row, <paramref name="min"/> to <paramref name="max"/>, a place to drop a dragged row, moving it beside <paramref name="onto"/> once the rows are drawn; true while one hovers.</summary>
@@ -590,12 +599,10 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             ImGui.SetTooltip($"{(shut ? "Show" : "Hide")} {FoldName(flags)}");
         if (!ImGui.IsItemVisible())
             return;
-        var icon = (shut ? FontAwesomeIcon.ChevronRight : FontAwesomeIcon.ChevronDown).ToIconString();
-        var size = Layout.Scaled(FoldIconSize);
-        var drawn = RowText.SizeAt(UiBuilder.IconFont, size, icon);
+        var icon = shut ? FontAwesomeIcon.ChevronRight : FontAwesomeIcon.ChevronDown;
         var centre = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2f;
         var colour = ImGui.IsItemHovered() ? ImGui.GetColorU32(ImGuiCol.Text) : ImGui.GetColorU32(UiColours.Muted());
-        ImGui.GetWindowDrawList().AddText(UiBuilder.IconFont, size, Vector2.Round(centre - (drawn / 2f)), colour, icon);
+        DrawIcon(icon, Layout.Scaled(FoldIconSize), centre, colour);
     }
 
     /// <summary>One of an actor's rows of flags under their actions, on <paramref name="lane"/>.</summary>
@@ -624,12 +631,14 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
                     new Vector2(row.Left + row.Width, ImGui.GetCursorScreenPos().Y),
                     ImGui.GetColorU32(ActionColours.RowLine)
                 );
-        ImGui.InvisibleButton("name", new Vector2(row.Left - ImGui.GetCursorScreenPos().X, height));
+        var corner = ImGui.GetCursorScreenPos();
+        var hovered = IsUnderMouse(corner, new Vector2(row.Left + row.Width, corner.Y + height));
+        ImGui.InvisibleButton("name", new Vector2(row.Left - corner.X, height));
         if (ImGui.IsItemClicked())
             Select(actor, null);
         var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         if (ImGui.IsItemVisible())
-            DrawFlagsName(min, max with { X = row.Left + row.Width }, lane, selected, ImGui.IsItemHovered(), colour);
+            DrawFlagsName(min, max with { X = row.Left + row.Width }, lane, selected, hovered, colour);
         ImGui.SameLine(0f, 0f);
         using (WindowStyle.Dimmed(problem is not null))
             flags.Draw(row, actor, points, label, colour, selected, height);
@@ -638,43 +647,54 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             (revealed, shown) = (actor, (actor, null));
     }
 
-    /// <summary>A flag row's highlight and selected bar, as its actor's row has, and <paramref name="lane"/>'s icon and name.</summary>
-    private static void DrawFlagsName(Vector2 min, Vector2 max, FlagLane lane, bool selected, bool hovered, uint colour)
+    /// <summary>A row's fill over its whole width: its actor's colour, with a bar at the left, when <paramref name="selected"/>, or a faint one while <paramref name="hovered"/>.</summary>
+    private static void DrawState(Vector2 min, Vector2 max, bool selected, bool hovered, uint colour)
     {
         var list = ImGui.GetWindowDrawList();
-        if (selected || hovered)
-            list.AddRectFilled(min, max, ImGui.GetColorU32(ActionColours.SelectedRow));
         if (selected)
-            list.AddRectFilled(min, max with { X = min.X + SelectedBar }, ImGui.GetColorU32(colour));
-        var icon = FlagLaneNames.IconOf(lane).ToIconString();
-        var size = Layout.Scaled(LaneIconSize);
-        var drawn = RowText.SizeAt(UiBuilder.IconFont, size, icon);
-        var left = min.X + Layout.Scaled(GripWidth + NameLeft + LaneIndent);
-        list.AddText(
-            UiBuilder.IconFont,
-            size,
-            new Vector2(
-                MathF.Round(left + ((Layout.Scaled(LaneIconSlot) - drawn.X) / 2f)),
-                MathF.Round(((min.Y + max.Y) / 2f) - (drawn.Y / 2f))
-            ),
-            ImGui.GetColorU32(UiColours.Dim()),
-            icon
-        );
-        list.AddText(
-            new Vector2(
-                left + Layout.Scaled(LaneIconSlot),
-                MathF.Round((min.Y + max.Y - ImGui.GetTextLineHeight()) / 2f)
-            ),
-            ImGui.GetColorU32(UiColours.Muted()),
-            FlagLaneNames.Of(lane)
-        );
+        {
+            list.AddRectFilled(min, max, ImGui.GetColorU32(ActionColours.SelectedRow(colour)));
+            list.AddRectFilled(min, max with { X = min.X + Layout.Scaled(SelectedBar) }, ImGui.GetColorU32(colour));
+        }
+        else if (hovered)
+        {
+            list.AddRectFilled(min, max, ImGui.GetColorU32(ActionColours.HoveredRow));
+        }
     }
 
-    /// <summary>An actor's colour and name, which select them, short of the <paramref name="fold"/> pixels their chevron takes; the highlight starts at <paramref name="left"/>, under the grip.</summary>
+    /// <summary>True while the mouse is anywhere on a row, with nothing held.</summary>
+    private static bool IsUnderMouse(Vector2 min, Vector2 max) =>
+        ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(min, max);
+
+    /// <summary>A flag row's fill, as its actor's row has, and <paramref name="lane"/>'s icon and name.</summary>
+    private static void DrawFlagsName(Vector2 min, Vector2 max, FlagLane lane, bool selected, bool hovered, uint colour)
+    {
+        DrawState(min, max, selected, hovered, colour);
+        var left = min.X + Layout.Scaled(GripWidth + NameLeft + LaneIndent);
+        DrawIcon(
+            FlagLaneNames.IconOf(lane),
+            Layout.Scaled(LaneIconSize),
+            new Vector2(left + (Layout.Scaled(LaneIconSlot) / 2f), (min.Y + max.Y) / 2f),
+            ImGui.GetColorU32(UiColours.Dim())
+        );
+        ImGui
+            .GetWindowDrawList()
+            .AddText(
+                new Vector2(
+                    left + Layout.Scaled(LaneIconSlot),
+                    MathF.Round((min.Y + max.Y - ImGui.GetTextLineHeight()) / 2f)
+                ),
+                ImGui.GetColorU32(UiColours.Muted()),
+                FlagLaneNames.Of(lane)
+            );
+    }
+
+    /// <summary>An actor's colour and name, which select them, and a warning when there's a <paramref name="problem"/>, short of the <paramref name="fold"/> pixels their chevron takes; the row's fill starts at <paramref name="left"/>, under the grip.</summary>
     private void DrawName(
         TimelineRow row,
         ActorRow actor,
         bool selected,
+        bool hovered,
         string? problem,
         uint colour,
         float height,
@@ -689,32 +709,26 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
         if (!ImGui.IsItemVisible())
             return;
         var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
-        var list = ImGui.GetWindowDrawList();
-        var right = row.Left + row.Width;
-        if (selected || ImGui.IsItemHovered())
-            list.AddRectFilled(
-                min with
-                {
-                    X = left,
-                },
-                max with
-                {
-                    X = right,
-                },
-                ImGui.GetColorU32(ActionColours.SelectedRow)
-            );
-        if (selected)
-            list.AddRectFilled(min with { X = left }, max with { X = left + SelectedBar }, ImGui.GetColorU32(colour));
+        DrawState(min with { X = left }, max with { X = row.Left + row.Width }, selected, hovered, colour);
 
         var acts = actor.Schedule.At(choreography.Playhead).Activity != Activity.Standing;
-        using (WindowStyle.Dimmed(problem is not null))
-        {
-            DrawSwatch(new Vector2(min.X + Layout.Scaled(SwatchLeft), (min.Y + max.Y) / 2f), colour, acts);
-            DrawNameText(actor.Id, choreography.NameOf(actor.Id), min, max);
-        }
-
+        DrawSwatch(new Vector2(min.X + Layout.Scaled(SwatchLeft), (min.Y + max.Y) / 2f), colour, acts);
+        var nameEnd = problem is null ? max.X : DrawWarning(min, max);
+        DrawNameText(actor.Id, choreography.NameOf(actor.Id), min, max with { X = nameEnd });
         if (problem is not null)
             Tooltip.OnHover(problem);
+    }
+
+    /// <summary>The warning at the right end of a name's cell; where the room left for the name ends.</summary>
+    private static float DrawWarning(Vector2 min, Vector2 max)
+    {
+        var size = Layout.Scaled(WarningIconSize);
+        var half = RowText.SizeAt(UiBuilder.IconFont, size, IconButton.WarningIcon.ToIconString()).X / 2f;
+        var padding = ImGui.GetStyle().FramePadding.X;
+        var centre = new Vector2(max.X - padding - half, (min.Y + max.Y) / 2f);
+        DrawIcon(IconButton.WarningIcon, size, centre, ImGui.GetColorU32(UiColours.Amber));
+        // A name is cut twice the padding short of its room.
+        return centre.X - half + padding;
     }
 
     /// <summary>The actor's ring as it is in the world, filled while they're doing something.</summary>

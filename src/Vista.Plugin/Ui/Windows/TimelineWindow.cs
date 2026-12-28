@@ -160,7 +160,8 @@ internal sealed class TimelineWindow : Window
                     FontAwesomeIcon.Trash,
                     Tip(
                         choreography.Rows.SelectedFlag is { } flag
-                            ? $"Delete {FlagLaneNames.Of(flag.Lane).ToLowerInvariant()}"
+                                ? $"Delete {FlagLaneNames.Of(flag.Lane).ToLowerInvariant()}"
+                            : choreography.Rows.Picked.Count > 1 ? "Delete actions"
                             : "Delete action",
                         HotkeyTable.DeleteSelectedPoints
                     ),
