@@ -3,6 +3,7 @@ using System.Reflection;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Interface.ManagedFontAtlas;
+using Dalamud.Interface.Utility;
 using Storybook.Fakes;
 using Vista.Core.Choreography;
 using Vista.Core.Display;
@@ -40,6 +41,7 @@ internal abstract class TimelineStory : Story
     private readonly PointGizmo gizmo = new();
     private readonly Staging staging;
     private Dictionary<string, uint>? ids;
+    private bool placed;
 
     protected TimelineStory(
         int characters,
@@ -97,6 +99,9 @@ internal abstract class TimelineStory : Story
     /// <summary>The most of the space's height the Timeline takes.</summary>
     protected virtual float PanelShare => 1f;
 
+    /// <summary>The Timeline's height when there's room.</summary>
+    protected virtual float PanelHeight => 460f;
+
     /// <summary>How far the Timeline is under the picture, or null to leave it where it's dragged.</summary>
     protected virtual float? PanelDrop => null;
 
@@ -110,11 +115,21 @@ internal abstract class TimelineStory : Story
         Set.Draw(origin, size);
         if (!ShowsWindow)
             return;
-        var height = MathF.Min(460f, size.Y * PanelShare);
+        var height = MathF.Min(PanelHeight, size.Y * PanelShare);
         var at = origin + new Vector2(20f, size.Y - height - 30f);
         if (PanelDrop is { } drop)
             ImGui.SetNextWindowPos(at + new Vector2(0f, drop * (height + 40f)));
-        ShowWindow(window, Vector2.Max(at, origin + new Vector2(20f)), new Vector2(size.X - 40f, height));
+        at = Vector2.Max(at, origin + new Vector2(20f));
+        var room = new Vector2(size.X - 40f, height);
+        // The stories share one window, which would stay as the last one left it.
+        if (!placed && PanelDrop is null)
+        {
+            ImGui.SetWindowPos(window.WindowName, at);
+            ImGui.SetWindowSize(window.WindowName, room * ImGuiHelpers.GlobalScale);
+        }
+
+        placed = true;
+        ShowWindow(window, at, room);
         if (picker.IsOpen)
             ShowWindow(picker, origin + new Vector2(MathF.Max(20f, size.X - 520f), 20f), picker.Size ?? Vector2.Zero);
     }
@@ -482,7 +497,7 @@ internal class TimelineDraggingTimes : TimelineWithActors
     public override string Name => "Timeline/Dragging a field, times";
 
     /// <summary>Where the field is in the picture.</summary>
-    protected virtual Vector2 Field => new(800f, 278f);
+    protected virtual Vector2 Field => new(800f, 402f);
 
     /// <summary>How far it's dragged: here three more runs, at 20 pixels a run.</summary>
     protected virtual float By => 60f;
@@ -502,7 +517,7 @@ internal sealed class TimelineDraggingSpeed : TimelineDraggingTimes
     public override string Name => "Timeline/Dragging a field, speed";
 
     // Clear of the field the last story pressed, or this press would be a double-click.
-    protected override Vector2 Field => new(830f, 280f);
+    protected override Vector2 Field => new(830f, 405f);
 
     protected override float By => -60f;
 }
@@ -549,6 +564,34 @@ internal sealed class TimelineWithSeveralActionsNarrowest : TimelineWithActors
     }
 
     public override string Name => "Timeline/Three actions selected, narrowest";
+}
+
+/// <summary>The window at its smallest height and the Inspector at its narrowest, with a move selected.</summary>
+internal class TimelineSmallestWithAMove : TimelineWithActors
+{
+    public TimelineSmallestWithAMove()
+    {
+        Config.InspectorWidth = PanelWidth.Inspector.Min;
+        Session.SelectAction(2, 2);
+    }
+
+    public override string Name => "Timeline/Smallest, a move selected";
+
+    protected override float PanelHeight => 320f;
+}
+
+internal sealed class TimelineSmallestWithAnEmote : TimelineSmallestWithAMove
+{
+    public TimelineSmallestWithAnEmote() => Session.SelectAction(1, 2);
+
+    public override string Name => "Timeline/Smallest, an emote selected";
+}
+
+internal sealed class TimelineSmallestWithSeveralActions : TimelineSmallestWithAMove
+{
+    public TimelineSmallestWithSeveralActions() => TimelineWithSeveralActionsSelected.PickThree(Session);
+
+    public override string Name => "Timeline/Smallest, three actions selected";
 }
 
 internal sealed class TimelineWithTheInspectorHidden : TimelineWithActors
@@ -936,7 +979,7 @@ internal sealed class TimelineDraggingTheLastMovesSpeed : TimelineDraggingTimes
     public override string Name => "Timeline/Dragging a field, the last move's speed";
 
     // Clear of the fields the last stories pressed, or this press would be a double-click.
-    protected override Vector2 Field => new(870f, 280f);
+    protected override Vector2 Field => new(870f, 405f);
 
     protected override float By => -50f;
 }

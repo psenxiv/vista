@@ -117,7 +117,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         drag.SettleUndrawn();
     }
 
-    /// <summary>Draws the selected block's fields, the list of several, the selected flag's, the selected actor's, or who there is to select.</summary>
+    /// <summary>Draws the selected actor and what holds for them at the playhead, then the selected action's fields, the list of several, the selected flag's or their start's buttons; or who there is to select.</summary>
     public void Draw()
     {
         var rows = choreography.Rows;
@@ -134,19 +134,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         DrawProblem(choreography.ProblemOf(row.Id));
         if (choreography.IsMissing(row.Id) && row.Listed)
             DrawGive(row);
-        if (picked.Count > 1)
-        {
-            DrawSeveral(picked);
-            return;
-        }
-
-        if (action is { } index)
-        {
-            using (ImRaii.Disabled(!choreography.CanEdit))
-                DrawAction(new Shown(row.Id, index, row.Schedule, selection));
-            return;
-        }
-
         DrawAtPlayhead(row);
         if (acting)
         {
@@ -155,7 +142,12 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         }
 
         ImGui.Separator();
-        if (flag is { } selected && row.Has(selected))
+        if (picked.Count > 1)
+            DrawSeveral(picked);
+        else if (action is { } index)
+            using (ImRaii.Disabled(!choreography.CanEdit))
+                DrawAction(new Shown(row.Id, index, row.Schedule, selection));
+        else if (flag is { } selected && row.Has(selected))
             DrawFlag(row, selected, selection);
     }
 
