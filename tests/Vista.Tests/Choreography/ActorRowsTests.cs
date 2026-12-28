@@ -1418,6 +1418,25 @@ public class ActorRowsTests
     }
 
     [Fact]
+    public void ACharacterResolvesToTheirRowOnceItsListed()
+    {
+        var (rows, row) = AimingAtWol();
+        var aimed = Assert.IsType<TargetCharacter>(rows.Find(row)!.Schedule.Actor.Targets.Points[0].Value).Who;
+        // Only Thancred has a row.
+        Assert.Null(rows.RowOf(aimed));
+
+        var wol = rows.Add(Someone, Empty());
+        // Wol's row has no actions or flags yet, so it isn't listed.
+        Assert.Null(rows.RowOf(aimed));
+
+        rows.Set(wol, new Actor(Vector3.Zero, 0f, [Emote(start: 0.0)]));
+
+        Assert.Equal(wol, rows.RowOf(aimed)?.Id);
+        // Another player called Wol, from world 75 rather than 74, is someone else.
+        Assert.Null(rows.RowOf(aimed with { World = 75 }));
+    }
+
+    [Fact]
     public void RestoringFlagsAimedAtAGoneRowGivesTheNextRowAnIdPastIt()
     {
         var rows = new ActorRows();

@@ -380,14 +380,17 @@ internal sealed partial class ChoreographySession
         target switch
         {
             null => null,
-            TargetRow { Row: var id } => new GazeOrder(
-                cast.Of(id) is { Target: { } bound, IsMissing: false } ? bound.Id : null,
+            TargetRow { Row: var id } => new GazeOrder(IdOf(id), null),
+            TargetCharacter { Who: var who } => new GazeOrder(
+                Rows.RowOf(who) is { } row ? IdOf(row.Id) : IdOf(who),
                 null
             ),
-            TargetCharacter { Who: var who } => new GazeOrder(IdOf(who), null),
             TargetCamera => new GazeOrder(null, CameraAccess.ReadState()?.Position),
             _ => new GazeOrder(null, null),
         };
+
+    /// <summary>The game object id of a row's actor, or null when they aren't there.</summary>
+    private ulong? IdOf(int row) => cast.Of(row) is { Target: { } bound, IsMissing: false } ? bound.Id : null;
 
     /// <summary>The game object id of the first drawn character in GPose who resembles <paramref name="who"/>, or null.</summary>
     private ulong? IdOf(ActorCharacter who)

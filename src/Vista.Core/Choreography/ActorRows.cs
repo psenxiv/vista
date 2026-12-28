@@ -80,6 +80,15 @@ public sealed class ActorRows
     /// <summary>The row with <paramref name="id"/>, if there is one.</summary>
     public ActorRow? Find(int id) => IndexOf(id) is var index and >= 0 ? rows[index] : null;
 
+    /// <summary>The first listed row whose actor resembles <paramref name="who"/>, if any.</summary>
+    public ActorRow? RowOf(ActorCharacter who)
+    {
+        for (var i = 0; i < rows.Count; i++)
+            if (rows[i].Listed && rows[i].Who.Resembles(who))
+                return rows[i];
+        return null;
+    }
+
     /// <summary>Adds a row, not selected, and gives its id.</summary>
     public int Add(ActorCharacter who, ActorSchedule schedule)
     {
@@ -405,15 +414,6 @@ public sealed class ActorRows
             TargetCharacter { Who: var who } => IndexOf(used, who) is var at and >= 0 ? used[at].Feet : null,
             _ => null,
         };
-
-    /// <summary>The first listed row whose actor resembles <paramref name="who"/>, if any.</summary>
-    private ActorRow? RowOf(ActorCharacter who)
-    {
-        for (var i = 0; i < rows.Count; i++)
-            if (rows[i].Listed && rows[i].Who.Resembles(who))
-                return rows[i];
-        return null;
-    }
 
     /// <summary>Records where <paramref name="who"/> is now, when they appeared, went or moved more than <see cref="TargetMoved"/> since they were last used.</summary>
     private void Track(ActorCharacter who, IReadOnlyList<(ActorCharacter Who, Vector3 Feet)> characters)
