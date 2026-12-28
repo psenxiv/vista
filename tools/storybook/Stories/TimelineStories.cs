@@ -531,6 +531,31 @@ internal sealed class TimelineWithNoTargetsFound : TimelineWithTargetsFound
     public override string Name => "Timeline/Searching targets, none found";
 }
 
+/// <summary>The mouse on Place on ground, greyed since the start is on the ground.</summary>
+internal class TimelineWithAStartOnTheGround : TimelineWithActors
+{
+    public TimelineWithAStartOnTheGround() => Session.SelectRow(4);
+
+    public override string Name => "Timeline/A greyed button, on the ground";
+
+    /// <summary>Where the button is in the picture.</summary>
+    protected virtual Vector2 Button => new(850f, 335f);
+
+    public override void Draw(Vector2 origin, Vector2 size, float dt)
+    {
+        ImGui.GetIO().AddMousePosEvent(Button.X, Button.Y);
+        base.Draw(origin, size, dt);
+    }
+}
+
+/// <summary>The mouse on Move start to camera, greyed in View.</summary>
+internal sealed class TimelineWithAStartToMoveInEdit : TimelineWithAStartOnTheGround
+{
+    public override string Name => "Timeline/A greyed button, only in Edit";
+
+    protected override Vector2 Button => new(850f, 365f);
+}
+
 internal sealed class TimelineWithTwentyActors : TimelineWithActors
 {
     public TimelineWithTwentyActors()

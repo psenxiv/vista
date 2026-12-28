@@ -46,6 +46,13 @@ public sealed class ActorRows
     /// <summary>The selected flag of the selected row, on either of its rows of flags, if any.</summary>
     public FlagAt? SelectedFlag { get; private set; }
 
+    /// <summary>Whether the selected move's mark, or with no action selected the listed row's start, is held above the ground; null when neither is selected.</summary>
+    public bool? SelectedFloats =>
+        Selected is not { } row ? null
+        : SelectedAction is { } action ? (row.Schedule.Actor.Actions[action] as MoveAction)?.Floats
+        : row.Listed ? row.Schedule.Actor.Floats
+        : null;
+
     /// <summary>Every selected action, by row and index: those Ctrl added, then the selected one.</summary>
     public IReadOnlyList<(int Row, int Action)> Picked =>
         selected is { } row && SelectedAction is { } action ? [.. picked, (row, action)] : picked;

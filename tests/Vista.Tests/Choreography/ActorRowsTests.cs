@@ -776,6 +776,45 @@ public class ActorRowsTests
     }
 
     [Fact]
+    public void WhetherTheSelectedStartOrMarkFloatsIsAsTheActorOrMoveHasIt()
+    {
+        var rows = new ActorRows();
+        // The start floats, the first move's mark doesn't, the second's does, and the third action is an emote.
+        var floating = rows.Add(
+            Someone,
+            new ActorSchedule(
+                new Actor(
+                    Vector3.UnitY,
+                    0f,
+                    [Walk(4f, 0f, 0f, start: 0.0), Walk(8f, 1f, 0f) with { Floats = true }, Emote()]
+                )
+                {
+                    Floats = true,
+                },
+                Runs
+            )
+        );
+        var grounded = rows.Add(Someone, Two());
+        var empty = rows.Add(Someone, Empty());
+
+        Assert.Null(rows.SelectedFloats);
+        rows.Select(floating);
+        Assert.True(rows.SelectedFloats);
+        rows.SelectAction(floating, 0);
+        Assert.False(rows.SelectedFloats);
+        rows.SelectAction(floating, 1);
+        Assert.True(rows.SelectedFloats);
+        // An emote has no mark.
+        rows.SelectAction(floating, 2);
+        Assert.Null(rows.SelectedFloats);
+        rows.Select(grounded);
+        Assert.False(rows.SelectedFloats);
+        // One not on the timeline yet has no start.
+        rows.Select(empty);
+        Assert.Null(rows.SelectedFloats);
+    }
+
+    [Fact]
     public void AListedRowsActionsCanBeGivenToAnyoneWithNoRow()
     {
         var rows = new ActorRows();

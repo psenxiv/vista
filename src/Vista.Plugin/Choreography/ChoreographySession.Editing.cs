@@ -182,18 +182,19 @@ internal sealed partial class ChoreographySession
     }
 
     /// <summary>True when the selected start, or the selected move's mark, is held above the ground and can be put on it.</summary>
-    public bool CanPlaceOnGround =>
-        Rows.Selected is { } row
-        && CanEdit
-        && (
-            Rows.SelectedAction is { } action
-                ? row.Schedule.Actor.Actions[action] is MoveAction { Floats: true }
-                : row is { Listed: true, Schedule.Actor.Floats: true }
-        );
+    public bool CanPlaceOnGround => CanEdit && Rows.SelectedFloats is true;
 
     /// <summary>True when the selected actor's start can be brought to the camera: in Edit, with them listed.</summary>
-    public bool CanBringStartToCamera =>
-        CanEdit && game.State.Mode == CameraMode.Editing && Rows.Selected is { Listed: true };
+    public bool CanBringStartToCamera => CouldBringStartToCamera && game.State.Mode == CameraMode.Editing;
+
+    /// <summary>True when only the mode keeps the selected actor's start from being brought to the camera: it would be in Edit.</summary>
+    public bool BringsStartOnlyInEdit => CouldBringStartToCamera && game.State.Mode != CameraMode.Editing;
+
+    /// <summary>True when the selected actor's start can be brought to the camera whenever the mode is Edit.</summary>
+    private bool CouldBringStartToCamera =>
+        TimelineLock.Of(CameraMode.Editing, Plugin.ClientState.IsGPosing) is null
+        && !Blocked
+        && Rows.Selected is { Listed: true };
 
     /// <summary>Puts the selected start, or the selected move's mark, on the ground under it.</summary>
     public void PlaceOnGround()

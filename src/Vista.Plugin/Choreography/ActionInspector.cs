@@ -158,6 +158,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         using (ImRaii.Disabled(!choreography.CanBringStartToCamera))
             if (Layout.TextButton("Move start to camera", ImGui.GetContentRegionAvail().X))
                 choreography.BringStartToCamera();
+        if (choreography.BringsStartOnlyInEdit)
+            Tooltip.OnHover("Only in Edit");
     }
 
     /// <summary>The playhead's time, and the target, expression and sitting there, each setting its lane from the playhead on; with the seat's own fields when <paramref name="seatFields"/>, and all greyed unless <paramref name="enabled"/>.</summary>
@@ -513,6 +515,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         using (ImRaii.Disabled(!choreography.CanPlaceOnGround))
             if (Layout.TextButton("Place on ground", ImGui.GetContentRegionAvail().X))
                 choreography.PlaceOnGround();
+        if (choreography.Rows.SelectedFloats is false)
+            Tooltip.OnHover("Already on the ground");
     }
 
     private static void DrawProblem(string? problem)
