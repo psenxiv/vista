@@ -23,7 +23,7 @@ A flag marks where an actor starts: where they stood when you first selected the
 
 Under an actor's actions, rows of flags set who they target, the face they hold and whether they sit. Each flag lasts until the next one in its row.
 
-**Target**, **Expression** and **Sitting** in the Inspector, under **At playhead**, set each of these from the playhead on. A selected flag has its own settings below them.
+**Target**, **Expression** and **Sitting** in the Inspector set each of these from the playhead on. A selected flag has its own settings below them.
 
 ### Targets
 

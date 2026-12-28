@@ -213,15 +213,12 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             Tooltip.OnHover("Only in Edit");
     }
 
-    /// <summary>The playhead's time, and the target, expression and sitting there, each setting its lane from the playhead on.</summary>
+    /// <summary>The target, expression and sitting at the playhead, each setting its lane from the playhead on.</summary>
     private void DrawAtPlayhead(ActorRow row)
     {
         // A pick adds nothing for someone who isn't there.
         var enabled = choreography.CanEdit && !choreography.IsMissing(row.Id);
         var playhead = choreography.Playhead;
-        ImGui.AlignTextToFramePadding();
-        using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Muted()))
-            ImGui.TextUnformatted($"At playhead {Units.Clock(playhead)}");
         var targets = row.Schedule.Actor.Targets;
         var target = targets.IndexAt(playhead) is { } at ? targets.Points[at].Value : ActorTarget.Nobody;
         var expression = row.Schedule.ExpressionAt(playhead) ?? ActorExpression.None;
