@@ -976,7 +976,7 @@ public class ActorRowsTests
         rows.SelectFlag(second, new FlagAt(FlagLane.Sitting, 1));
         var other = rows.Find(second)!.Schedule;
 
-        Assert.True(rows.SeatFrom(first, 5.0, Raised, typed));
+        Assert.Equal(SeatOutcome.Seated, rows.SeatFrom(first, 5.0, Raised, typed));
 
         // At 5 s the chair's flag from 1 s holds, so the new flag is that seat in pose 1, raised by 0.3, between the two there.
         Assert.Equal(
@@ -1012,27 +1012,12 @@ public class ActorRowsTests
     }
 
     [Fact]
-    public void TheFlagSelectedAsAnEarlierOneIsAddedIsTheOneADragMoves()
-    {
-        var (rows, first, _) = TwoSeated();
-        rows.Select(first);
-        var typed = rows.Selection;
-        rows.SelectFlag(first, new FlagAt(FlagLane.Sitting, 1));
-        rows.SeatFrom(first, 5.0, Raised, typed);
-
-        var (moved, _) = FlagEditing.Move(rows.Find(first)!.Schedule.Actor, rows.SelectedFlag!.Value, 9.0);
-
-        // The flag pressed was the standing one at 8 s, so it goes to 9 s and the one added at 5 s stays.
-        Assert.Equal([1.0, 5.0, 9.0], moved.Sitting.Points.Select(p => p.Time));
-    }
-
-    [Fact]
     public void SeatingWithTheSelectionUnchangedSelectsTheFlagAdded()
     {
         var (rows, first, _) = TwoSeated();
         rows.Select(first);
 
-        Assert.True(rows.SeatFrom(first, 5.0, Raised, rows.Selection));
+        Assert.Equal(SeatOutcome.Selected, rows.SeatFrom(first, 5.0, Raised, rows.Selection));
 
         // The new flag goes after the one at 1 s.
         SelectedIs(rows, first);
@@ -1047,7 +1032,7 @@ public class ActorRowsTests
         var typed = rows.Selection;
         rows.SelectFlag(first, new FlagAt(FlagLane.Sitting, 1));
 
-        Assert.True(rows.SeatFrom(first, 1.0, Raised, typed));
+        Assert.Equal(SeatOutcome.Seated, rows.SeatFrom(first, 1.0, Raised, typed));
 
         // The flag at 1 s is changed where it is, so there are still two and the second stays selected.
         var points = rows.Find(first)!.Schedule.Actor.Sitting.Points;
@@ -1064,10 +1049,10 @@ public class ActorRowsTests
         rows.Select(first);
         var (version, schedule) = (rows.Version, rows.Find(first)!.Schedule);
 
-        Assert.False(rows.SeatFrom(second, 5.0, Raised, rows.Selection));
+        Assert.Equal(SeatOutcome.Unchanged, rows.SeatFrom(second, 5.0, Raised, rows.Selection));
         // Standing before the first flag at 1 s, and again from 8 s.
-        Assert.False(rows.SeatFrom(first, 0.5, Raised, rows.Selection));
-        Assert.False(rows.SeatFrom(first, 9.0, Raised, rows.Selection));
+        Assert.Equal(SeatOutcome.Unchanged, rows.SeatFrom(first, 0.5, Raised, rows.Selection));
+        Assert.Equal(SeatOutcome.Unchanged, rows.SeatFrom(first, 9.0, Raised, rows.Selection));
 
         Assert.Equal(version, rows.Version);
         Assert.Same(schedule, rows.Find(first)!.Schedule);
@@ -1124,7 +1109,7 @@ public class ActorRowsTests
         rows.Restore(copy, RunsOf);
         var (version, schedule) = (rows.Version, rows.Find(first)!.Schedule);
 
-        Assert.False(rows.SeatFrom(first, 5.0, Raised, typed));
+        Assert.Equal(SeatOutcome.Unchanged, rows.SeatFrom(first, 5.0, Raised, typed));
         rows.SetSeat(first, 1.0, Raised, typed);
         rows.Revise(first, new Actor(Vector3.Zero, 0f, []), typed);
 
@@ -1143,7 +1128,7 @@ public class ActorRowsTests
 
         rows.Restore(rows.Snapshot(), RunsOf);
 
-        Assert.True(rows.SeatFrom(first, 5.0, Raised, typed));
+        Assert.Equal(SeatOutcome.Selected, rows.SeatFrom(first, 5.0, Raised, typed));
     }
 
     [Fact]

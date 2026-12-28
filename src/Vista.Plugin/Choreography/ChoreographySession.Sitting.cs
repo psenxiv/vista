@@ -20,10 +20,10 @@ internal sealed partial class ChoreographySession
     {
         if (!CanEdit || cast.Of(row) is not { Present: true } actor)
             return;
-        var (seated, unchanged) = (false, Rows.Selection == typed);
-        if (!Change(() => seated = Rows.SeatFrom(row, time, change, typed)) || !seated)
+        var outcome = SeatOutcome.Unchanged;
+        if (!Change(() => outcome = Rows.SeatFrom(row, time, change, typed)) || outcome == SeatOutcome.Unchanged)
             return;
-        if (unchanged)
+        if (outcome == SeatOutcome.Selected)
             ClearPoints();
         actor.Asked = true;
     }

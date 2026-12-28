@@ -324,23 +324,23 @@ public sealed class ActorRows
             Give(row, actor);
     }
 
-    /// <summary>Changes how a row's actor is seated from <paramref name="time"/>, selecting the flag that does only while <paramref name="typed"/> is still selected; false when nothing changes.</summary>
-    public bool SeatFrom(int id, double time, Func<ActorSitting, ActorSitting> change, RowsSelection typed)
+    /// <summary>Changes how a row's actor is seated from <paramref name="time"/>, selecting the flag that does only while <paramref name="typed"/> is still selected.</summary>
+    public SeatOutcome SeatFrom(int id, double time, Func<ActorSitting, ActorSitting> change, RowsSelection typed)
     {
         if (
             typed.Choreography != choreography
             || Find(id) is not { } row
             || row.Schedule.SittingAt(time) is not { Seated: true } now
         )
-            return false;
+            return SeatOutcome.Unchanged;
         var before = row.Schedule.Actor;
         var (actor, flag) = FlagEditing.AddSitting(before, time, change(now));
         if (flag < 0)
-            return false;
+            return SeatOutcome.Unchanged;
         if (Selection == typed)
         {
             Set(id, actor, flag: new FlagAt(FlagLane.Sitting, flag));
-            return true;
+            return SeatOutcome.Selected;
         }
 
         Give(row, actor);
@@ -352,7 +352,7 @@ public sealed class ActorRows
             && actor.Sitting.Count > before.Sitting.Count
         )
             SelectedFlag = held with { Index = held.Index + 1 };
-        return true;
+        return SeatOutcome.Seated;
     }
 
     /// <summary>Changes the seat of a row's sitting flag at <paramref name="time"/>, unless it's gone or the rows are of another choreography than <paramref name="typed"/>.</summary>
