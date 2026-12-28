@@ -10,7 +10,7 @@ using Vista.Plugin.Ui.Windows;
 
 namespace Vista.Plugin.SelfTest;
 
-/// <summary>The checks of the Timeline, made in View by playing the test scene through its own calls. What it places in one frame is judged by what the game holds as the next begins.</summary>
+/// <summary>The checks of the Timeline, made in View by playing and scrubbing the test scene through its own calls. What it places in one frame is judged by what the game holds as the next begins.</summary>
 internal sealed class TimelineChecks(GameSession game, ChoreographySession choreography, TimelineWindow window)
 {
     /// <summary>How long, in milliseconds, each step waited for is given, and the playhead to move on: taking hold is tried every quarter of a second.</summary>
@@ -23,9 +23,10 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
     private readonly List<(ActorRow Row, double Time)> placed = [];
     private Action<ActorRow, double>? judge;
 
-    // Who plays each part.
+    // Who plays each part, and the target the lead held as this frame began.
     private GposeCharacter? lead;
     private GposeCharacter? partner;
+    private ulong? leadTarget;
 
     /// <summary>Why the checks couldn't go on, or null.</summary>
     public string? Refusal { get; private set; }
@@ -35,12 +36,13 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
     {
         if (lead is null)
             return;
+        leadTarget = ActorReading.Target(lead);
         foreach (var (row, time) in placed)
             judge?.Invoke(row, time);
         placed.Clear();
     }
 
-    /// <summary>Plays the timeline with its rows given to <paramref name="leads"/> and <paramref name="partners"/>, ending in Off with both let go, with the Timeline's calls made through <paramref name="act"/> and each result given to <paramref name="report"/>; stops with <see cref="Refusal"/> at the first step that can't go on.</summary>
+    /// <summary>Plays and scrubs the timeline with its rows given to <paramref name="leads"/> and <paramref name="partners"/>, ending in Off with both let go, with the Timeline's calls made through <paramref name="act"/> and each result given to <paramref name="report"/>; stops with <see cref="Refusal"/> at the first step that can't go on.</summary>
     public IEnumerable<int> Run(
         GposeCharacter leads,
         GposeCharacter partners,
@@ -48,10 +50,17 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
         Action<SelfTestResult> report
     )
     {
-        (Refusal, lead, partner) = (null, leads, partners);
+        (Refusal, lead, partner, leadTarget) = (null, leads, partners, null);
         try
         {
-            IEnumerable<int>[] parts = [Begin(act), Play(act, report), End(act)];
+            IEnumerable<int>[] parts =
+            [
+                Begin(act),
+                Play(act, report),
+                Scrub(act, report),
+                CloseWindow(act, report),
+                End(act),
+            ];
             foreach (var part in parts)
             {
                 foreach (var frame in part)
@@ -186,6 +195,89 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
         report(animations.Result());
         report(sitting.Result());
         report(looks.Result());
+    }
+
+    /// <summary>Holds the playhead at each time as the ruler's drag does, paused, judging the first frame placed there.</summary>
+    private IEnumerable<int> Scrub(Action<Action> act, Action<SelfTestResult> report)
+    {
+        if (choreography.Playing)
+            act(choreography.TogglePlay);
+        var places = new SelfTestPlaces(SelfTestChecks.Scrubbing, Lead, Partner);
+        judge = (row, time) => CheckPlace(places, row, time, ActorReading.Of(Of(row).Who));
+        foreach (var time in SelfTestChecks.ScrubTimes)
+        {
+            act(() => choreography.Drag(time));
+            yield return 0;
+            if (LostHold())
+                yield break;
+            // Judged against the time asked for, not the one the Timeline says it's at.
+            placed.AddRange(choreography.Placed.Select(p => (p.Row, time)));
+            act(() => choreography.Drag(time));
+            yield return 0;
+        }
+
+        Plugin.Log.Information("[selftest] {Facts:l}", places.Facts);
+        report(places.Result(least: SelfTestChecks.ScrubTimes.Count));
+    }
+
+    /// <summary>Closes the window while the timeline plays, judges the lead's target a little later, and opens it again.</summary>
+    private IEnumerable<int> CloseWindow(Action<Action> act, Action<SelfTestResult> report)
+    {
+        judge = null;
+        act(() => choreography.Drag(SelfTestChecks.WindowTime));
+        yield return 0;
+        act(choreography.TogglePlay);
+        if (!choreography.Playing)
+        {
+            Refusal = "the Timeline didn't play from the middle";
+            yield break;
+        }
+
+        var asked = partner!.Id;
+        for (
+            var until = Environment.TickCount64 + (long)(SelfTestTimelineRules.Settle * 1000.0);
+            leadTarget != asked && Environment.TickCount64 < until;
+
+        )
+            yield return 0;
+        var before = leadTarget;
+
+        // What the window's own close button sets; it's told it has closed when it's next drawn.
+        window.IsOpen = false;
+        foreach (var frame in Until(() => !choreography.PanelOpen))
+            yield return frame;
+        if (choreography.PanelOpen)
+        {
+            Refusal = "the Timeline window didn't close";
+            yield break;
+        }
+
+        var closed = Environment.TickCount64;
+        double Since() => (Environment.TickCount64 - closed) / 1000.0;
+        while (Since() < SelfTestTimelineRules.ClosedSeconds)
+        {
+            yield return 0;
+            if (LostHold())
+                yield break;
+            if (choreography.Playing)
+                continue;
+            Refusal = $"the Timeline stopped playing {Seconds(Since())} after its window closed";
+            yield break;
+        }
+
+        Plugin.Log.Information(
+            "[selftest] window closed: the lead's target {Before:l} before and {After:l} after {Closed:0.00} s, asked for {Asked:X}",
+            before is { } first ? $"{first:X}" : "not read",
+            leadTarget is { } last ? $"{last:X}" : "not read",
+            Since(),
+            asked
+        );
+        report(SelfTestTimelineRules.WindowClosed(Since(), asked, before, leadTarget));
+        window.IsOpen = true;
+        foreach (var frame in Until(() => choreography.PanelOpen))
+            yield return frame;
+        if (!choreography.PanelOpen)
+            Refusal = "the Timeline window didn't open again";
     }
 
     /// <summary>Pauses, goes to Off and waits for the Timeline to let go of both actors.</summary>
