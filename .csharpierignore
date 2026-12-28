@@ -1,0 +1,2 @@
+# Agent worktrees hold other checkouts mid-edit.
+.claude/
