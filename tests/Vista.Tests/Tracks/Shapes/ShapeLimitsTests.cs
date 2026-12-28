@@ -36,7 +36,7 @@ public class ShapeLimitsTests
 
     [Theory]
     [InlineData("Height", 0f, 20f, 1.6f)]
-    [InlineData("EndRadius", 0f, 100f, 8f)]
+    [InlineData("EndRadius", 0.5f, 100f, 8f)]
     [InlineData("Rise", 0f, 50f, 6f)]
     [InlineData("Turns", 0.25f, 10f, 2f)]
     [InlineData("Width", 1f, 100f, 10f)]

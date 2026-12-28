@@ -29,8 +29,8 @@ public static class ShapeLimits
     /// <summary>A new loop's radius, in yalms.</summary>
     public const float DefaultLoopRadius = 6f;
 
-    /// <summary>The smallest spiral end radius, in yalms.</summary>
-    public const float MinEndRadius = 0f;
+    /// <summary>The smallest spiral end radius, in yalms: nearer the middle, a flat spiral's camera whips round as it reaches its Look At spot.</summary>
+    public const float MinEndRadius = 0.5f;
 
     /// <summary>The largest spiral end radius, in yalms.</summary>
     public const float MaxEndRadius = 100f;

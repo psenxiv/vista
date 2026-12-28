@@ -2,6 +2,7 @@ using System.Numerics;
 using Vista.Core.Scenes;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
+using Vista.Core.Tracks.Shapes;
 using Vista.Core.Tracks.Timing;
 
 namespace Vista.Tests.Regression;
@@ -91,7 +92,12 @@ internal static class RegressionScene
             HeldWhereThePathEnds(),
             0
         ),
+        new("Look At from a flat spiral wound in to the middle: no whip at the end", FlatSpiral(), 0),
     ];
+
+    /// <summary>The Add shape window's spiral, flat and wound in as far as it goes round its Look At point.</summary>
+    private static Track FlatSpiral() =>
+        ShapeTrack.Build(ShapeSettings.Default(ShapeKind.Spiral) with { EndRadius = 0f, Rise = 0f }, Fov);
 
     /// <summary>Recorded aim from pitch 60° to 120° over a 10-yalm leg: yaw 180°, pitch 60°, roll 180° is pitch 120°, so the shortest turn passes straight up.</summary>
     private static Track OverTheTop()

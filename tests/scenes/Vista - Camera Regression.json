@@ -166,6 +166,12 @@
           "trackId": "00000000-0000-0000-0001-000000000024",
           "loops": null,
           "transition": "Cut"
+        },
+        {
+          "id": "00000000-0000-0000-0002-000000000025",
+          "trackId": "00000000-0000-0000-0001-000000000025",
+          "loops": null,
+          "transition": "Cut"
         }
       ]
     }
@@ -3060,6 +3066,380 @@
         }
       ],
       "lookAhead": 10
+    },
+    {
+      "id": "00000000-0000-0000-0001-000000000025",
+      "name": "Look At from a flat spiral wound in to the middle: no whip at the end",
+      "anchor": {
+        "position": {
+          "x": -15,
+          "y": 0,
+          "z": 90
+        },
+        "yaw": 0
+      },
+      "anchorPlaced": true,
+      "speed": 5,
+      "aim": "LookAt",
+      "direction": "Forward",
+      "loop": false,
+      "lookAt": {
+        "x": 0,
+        "y": 1.6,
+        "z": 0
+      },
+      "lookAtPlaced": true,
+      "targetName": null,
+      "targetWorld": null,
+      "aimHeight": 1.3,
+      "smoothing": 0.3,
+      "followTurns": true,
+      "followLooks": true,
+      "points": [
+        {
+          "position": {
+            "x": 0,
+            "y": 1.6,
+            "z": 8
+          },
+          "yaw": -0,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": 5.325398,
+            "y": 1.6,
+            "z": 5.325398
+          },
+          "yaw": 0.7853982,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": 7.0625,
+            "y": 1.6,
+            "z": -3.087117E-07
+          },
+          "yaw": 1.5707964,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": 4.662485,
+            "y": 1.6,
+            "z": -4.662485
+          },
+          "yaw": 2.3561945,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": -5.354645E-07,
+            "y": 1.6,
+            "z": -6.125
+          },
+          "yaw": -3.1415925,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": -3.9995732,
+            "y": 1.6,
+            "z": -3.999572
+          },
+          "yaw": -2.3561943,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": -5.1875,
+            "y": 1.6,
+            "z": 6.186032E-08
+          },
+          "yaw": -1.5707964,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": -3.336659,
+            "y": 1.6,
+            "z": 3.336661
+          },
+          "yaw": -0.7853978,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": 7.430936E-07,
+            "y": 1.6,
+            "z": 4.25
+          },
+          "yaw": 1.7484555E-07,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": 2.6737475,
+            "y": 1.6,
+            "z": 2.6737475
+          },
+          "yaw": 0.7853982,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": 3.3125,
+            "y": 1.6,
+            "z": -1.1188507E-06
+          },
+          "yaw": 1.5707966,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": 2.0108335,
+            "y": 1.6,
+            "z": -2.0108361
+          },
+          "yaw": 2.3561952,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": -5.6643184E-08,
+            "y": 1.6,
+            "z": -2.375
+          },
+          "yaw": -3.1415925,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": -1.3479227,
+            "y": 1.6,
+            "z": -1.3479218
+          },
+          "yaw": -2.3561943,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": -1.4375,
+            "y": 1.6,
+            "z": 9.539359E-07
+          },
+          "yaw": -1.5707957,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": -0.68500966,
+            "y": 1.6,
+            "z": 0.6850097
+          },
+          "yaw": -0.7853981,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        },
+        {
+          "position": {
+            "x": 1.7484555E-07,
+            "y": 1.6,
+            "z": 0.5
+          },
+          "yaw": 3.496911E-07,
+          "pitch": 0,
+          "fov": 0.78,
+          "roll": 0
+        }
+      ],
+      "timing": [
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        },
+        {
+          "legSpeed": null,
+          "hold": 0,
+          "inMode": "Auto",
+          "outMode": "Auto",
+          "inTangent": 0,
+          "outTangent": 0,
+          "broken": false
+        }
+      ],
+      "lookAhead": 2.5
     }
   ],
   "switchboard": {

@@ -89,21 +89,13 @@ public class ShapeTrackTests
     }
 
     [Fact]
-    public void APointOnTheCentreFacesAwayFromTheCamera()
+    public void APointOnTheSpotFacesAwayFromTheCamera()
     {
-        var s = ShapeSettings.Default(ShapeKind.Spiral) with
-        {
-            Radius = 4f,
-            EndRadius = 0f,
-            Rise = 0f,
-            Turns = 1f,
-            Points = 4,
-            Height = 1.6f,
-        };
+        var s = ShapeSettings.Default(ShapeKind.Circle) with { Points = 4, Radius = 10f, Height = 1.6f };
 
-        var p = ShapeTrack.Build(s, 0.78f).Points[^1];
+        // Point 1 is at (10, 1.6, 0), the spot itself. No direction, so yaw 0 and pitch 0.
+        var p = ShapeTrack.Build(s, 0.78f, new Vector3(10f, 1.6f, 0f)).Points[1];
 
-        // The last point, at t = 1, has ρ = 0 and y = 1.6: (0, 1.6, 0), the centre (0, 1.6 + 0/2, 0) itself. No direction, so yaw 0 and pitch 0.
         Assert.Equal(0f, p.Yaw, Tol);
         Assert.Equal(0f, p.Pitch, Tol);
     }
@@ -148,6 +140,23 @@ public class ShapeTrackTests
         }
 
         Assert.True(problems.Count == 0, string.Join("\n", problems));
+    }
+
+    [Theory]
+    [InlineData(0.25f)]
+    [InlineData(2f)]
+    [InlineData(10f)]
+    public void AFlatSpiralWoundInAsFarAsItGoesDoesNotSnap(float turns)
+    {
+        // An end radius of 0 is held at the smallest, which keeps the path off the Look At spot in the middle.
+        var s = ShapeSettings.Default(ShapeKind.Spiral) with
+        {
+            EndRadius = 0f,
+            Rise = 0f,
+            Turns = turns,
+        };
+
+        Assert.Empty(new TrackRuns.Run(ShapeTrack.Build(s, 0.78f)).Snaps());
     }
 
     [Fact]
