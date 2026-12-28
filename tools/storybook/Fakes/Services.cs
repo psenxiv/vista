@@ -14,6 +14,7 @@ internal static class Services
         Set<IDataManager>(new FakeData());
         Set(Fake.Of<IPluginLog>(("Error", Report), ("Warning", Report)));
         Set(Fake.Of<INotificationManager>());
+        Set(Fake.Of<IFramework>());
         Set(Fake.Of<IDalamudPluginInterface>());
     }
 

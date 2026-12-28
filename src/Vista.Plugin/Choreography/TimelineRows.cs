@@ -364,7 +364,7 @@ internal sealed class TimelineRows(GameSession game, ChoreographySession choreog
             ImGui.SetTooltip(ReorderHint);
         else if (drag.Skip is { } skip)
             ImGui.SetTooltip(FormattableString.Invariant($"Starts {skip:0.00} s in"));
-        else if ((targetRow.Moved ?? expressionRow.Moved ?? sittingRow.Moved) is { } time)
+        else if ((drag.Start ?? targetRow.Moved ?? expressionRow.Moved ?? sittingRow.Moved) is { } time)
             ImGui.SetTooltip(Units.Seconds(time));
         if (TimelineLock.Of(game.State.Mode, Plugin.ClientState.IsGPosing) is { } locked)
             DrawLock(row, top, height, locked);

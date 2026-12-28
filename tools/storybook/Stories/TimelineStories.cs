@@ -710,6 +710,33 @@ internal sealed class TimelineWithNobodyToTakeOver : TimelineWithActors
     public override string Name => "Timeline/An actor missing, nobody to take over";
 }
 
+/// <summary>A block held by the mouse, dragged later along its row.</summary>
+internal sealed class TimelineWithABlockDragged : TimelineWithActors
+{
+    // On Tomas Reed's Cheer, and how far right it's dragged.
+    private static readonly Vector2 Mouse = new(250f, 243f);
+    private const float Dragged = 40f;
+    private int frame;
+
+    public override string Name => "Timeline/A block dragged";
+
+    public override void Draw(Vector2 origin, Vector2 size, float dt)
+    {
+        base.Draw(origin, size, dt);
+        // Let go of once the last frame's picture is drawn, so that the next story starts with nothing held.
+        var io = ImGui.GetIO();
+        if (frame == 1)
+            io.AddMousePosEvent(Mouse.X, Mouse.Y);
+        else if (frame == 2)
+            io.AddMouseButtonEvent(0, true);
+        else if (frame == 3)
+            io.AddMousePosEvent(Mouse.X + Dragged, Mouse.Y);
+        else if (frame == 5)
+            io.AddMouseButtonEvent(0, false);
+        frame++;
+    }
+}
+
 /// <summary>Twenty actors of whom three are missing: one with no flags, and two with long names and a target, one of them folded.</summary>
 internal sealed class TimelineWithProblems : TimelineWithActors
 {
