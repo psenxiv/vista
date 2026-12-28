@@ -2,9 +2,11 @@
 
 Survivors ruled harmless are counted, not listed. The rulings file is a list of { file, mutator, line, replacement, reason }:
 file, mutator and replacement as listed here, and line the source line's text without the whitespace around it.
+Each ruling covers one survivor, so identical survivors need one each; those on unchanged lines take theirs first.
 Given a commit, lists only survivors on lines changed since it:
 python3 survivors.py mutation-report.json mutation-rulings.json [commit]
 """
+import collections
 import json
 import re
 import subprocess
@@ -21,14 +23,13 @@ def changed_lines(commit, path):
     return lines
 
 
-rulings = {
+rulings = collections.Counter(
     (ruling["file"], ruling["mutator"], ruling["line"], ruling["replacement"]) for ruling in json.load(open(sys.argv[2]))
-}
+)
 commit = sys.argv[3] if len(sys.argv) > 3 else None
 root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True).stdout.strip()
 counts = {}
-survivors = []
-ruled = 0
+found = []
 changed = {}
 for path, file in json.load(open(sys.argv[1]))["files"].items():
     name = path[path.find("src/"):]
@@ -39,16 +40,21 @@ for path, file in json.load(open(sys.argv[1]))["files"].items():
         if status not in ("Survived", "NoCoverage"):
             continue
         line = mutant["location"]["start"]["line"]
-        if commit:
-            if name not in changed:
-                changed[name] = changed_lines(commit, f"{root}/{name}")
-            if line not in changed[name]:
-                continue
+        if commit and name not in changed:
+            changed[name] = changed_lines(commit, f"{root}/{name}")
         replacement = " ".join(mutant.get("replacement", "").split())[:100]
-        if (name, mutant["mutatorName"], source[line - 1].strip(), replacement) in rulings:
-            ruled += 1
-            continue
-        survivors.append((name, line, status, mutant["mutatorName"], replacement))
+        ruling = (name, mutant["mutatorName"], source[line - 1].strip(), replacement)
+        wanted = not commit or line in changed[name]
+        found.append((wanted, (name, line, status, mutant["mutatorName"], replacement), ruling))
+
+survivors = []
+ruled = 0
+for wanted, survivor, ruling in sorted(found):
+    if rulings[ruling]:
+        rulings[ruling] -= 1
+        ruled += wanted
+    elif wanted:
+        survivors.append(survivor)
 
 killed = counts.get("Killed", 0) + counts.get("Timeout", 0)
 survived = counts.get("Survived", 0)
@@ -61,5 +67,5 @@ print(f"Mutation score {score:.1f}%: {killed} killed, {survived} survived, {unco
 print(f"{ruled} ruled")
 if commit:
     print(f"{len(survivors)} survivors on lines changed since {commit[:7]}:")
-for name, line, status, mutator, replacement in sorted(survivors):
+for name, line, status, mutator, replacement in survivors:
     print(f"{name}:{line} {status} {mutator}: {replacement}")
