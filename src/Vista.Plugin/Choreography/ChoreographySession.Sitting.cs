@@ -11,9 +11,26 @@ internal sealed partial class ChoreographySession
     public void AddSitting(ActorSitting sitting) =>
         AddFlag(FlagLane.Sitting, (actor, time) => FlagEditing.AddSitting(actor, time, sitting));
 
-    /// <summary>Gives a row's flag another sitting, keeping it selected.</summary>
+    /// <summary>Gives a row's flag another sitting.</summary>
     public void SetSitting(int row, int flag, ActorSitting sitting) =>
-        SetFlag(row, new FlagAt(FlagLane.Sitting, flag), actor => FlagEditing.SetSitting(actor, flag, sitting));
+        SetFlag(row, actor => FlagEditing.SetSitting(actor, flag, sitting));
+
+    /// <summary>Changes how a row's actor is seated from <paramref name="time"/>, leaving what's selected as it is.</summary>
+    public void SeatFrom(int row, double time, Func<ActorSitting, ActorSitting> change)
+    {
+        if (!CanEdit || cast.Of(row) is not { Present: true } actor)
+            return;
+        var seated = false;
+        if (Change(() => seated = Rows.SeatFrom(row, time, change)) && seated)
+            actor.Asked = true;
+    }
+
+    /// <summary>Changes the seat of a row's sitting flag at <paramref name="time"/>, leaving what's selected as it is.</summary>
+    public void SetSeat(int row, double time, Func<ActorSitting, ActorSitting> change)
+    {
+        if (CanEdit)
+            Change(() => Rows.SetSeat(row, time, change));
+    }
 
     /// <summary>The name a sitting is shown by: Standing, Chair or Ground, then its pose unless it's the Default.</summary>
     public static string SittingName(ActorSitting sitting) =>

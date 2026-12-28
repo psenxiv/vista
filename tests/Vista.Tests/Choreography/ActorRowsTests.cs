@@ -952,6 +952,148 @@ public class ActorRowsTests
         Assert.Equal([(second, 0)], rows.Picked);
     }
 
+    /// <summary>Two rows, each on a chair from 1 s and standing from 8 s.</summary>
+    private static (ActorRows Rows, int First, int Second) TwoSeated()
+    {
+        var rows = new ActorRows();
+        var (first, second) = (rows.Add(Someone, Empty()), rows.Add(Someone with { Name = "Other" }, Empty()));
+        foreach (var id in new[] { first, second })
+            rows.Set(
+                id,
+                Sitting(new Actor(Vector3.Zero, 0f, []), (1.0, new(SeatKind.Chair, 1)), (8.0, ActorSitting.Standing))
+            );
+        return (rows, first, second);
+    }
+
+    private static ActorSitting Raised(ActorSitting now) => now with { Height = 0.3f };
+
+    [Fact]
+    public void SeatingANamedRowFromATimeChangesOnlyThatRowAndNothingSelected()
+    {
+        var (rows, first, second) = TwoSeated();
+        rows.SelectFlag(second, new FlagAt(FlagLane.Sitting, 1));
+        var other = rows.Find(second)!.Schedule;
+
+        Assert.True(rows.SeatFrom(first, 5.0, Raised));
+
+        // At 5 s the chair's flag from 1 s holds, so the new flag is that seat in pose 1, raised by 0.3, between the two there.
+        Assert.Equal(
+            [
+                new ChangePoint<ActorSitting>(1.0, new(SeatKind.Chair, 1)),
+                new ChangePoint<ActorSitting>(5.0, new(SeatKind.Chair, 1, 0.3f)),
+                new ChangePoint<ActorSitting>(8.0, ActorSitting.Standing),
+            ],
+            rows.Find(first)!.Schedule.Actor.Sitting.Points
+        );
+        Assert.Same(other, rows.Find(second)!.Schedule);
+        SelectedIs(rows, second);
+        Assert.Equal(new FlagAt(FlagLane.Sitting, 1), rows.SelectedFlag);
+    }
+
+    [Theory]
+    // The new flag at 5 s goes between those at 1 s and 8 s, so only the later one's index moves on.
+    [InlineData(FlagLane.Sitting, 0, 0)]
+    [InlineData(FlagLane.Sitting, 1, 2)]
+    // Another lane's flags stay where they are.
+    [InlineData(FlagLane.Target, 1, 1)]
+    public void SeatingTheSelectedRowKeepsTheSameFlagSelected(FlagLane lane, int index, int expected)
+    {
+        var (rows, first, _) = TwoSeated();
+        rows.Set(first, rows.Find(first)!.Schedule.Actor with { Targets = Flagged(2).Targets });
+        rows.SelectFlag(first, new FlagAt(lane, index));
+
+        rows.SeatFrom(first, 5.0, Raised);
+
+        Assert.Equal(new FlagAt(lane, expected), rows.SelectedFlag);
+    }
+
+    [Fact]
+    public void SeatingFromAFlagsOwnTimeChangesThatFlag()
+    {
+        var (rows, first, _) = TwoSeated();
+        rows.SelectFlag(first, new FlagAt(FlagLane.Sitting, 1));
+
+        Assert.True(rows.SeatFrom(first, 1.0, Raised));
+
+        // The flag at 1 s is changed where it is, so there are still two and the second stays selected.
+        var points = rows.Find(first)!.Schedule.Actor.Sitting.Points;
+        Assert.Equal(2, points.Count);
+        Assert.Equal(new ActorSitting(SeatKind.Chair, 1, 0.3f), points[0].Value);
+        Assert.Equal(new FlagAt(FlagLane.Sitting, 1), rows.SelectedFlag);
+    }
+
+    [Fact]
+    public void SeatingARowThatIsGoneOrStandingChangesNothing()
+    {
+        var (rows, first, second) = TwoSeated();
+        rows.Remove(second);
+        rows.Select(first);
+        var (version, schedule) = (rows.Version, rows.Find(first)!.Schedule);
+
+        Assert.False(rows.SeatFrom(second, 5.0, Raised));
+        // Standing before the first flag at 1 s, and again from 8 s.
+        Assert.False(rows.SeatFrom(first, 0.5, Raised));
+        Assert.False(rows.SeatFrom(first, 9.0, Raised));
+
+        Assert.Equal(version, rows.Version);
+        Assert.Same(schedule, rows.Find(first)!.Schedule);
+        SelectedIs(rows, first);
+    }
+
+    [Fact]
+    public void ChangingANamedFlagsSeatChangesOnlyItAndNothingSelected()
+    {
+        var (rows, first, second) = TwoSeated();
+        rows.SelectFlag(second, new FlagAt(FlagLane.Sitting, 1));
+        var other = rows.Find(second)!.Schedule;
+
+        rows.SetSeat(first, 1.0, Raised);
+
+        Assert.Equal(
+            [
+                new ChangePoint<ActorSitting>(1.0, new(SeatKind.Chair, 1, 0.3f)),
+                new ChangePoint<ActorSitting>(8.0, ActorSitting.Standing),
+            ],
+            rows.Find(first)!.Schedule.Actor.Sitting.Points
+        );
+        Assert.Same(other, rows.Find(second)!.Schedule);
+        SelectedIs(rows, second);
+        Assert.Equal(new FlagAt(FlagLane.Sitting, 1), rows.SelectedFlag);
+    }
+
+    [Fact]
+    public void ChangingTheSeatOfAFlagOrRowThatIsGoneChangesNothing()
+    {
+        var (rows, first, second) = TwoSeated();
+        // The first row's chair is now at 0.5 s and 3 s, neither of them the flag that was at 1 s.
+        rows.Set(first, Sitting(new Actor(Vector3.Zero, 0f, []), (0.5, OnChair), (3.0, OnGround)));
+        rows.Remove(second);
+        var (version, schedule) = (rows.Version, rows.Find(first)!.Schedule);
+
+        rows.SetSeat(first, 1.0, Raised);
+        rows.SetSeat(first, 0.0, Raised);
+        rows.SetSeat(second, 1.0, Raised);
+
+        Assert.Equal(version, rows.Version);
+        Assert.Same(schedule, rows.Find(first)!.Schedule);
+    }
+
+    [Fact]
+    public void RevisingARowKeepsEveryPickedAction()
+    {
+        var rows = new ActorRows();
+        var (first, second) = (rows.Add(Someone, Two()), rows.Add(Someone, Two()));
+        rows.SelectAction(first, 0);
+        rows.Pick(second, 1);
+        var actor = new Actor(Vector3.Zero, 0f, [Emote(start: 2.0), Emote()]);
+
+        rows.Revise(first, actor);
+
+        Assert.Same(actor, rows.Find(first)!.Schedule.Actor);
+        Assert.Equal([(first, 0), (second, 1)], rows.Picked);
+        SelectedIs(rows, second, 1);
+    }
+
     [Fact]
     public void RestoringWithNothingSelectedLeavesNothingPicked()
     {

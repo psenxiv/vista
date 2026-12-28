@@ -47,10 +47,10 @@ internal sealed partial class ChoreographySession
         actor.Asked = true;
     }
 
-    /// <summary>Changes a row's flag through <paramref name="set"/>, keeping it selected.</summary>
-    private void SetFlag(int row, FlagAt flag, Func<Actor, Actor> set)
+    /// <summary>Changes a row's flag through <paramref name="set"/>, leaving what's selected as it is.</summary>
+    private void SetFlag(int row, Func<Actor, Actor> set)
     {
         if (CanEdit && Rows.Find(row) is { } found)
-            Change(() => Rows.Set(row, set(found.Schedule.Actor), flag: flag));
+            Change(() => Rows.Revise(row, set(found.Schedule.Actor)));
     }
 }

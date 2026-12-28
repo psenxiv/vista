@@ -187,7 +187,7 @@ public sealed class ActorRows
         if (snapshot.Row is { } id)
         {
             SelectAction(id, snapshot.ActionIndex ?? -1);
-            if (id == was && SelectedAction is null && flag is { } held && Selected is { } row && HasFlag(row, held))
+            if (id == was && SelectedAction is null && flag is { } held && Selected is { } row && row.Has(held))
                 SelectedFlag = held;
         }
     }
@@ -267,7 +267,7 @@ public sealed class ActorRows
         if (Find(id) is not { } row)
             return;
         Select(id);
-        SelectedFlag = HasFlag(row, flag) ? flag : null;
+        SelectedFlag = row.Has(flag) ? flag : null;
     }
 
     /// <summary>Gives a row another actor, and selects <paramref name="flag"/> or <paramref name="action"/> when given, or keeps the selected one while there is one; a listed row left with no actions is placed, so it stays listed.</summary>
@@ -278,15 +278,7 @@ public sealed class ActorRows
         if (!ReferenceEquals(actor, row.Schedule.Actor))
         {
             picked.Clear();
-            Replace(
-                row with
-                {
-                    Placed = row.Placed || (row.Listed && actor.Actions.Count == 0),
-                    Schedule = row.Schedule.With(actor),
-                }
-            );
-            Version++;
-            RelayAimingAt(id, row.Who);
+            Give(row, actor);
         }
 
         if (flag is { } flagged)
@@ -297,8 +289,46 @@ public sealed class ActorRows
 
         if ((action ?? KeptAction(id)) is { } wanted)
             SelectAction(id, wanted);
-        else if (id == selected && SelectedFlag is { } held && !HasFlag(Find(id)!, held))
+        else if (id == selected && SelectedFlag is { } held && !Find(id)!.Has(held))
             SelectedFlag = null;
+    }
+
+    /// <summary>Gives a row another actor with as many actions and flags, leaving everything selected as it is.</summary>
+    public void Revise(int id, Actor actor)
+    {
+        if (Find(id) is { } row)
+            Give(row, actor);
+    }
+
+    /// <summary>Changes how a row's actor is seated from <paramref name="time"/>, leaving what's selected as it is; false when the row is gone, they aren't seated then, or nothing changes.</summary>
+    public bool SeatFrom(int id, double time, Func<ActorSitting, ActorSitting> change)
+    {
+        if (Find(id) is not { } row || row.Schedule.SittingAt(time) is not { Seated: true } now)
+            return false;
+        var before = row.Schedule.Actor;
+        var (actor, flag) = FlagEditing.AddSitting(before, time, change(now));
+        if (flag < 0)
+            return false;
+        Revise(id, actor);
+        // A flag put in before the selected one moves it along.
+        if (
+            id == selected
+            && SelectedFlag is { Lane: FlagLane.Sitting } held
+            && held.Index >= flag
+            && actor.Sitting.Count > before.Sitting.Count
+        )
+            SelectedFlag = held with { Index = held.Index + 1 };
+        return true;
+    }
+
+    /// <summary>Changes the seat of a row's sitting flag at <paramref name="time"/>, leaving what's selected as it is, unless the row or the flag is gone.</summary>
+    public void SetSeat(int id, double time, Func<ActorSitting, ActorSitting> change)
+    {
+        if (Find(id)?.Schedule.Actor is not { } actor || actor.Sitting.IndexAt(time) is not { } flag)
+            return;
+        var found = actor.Sitting.Points[flag];
+        if (Math.Abs(found.Time - time) < TimelineLength.SameSeconds)
+            Revise(id, FlagEditing.SetSitting(actor, flag, change(found.Value)));
     }
 
     /// <summary>Gives a row another actor and marks it placed, so that it's listed with no actions.</summary>
@@ -470,10 +500,23 @@ public sealed class ActorRows
             };
     }
 
-    private void Replace(ActorRow row) => rows[IndexOf(row.Id)] = row;
+    /// <summary>Lays a row out with <paramref name="actor"/> when that's another; a listed one left with no actions is placed.</summary>
+    private void Give(ActorRow row, Actor actor)
+    {
+        if (ReferenceEquals(actor, row.Schedule.Actor))
+            return;
+        Replace(
+            row with
+            {
+                Placed = row.Placed || (row.Listed && actor.Actions.Count == 0),
+                Schedule = row.Schedule.With(actor),
+            }
+        );
+        Version++;
+        RelayAimingAt(row.Id, row.Who);
+    }
 
-    private static bool HasFlag(ActorRow row, FlagAt flag) =>
-        flag.Index >= 0 && flag.Index < FlagEditing.Count(row.Schedule.Actor, flag.Lane);
+    private void Replace(ActorRow row) => rows[IndexOf(row.Id)] = row;
 
     private static bool HasAction(ActorRow row, int action) => action >= 0 && action < row.Schedule.Blocks.Count;
 }

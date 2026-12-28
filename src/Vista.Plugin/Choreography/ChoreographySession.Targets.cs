@@ -11,9 +11,9 @@ internal sealed partial class ChoreographySession
     public void AddTarget(ActorTarget target) =>
         AddFlag(FlagLane.Target, (actor, time) => FlagEditing.AddTarget(actor, time, target));
 
-    /// <summary>Gives a row's flag another target, keeping it selected.</summary>
+    /// <summary>Gives a row's flag another target.</summary>
     public void SetTarget(int row, int flag, ActorTarget target) =>
-        SetFlag(row, new FlagAt(FlagLane.Target, flag), actor => FlagEditing.SetTarget(actor, flag, target));
+        SetFlag(row, actor => FlagEditing.SetTarget(actor, flag, target));
 
     /// <summary>The name a target is shown by.</summary>
     public string TargetName(ActorTarget target) =>

@@ -82,18 +82,18 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>Draws the selected block's fields, the selected flag's, the selected actor's, or who there is to select.</summary>
     public void Draw()
     {
-        var row = choreography.Rows.Selected;
-        var action = choreography.Rows.SelectedAction;
-        var selectedFlag = choreography.Rows.SelectedFlag;
-        if (last != (row?.Id, action, selectedFlag))
+        var rows = choreography.Rows;
+        if (last != (rows.Selected?.Id, rows.SelectedAction, rows.SelectedFlag))
             pending.Commit();
+        // Read only now, since the value applied may have changed them.
+        var (row, action, selectedFlag) = (rows.Selected, rows.SelectedAction, rows.SelectedFlag);
         last = (row?.Id, action, selectedFlag);
 
-        var acting = row is not null && choreography.Rows.SelectedFlag is null && action is null;
+        var acting = row is not null && selectedFlag is null && action is null;
         DrawCharacter(row, acting);
         if (row is null)
             return;
-        if (choreography.Rows.SelectedFlag is { } flag)
+        if (selectedFlag is { } flag)
             DrawFlag(row, flag);
         else if (action is { } index)
             using (ImRaii.Disabled(!choreography.CanEdit))
@@ -134,9 +134,10 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         if (!choreography.IsMissing(row.Id))
             DrawProblem(choreography.ProblemOf(row.Id));
         var targets = row.Schedule.Actor.Targets;
-        var target = targets.IndexAt(choreography.Playhead) is { } at ? targets.Points[at].Value : ActorTarget.Nobody;
-        var expression = row.Schedule.ExpressionAt(choreography.Playhead) ?? ActorExpression.None;
-        var sitting = row.Schedule.SittingAt(choreography.Playhead) ?? ActorSitting.Standing;
+        var playhead = choreography.Playhead;
+        var target = targets.IndexAt(playhead) is { } at ? targets.Points[at].Value : ActorTarget.Nobody;
+        var expression = row.Schedule.ExpressionAt(playhead) ?? ActorExpression.None;
+        var sitting = row.Schedule.SittingAt(playhead) ?? ActorSitting.Standing;
         using (var table = ImRaii.Table("flags", 3, ImGuiTableFlags.SizingFixedFit))
             if (table)
             {
@@ -145,7 +146,13 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 DrawExpression(expression, choreography.AddExpression);
                 DrawSitting(sitting.Kind, kind => choreography.AddSitting(new ActorSitting(kind)));
                 if (sitting.Kind is { } seat)
-                    DrawSeatFields(sitting, seat, $"actor-{row.Id}", change => SeatNow(row.Id, change));
+                    DrawSeatFields(
+                        sitting,
+                        seat,
+                        $"actor-{row.Id}",
+                        choreography.AddSitting,
+                        change => choreography.SeatFrom(row.Id, playhead, change)
+                    );
             }
 
         DrawPlaceOnGround();
@@ -173,9 +180,11 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 choreography.Reassign(row.Id, actor);
     }
 
-    /// <summary>A flag's time and the target or expression it sets.</summary>
+    /// <summary>A flag's time and the target, expression or sitting it sets, or nothing when the row hasn't got it.</summary>
     private void DrawFlag(ActorRow row, FlagAt flag)
     {
+        if (!row.Has(flag))
+            return;
         var (actor, index) = (row.Schedule.Actor, flag.Index);
         var time = flag.Lane switch
         {
@@ -300,21 +309,28 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>A sitting flag's kind and, for a seat, its pose and, for a chair, its height and depth.</summary>
     private void DrawSeat(ActorRow row, int index)
     {
-        var shown = row.Schedule.Actor.Sitting.Points[index].Value;
+        var (time, shown) = row.Schedule.Actor.Sitting.Points[index];
         DrawSitting(shown.Kind, kind => choreography.SetSitting(row.Id, index, new ActorSitting(kind)));
         if (shown.Kind is { } seat)
-            DrawSeatFields(shown, seat, $"{row.Id}-{index}", change => Seat(row.Id, index, change));
+            DrawSeatFields(
+                shown,
+                seat,
+                $"{row.Id}-{index}",
+                sitting => choreography.SetSitting(row.Id, index, sitting),
+                change => choreography.SetSeat(row.Id, time, change)
+            );
     }
 
-    /// <summary>A seat's pose, and for a chair its height and depth, giving <paramref name="apply"/> how to change the sitting for the one picked or set.</summary>
+    /// <summary>A seat's pose, and for a chair its height and depth, giving <paramref name="pick"/> the sitting with the pose picked and <paramref name="apply"/> how a field let go changes it.</summary>
     private void DrawSeatFields(
         ActorSitting shown,
         SeatKind kind,
         string id,
+        Action<ActorSitting> pick,
         Action<Func<ActorSitting, ActorSitting>> apply
     )
     {
-        DrawPose(shown, kind, pose => apply(now => now with { Pose = pose }));
+        DrawPose(shown, kind, pose => pick(shown with { Pose = pose }));
         if (kind != SeatKind.Chair)
             return;
         SeatField(
@@ -365,20 +381,6 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         Row(icon, label);
         using var disabled = ImRaii.Disabled(!choreography.CanEdit);
         pending.Draw($"{name}-{id}", current, Units.YalmsUnitField, FieldWidth, range, apply);
-    }
-
-    /// <summary>Seats the actor as they are at the playhead now, changed by <paramref name="change"/>, unless they've stopped being seated since it was shown.</summary>
-    private void SeatNow(int row, Func<ActorSitting, ActorSitting> change)
-    {
-        if (choreography.Rows.Find(row)?.Schedule.SittingAt(choreography.Playhead) is { Seated: true } now)
-            choreography.AddSitting(change(now));
-    }
-
-    /// <summary>Changes a sitting flag as it is now, unless it's gone since it was shown.</summary>
-    private void Seat(int row, int index, Func<ActorSitting, ActorSitting> change)
-    {
-        if (choreography.Rows.Find(row)?.Schedule.Actor.Sitting is { } flags && index < flags.Count)
-            choreography.SetSitting(row, index, change(flags.Points[index].Value));
     }
 
     /// <summary>True when <paramref name="who"/> is the selected row's actor or a listed row's.</summary>
@@ -659,19 +661,23 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             format,
             FieldWidth,
             range,
-            value => Change(shown, s => change(s, value))
+            value => Change(shown, s => change(s, value), choreography.Revise)
         );
 
     private static string FieldId(Shown shown, string name) => $"{name}-{shown.Row}-{shown.Index}";
 
-    /// <summary>Changes an action as it's drawn now, unless it's become another since it was shown.</summary>
-    private void Change(Shown shown, Func<ActorSchedule, Actor> change)
+    /// <summary>Changes an action as it's drawn now, leaving only the selected one picked.</summary>
+    private void Change(Shown shown, Func<ActorSchedule, Actor> change) =>
+        Change(shown, change, (row, actor) => choreography.Edit(row, actor));
+
+    /// <summary>Gives <paramref name="give"/> the row and its actor with an action changed as it's drawn now, unless it's become another since it was shown.</summary>
+    private void Change(Shown shown, Func<ActorSchedule, Actor> change, Action<int, Actor> give)
     {
         if (choreography.Rows.Find(shown.Row) is not { } row || shown.Index >= row.Schedule.Blocks.Count)
             return;
         var now = row.Schedule.Actor.Actions[shown.Index];
         if (now with { Start = null } == shown.Action with { Start = null })
-            choreography.Edit(shown.Row, change(row.Schedule));
+            give(shown.Row, change(row.Schedule));
     }
 
     /// <summary>A button back to a default, beside the last item only while it's not what's used; true when pressed.</summary>

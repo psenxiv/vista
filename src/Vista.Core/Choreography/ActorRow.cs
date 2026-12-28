@@ -16,4 +16,7 @@ public sealed record ActorRow(int Id, ActorCharacter Who, ActorSchedule Schedule
         || Schedule.Actor.Targets.Count > 0
         || Schedule.Actor.Expressions.Count > 0
         || Schedule.Actor.Sitting.Count > 0;
+
+    /// <summary>True when the actor has <paramref name="flag"/>.</summary>
+    public bool Has(FlagAt flag) => flag.Index >= 0 && flag.Index < FlagEditing.Count(Schedule.Actor, flag.Lane);
 }
