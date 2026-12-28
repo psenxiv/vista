@@ -51,10 +51,10 @@ public class SelfTestActorsTests
             Feet
         );
 
-    // The lead gets 3.3 yalms from the shots' anchor; 3.29 past it is (1, 0, 6.29) from the feet, 6.37 away.
+    // The lead gets √(3.3² + 1²) = 3.448 yalms from the shots' anchor: 3.3 on the level at mark 2, with the ground there up to 1 above or below.
     [Theory]
-    [InlineData("Home", "Me", "Home", 3.29f, 1)]
-    [InlineData("Home", "Me", "Home", 3.31f, 0)]
+    [InlineData("Home", "Me", "Home", 3.44f, 1)]
+    [InlineData("Home", "Me", "Home", 3.45f, 0)]
     [InlineData("Home", "Me", "Away", 1f, 0)]
     [InlineData("Home", "Me", null, 1f, 0)]
     [InlineData("Home", "You", "Home", 1f, 0)]

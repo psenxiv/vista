@@ -1,5 +1,6 @@
 #if DEBUG
 using System.Numerics;
+using Vista.Core.Choreography;
 
 namespace Vista.Core.SelfTest;
 
@@ -9,8 +10,11 @@ public static class SelfTestChecks
     /// <summary>The scene the GPose checks play, replaced on every run.</summary>
     public const string SceneName = "Vista - Self Test";
 
-    /// <summary>The camera regression scene, replaced on every run.</summary>
-    public const string RegressionName = "Vista - Camera Regression";
+    /// <summary>The scene the run opens its copy of the camera regression scene as, replaced on every run; the player's own copy keeps its name.</summary>
+    public const string RegressionName = "Vista - Self Test Cameras";
+
+    /// <summary>The file holding the camera regression scene.</summary>
+    public const string RegressionFile = "Vista - Camera Regression";
 
     /// <summary>The file listing the camera regression scene's cases.</summary>
     public const string RegressionCases = "Vista - Camera Regression Cases";
@@ -42,10 +46,13 @@ public static class SelfTestChecks
     /// <summary>Both shots' anchor, from the scene's: the middle of the lead's path, so the lead is always nearer it than the partner.</summary>
     public static readonly Vector3 ShotAnchor = new(1f, 0f, 3f);
 
-    /// <summary>The furthest the lead gets from the shots' anchor on level ground, in yalms; they move in straight lines, so it's at their start or a mark.</summary>
+    /// <summary>The seat the lead sits down in.</summary>
+    public static readonly ActorSitting LeadSeat = new(SeatKind.Chair, Height: 0.3f);
+
+    /// <summary>The furthest the lead gets from the shots' anchor, in yalms: they move in straight lines, so it's at their start or a mark, with the ground there as far above or below as a run allows.</summary>
     public static readonly float LeadReach = LeadMarks
         .Prepend(LeadStart)
-        .Max(place => Vector3.Distance(place, ShotAnchor));
+        .Max(place => Vector3.Distance(place, ShotAnchor + (Vector3.UnitY * SelfTestStageRules.GroundAtPlace)));
 
     /// <summary>Where the playhead is put by hand, in seconds: in the lead's run, back in their walk, then in their wave.</summary>
     public static readonly IReadOnlyList<double> ScrubTimes = [10.5, 2.25, 5.5];

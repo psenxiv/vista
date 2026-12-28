@@ -90,7 +90,7 @@ internal static class SelfTestScene
         actor = AddAt(actor, 10.0, new MoveAction(null, SelfTestChecks.LeadMarks[1], Gait.Run));
         actor = FlagEditing.AddTarget(actor, 9.0, new TargetRow(SelfTestChecks.PartnerRow)).Actor;
         actor = FlagEditing.AddExpression(actor, 9.5, ChoreographyFixtures.Smile).Actor;
-        return FlagEditing.AddSitting(actor, 12.0, ChoreographyFixtures.OnChair with { Height = 0.3f }).Actor;
+        return FlagEditing.AddSitting(actor, 12.0, SelfTestChecks.LeadSeat).Actor;
     }
 
     /// <summary>Waves beside the lead's start, then looks at the lead.</summary>

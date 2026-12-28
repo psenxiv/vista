@@ -31,7 +31,7 @@ internal sealed class SelfTestStage(
     public IEnumerable<int> Set(GposeCharacter lead, GposeCharacter partner, Action<Action> act)
     {
         Refusal =
-            OpenScene(SelfTestChecks.SceneName)
+            OpenScene(SelfTestChecks.SceneName, SelfTestChecks.SceneName)
             ?? MoveToLead(
                 lead,
                 CameraMode.View,
@@ -58,7 +58,7 @@ internal sealed class SelfTestStage(
 
     /// <summary>Opens the camera regression scene over <paramref name="lead"/>, ending in Off. Returns why it was refused, or null.</summary>
     public string? SetRegression(GposeCharacter lead) =>
-        OpenScene(SelfTestChecks.RegressionName)
+        OpenScene(SelfTestChecks.RegressionName, SelfTestChecks.RegressionFile)
         ?? MoveToLead(lead, CameraMode.Off, feet => SelfTestStaging.SetRegression(game.State, feet));
 
     /// <summary>What the file called <paramref name="name"/> that this build carries holds, or null when it carries none.</summary>
@@ -71,9 +71,9 @@ internal sealed class SelfTestStage(
         return reader.ReadToEnd();
     }
 
-    /// <summary>Opens the scene called <paramref name="name"/> afresh from the copy this build carries. Returns why it was refused, or null.</summary>
-    private string? OpenScene(string name) =>
-        Carried(name) is { } json ? files.Replace(name, json) : $"this build doesn't carry {name}";
+    /// <summary>Opens the scene called <paramref name="name"/> afresh from the <paramref name="file"/> this build carries. Returns why it was refused, or null.</summary>
+    private string? OpenScene(string name, string file) =>
+        Carried(file) is { } json ? files.Replace(name, json) : $"this build doesn't carry {file}";
 
     /// <summary>Moves the open scene to where <paramref name="lead"/> is seen to stand, as <paramref name="move"/> does it, visiting Edit within this one call and ending in <paramref name="to"/>. Returns why it was refused, or null.</summary>
     private string? MoveToLead(GposeCharacter lead, CameraMode to, Func<Vector3, string?> move)

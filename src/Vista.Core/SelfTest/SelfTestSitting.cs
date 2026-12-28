@@ -8,6 +8,10 @@ namespace Vista.Core.SelfTest;
 /// <summary>Whether <paramref name="actor"/>, while they sit, is in the game's <paramref name="seatedMode"/> for the seat with their body drawn where it puts them, past the first frames.</summary>
 public sealed class SelfTestSitting(string actor, byte seatedMode)
 {
+    // The game's mode parameters for the two seats, stated here so the check isn't judged by the numbers Vista seats with.
+    private const byte ChairParam = 2;
+    private const byte GroundParam = 1;
+
     private readonly SelfTestFrames frames = new(SelfTestChecks.Sitting, [actor]);
     private readonly SelfTestWorst body = new("y");
     private int read;
@@ -42,7 +46,7 @@ public sealed class SelfTestSitting(string actor, byte seatedMode)
             return "not read";
         if (seat.Kind is not { } kind)
             return "no seat to judge by";
-        var param = EmoteRules.ModeOf(kind);
+        var param = kind == SeatKind.Chair ? ChairParam : GroundParam;
         if (now.Mode != seatedMode || now.ModeParam != param)
             return $"mode {now.Mode} {now.ModeParam}, expected {seatedMode} {param}";
         return off <= SeenPlace.Held
