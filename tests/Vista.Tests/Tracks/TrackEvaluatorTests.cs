@@ -211,18 +211,17 @@ public class TrackEvaluatorTests
     [Fact]
     public void AFieldOfViewBlendedToTheEdgeOfTheRangeNeverPassesIt()
     {
-        // 5° to 120° and back, held a second at each: near the top, the blend's rounding alone can carry it a float step past 120°.
-        var track = TrackThrough([
-            Point(-10f, fov: EditLimits.MinFov),
-            Point(0f, fov: EditLimits.MaxFov),
-            Point(10f, fov: EditLimits.MinFov),
-        ]);
-        for (var i = 0; i < track.Points.Count; i++)
-            track = TrackEditing.SetHold(track, i, 1f);
-        var evaluator = new TrackEvaluator(track);
+        // Both points recorded at 2.5 radians, about 143°, so both play at 120° and so does all between them. 10 yalms at 5 yalms a
+        // second is u = 0.0935 at 0.187 s, where the points' weights round to 0.975408077 and 0.0245919507, 2.8e-8 over 1 together.
+        // That's 0.6e-7 over 2.0943952, and rounding the first product up adds 1.15e-7: over half the 2.4e-7 between floats there, so
+        // the sum rounds up to the next one, 2.0943954.
+        const double time = 0.187;
+        var evaluator = new TrackEvaluator(TrackThrough([Point(0f, fov: 2.5f), Point(10f, fov: 2.5f)], speed: 5f));
+        var blend = new PathChannel([EditLimits.MaxFov, EditLimits.MaxFov], [0f, 10f]);
 
-        for (var t = 0.0; t <= evaluator.Duration; t += 0.001)
-            Assert.InRange(evaluator.Evaluate(t)!.Value.Fov, EditLimits.MinFov, EditLimits.MaxFov);
+        // The blend alone passes the limit, so this input reaches the edge.
+        Assert.Equal(2.0943954f, blend.At(evaluator.DistanceAt(time)), 0f);
+        Assert.Equal(EditLimits.MaxFov, evaluator.Evaluate(time)!.Value.Fov, 0f);
     }
 
     [Fact]
