@@ -19,5 +19,26 @@
     "line": "public static bool Apart(Vector3 a, Vector3 b) => Vector3.Distance(a, b) > Held;",
     "replacement": "Vector3.Distance(a, b) >= Held",
     "reason": "The two differ only for places exactly 0.05 yalms apart, where either answer will do."
+  },
+  {
+    "file": "src/Vista.Core/SelfTest/AskedAnimation.cs",
+    "mutator": "Equality mutation",
+    "line": "if (moment.Into > length.EndOf(1) - GameEnd.Lead - GameEnd.Margin)",
+    "replacement": "moment.Into >= length.EndOf(1) - GameEnd.Lead - GameEnd.Margin",
+    "reason": "The two differ only at the very moment 0.5 s before a run's end, worked out from 0.4 and 0.1, which no double holds exactly, so rounding already decides that moment."
+  },
+  {
+    "file": "src/Vista.Core/SelfTest/SelfTestActors.cs",
+    "mutator": "Equality mutation",
+    "line": "&& Vector3.Distance(character.Feet, feet + SelfTestChecks.ShotAnchor) < SelfTestChecks.LeadReach",
+    "replacement": "Vector3.Distance(character.Feet, feet + SelfTestChecks.ShotAnchor) <= SelfTestChecks.LeadReach",
+    "reason": "The two differ only for a character exactly √(3.3² + 1²) yalms from the shots' anchor, which no float holds exactly, so rounding already decides that distance."
+  },
+  {
+    "file": "src/Vista.Core/SelfTest/SelfTestStaging.cs",
+    "mutator": "Arithmetic mutation",
+    "line": "(\"Lead's start\", feet + SelfTestChecks.LeadStart),",
+    "replacement": "feet - SelfTestChecks.LeadStart",
+    "reason": "The test scene's anchor is where the lead starts, so the offset is zero and taking it away gives the same place as adding it."
   }
 ]
