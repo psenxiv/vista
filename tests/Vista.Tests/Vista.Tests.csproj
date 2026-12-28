@@ -5,9 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
-  <!-- Coverage for make verify (CollectCoverage=true): Core's line coverage must stay at or above Threshold. -->
+  <!-- Coverage for make verify (CollectCoverage=true): Core's line coverage must stay at or above Threshold. Generated code isn't counted. -->
   <PropertyGroup>
     <Include>[Vista.Core]*</Include>
+    <ExcludeByFile>**/*.g.cs</ExcludeByFile>
     <Threshold>90</Threshold>
     <ThresholdType>line</ThresholdType>
     <CoverletOutputFormat>json</CoverletOutputFormat>
