@@ -742,6 +742,8 @@ public class TrackPlaybackTests
     [InlineData(PlaybackDirection.Forward, 0.2, 0.22)]
     [InlineData(PlaybackDirection.Forward, 0.2, 0.2)]
     [InlineData(PlaybackDirection.Forward, 0.2, 0.3)]
+    // Ping-pong goes round to its start without a cut: held in the first point's hold, and on from the end of its 4 s.
+    [InlineData(PlaybackDirection.PingPong, 0.2, 0.2)]
     [InlineData(PlaybackDirection.PingPong, 3.99, 0.01)]
     public void AShotPutWhereItWasGoingKeepsItsUp(PlaybackDirection direction, double from, double to)
     {

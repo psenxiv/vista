@@ -108,6 +108,25 @@ public class PendingEditTests
         Assert.Null(edit.HeldBy);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ShowingAnotherFieldNeitherAppliesTheHeldValueNorCountsAsShowingItsField(bool active)
+    {
+        var applied = new List<float>();
+        var edit = new PendingEdit<float>(() => true);
+        edit.Hold("height", 0.3f, 0f, applied.Add);
+
+        edit.Settle("depth", active);
+
+        Assert.Empty(applied);
+        Assert.Equal("height", edit.HeldBy);
+
+        // The height field wasn't shown, so its value is applied as the frame ends.
+        edit.SettleUnshown();
+        Assert.Equal([0.3f], applied);
+    }
+
     [Fact]
     public void AShownFieldsValueIsAppliedOnceItIsLetGo()
     {

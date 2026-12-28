@@ -1152,6 +1152,33 @@ public class ActorRowsTests
     }
 
     [Fact]
+    public void GivingAFlagTheSeatItHasChangesNothing()
+    {
+        var (rows, first, _) = TwoSeated();
+        var (version, row) = (rows.Version, rows.Find(first));
+
+        rows.SetSeat(first, 1.0, now => now, rows.Selection);
+
+        Assert.Equal(version, rows.Version);
+        Assert.Same(row, rows.Find(first));
+    }
+
+    [Fact]
+    public void ClearingLeavesNoRowsAndNothingSelected()
+    {
+        var rows = new ActorRows();
+        rows.Add(Someone, Empty());
+        var second = rows.Add(Someone, Two());
+        rows.SelectAction(second, 1);
+
+        rows.Clear();
+
+        Assert.Empty(rows.Rows);
+        SelectedIs(rows, null);
+        Assert.Empty(rows.Picked);
+    }
+
+    [Fact]
     public void NothingTypedInOneChoreographyLandsOnARowOfAnother()
     {
         var (rows, first, _) = TwoSeated();

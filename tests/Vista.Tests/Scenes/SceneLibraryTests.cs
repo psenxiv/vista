@@ -1157,6 +1157,44 @@ public sealed class SceneLibraryTests : IDisposable
     }
 
     [Fact]
+    public void ASceneIsNotCarriedIntoAFolderThatCantBePrepared()
+    {
+        Save("Dawn", "Crane");
+        library.Open("Dawn");
+        temp.BlockSaving("Dawn");
+
+        Assert.Equal((false, "No room."), library.MoveTo(next, () => "No room."));
+
+        Assert.Empty(other.SceneFiles());
+        temp.UnblockSaving("Dawn");
+        AssertStillSavesHere();
+    }
+
+    [Fact]
+    public void ASceneIsCarriedIntoAFolderThatPreparingMakes()
+    {
+        Save("Dawn", "Crane");
+        library.Open("Dawn");
+        temp.BlockSaving("Dawn");
+        // Nothing can be written in the new folder until it's made.
+        Directory.Delete(other.Folder.Root, recursive: true);
+
+        var moved = library.MoveTo(
+            next,
+            () =>
+            {
+                other.Folder.Create();
+                return null;
+            }
+        );
+
+        Assert.Equal((true, null), moved);
+        Assert.Equal("Dawn", next.CurrentName);
+        Assert.Equal(["Dawn.json"], other.SceneFiles());
+        Assert.Equal("Crane", FirstTrackIn(other, "Dawn"));
+    }
+
+    [Fact]
     public void MovingWhileLiveWithNoSceneOpenIsRefused()
     {
         LiveTwoPoints(state);

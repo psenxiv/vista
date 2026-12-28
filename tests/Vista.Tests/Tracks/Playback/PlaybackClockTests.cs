@@ -22,6 +22,9 @@ public class PlaybackClockTests
     [InlineData(10.0, 9.0, 1.0, 0.0, true)]
     [InlineData(10.0, 3.0, 12.0, 5.0, true)]
     [InlineData(10.0, 3.0, 2.0, 5.0, false)]
+    // No step leaves the clock at 3 without reaching the end; a step of the whole 10 s passes it on the way back round to 3.
+    [InlineData(10.0, 3.0, 0.0, 3.0, false)]
+    [InlineData(10.0, 3.0, 10.0, 3.0, true)]
     // A cycle of no length stands still.
     [InlineData(0.0, 0.0, 2.0, 0.0, false)]
     public void AClockWrapsWhenItPassesItsCyclesEnd(double cycle, double from, double step, double to, bool wrapped) =>
