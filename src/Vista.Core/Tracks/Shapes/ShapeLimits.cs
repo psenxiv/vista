@@ -77,7 +77,7 @@ public static class ShapeLimits
     /// <summary>Room left around a shape when placing it, in yalms.</summary>
     public const float Margin = 5f;
 
-    /// <summary>How far a loop's end sits to the side of its start, in yalms, so the track doesn't cross itself.</summary>
+    /// <summary>How far a loop's end sits to the side of its start, in yalms, so its run-out clears its run-in.</summary>
     public const float LoopDrift = 2f;
 
     /// <summary>A kind's fewest, most and starting points.</summary>

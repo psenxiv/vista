@@ -93,7 +93,12 @@ internal static class RegressionScene
             0
         ),
         new("Look At from a flat spiral wound in to the middle: no whip at the end", FlatSpiral(), 0),
+        new("Loop-de-loop shape: upside down over the top, no roll as it points straight up or down", LoopShape(), 0),
     ];
+
+    /// <summary>The Add shape window's loop-de-loop at its defaults, looking along its path.</summary>
+    private static Track LoopShape() =>
+        ShapeTrack.Build(ShapeSettings.Default(ShapeKind.Loop) with { Aim = ShapeAim.Travel }, Fov);
 
     /// <summary>The Add shape window's spiral, flat and wound in as far as it goes round its Look At point.</summary>
     private static Track FlatSpiral() =>

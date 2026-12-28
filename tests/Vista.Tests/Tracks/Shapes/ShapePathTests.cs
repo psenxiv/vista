@@ -102,17 +102,17 @@ public class ShapePathTests
     public void ALoopGoesUpAndOverBetweenItsRuns()
     {
         var s = ShapeSettings.Default(ShapeKind.Loop) with { Radius = 5f, RunLength = 10f, Points = 6, Height = 0f };
-        // 5 sin60° = 4.3301, 5(1 − cos60°) = 2.5, 5(1 − cos120°) = 7.5, and z = −1 + 2i/6 with drift 2.
+        // 5 sin60° = 4.3301, 5(1 − cos60°) = 2.5, 5(1 − cos120°) = 7.5; the loop stands in line, and a drift of 2 puts the runs' far ends 1 either side.
         SameRoute(
             [
                 new(-10, 0, -1),
-                new(0, 0, -1),
-                new(4.3301f, 2.5f, -0.6667f),
-                new(4.3301f, 7.5f, -0.3333f),
+                new(0, 0, 0),
+                new(4.3301f, 2.5f, 0),
+                new(4.3301f, 7.5f, 0),
                 new(0, 10, 0),
-                new(-4.3301f, 7.5f, 0.3333f),
-                new(-4.3301f, 2.5f, 0.6667f),
-                new(0, 0, 1),
+                new(-4.3301f, 7.5f, 0),
+                new(-4.3301f, 2.5f, 0),
+                new(0, 0, 0),
                 new(10, 0, 1),
             ],
             ShapePath.Positions(s)

@@ -159,6 +159,29 @@ public class ShapeTrackTests
         Assert.Empty(new TrackRuns.Run(ShapeTrack.Build(s, 0.78f)).Snaps());
     }
 
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(3f)]
+    [InlineData(6f)]
+    [InlineData(30f)]
+    public void ALoopRidesOverWithoutRolling(float radius)
+    {
+        var settings = ShapeSettings.Default(ShapeKind.Loop) with { Aim = ShapeAim.Travel, Radius = radius };
+        var run = new TrackRuns.Run(ShapeTrack.Build(settings, 0.78f));
+
+        // The loop stands in the x-y plane, so its picture's side is square to it, along z, all the way over. Only the
+        // runs turn it, by their heading: 1 yalm across 15 is 3.8°, and the curve into the loop swings a little past that.
+        var worst = 0f;
+        for (var time = 0.0; time <= run.Duration; time += 1.0 / 60.0)
+        {
+            var (forward, up) = (run.At(time).Forward, run.At(time).Up);
+            var side = Vector3.Normalize(Vector3.Cross(forward, up));
+            worst = MathF.Max(worst, MathF.Acos(Math.Clamp(side.Z, -1f, 1f)) * 180f / MathF.PI);
+        }
+
+        Assert.True(worst < 8f, $"the picture's side turns {worst:0.0}° from the loop's");
+    }
+
     [Fact]
     public void AShapeIsPlacedOnTheGroundAheadOfTheCamera()
     {

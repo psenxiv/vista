@@ -90,6 +90,7 @@ public static class ShapePath
         return p;
     }
 
+    /// <summary>The loop itself stands in line, since one that leans rolls the picture as it points straight up or down; the runs take the step to the side.</summary>
     private static Vector3[] Loop(ShapeSettings s)
     {
         var (n, drift) = (s.Points, ShapeLimits.LoopDrift);
@@ -98,11 +99,7 @@ public static class ShapePath
         for (var i = 0; i <= n; i++)
         {
             var phi = MathF.Tau * i / n;
-            p[i + 1] = new Vector3(
-                s.Radius * MathF.Sin(phi),
-                s.Height + s.Radius * (1f - MathF.Cos(phi)),
-                -drift / 2f + drift * i / n
-            );
+            p[i + 1] = new Vector3(s.Radius * MathF.Sin(phi), s.Height + s.Radius * (1f - MathF.Cos(phi)), 0f);
         }
         p[n + 2] = new Vector3(s.RunLength, s.Height, drift / 2f);
         return p;
