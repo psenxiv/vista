@@ -23,7 +23,8 @@ internal sealed class SelfTestRunner(
     /// <summary>How many frames the error handling check waits for Vista to stop.</summary>
     private const int StopWaitFrames = 10;
 
-    private const string Reason = "self-test";
+    /// <summary>Why the run lets go of things, as the log gives it.</summary>
+    internal const string Reason = "self-test";
 
     private readonly List<SelfTestResult> results = [];
     private readonly GameSideChecks gameSide = new(game, choreography);
@@ -72,11 +73,7 @@ internal sealed class SelfTestRunner(
         var now = DateTime.Now;
         Say(SelfTestReport.WindowStartLine(Plugin.Build, now), SelfTestReport.StartLine(Plugin.Build, now));
         if (CameraAccess.ReadFovLimits() is { } limits)
-            Plugin.Log.Information(
-                "[selftest] the game's field of view limits: {Min:G9} to {Max:G9}",
-                limits.Min,
-                limits.Max
-            );
+            SelfTestLog.Write("the game's field of view limits: {Min:G9} to {Max:G9}", limits.Min, limits.Max);
         steps = Run().GetEnumerator();
     }
 
@@ -148,7 +145,7 @@ internal sealed class SelfTestRunner(
         }
         catch (Exception ex)
         {
-            Plugin.Log.Error(ex, "[selftest] reading the actors threw");
+            SelfTestLog.Threw(ex, "reading the actors threw");
             CutShort($"reading the actors threw {ex.GetType().Name}: {ex.Message}");
         }
     }
@@ -180,7 +177,7 @@ internal sealed class SelfTestRunner(
         }
         catch (Exception ex)
         {
-            Plugin.Log.Error(ex, "[selftest] the run threw");
+            SelfTestLog.Threw(ex, "the run threw");
             CutShort($"threw {ex.GetType().Name}: {ex.Message}");
         }
 
@@ -231,7 +228,7 @@ internal sealed class SelfTestRunner(
     {
         if (CameraAccess.ReadState() is not { } before)
         {
-            Report(SelfTestResult.Fail("camera round trip", "the camera couldn't be read"));
+            Report(SelfTestRules.CameraRoundTrip([], 0, null, null));
             yield break;
         }
 
@@ -418,7 +415,7 @@ internal sealed class SelfTestRunner(
         }
         catch (Exception ex)
         {
-            Plugin.Log.Error(ex, "[selftest] letting go threw");
+            SelfTestLog.Threw(ex, "letting go threw");
             Report(SelfTestResult.Fail("run", $"letting go threw {ex.GetType().Name}: {ex.Message}"));
         }
 

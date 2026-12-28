@@ -54,28 +54,9 @@ public class SelfTestReportTests
         Assert.Equal("[selftest] PASS input hooks: all", SelfTestResult.Pass("input hooks", "all").Line);
     }
 
-    // The log's lines for the six checks that aren't of the test scenes, which are read back by their exact form.
-    [Theory]
-    [InlineData("touch points", "4 of 4 installed", "[selftest] PASS touch points: 4 of 4 installed")]
-    [InlineData(
-        "camera round trip",
-        "3 frames read back exactly; handed back 0.00 cm and 0.000° from where it was",
-        "[selftest] PASS camera round trip: 3 frames read back exactly; handed back 0.00 cm and 0.000° from where it was"
-    )]
-    [InlineData("movement lock", "counter 2 then 3 then 2", "[selftest] PASS movement lock: counter 2 then 3 then 2")]
-    [InlineData("game UI", "shown, then hidden, then shown", "[selftest] PASS game UI: shown, then hidden, then shown")]
-    [InlineData(
-        "input hooks",
-        "5 of 5 enabled while held, 0 after release",
-        "[selftest] PASS input hooks: 5 of 5 enabled while held, 0 after release"
-    )]
-    [InlineData("error handling", "stopped for a fault", "[selftest] PASS error handling: stopped for a fault")]
-    public void TheLogLineOfEachCheckOutsideGpose(string check, string detail, string line) =>
-        Assert.Equal(line, SelfTestResult.Pass(check, detail).Line);
-
     [Fact]
     public void ARefusalIsTaggedInTheLog() =>
-        Assert.Equal("[selftest] Self-test: log in first.", SelfTestReport.Line("Self-test: log in first."));
+        Assert.Equal("[selftest] Self-test: running; wait for it to end.", SelfTestReport.Line(SelfTestRules.Running));
 
     [Theory]
     [InlineData(SelfTestOutcome.Pass, "0.00 y under the lead", "pass  ground: 0.00 y under the lead")]

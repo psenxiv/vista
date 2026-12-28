@@ -209,6 +209,13 @@ public class SelfTestRulesTests
     }
 
     [Fact]
+    public void ARoundTripOfACameraThatCouldntBeReadFails() =>
+        Assert.Equal(
+            SelfTestResult.Fail("camera round trip", "the camera couldn't be read"),
+            SelfTestRules.CameraRoundTrip([], 0, null, WellFormedFrame)
+        );
+
+    [Fact]
     public void AnExactRoundTripHandedBackWherePasses() =>
         Assert.Equal(
             SelfTestResult.Pass(

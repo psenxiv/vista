@@ -60,17 +60,20 @@ public static class SelfTestRules
                 : Invariant($"the field of view read back as {read.Fov:G9}, written {written.Fov:G9}")
         );
 
-    /// <summary>Check 2: passes when the hook read back every one of <paramref name="frames"/> exactly as written, and the camera was handed back within 1 cm and 0.1° of <paramref name="before"/>.</summary>
+    /// <summary>Check 2: passes when the camera could be read <paramref name="before"/>, the hook read back every one of <paramref name="frames"/> exactly as written, and the camera was handed back within 1 cm and 0.1° of where it was; null is not read.</summary>
     public static SelfTestResult CameraRoundTrip(
         IReadOnlyList<(CameraState Written, CameraState Read)> readBacks,
         int frames,
-        CameraState before,
+        CameraState? before,
         CameraState? after
     )
     {
+        const string check = "camera round trip";
+        if (before is not { } was)
+            return SelfTestResult.Fail(check, "the camera couldn't be read");
         var (readBackPassed, readBack) = ReadBacks(readBacks, frames);
-        var (restorePassed, restore) = Restore(before, after);
-        return SelfTestResult.Of("camera round trip", readBackPassed && restorePassed, $"{readBack}; {restore}");
+        var (restorePassed, restore) = Restore(was, after);
+        return SelfTestResult.Of(check, readBackPassed && restorePassed, $"{readBack}; {restore}");
     }
 
     /// <summary>Check 3: passes when holding raised the counter from <paramref name="start"/> by exactly one and releasing returned it.</summary>

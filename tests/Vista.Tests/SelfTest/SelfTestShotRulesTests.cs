@@ -16,8 +16,12 @@ public class SelfTestShotRulesTests
     private static readonly Guid Watch = SelfTestChecks.WatchTrack;
     private static readonly Guid Follow = SelfTestChecks.FollowTrack;
 
-    /// <summary>Feet at (4, 0, 3), so the aim point is (4, 1.3, 3).</summary>
-    private static readonly LoadedCharacter Lead = new("Wol", "Omega", new Vector3(4f, 0f, 3f));
+    /// <summary>At (4, 0, 3), so the aim point is (4, 1.3, 3), and turned half round to face -Z.</summary>
+    private static readonly ActorRead Lead = At(new Vector3(4f, 0f, 3f), MathF.PI);
+
+    /// <summary>An actor standing there with their body on them.</summary>
+    private static ActorRead At(Vector3 place, float rotation) =>
+        new(place, rotation, place, rotation, Vector3.Zero, 1, 0, 3);
 
     private static SelfTestShotRules Rules(float fovFloor = 0f) => new(SelfTestScene.Build(), fovFloor);
 
@@ -28,7 +32,7 @@ public class SelfTestShotRulesTests
     private static IReadOnlyList<SelfTestResult> Of(
         Guid track,
         CameraState camera,
-        LoadedCharacter? lead,
+        ActorRead? lead,
         double playhead = 3.2
     )
     {
@@ -58,7 +62,7 @@ public class SelfTestShotRulesTests
         var rules = Rules();
         var watching = Watching(0.001f);
         rules.Check(Watch, 3.2, 3.2, watching, watching, Lead);
-        // Facing 0 looks along -Z, so behind is +Z: (4, 2, 6), here 0.0015 y high.
+        // The lead faces -Z, so behind is +Z: (4, 2, 6), here 0.0015 y high.
         var following = Camera(new Vector3(4f, 2.0015f, 6f), new Vector3(4f, 2.0015f, -4f));
         rules.Check(Follow, 12.0, 12.001, following, following, Lead);
 
@@ -143,8 +147,8 @@ public class SelfTestShotRulesTests
 
         Assert.Equal(LiveFailed("the camera wasn't read back"), rules.Results()[0]);
         Assert.Equal(WatchFailed("the camera wasn't read back"), rules.Results()[1]);
-        Assert.Equal(WatchFailed("the lead wasn't found"), Of(Watch, Watching(0f), null)[1]);
-        Assert.Equal(FollowFailed("the lead wasn't found"), Of(Follow, Watching(0f), null)[2]);
+        Assert.Equal(WatchFailed("the lead wasn't read"), Of(Watch, Watching(0f), null)[1]);
+        Assert.Equal(FollowFailed("the lead wasn't read"), Of(Follow, Watching(0f), null)[2]);
     }
 
     [Fact]
@@ -186,13 +190,39 @@ public class SelfTestShotRulesTests
         var follow = SceneEditing.Get(scene, Follow);
         var shifted = follow with { Points = [follow.Points[0] with { Position = new Vector3(1f, 2f, 3f) }] };
         var rules = new SelfTestShotRules(scene with { Tracks = [scene.Tracks[0], shifted] }, 0f);
-        // A character's facing is their rotation turned half round.
-        var lead = new LoadedCharacter("Wol", null, new Vector3(10f, 1f, 20f), rotation + MathF.PI);
+        var lead = At(new Vector3(10f, 1f, 20f), rotation);
         var camera = Camera(new Vector3(x, 3f, z), new Vector3(x, 3f, z + 10f));
 
         rules.Check(Follow, 12.0, 12.0, camera, camera, lead);
 
         Assert.Equal(SelfTestOutcome.Pass, rules.Results()[2].Outcome);
+    }
+
+    /// <summary>The lead seated with a draw offset 0.3 up and 0.2 back, which facing -Z is +Z, so their body is at (4, 0.3, 3.2).</summary>
+    private static readonly ActorRead SeatedLead = Lead with
+    {
+        ModelPosition = new Vector3(4f, 0.3f, 3.2f),
+        DrawOffset = new Vector3(0f, 0.3f, -0.2f),
+    };
+
+    [Fact]
+    public void ASeatedLeadIsFollowedAndWatchedByTheirPlaceNotTheirBody()
+    {
+        // From the actor at (4, 0, 3): 2 up and 3 behind is (4, 2, 6), and the aim point is (4, 1.3, 3).
+        var onActor = Camera(new Vector3(4f, 2f, 6f), new Vector3(4f, 2f, -4f));
+        Assert.Equal(SelfTestOutcome.Pass, Of(Follow, onActor, SeatedLead)[2].Outcome);
+        Assert.Equal(SelfTestOutcome.Pass, Of(Watch, Watching(0f), SeatedLead)[1].Outcome);
+
+        // From the body it would be (4, 2.3, 6.2): √(0.3² + 0.2²) = 0.361 off. The line of sight 0.3 up misses by 0.3.
+        var onBody = Camera(new Vector3(4f, 2.3f, 6.2f), new Vector3(4f, 2.3f, -3.8f));
+        Assert.Equal(
+            FollowFailed("at (4.000, 2.300, 6.200), 0.361 y from (4.000, 2.000, 6.000), expected within 0.002 y"),
+            Of(Follow, onBody, SeatedLead)[2]
+        );
+        Assert.Equal(
+            WatchFailed("the line of sight passed 0.300 y from (4.000, 1.300, 3.000), expected within 0.002 y"),
+            Of(Watch, Camera(new Vector3(4f, 1.6f, -1f), new Vector3(4f, 1.6f, 9f)), SeatedLead)[1]
+        );
     }
 
     [Fact]
@@ -227,15 +257,16 @@ public class SelfTestShotRulesTests
         var end = TimelineLength.Of(rows.Ends, playlist, loops);
         var clock = new TimelineClock();
         var rules = new SelfTestShotRules(state.Scene, 0f);
-        var places = new List<LoadedCharacter>();
+        var places = new List<ActorRead>();
 
         state.Cue();
         state.Play();
         while (!state.CurrentTake!.Value.Finished)
         {
             var on = schedule.At(clock.Time);
-            places.Add(new LoadedCharacter("Wol", "Omega", on.Position, on.Rotation + MathF.PI));
-            characters.Update([places[^1]]);
+            places.Add(At(on.Position, on.Rotation));
+            // A character's facing is their rotation turned half round.
+            characters.Update([new LoadedCharacter("Wol", "Omega", on.Position, on.Rotation + MathF.PI)]);
             var before = state.CurrentTake!.Value;
             var frame = state.LiveFrame(dt)!.Value;
             var after = state.CurrentTake!.Value;

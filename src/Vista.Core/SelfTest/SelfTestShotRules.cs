@@ -2,7 +2,6 @@
 using System.Numerics;
 using Vista.Core.Camera;
 using Vista.Core.Scenes;
-using Vista.Core.Tracks.Aiming;
 using static System.FormattableString;
 
 namespace Vista.Core.SelfTest;
@@ -37,15 +36,8 @@ public sealed class SelfTestShotRules(Scene scene, float fovFloor)
             Fact(SelfTestChecks.FollowTarget, away, follow),
         ];
 
-    /// <summary>Judges a frame of <paramref name="track"/>, <paramref name="head"/> seconds through Live's playlist with the Timeline at <paramref name="playhead"/>: <paramref name="written"/> with the <paramref name="lead"/> as the camera's lookup had them, then <paramref name="read"/> back; null is one not read.</summary>
-    public void Check(
-        Guid track,
-        double head,
-        double playhead,
-        CameraState written,
-        CameraState? read,
-        LoadedCharacter? lead
-    )
+    /// <summary>Judges a frame of <paramref name="track"/>, <paramref name="head"/> seconds through Live's playlist with the Timeline at <paramref name="playhead"/>: <paramref name="written"/> with the <paramref name="lead"/> as the game then held them, then <paramref name="read"/> back; null is one not read.</summary>
+    public void Check(Guid track, double head, double playhead, CameraState written, CameraState? read, ActorRead? lead)
     {
         var watching = track == SelfTestChecks.WatchTrack;
         var off = Math.Abs(playhead - head);
@@ -68,7 +60,7 @@ public sealed class SelfTestShotRules(Scene scene, float fovFloor)
             shot,
             head,
             read is not { } camera ? "the camera wasn't read back"
-                : lead is not { } on ? "the lead wasn't found"
+                : lead is not { } on ? "the lead wasn't read"
                 : watching ? Aimed(camera, on, head)
                 : Placed(camera, on, head)
         );
@@ -82,8 +74,8 @@ public sealed class SelfTestShotRules(Scene scene, float fovFloor)
             follow.Result(Invariant($"the camera within {away.Off:0.0000} y of its place beside the lead")),
         ];
 
-    /// <summary>What's wrong when the camera's line of sight misses the lead's aim point, their feet raised by the aim height; null when it doesn't.</summary>
-    private string? Aimed(CameraState camera, LoadedCharacter lead, double head)
+    /// <summary>What's wrong when the camera's line of sight misses the lead's aim point: the actor's own place raised by the aim height, wherever a seat has their body drawn; null when it doesn't.</summary>
+    private string? Aimed(CameraState camera, ActorRead lead, double head)
     {
         var aim = lead.Position with { Y = lead.Position.Y + aimHeight };
         var (view, toward) = (camera.LookAt - camera.Position, aim - camera.Position);
@@ -98,13 +90,13 @@ public sealed class SelfTestShotRules(Scene scene, float fovFloor)
             );
     }
 
-    /// <summary>What's wrong when the camera isn't at the shot's offset from the lead: X to their right, Y up and Z behind them; null when it is.</summary>
-    private string? Placed(CameraState camera, LoadedCharacter lead, double head)
+    /// <summary>What's wrong when the camera isn't at the shot's offset from the actor's own place, wherever a seat has their body drawn: X to their right, Y up and Z behind them; null when it is.</summary>
+    private string? Placed(CameraState camera, ActorRead lead, double head)
     {
-        // A facing of 0 looks along -Z with +X on the right, and grows turning left.
-        var (sin, cos) = MathF.SinCos(lead.Facing);
-        var ahead = new Vector3(-sin, 0f, -cos);
-        var right = new Vector3(cos, 0f, -sin);
+        // A rotation of 0 looks along +Z with -X on the right, and grows turning left.
+        var (sin, cos) = MathF.SinCos(lead.Rotation);
+        var ahead = new Vector3(sin, 0f, cos);
+        var right = new Vector3(-cos, 0f, sin);
         var place = lead.Position + (right * offset.X) + (Vector3.UnitY * offset.Y) - (ahead * offset.Z);
         var off = Vector3.Distance(camera.Position, place);
         away.See(Following, head, off);

@@ -46,14 +46,13 @@ internal sealed class SelfTestStage(
         do yield return waited;
         while (!choreography.PanelOpen && ++waited < OpenWaitFrames);
 
-        if (choreography.PanelOpen)
+        Refusal = RunSteps.NotOpen(choreography);
+        if (Refusal is null)
             act(() =>
                 Refusal =
                     GiveRow(SelfTestChecks.LeadRow, "lead", lead)
                     ?? GiveRow(SelfTestChecks.PartnerRow, "partner", partner)
             );
-        else
-            Refusal = "the Timeline window didn't open";
     }
 
     /// <summary>Opens the camera regression scene over <paramref name="lead"/>, ending in Off. Returns why it was refused, or null.</summary>
@@ -89,7 +88,7 @@ internal sealed class SelfTestStage(
         }
         finally
         {
-            game.Release("self-test", to);
+            game.Release(SelfTestRunner.Reason, to);
         }
     }
 

@@ -1,19 +1,19 @@
 #if DEBUG
+using Vista.Core.Display;
 using Vista.Core.SelfTest;
+using Vista.Core.Session;
 using Vista.Plugin.Choreography;
+using Vista.Plugin.Session;
 
 namespace Vista.Plugin.SelfTest;
 
-/// <summary>What the checks that play the Timeline share: waiting for a step, and whether the Timeline holds the actors chosen.</summary>
+/// <summary>What the checks share: waiting for a step, and why Live, the Timeline or its window isn't as they need it.</summary>
 internal static class RunSteps
 {
-    /// <summary>How long, in milliseconds, each step waited for is given, and what plays to move on: taking hold is tried every quarter of a second.</summary>
-    public const long Wait = 5000;
-
     /// <summary>Yields a frame at a time until <paramref name="met"/> or it has taken too long.</summary>
     public static IEnumerable<int> Until(Func<bool> met)
     {
-        for (var until = Environment.TickCount64 + Wait; !met() && Environment.TickCount64 < until; )
+        for (var until = Environment.TickCount64 + SelfTestWait.Step; !met() && Environment.TickCount64 < until; )
             yield return 0;
     }
 
@@ -26,15 +26,25 @@ internal static class RunSteps
     /// <summary>Which actor the Timeline has let go of and when, or null while it holds both.</summary>
     public static string? LostHold(ChoreographySession choreography, GposeCharacter lead, GposeCharacter partner) =>
         NotHeld(choreography, lead, partner) is var (part, _)
-            ? $"the Timeline let go of the {part} at {Seconds(choreography.Playhead)}"
+            ? $"the Timeline let go of the {part} at {Units.Seconds(choreography.Playhead)}"
             : null;
 
     /// <summary>What a run says while the Timeline still holds someone, or null once it doesn't.</summary>
     public static string? NotLetGo(ChoreographySession choreography) =>
         choreography.HoldsAnyone ? "the Timeline didn't let go of everyone" : null;
 
-    /// <summary>A time as the lines give it.</summary>
-    public static string Seconds(double time) => FormattableString.Invariant($"{time:0.00} s");
+    /// <summary>What a run says when the Timeline's window hasn't opened, or null when it's open.</summary>
+    public static string? NotOpen(ChoreographySession choreography) =>
+        choreography.PanelOpen ? null : "the Timeline window didn't open";
+
+    /// <summary>What a run says when Vista isn't in Live once asked, or null when it is.</summary>
+    public static string? NotLive(GameSession game) =>
+        game.State.Mode == CameraMode.Live
+            ? null
+            : $"Live didn't start: {game.State.LiveRefusal ?? "it gives no reason"}";
+
+    /// <summary>What a run says when Live isn't playing once asked, or null when it is.</summary>
+    public static string? NotPlaying(GameSession game) => game.State.IsPlaying ? null : "Live didn't play";
 
     /// <summary>The first part whose own actor the Timeline doesn't hold, and its row; null when it holds both.</summary>
     private static (string Part, int Row)? NotHeld(

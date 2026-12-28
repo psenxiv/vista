@@ -1,8 +1,7 @@
 #if DEBUG
 using Vista.Core.Camera;
+using Vista.Core.Display;
 using Vista.Core.SelfTest;
-using Vista.Core.Session;
-using Vista.Core.Tracks.Aiming;
 using Vista.Plugin.Choreography;
 using Vista.Plugin.Game;
 using Vista.Plugin.Session;
@@ -18,11 +17,11 @@ internal sealed class ShotChecks(GameSession game, ChoreographySession choreogra
     private GposeCharacter? lead;
     private GposeCharacter? partner;
 
-    // The lead as the camera's lookup had them at the last framework update.
-    private LoadedCharacter? seen;
+    // The lead as the game held them at the last framework update, once the Timeline had placed them.
+    private ActorRead? seen;
 
     // The frame written last, until it's read back, and what it's judged by.
-    private (Guid Track, double Head, double Playhead, CameraState Frame, LoadedCharacter? Lead)? written;
+    private (Guid Track, double Head, double Playhead, CameraState Frame, ActorRead? Lead)? written;
     private SelfTestShotRules? rules;
 
     // True once the frame that finished the playlist is written.
@@ -67,11 +66,9 @@ internal sealed class ShotChecks(GameSession game, ChoreographySession choreogra
     private IEnumerable<int> Begin()
     {
         game.CueLive();
-        if (game.State.Mode != CameraMode.Live)
-        {
-            Refusal = $"Live didn't start: {game.State.LiveRefusal ?? "it gives no reason"}";
+        Refusal = RunSteps.NotLive(game);
+        if (Refusal is not null)
             yield break;
-        }
 
         // At least a frame, since the Timeline goes to 0 as it notices the mode, which would lose Live's first frame.
         yield return 0;
@@ -93,17 +90,15 @@ internal sealed class ShotChecks(GameSession game, ChoreographySession choreogra
         SeeLead();
         Plugin.Camera.SelfTestWatch(Wrote, ReadBack);
         act(choreography.TogglePlay);
-        if (!game.State.IsPlaying)
-        {
-            Refusal = "Live didn't play";
+        Refusal = RunSteps.NotPlaying(game);
+        if (Refusal is not null)
             yield break;
-        }
 
         try
         {
             var began = Environment.TickCount64;
-            var (head, headAt) = (0.0, began);
-            var (playhead, playheadAt) = (choreography.Playhead, began);
+            var live = new SelfTestWait("Live", began, 0.0, TakeWait);
+            var follower = new SelfTestWait("the Timeline", began, choreography.Playhead);
             // The last frame is judged at the hook's next call.
             while (!finished || written is not null)
             {
@@ -112,26 +107,19 @@ internal sealed class ShotChecks(GameSession game, ChoreographySession choreogra
                 SeeLead();
                 if (game.State.CurrentTake is not { } take)
                 {
-                    Refusal = $"Vista left Live at {RunSteps.Seconds(head)}";
+                    Refusal = $"Vista left Live at {Units.Seconds(live.Head)}";
                     yield break;
                 }
 
-                Refusal = RunSteps.LostHold(choreography, lead!, partner!);
-                if (Refusal is not null)
-                    yield break;
-
                 var now = Environment.TickCount64;
-                if (take.Head != head)
-                    (head, headAt) = (take.Head, now);
-                if (choreography.Playhead != playhead)
-                    (playhead, playheadAt) = (choreography.Playhead, now);
                 Refusal =
-                    now - headAt > RunSteps.Wait ? $"Live stood still at {RunSteps.Seconds(head)}"
-                    : now - playheadAt > RunSteps.Wait
-                        ? $"the Timeline isn't following Live: it stood still at {RunSteps.Seconds(playhead)} with Live at {RunSteps.Seconds(head)}"
-                    : now - began > TakeWait
-                        ? $"Live hadn't finished after {TakeWait / 1000} s, at {RunSteps.Seconds(head)}"
-                    : null;
+                    RunSteps.LostHold(choreography, lead!, partner!)
+                    ?? live.See(now, take.Head)
+                    ?? follower.See(
+                        now,
+                        choreography.Playhead,
+                        $"at {Units.Seconds(choreography.Playhead)} with Live at {Units.Seconds(take.Head)}"
+                    );
                 if (Refusal is not null)
                     yield break;
             }
@@ -139,9 +127,9 @@ internal sealed class ShotChecks(GameSession game, ChoreographySession choreogra
         finally
         {
             foreach (var facts in judged.Facts)
-                Plugin.Log.Information("[selftest] {Facts:l}", facts);
-            Plugin.Log.Information(
-                "[selftest] Live: {Writes} frames written over {Updates} updates, {Still} of them with no time passing",
+                SelfTestLog.Write("{Facts:l}", facts);
+            SelfTestLog.Write(
+                "Live: {Writes} frames written over {Updates} updates, {Still} of them with no time passing",
                 writes,
                 updates,
                 still
@@ -156,17 +144,14 @@ internal sealed class ShotChecks(GameSession game, ChoreographySession choreogra
     private IEnumerable<int> End()
     {
         Plugin.Camera.SelfTestProbe(null, null);
-        game.Release("self-test");
+        game.Release(SelfTestRunner.Reason);
         foreach (var frame in RunSteps.Until(() => !choreography.HoldsAnyone))
             yield return frame;
         Refusal = RunSteps.NotLetGo(choreography);
     }
 
-    /// <summary>Notes the lead as the camera's lookup has them, which it keeps until the next framework update. Looked for where they stand rather than from the shots' anchor, so a shot that takes someone else is caught.</summary>
-    private void SeeLead() =>
-        seen = ActorReading.Of(lead!) is { } at
-            ? game.Characters.FindCharacter(lead!.Name, CharacterTable.WorldAt(lead.Index), at.Position)
-            : null;
+    /// <summary>Notes the lead as the game holds them, which is where the next frame's shot is to have them. Read from the game itself, so the lookup the shots use is judged too.</summary>
+    private void SeeLead() => seen = ActorReading.Of(lead!);
 
     /// <summary>Notes a frame as the hook writes it, with where Live, the Timeline and the lead are, up to the one that finishes the playlist.</summary>
     private void Wrote(CameraState frame)

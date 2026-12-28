@@ -28,7 +28,7 @@ internal sealed class SelfTestFrames(string check, IReadOnlyList<string> parts)
     /// <summary>The check's result: a failure when a frame failed or a part had fewer than <paramref name="least"/> judged, else a pass with <paramref name="detail"/>.</summary>
     public SelfTestResult Result(string detail, int least = 1)
     {
-        var frames = Judged == 1 ? "1 frame" : Invariant($"{Judged} frames");
+        var frames = SelfTestReport.Counted(Judged, "frame");
         if (firstFailure is not null)
             return SelfTestResult.Fail(check, $"{frames} judged, {Failed} failed; first failure: {firstFailure}");
         foreach (var part in parts)

@@ -1,6 +1,7 @@
 #if DEBUG
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using Vista.Core.Choreography;
+using Vista.Core.Display;
 using Vista.Core.SelfTest;
 using Vista.Core.Session;
 using Vista.Plugin.Choreography;
@@ -77,17 +78,15 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
     /// <summary>Goes to View with the Timeline open and at its start, and waits for it to hold both actors.</summary>
     private IEnumerable<int> Begin(Action<Action> act)
     {
-        game.Release("self-test", CameraMode.View);
+        game.Release(SelfTestRunner.Reason, CameraMode.View);
         window.IsOpen = true;
         // At least a frame, since the Timeline pauses itself as it notices the mode.
         yield return 0;
         foreach (var frame in RunSteps.Until(() => choreography.PanelOpen))
             yield return frame;
-        if (!choreography.PanelOpen)
-        {
-            Refusal = "the Timeline window didn't open";
+        Refusal = RunSteps.NotOpen(choreography);
+        if (Refusal is not null)
             yield break;
-        }
 
         act(choreography.GoToStart);
         var began = Environment.TickCount64;
@@ -97,8 +96,8 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
         if (Refusal is not null)
             yield break;
 
-        Plugin.Log.Information(
-            "[selftest] the Timeline held both actors {Waited} ms after going to its start",
+        SelfTestLog.Write(
+            "the Timeline held both actors {Waited} ms after going to its start",
             Environment.TickCount64 - began
         );
     }
@@ -138,8 +137,8 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
             )
             {
                 animations.Check(name, time, asked, read?.Timeline);
-                if (asked.Action == AskedAnimation.Sit && row.Schedule.SittingAt(time) is { } seat)
-                    sitting.Check(time, seat, read);
+                if (asked.Action == AskedAnimation.Sit)
+                    sitting.Check(time, SelfTestChecks.LeadSeat, read);
             }
 
             CheckLooks(looks, row, time);
@@ -154,27 +153,22 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
 
         try
         {
-            var (head, movedAt) = (choreography.Playhead, Environment.TickCount64);
+            var playing = new SelfTestWait("the Timeline", Environment.TickCount64, choreography.Playhead);
             while (choreography.Playing)
             {
                 yield return 0;
                 if (LostHold())
                     yield break;
                 placed.AddRange(choreography.Placed);
-                if (choreography.Playhead != head)
-                    (head, movedAt) = (choreography.Playhead, Environment.TickCount64);
-                else if (choreography.Playing && Environment.TickCount64 - movedAt > RunSteps.Wait)
-                {
-                    Refusal = $"the Timeline stood still at {RunSteps.Seconds(head)} while playing";
+                if (choreography.Playing)
+                    Refusal = playing.See(Environment.TickCount64, choreography.Playhead);
+                if (Refusal is not null)
                     yield break;
-                }
             }
 
-            if (choreography.Playhead < choreography.End.Seconds - TimelineLength.SameSeconds)
-            {
-                Refusal = $"the Timeline stopped playing at {RunSteps.Seconds(choreography.Playhead)}, before its end";
+            Refusal = playing.Stopped(choreography.Playhead, choreography.End.Seconds);
+            if (Refusal is not null)
                 yield break;
-            }
 
             // The last frame placed is read as the next begins.
             yield return 0;
@@ -182,7 +176,7 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
         finally
         {
             foreach (var facts in new[] { places.Facts, animations.Facts, sitting.Facts, looks.Facts })
-                Plugin.Log.Information("[selftest] {Facts:l}", facts);
+                SelfTestLog.Write("{Facts:l}", facts);
         }
 
         report(places.Result());
@@ -210,7 +204,7 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
             yield return 0;
         }
 
-        Plugin.Log.Information("[selftest] {Facts:l}", places.Facts);
+        SelfTestLog.Write("{Facts:l}", places.Facts);
         report(places.Result(least: SelfTestChecks.ScrubTimes.Count));
     }
 
@@ -255,12 +249,12 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
                 yield break;
             if (choreography.Playing)
                 continue;
-            Refusal = $"the Timeline stopped playing {RunSteps.Seconds(Since())} after its window closed";
+            Refusal = $"the Timeline stopped playing {Units.Seconds(Since())} after its window closed";
             yield break;
         }
 
-        Plugin.Log.Information(
-            "[selftest] window closed: the lead's target {Before:l} before and {After:l} after {Closed:0.00} s, asked for {Asked:X}",
+        SelfTestLog.Write(
+            "window closed: the lead's target {Before:l} before and {After:l} after {Closed:0.00} s, asked for {Asked:X}",
             before is { } first ? $"{first:X}" : "not read",
             leadTarget is { } last ? $"{last:X}" : "not read",
             Since(),
@@ -279,7 +273,7 @@ internal sealed class TimelineChecks(GameSession game, ChoreographySession chore
     {
         if (choreography.Playing)
             act(choreography.TogglePlay);
-        game.Release("self-test");
+        game.Release(SelfTestRunner.Reason);
         foreach (var frame in RunSteps.Until(() => !choreography.HoldsAnyone))
             yield return frame;
         Refusal = RunSteps.NotLetGo(choreography);

@@ -2,7 +2,6 @@
 using Vista.Core.Camera;
 using Vista.Core.Scenes;
 using Vista.Core.SelfTest;
-using Vista.Core.Session;
 using Vista.Plugin.Game;
 using Vista.Plugin.Session;
 
@@ -53,11 +52,9 @@ internal sealed class RegressionChecks(GameSession game)
             // A frame for the Timeline to notice the scene, and one to notice the mode.
             yield return 0;
             game.CueLive();
-            if (game.State.Mode != CameraMode.Live)
-            {
-                Refusal = $"Live didn't start: {game.State.LiveRefusal ?? "it gives no reason"}";
+            Refusal = RunSteps.NotLive(game);
+            if (Refusal is not null)
                 yield break;
-            }
 
             yield return 0;
             foreach (var frame in Play(cases, report))
@@ -70,7 +67,7 @@ internal sealed class RegressionChecks(GameSession game)
             (runs, written) = (null, null);
         }
 
-        game.Release("self-test");
+        game.Release(SelfTestRunner.Reason);
     }
 
     /// <summary>Plays the playlist to its end, reporting each case once the next begins.</summary>
@@ -80,28 +77,23 @@ internal sealed class RegressionChecks(GameSession game)
         Plugin.Camera.SelfTestWatch(Wrote, ReadBack);
         game.SelfTestStep = Step;
         game.StartPlay();
-        if (!game.State.IsPlaying)
-        {
-            Refusal = "Live didn't play";
+        Refusal = RunSteps.NotPlaying(game);
+        if (Refusal is not null)
             yield break;
-        }
 
         var began = Environment.TickCount64;
         var ended = 0;
         try
         {
-            var (head, headAt, caseAt) = (0.0, began, began);
+            var caseAt = began;
+            var live = new SelfTestWait("Live", began, 0.0, PlayWait);
             while (!judged.Done)
             {
                 yield return 0;
                 var now = Environment.TickCount64;
                 while (judged.TakeOver() is { } over)
                 {
-                    Plugin.Log.Information(
-                        "[selftest] {Facts:l}, in {Took:0.00} s",
-                        over.Facts,
-                        (now - caseAt) / 1000.0
-                    );
+                    SelfTestLog.Write("{Facts:l}, in {Took:0.00} s", over.Facts, (now - caseAt) / 1000.0);
                     caseAt = now;
                     ended++;
                     report(over.Result());
@@ -115,21 +107,15 @@ internal sealed class RegressionChecks(GameSession game)
                     yield break;
                 }
 
-                if (take.Head != head)
-                    (head, headAt) = (take.Head, now);
-                Refusal =
-                    now - headAt > RunSteps.Wait ? $"Live stood still in {cases[ended].Name}"
-                    : now - began > PlayWait
-                        ? $"the cases hadn't finished after {PlayWait / 1000} s, in {cases[ended].Name}"
-                    : null;
+                Refusal = live.See(now, take.Head, $"in {cases[ended].Name}");
                 if (Refusal is not null)
                     yield break;
             }
         }
         finally
         {
-            Plugin.Log.Information(
-                "[selftest] camera regression: {Ended} of {Cases} cases, {Writes} frames, at {Speed:0.#} times real time, in {Took:0.00} s; the longest frame moved them on {Longest:0.000} s",
+            SelfTestLog.Write(
+                "camera regression: {Ended} of {Cases} cases, {Writes} frames, at {Speed:0.#} times real time, in {Took:0.00} s; the longest frame moved them on {Longest:0.000} s",
                 ended,
                 cases.Count,
                 writes,

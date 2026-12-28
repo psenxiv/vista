@@ -17,9 +17,6 @@ internal sealed class GameSideChecks(GameSession game, ChoreographySession chore
     /// <summary>How long, in milliseconds, the game is given to come back to the animation it played: an emote put back starts with its opening.</summary>
     private const long AnimationWait = 5000;
 
-    /// <summary>How many frames the game is given to leave one mode and animation for another, since a started one shows a frame or more later.</summary>
-    private const int SettleFrames = 10;
-
     /// <summary>Where the lead is put, from the scene's anchor, and which way they face there.</summary>
     private static readonly (Vector3 Offset, float Rotation)[] Places =
     [
@@ -56,14 +53,11 @@ internal sealed class GameSideChecks(GameSession game, ChoreographySession chore
     /// <summary>Holds <paramref name="lead"/>, moves them and their model, and lets go, giving each result to <paramref name="report"/>; stops with <see cref="Refusal"/> when they can't be held or let go of.</summary>
     public IEnumerable<int> Run(GposeCharacter lead, Action<SelfTestResult> report)
     {
-        Refusal = null;
-        for (var until = After(LetGoWait); choreography.HoldsAnyone && Environment.TickCount64 < until; )
-            yield return 0;
-        if (choreography.HoldsAnyone)
-        {
-            Refusal = "the Timeline didn't let go of everyone";
+        foreach (var frame in RunSteps.Until(() => !choreography.HoldsAnyone))
+            yield return frame;
+        Refusal = RunSteps.NotLetGo(choreography);
+        if (Refusal is not null)
             yield break;
-        }
 
         var before = ActorReading.Of(lead);
         if (puppet.Take(lead) is { } refused)
@@ -74,7 +68,7 @@ internal sealed class GameSideChecks(GameSession game, ChoreographySession chore
 
         var anchor = game.State.Scene.Anchor.Position;
         // Held still first, so that what they were doing isn't read as a fault of the first place.
-        for (var i = 0; i < SettleFrames; i++)
+        for (var i = 0; i < SelfTestTimelineRules.Changeover; i++)
         {
             Put(anchor, 0f);
             yield return 0;
@@ -101,8 +95,8 @@ internal sealed class GameSideChecks(GameSession game, ChoreographySession chore
                 ActorReading.MoveModel(lead, expected + by);
                 var moved = ActorReading.Of(lead)?.ModelPosition;
                 yield return 0;
-                Plugin.Log.Information(
-                    "[selftest] model moved from {From} to {To:l}, a frame later at {Now:l}",
+                SelfTestLog.Write(
+                    "model moved from {From} to {To:l}, a frame later at {Now:l}",
                     expected,
                     $"{moved}",
                     $"{ActorReading.Of(lead)?.ModelPosition}"
@@ -121,8 +115,8 @@ internal sealed class GameSideChecks(GameSession game, ChoreographySession chore
 
         report(SelfTestStageRules.ModelPutBack(moves));
 
-        LetGo("self-test");
-        for (var until = After(LetGoWait); Holds && Environment.TickCount64 < until; LetGo("self-test"))
+        LetGo(SelfTestRunner.Reason);
+        for (var until = After(LetGoWait); Holds && Environment.TickCount64 < until; LetGo(SelfTestRunner.Reason))
             yield return 0;
         if (Holds)
         {
@@ -130,7 +124,7 @@ internal sealed class GameSideChecks(GameSession game, ChoreographySession chore
             yield break;
         }
 
-        for (var i = 0; i < SettleFrames; i++)
+        for (var i = 0; i < SelfTestTimelineRules.Changeover; i++)
             yield return 0;
         var (after, since) = (ActorReading.Of(lead), Environment.TickCount64);
         while (after?.Timeline != before?.Timeline && Environment.TickCount64 - since < AnimationWait)
@@ -139,9 +133,9 @@ internal sealed class GameSideChecks(GameSession game, ChoreographySession chore
             after = ActorReading.Of(lead);
         }
 
-        Plugin.Log.Information(
-            "[selftest] waited {Frames} frames and {Waited} ms after letting go",
-            SettleFrames,
+        SelfTestLog.Write(
+            "waited {Frames} frames and {Waited} ms after letting go",
+            SelfTestTimelineRules.Changeover,
             Environment.TickCount64 - since
         );
 
