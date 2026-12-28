@@ -3,8 +3,8 @@ using Vista.Core.Choreography;
 
 namespace Vista.Core.SelfTest;
 
-/// <summary>What an actor's body is to play at one time: what it's for, when that play of it began in seconds, and the game's timelines, any of which it may be.</summary>
-public readonly record struct AskedAnimation(string Action, double Began, IReadOnlyList<ushort> Timelines)
+/// <summary>What an actor's body is to play at one time: what it's for, when that play of it began in seconds, the game's timeline, null when it isn't known, and the opening the game plays before it, 0 for none.</summary>
+public readonly record struct AskedAnimation(string Action, double Began, ushort? Main, ushort Opening = 0)
 {
     public const string Walk = "walk";
     public const string Run = "run";
@@ -25,12 +25,12 @@ public readonly record struct AskedAnimation(string Action, double Began, IReadO
         switch (moment.Activity)
         {
             case Activity.Walking:
-                return new AskedAnimation(Walk, moment.Began, [walk]);
+                return new AskedAnimation(Walk, moment.Began, walk);
             case Activity.Running:
-                return new AskedAnimation(Run, moment.Began, [run]);
+                return new AskedAnimation(Run, moment.Began, run);
             case Activity.Emoting when moment is { Emote: { } action, ActionIndex: { } index }:
                 if (emotes(action.Emote) is not { } emote)
-                    return new AskedAnimation(Emote, moment.Began, []);
+                    return new AskedAnimation(Emote, moment.Began, null);
                 if (!emote.Loops)
                 {
                     var length = schedule.FullRunOf(index);
@@ -40,27 +40,22 @@ public readonly record struct AskedAnimation(string Action, double Began, IReadO
                         return null;
                 }
 
-                return new AskedAnimation(Emote, moment.Began, TimelinesOf(emote, schedule.VersionOf(index)));
+                return Of(Emote, moment.Began, emote, schedule.VersionOf(index));
             case Activity.Standing
                 when schedule.Actor.Sitting.IndexAt(time) is { } flag
                     && schedule.Actor.Sitting.Points[flag] is { Value.Kind: { } kind, Time: var sat }:
-                return new AskedAnimation(
-                    Sit,
-                    sat,
-                    seats(kind) is { } seat && emotes(seat.Sit) is { } sit
-                        ? TimelinesOf(sit, new EmoteVersion(sit.Id, false))
-                        : []
-                );
+                return seats(kind) is { } seat && emotes(seat.Sit) is { } sit
+                    ? Of(Sit, sat, sit, new EmoteVersion(sit.Id, false))
+                    : new AskedAnimation(Sit, sat, null);
             default:
                 return null;
         }
     }
 
-    /// <summary>An emote's opening, when it has one, and its main timeline.</summary>
-    private static IReadOnlyList<ushort> TimelinesOf(GameEmote emote, EmoteVersion version)
+    private static AskedAnimation Of(string action, double began, GameEmote emote, EmoteVersion version)
     {
         var (_, main, opening) = emote.Timelines(version);
-        return opening == 0 ? [main] : [opening, main];
+        return new AskedAnimation(action, began, main, opening);
     }
 }
 #endif
