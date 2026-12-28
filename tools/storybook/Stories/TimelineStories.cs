@@ -341,6 +341,31 @@ internal sealed class TimelineWithAFlagSelected : TimelineWithTargets
     public override string Name => "Timeline/Targets, a flag selected";
 }
 
+/// <summary>The playhead at 5 s and the flag at 11.5 s selected, so what holds at the playhead differs from the flag's own target.</summary>
+internal sealed class TimelineWithAFlagFarFromThePlayhead : TimelineWithTargets
+{
+    public TimelineWithAFlagFarFromThePlayhead()
+    {
+        Session.SelectFlag(1, new FlagAt(FlagLane.Target, 2));
+        Session.Drag(5.0);
+    }
+
+    public override string Name => "Timeline/Targets, a flag far from the playhead";
+}
+
+/// <summary>The playhead on the ground's sit and the chair's flag selected, at the narrowest Inspector.</summary>
+internal sealed class TimelineWithAChairSelected : TimelineWithSitting
+{
+    public TimelineWithAChairSelected()
+    {
+        Config.InspectorWidth = PanelWidth.Inspector.Min;
+        Session.SelectFlag(1, new FlagAt(FlagLane.Sitting, 0));
+        Session.Drag(10.0);
+    }
+
+    public override string Name => "Timeline/Sitting, a chair selected, narrowest";
+}
+
 internal sealed class TimelineWithAnExpressionSelected : TimelineWithTargets
 {
     public TimelineWithAnExpressionSelected() => Session.SelectFlag(1, new FlagAt(FlagLane.Expression, 1));

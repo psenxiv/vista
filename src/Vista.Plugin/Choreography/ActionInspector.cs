@@ -10,7 +10,7 @@ using Vista.Plugin.Ui.Widgets;
 
 namespace Vista.Plugin.Choreography;
 
-/// <summary>The selected block's fields, the selected flag's target, expression or sitting, or the selected actor's character and what can be done with them, one to a line.</summary>
+/// <summary>The selected block's fields, the selected flag's target, expression or sitting, or the selected actor's character and what can be done with them, one to a line; an actor's or a flag's under what holds at the playhead.</summary>
 internal sealed class ActionInspector(ChoreographySession choreography)
 {
     private const string RotationField = "rotation";
@@ -18,6 +18,8 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     private const float TitleLeft = 9f;
     private const string SelectCharacter = "Select a character";
     private const string GiveActionsTo = "Give their actions to";
+    private const string SeatHeight = "Seat height";
+    private const string SeatDepth = "Seat depth";
     private const string AimedRotation = "Turns to face the target";
 
     /// <summary>The kinds of length's labels, in <see cref="EmoteLengthKind"/>'s order.</summary>
@@ -62,11 +64,19 @@ internal sealed class ActionInspector(ChoreographySession choreography)
     /// <summary>The width a field takes in its cell, leaving room for its button.</summary>
     private static float FieldWidth => MathF.Max(1f, ImGui.GetContentRegionAvail().X - ButtonRoom);
 
+    /// <summary>The width of the widest name the playhead's lists and fields can have.</summary>
+    private static float PlayheadLabelWidth =>
+        Enum.GetValues<FlagLane>()
+            .Select(FlagLaneNames.Of)
+            .Append(SeatHeight)
+            .Append(SeatDepth)
+            .Max(label => ImGui.CalcTextSize(label).X);
+
     private readonly PendingEdit<float> pending = new(() => choreography.CanEdit);
 
     private string expressionSearch = string.Empty;
 
-    // The expressions found for the search text, kept while the list is open.
+    // The expressions found for the search text, found afresh each time a list opens.
     private (string Text, IReadOnlyList<ActorExpression> Found)? expressionFound;
 
     // What was selected at the last draw, which a value typed then was typed with.
@@ -95,13 +105,11 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         DrawCharacter(row, acting);
         if (row is null)
             return;
-        if (selectedFlag is { } flag)
-            DrawFlag(row, flag, selection);
-        else if (action is { } index)
+        if (action is { } index)
             using (ImRaii.Disabled(!choreography.CanEdit))
                 DrawAction(new Shown(row.Id, index, row.Schedule, selection));
         else
-            DrawActor(row, selection);
+            DrawActor(row, selectedFlag, selection);
     }
 
     /// <summary>The selected actor's character, or a prompt to select one, as a list that selects anyone in GPose and gives the actor's actions to those with none; with the actor's ring while <paramref name="ring"/>.</summary>
@@ -130,37 +138,51 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             DrawOthers(row);
     }
 
-    /// <summary>What can be done with an actor with no action selected, and why they can't be given any if so.</summary>
-    private void DrawActor(ActorRow row, RowsSelection selection)
+    /// <summary>What holds at the playhead for an actor with no action selected, then their selected flag or what can be done with their start.</summary>
+    private void DrawActor(ActorRow row, FlagAt? flag, RowsSelection selection)
     {
         if (!choreography.IsMissing(row.Id))
             DrawProblem(choreography.ProblemOf(row.Id));
-        var targets = row.Schedule.Actor.Targets;
-        var playhead = choreography.Playhead;
-        var target = targets.IndexAt(playhead) is { } at ? targets.Points[at].Value : ActorTarget.Nobody;
-        var expression = row.Schedule.ExpressionAt(playhead) ?? ActorExpression.None;
-        var sitting = row.Schedule.SittingAt(playhead) ?? ActorSitting.Standing;
-        using (var table = ImRaii.Table("flags", 3, ImGuiTableFlags.SizingFixedFit))
-            if (table)
-            {
-                SetUpColumns();
-                DrawTarget(row, target, choreography.AddTarget);
-                DrawExpression(expression, choreography.AddExpression);
-                DrawSitting(sitting.Kind, kind => choreography.AddSitting(new ActorSitting(kind)));
-                if (sitting.Kind is { } seat)
-                    DrawSeatFields(
-                        sitting,
-                        seat,
-                        $"actor-{row.Id}",
-                        choreography.AddSitting,
-                        change => choreography.SeatFrom(row.Id, playhead, change, selection)
-                    );
-            }
+        DrawAtPlayhead(row, flag is null, selection);
+        if (flag is { } selected)
+        {
+            DrawFlag(row, selected, selection);
+            return;
+        }
 
         DrawPlaceOnGround();
         using (ImRaii.Disabled(!choreography.CanBringStartToCamera))
             if (Layout.TextButton("Move start to camera", ImGui.GetContentRegionAvail().X))
                 choreography.BringStartToCamera();
+    }
+
+    /// <summary>The playhead's time, and the target, expression and sitting there, each setting its lane from the playhead on; with the seat's own fields when <paramref name="seatFields"/>.</summary>
+    private void DrawAtPlayhead(ActorRow row, bool seatFields, RowsSelection selection)
+    {
+        var playhead = choreography.Playhead;
+        ImGui.AlignTextToFramePadding();
+        using (ImRaii.PushColor(ImGuiCol.Text, UiColours.Muted()))
+            ImGui.TextUnformatted($"At playhead {Units.Clock(playhead)}");
+        var targets = row.Schedule.Actor.Targets;
+        var target = targets.IndexAt(playhead) is { } at ? targets.Points[at].Value : ActorTarget.Nobody;
+        var expression = row.Schedule.ExpressionAt(playhead) ?? ActorExpression.None;
+        var sitting = row.Schedule.SittingAt(playhead) ?? ActorSitting.Standing;
+        using var table = ImRaii.Table("flags", 3, ImGuiTableFlags.SizingFixedFit);
+        if (!table)
+            return;
+        // As wide with the seat's fields as without, so that the lists don't shift as they come and go.
+        SetUpColumns(PlayheadLabelWidth);
+        DrawTarget(row, target, choreography.AddTarget);
+        DrawExpression(expression, choreography.AddExpression);
+        DrawSitting(sitting.Kind, kind => choreography.AddSitting(new ActorSitting(kind)));
+        if (seatFields && sitting.Kind is { } seat)
+            DrawSeatFields(
+                sitting,
+                seat,
+                $"actor-{row.Id}",
+                choreography.AddSitting,
+                change => choreography.SeatFrom(row.Id, playhead, change, selection)
+            );
     }
 
     private bool AnyoneElse(ActorRow row)
@@ -182,7 +204,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
                 choreography.Reassign(row.Id, actor);
     }
 
-    /// <summary>A flag's time and the target, expression or sitting it sets, or nothing when the row hasn't got it.</summary>
+    /// <summary>Under a line, a flag's time and the target, expression or sitting it sets, or nothing when the row hasn't got it.</summary>
     private void DrawFlag(ActorRow row, FlagAt flag, RowsSelection selection)
     {
         if (!row.Has(flag))
@@ -195,6 +217,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             FlagLane.Sitting => actor.Sitting.Points[index].Time,
             _ => throw new ArgumentOutOfRangeException(nameof(flag), flag, "There's no such row of flags."),
         };
+        ImGui.Separator();
         Title(row.Id, $"{FlagLaneNames.Of(flag.Lane)} at {Units.Seconds(time)}");
         using var table = ImRaii.Table("flag", 3, ImGuiTableFlags.SizingFixedFit);
         if (!table)
@@ -261,10 +284,10 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         using var combo = ImRaii.Combo("##expression", choreography.ExpressionName(shown), ImGuiComboFlags.HeightLarge);
         if (!combo)
-        {
-            expressionFound = null;
             return;
-        }
+        // The list for the playhead and a selected flag's share this, and only one is open at a time.
+        if (ImGui.IsWindowAppearing())
+            expressionFound = null;
         var entered = SearchBox.Draw(ref expressionSearch, ImGuiInputTextFlags.EnterReturnsTrue);
         var text = expressionSearch.Trim();
         if (expressionFound is not { } cached || cached.Text != text)
@@ -337,7 +360,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
             return;
         SeatField(
             id,
-            "Seat height",
+            SeatHeight,
             "height",
             FontAwesomeIcon.ArrowsAltV,
             shown.Height,
@@ -346,7 +369,7 @@ internal sealed class ActionInspector(ChoreographySession choreography)
         );
         SeatField(
             id,
-            "Seat depth",
+            SeatDepth,
             "depth",
             FontAwesomeIcon.ArrowsAltH,
             shown.Depth,
@@ -412,10 +435,11 @@ internal sealed class ActionInspector(ChoreographySession choreography)
 
     private static readonly SeatKind?[] Kinds = [null, SeatKind.Chair, SeatKind.Ground];
 
-    private static void SetUpColumns()
+    /// <summary>The columns fields are laid out in: icon, name, and the field in the rest; the names <paramref name="labels"/> wide, or as wide as the widest drawn when that's 0.</summary>
+    private static void SetUpColumns(float labels = 0f)
     {
         ImGui.TableSetupColumn("##icon", ImGuiTableColumnFlags.WidthFixed);
-        ImGui.TableSetupColumn("##label", ImGuiTableColumnFlags.WidthFixed);
+        ImGui.TableSetupColumn("##label", ImGuiTableColumnFlags.WidthFixed, labels);
         ImGui.TableSetupColumn("##field", ImGuiTableColumnFlags.WidthStretch);
     }
 
