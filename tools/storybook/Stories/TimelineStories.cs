@@ -311,7 +311,7 @@ internal class TimelineWithSitting : TimelineStory
             : ChangePoints<ActorSitting>.None;
 }
 
-/// <summary>The same, with the playhead in the chair and the actor selected, so the Inspector shows the sit there.</summary>
+/// <summary>The same, with the playhead in the chair and only the actor selected, so the Inspector shows Chair and no settings of the seat.</summary>
 internal sealed class TimelineSeatedAtThePlayhead : TimelineWithSitting
 {
     private bool there;
@@ -507,17 +507,16 @@ internal sealed class TimelineDraggingSpeed : TimelineDraggingTimes
     protected override float By => -60f;
 }
 
-/// <summary>The seat height at the playhead dragged and still held, with only the actor selected as it began: the flag it adds is on the row, and the Inspector stays as it was.</summary>
-internal class TimelineDraggingASeat : TimelineWithSitting
+/// <summary>A chair flag's Seat height field dragged up and still held.</summary>
+internal sealed class TimelineDraggingASeat : TimelineWithSitting
 {
+    // Where the field is in the picture.
+    private static readonly Vector2 Field = new(800f, 430f);
     private int frame;
 
-    public TimelineDraggingASeat() => Session.Drag(4.0);
+    public TimelineDraggingASeat() => Session.SelectFlag(1, new FlagAt(FlagLane.Sitting, 0));
 
-    public override string Name => "Timeline/Dragging a field, a seat at the playhead";
-
-    /// <summary>Where the field is in the picture.</summary>
-    protected virtual Vector2 Field => new(800f, 358f);
+    public override string Name => "Timeline/Dragging a field, a seat";
 
     public override void Draw(Vector2 origin, Vector2 size, float dt)
     {

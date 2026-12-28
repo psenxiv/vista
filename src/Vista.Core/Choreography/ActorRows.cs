@@ -329,10 +329,10 @@ public sealed class ActorRows
             SelectedFlag = null;
     }
 
-    /// <summary>Gives a row back the actor and the placing it has in <paramref name="was"/>, selecting it and no flag for <paramref name="flagless"/>, or keeping what's selected.</summary>
-    public void PutBack(ActorRow was, bool flagless)
+    /// <summary>Gives a row back the actor and the placing it has in <paramref name="was"/>, keeping what's selected.</summary>
+    public void PutBack(ActorRow was)
     {
-        Set(was.Id, was.Schedule.Actor, flag: flagless ? new FlagAt(FlagLane.Sitting, -1) : null);
+        Set(was.Id, was.Schedule.Actor);
         if (Find(was.Id) is { } row)
             Replace(row with { Placed = was.Placed });
     }
@@ -344,37 +344,6 @@ public sealed class ActorRows
             Set(id, actor);
         else if (typed.Choreography == choreography && Find(id) is { } row)
             Give(row, actor);
-    }
-
-    /// <summary>Changes how a row's actor is seated from <paramref name="time"/>, selecting the flag that does only while <paramref name="typed"/> is still selected.</summary>
-    public SeatOutcome SeatFrom(int id, double time, Func<ActorSitting, ActorSitting> change, RowsSelection typed)
-    {
-        if (
-            typed.Choreography != choreography
-            || Find(id) is not { } row
-            || row.Schedule.SittingAt(time) is not { Seated: true } now
-        )
-            return SeatOutcome.Unchanged;
-        var before = row.Schedule.Actor;
-        var (actor, flag) = FlagEditing.AddSitting(before, time, change(now));
-        if (flag < 0)
-            return SeatOutcome.Unchanged;
-        if (Selection == typed)
-        {
-            Set(id, actor, flag: new FlagAt(FlagLane.Sitting, flag));
-            return SeatOutcome.Selected;
-        }
-
-        Give(row, actor);
-        // A flag put in before the selected one moves it along.
-        if (
-            id == selected
-            && SelectedFlag is { Lane: FlagLane.Sitting } held
-            && held.Index >= flag
-            && actor.Sitting.Count > before.Sitting.Count
-        )
-            SelectedFlag = held with { Index = held.Index + 1 };
-        return SeatOutcome.Seated;
     }
 
     /// <summary>Changes the seat of a row's sitting flag at <paramref name="time"/>, unless it's gone or the rows are of another choreography than <paramref name="typed"/>.</summary>

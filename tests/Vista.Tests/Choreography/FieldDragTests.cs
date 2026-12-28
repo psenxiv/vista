@@ -49,16 +49,6 @@ public class FieldDragTests
         return row;
     }
 
-    private FieldDrag RaisingFrom(int row, double time) =>
-        FieldDrag.SeatFrom(
-            rows,
-            rows.Find(row)!,
-            time,
-            0f,
-            Units.YalmsUnitField,
-            (now, value) => now with { Height = value }
-        );
-
     private void FlagsAre(int row, params (double Time, ActorSitting Sitting)[] flags) =>
         Assert.Equal(
             flags.Select(f => new ChangePoint<ActorSitting>(f.Time, f.Sitting)),
@@ -82,7 +72,6 @@ public class FieldDragTests
 
         // 2 from the start at 0, not 1 and then 2 more.
         Assert.Equal(new Vector3(2f, 0f, 0f), rows.Find(row)!.Schedule.Actor.Position);
-        Assert.True(drag.Changed);
     }
 
     [Theory]
@@ -102,7 +91,6 @@ public class FieldDragTests
         history.Release();
 
         Assert.Same(before, rows.Find(row)!.Schedule.Actor);
-        Assert.False(drag.Changed);
         Assert.Null(history.UndoStamp);
     }
 
@@ -162,52 +150,30 @@ public class FieldDragTests
     }
 
     [Fact]
-    public void ASeatDraggedWithOnlyTheActorSelectedAddsOneFlagAtItsTimeAndSelectsIt()
+    public void ASelectedFlagsSeatDraggedBackIsAsItWasAndRecordsNothing()
     {
         var row = Seated();
-        var drag = RaisingFrom(row, 5.0);
-
-        drag.To(rows, 0.1f);
-        Assert.True(drag.CanGoOn(rows));
-        drag.To(rows, 0.3f);
-
-        Assert.Equal(5.0, drag.Time);
-        // The chair in pose 1 holds at 5 s, so the flag there is that seat, raised by the last value.
-        FlagsAre(row, (1.0, new(SeatKind.Chair, 1)), (5.0, new(SeatKind.Chair, 1, 0.3f)), (8.0, ActorSitting.Standing));
-        Assert.Equal(new FlagAt(FlagLane.Sitting, 1), rows.SelectedFlag);
-        Assert.True(drag.CanGoOn(rows));
-    }
-
-    [Fact]
-    public void ASeatDraggedBackTakesItsFlagAwayAndRecordsNothing()
-    {
-        var row = Seated();
+        rows.SelectFlag(row, new FlagAt(FlagLane.Sitting, 0));
         Assert.False(rows.Find(row)!.Placed);
-        var drag = RaisingFrom(row, 5.0);
+        var drag = FieldDrag.Of(
+            rows,
+            rows.Find(row)!,
+            0f,
+            Units.YalmsUnitField,
+            (s, value) => FlagEditing.SetSitting(s.Actor, 0, new(SeatKind.Chair, 1, value))
+        );
 
         history.Hold();
         drag.To(rows, 0.3f);
+        FlagsAre(row, (1.0, new(SeatKind.Chair, 1, 0.3f)), (8.0, ActorSitting.Standing));
         drag.To(rows, 0f);
         history.Release();
 
         FlagsAre(row, (1.0, new(SeatKind.Chair, 1)), (8.0, ActorSitting.Standing));
-        Assert.Null(rows.SelectedFlag);
-        Assert.Equal(row, rows.Selected?.Id);
+        Assert.Equal(new FlagAt(FlagLane.Sitting, 0), rows.SelectedFlag);
+        // A row with flags and no actions is marked placed as it's changed, which has to be undone too.
         Assert.False(rows.Find(row)!.Placed);
         Assert.Null(history.UndoStamp);
         Assert.True(drag.CanGoOn(rows));
-    }
-
-    [Fact]
-    public void ASeatDraggedWhereNobodySitsChangesNothing()
-    {
-        var row = Seated();
-        var before = rows.Find(row)!.Schedule.Actor;
-
-        // Standing again from 8 s.
-        RaisingFrom(row, 9.0).To(rows, 0.3f);
-
-        Assert.Same(before, rows.Find(row)!.Schedule.Actor);
-        Assert.Null(rows.SelectedFlag);
     }
 }

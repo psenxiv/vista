@@ -15,19 +15,6 @@ internal sealed partial class ChoreographySession
     public void SetSitting(int row, int flag, ActorSitting sitting) =>
         SetFlag(row, actor => FlagEditing.SetSitting(actor, flag, sitting));
 
-    /// <summary>Changes how a row's actor is seated from <paramref name="time"/>, by a field typed with <paramref name="typed"/> selected.</summary>
-    public void SeatFrom(int row, double time, Func<ActorSitting, ActorSitting> change, RowsSelection typed)
-    {
-        if (!CanEdit || cast.Of(row) is not { Present: true } actor)
-            return;
-        var outcome = SeatOutcome.Unchanged;
-        if (!Change(() => outcome = Rows.SeatFrom(row, time, change, typed)) || outcome == SeatOutcome.Unchanged)
-            return;
-        if (outcome == SeatOutcome.Selected)
-            ClearPoints();
-        actor.Asked = true;
-    }
-
     /// <summary>Changes the seat of a row's sitting flag at <paramref name="time"/>, by a field typed with <paramref name="typed"/> selected.</summary>
     public void SetSeat(int row, double time, Func<ActorSitting, ActorSitting> change, RowsSelection typed)
     {

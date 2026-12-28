@@ -13,9 +13,6 @@ internal sealed class InspectorDrag(ChoreographySession choreography)
     private bool missing;
     private bool drawn;
 
-    /// <summary>The time the field being dragged adds its flag at, or null.</summary>
-    public double? Time => drag?.Time;
-
     /// <summary>Gives field <paramref name="id"/>'s next value to what it's for, which <paramref name="begin"/> says as its drag begins.</summary>
     public void To(string id, float value, Func<FieldDrag?> begin)
     {
@@ -68,10 +65,9 @@ internal sealed class InspectorDrag(ChoreographySession choreography)
 
     private void Stop()
     {
-        if (drag is not { } done)
+        if (drag is null)
             return;
         drag = null;
-        choreography.EndField(done);
         hold.End();
     }
 
