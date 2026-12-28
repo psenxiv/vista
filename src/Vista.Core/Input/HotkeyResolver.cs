@@ -24,9 +24,11 @@ public static class HotkeyResolver
         HotkeyTable.RestoreGameUi,
     ];
 
-    /// <summary>The press <paramref name="key"/> with <paramref name="held"/> is in <paramref name="context"/>, or null when it isn't Vista's; Ctrl and Alt must match the hotkey's, Shift never matters.</summary>
+    /// <summary>The press <paramref name="key"/> with <paramref name="held"/> is in <paramref name="context"/>, or null when it isn't Vista's or a prompt is open; Ctrl and Alt must match the hotkey's, Shift never matters.</summary>
     public static HotkeyPress? Resolve(Key key, Modifiers held, HotkeyContext context)
     {
+        if (context.PromptOpen)
+            return null;
         var modifiers = held & ~Modifiers.Shift;
         foreach (var entry in Presses)
         {

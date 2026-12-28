@@ -362,7 +362,10 @@ public sealed class Plugin : IDalamudPlugin
             HotkeyResolver.Resolve(
                 HotkeyTable.RestoreGameUi.Hotkey.Key,
                 HotkeyKeys.HeldModifiers(),
-                HotkeyContext.Of(game.State)
+                HotkeyContext.Of(game.State) with
+                {
+                    PromptOpen = PromptDialog.IsOpen,
+                }
             )
                 is { Entry: var entry, Acts: true }
             && entry == HotkeyTable.RestoreGameUi;

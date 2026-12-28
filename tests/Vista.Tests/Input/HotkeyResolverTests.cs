@@ -394,6 +394,26 @@ public class HotkeyResolverTests
         }
     }
 
+    // The table above has what each press is with no prompt open, the context's default.
+    [Theory]
+    [InlineData(CameraMode.Off)]
+    [InlineData(CameraMode.View)]
+    [InlineData(CameraMode.Editing)]
+    [InlineData(CameraMode.Live)]
+    public void BehindAPromptNoPressResolves(CameraMode mode)
+    {
+        foreach (var timeline in new[] { default, new TimelineKeys(true, true, true) })
+        {
+            var context = new HotkeyContext(mode, true, true, true, Timeline: timeline, PromptOpen: true);
+            foreach (var hotkey in HotkeyResolver.Presses.Select(entry => entry.Hotkey))
+            {
+                Assert.Null(HotkeyResolver.Resolve(hotkey.Key, hotkey.Modifiers, context));
+                if (hotkey.Alternate is { } alternate)
+                    Assert.Null(HotkeyResolver.Resolve(alternate, hotkey.Modifiers, context));
+            }
+        }
+    }
+
     private static readonly TimelineKeys Panel = new(Open: true, CanDelete: false, GizmoShown: false);
 
     [Theory]

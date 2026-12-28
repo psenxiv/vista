@@ -2,6 +2,7 @@ using Dalamud.Game.ClientState.Keys;
 using Vista.Core.Input;
 using Vista.Plugin.Game;
 using Vista.Plugin.Session;
+using Vista.Plugin.Ui.Widgets;
 using static Vista.Plugin.Ui.Widgets.Refusal;
 
 namespace Vista.Plugin.Editor;
@@ -20,17 +21,12 @@ internal sealed class EditorKeys
         .Select(key => new WatchedKey(key, HotkeyKeys.Virtual(key)))
         .ToArray();
 
-    private readonly bool[] held = new bool[Watched.Length];
+    private readonly PressEdge[] edges = [.. Watched.Select(_ => new PressEdge())];
 
     /// <summary>Reads the keys, acts on new presses and hides ours from the game. Call from Framework.Update.</summary>
     public void Update(GameSession game, PointGizmo gizmo, EditorLayer layer)
     {
-        if (PhysicalKeys.IsTyping())
-        {
-            Array.Clear(held);
-            return;
-        }
-
+        var typing = PhysicalKeys.IsTyping();
         var modifiers = HotkeyKeys.HeldModifiers();
         var context = HotkeyContext.Of(game.State);
         context = context with
@@ -38,24 +34,22 @@ internal sealed class EditorKeys
             GizmoTarget = context.GizmoTarget || layer.TurnsShape,
             Timeline = layer.Actors?.Keys ?? default,
         };
+        var acting = context with { PromptOpen = PromptDialog.IsOpen };
 
         for (var i = 0; i < Watched.Length; i++)
         {
             var watched = Watched[i];
             var down = PhysicalKeys.IsDown(watched.Virtual);
-            var pressed = down && !held[i];
-            held[i] = down;
-            if (!down)
+            var pressed = edges[i].Read(down, listening: !typing);
+            if (!down || typing)
                 continue;
 
-            if (HotkeyResolver.Resolve(watched.Key, modifiers, context) is not { } press)
-                continue;
-
-            if (press.Hidden)
+            // Behind a prompt our keys do nothing, but still don't reach the game.
+            if (HotkeyResolver.Resolve(watched.Key, modifiers, context) is { Hidden: true })
                 PhysicalKeys.Hide(watched.Virtual);
-            if (pressed && press.Acts && layer.Actors?.Press(press) == true)
+            if (!pressed || HotkeyResolver.Resolve(watched.Key, modifiers, acting) is not { Acts: true } press)
                 continue;
-            if (pressed && press.Acts && !press.ForTimeline)
+            if (layer.Actors?.Press(press) != true && !press.ForTimeline)
                 Act(game, gizmo, layer, press.Entry);
         }
     }
