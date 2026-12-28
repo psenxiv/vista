@@ -23,11 +23,11 @@ public class SeenPlaceTests
     }
 
     [Fact]
-    public void AModelRaisedAloneIsntApart()
+    public void AModelRaisedAloneIsWhereTheyAreSeen()
     {
-        // Only how far apart on the level counts: 1 y straight up is 0 y aside.
+        // 1 y straight up is 1 y apart, past the 0.05 y held: the actor's height of 2 y and 1 y more.
         var (position, _) = SeenPlace.Of(Actor, 0f, Actor + Vector3.UnitY, 0f);
-        Assert.Equal(Actor, position);
+        Assert.Equal(new Vector3(10f, 3f, -4f), position);
     }
 
     [Theory]
@@ -47,12 +47,15 @@ public class SeenPlaceTests
     }
 
     [Theory]
-    [InlineData(0.051f, true)]
-    [InlineData(0.049f, false)]
-    public void PlacesArePastHeldApartOnTheLevel(float aside, bool apart) =>
-        // Along x and z at once: √(a² + a²) = a·√2, so a = aside/√2 puts them aside apart.
-        Assert.Equal(
-            apart,
-            SeenPlace.Apart(Vector3.Zero, new Vector3(aside / MathF.Sqrt(2f), 5f, aside / MathF.Sqrt(2f)))
-        );
+    // Along (1, 2, 2)/3, which is 1 long: 0.051 y apart, though √(0.017² + 0.034²) = 0.038 y on the level.
+    [InlineData(0.017f, 0.034f, 0.034f, true)]
+    // The same way down.
+    [InlineData(0.017f, -0.034f, 0.034f, true)]
+    // 0.048 y apart the same way.
+    [InlineData(0.016f, 0.032f, 0.032f, false)]
+    // Straight up alone, either side of 0.05 y.
+    [InlineData(0f, 0.051f, 0f, true)]
+    [InlineData(0f, 0.049f, 0f, false)]
+    public void PlacesArePastHeldApartInAnyDirection(float x, float y, float z, bool apart) =>
+        Assert.Equal(apart, SeenPlace.Apart(Vector3.Zero, new Vector3(x, y, z)));
 }

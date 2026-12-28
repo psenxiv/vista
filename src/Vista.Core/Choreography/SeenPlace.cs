@@ -24,6 +24,6 @@ public static class SeenPlace
         return (Apart(model, actor) ? model : actor, turned ? modelFacing : actorRotation);
     }
 
-    /// <summary>True when two places are further apart on the level than moving the actor leaves them.</summary>
-    public static bool Apart(Vector3 a, Vector3 b) => CameraRotation.Sideways(a - b) > Held;
+    /// <summary>True when two places are further apart, in any direction, than moving the actor leaves them.</summary>
+    public static bool Apart(Vector3 a, Vector3 b) => Vector3.Distance(a, b) > Held;
 }

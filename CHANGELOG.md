@@ -18,6 +18,7 @@
 - Fixed actors losing their target when the Timeline window is closed.
 - Fixed walks in the Timeline going through rugs when you double-click them.
 - Fixed cameras aiming at where a character was before another plugin moved them in GPose.
+- Fixed characters raised by another plugin dropping to the ground when the Timeline moves them.
 - Fixed Escape opening the game's menu instead of closing a prompt.
 - Fixed various minor issues.
 
