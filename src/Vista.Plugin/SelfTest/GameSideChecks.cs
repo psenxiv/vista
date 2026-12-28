@@ -45,15 +45,12 @@ internal sealed class GameSideChecks(GameSession game, ChoreographySession chore
     /// <summary>Forgets the lead, writing nothing.</summary>
     public void Forget(string reason) => puppet.Forget(reason);
 
-    /// <summary>The ground under <paramref name="lead"/> and every start and mark of the open scene, looked for as the Timeline does.</summary>
-    public SelfTestResult Ground(GposeCharacter lead)
+    /// <summary>The ground under <paramref name="lead"/> and every start and mark of the test scene around them.</summary>
+    public static SelfTestResult Ground(GposeCharacter lead)
     {
         var feet = GposeCharacters.Where(lead, out _)?.Position;
-        return SelfTestStageRules.Ground(
-            feet?.Y,
-            feet is { } at ? GroundAt(at) : null,
-            [.. SelfTestStaging.Places(game.State.Scene).Select(place => (place.Place, GroundAt(place.At)))]
-        );
+        var (underLead, places) = StageReading.Ground(feet);
+        return SelfTestStageRules.Ground(feet?.Y, underLead, places);
     }
 
     /// <summary>Holds <paramref name="lead"/>, moves them and their model, and lets go, giving each result to <paramref name="report"/>; stops with <see cref="Refusal"/> when they can't be held or let go of.</summary>
@@ -190,8 +187,6 @@ internal sealed class GameSideChecks(GameSession game, ChoreographySession chore
             game.RefreshCharacters();
         }
     }
-
-    private static float? GroundAt(Vector3 place) => Game.Ground.Within(place, Footing.Reach);
 
     private static long After(long milliseconds) => Environment.TickCount64 + milliseconds;
 }

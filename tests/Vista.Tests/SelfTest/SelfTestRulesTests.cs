@@ -16,32 +16,6 @@ public class SelfTestRulesTests
     // The game's field of view floor seen in game (2026-09-27): 0.670 written read back as 0.69.
     private const float GameFloor = 0.69f;
 
-    public static TheoryData<bool, bool, bool, bool, CameraMode, bool, string?> Refusals =>
-        new()
-        {
-            { false, true, false, false, CameraMode.Off, false, null },
-            { true, true, false, false, CameraMode.Off, false, "Self-test: running; wait for it to end." },
-            { false, false, false, false, CameraMode.Off, false, "Self-test: log in first." },
-            { false, true, false, false, CameraMode.Off, true, "Self-test: Vista has stopped; reload it first." },
-            { false, true, true, false, CameraMode.Off, false, "Self-test: leave combat first." },
-            { false, true, false, true, CameraMode.Off, false, "Self-test: wait until you've arrived." },
-            { false, true, false, false, CameraMode.View, false, "Self-test: go to Off first." },
-            { false, true, false, false, CameraMode.Editing, false, "Self-test: go to Off first." },
-            { false, true, false, false, CameraMode.Live, false, "Self-test: go to Off first." },
-        };
-
-    [Theory]
-    [MemberData(nameof(Refusals))]
-    public void ItRunsOnlyLoggedInOutOfCombatArrivedInOffAndNotStopped(
-        bool running,
-        bool loggedIn,
-        bool inCombat,
-        bool betweenAreas,
-        CameraMode mode,
-        bool stopped,
-        string? refusal
-    ) => Assert.Equal(refusal, SelfTestRules.Refusal(running, loggedIn, inCombat, betweenAreas, mode, stopped));
-
     [Fact]
     public void EveryTouchPointInstalledPasses() =>
         Assert.Equal(
@@ -370,9 +344,9 @@ public class SelfTestRulesTests
         );
 
     [Fact]
-    public void AGameUiAlreadyHiddenIsSkipped() =>
+    public void AGameUiAlreadyHiddenFails() =>
         Assert.Equal(
-            SelfTestResult.Skip("game UI", "the game UI was already hidden"),
+            SelfTestResult.Fail("game UI", "the game UI was already hidden"),
             SelfTestRules.GameUi(false, false, false)
         );
 

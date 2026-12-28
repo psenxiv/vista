@@ -15,7 +15,7 @@ public sealed class SelfTestDryRun(Scene scene, float fovFloor)
     private const string Name = "scene dry run";
 
     /// <summary>The result when nothing in the playlist can play.</summary>
-    public static SelfTestResult Skipped { get; } = SelfTestResult.Skip(Name, "nothing in the playlist can play");
+    public static SelfTestResult NothingToPlay { get; } = SelfTestResult.Fail(Name, "nothing in the playlist can play");
 
     /// <summary>What the dry run plays: each of <paramref name="items"/> once for one pass, the playlist not looping; null when there are none.</summary>
     public static PlaylistShot? Shot(IReadOnlyList<PlaylistItem> items) =>

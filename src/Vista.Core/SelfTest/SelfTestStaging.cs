@@ -1,8 +1,6 @@
 #if DEBUG
 using System.Numerics;
 using Vista.Core.Camera;
-using Vista.Core.Choreography;
-using Vista.Core.Scenes;
 using Vista.Core.Session;
 
 namespace Vista.Core.SelfTest;
@@ -24,17 +22,12 @@ public static class SelfTestStaging
             ?? Aim(state, SelfTestChecks.WatchTrack, name, world);
     }
 
-    /// <summary>Every start and mark of <paramref name="scene"/>'s actors in the world, each named as in "Lead's mark 1".</summary>
-    public static IReadOnlyList<(string Place, Vector3 At)> Places(Scene scene) =>
+    /// <summary>Every start and mark of the test scene once its anchor is at <paramref name="feet"/>, each named as in "Lead's mark 1".</summary>
+    public static IReadOnlyList<(string Place, Vector3 At)> Places(Vector3 feet) =>
         [
-            .. ChoreographyPlaces
-                .Entries(scene)
-                .SelectMany(entry =>
-                    entry
-                        .Actor.Actions.OfType<MoveAction>()
-                        .Select((move, i) => ($"{entry.Actor.Label}'s mark {i + 1}", move.Mark))
-                        .Prepend(($"{entry.Actor.Label}'s start", entry.Actor.Position))
-                ),
+            ("Lead's start", feet + SelfTestChecks.LeadStart),
+            .. SelfTestChecks.LeadMarks.Select((mark, i) => ($"Lead's mark {i + 1}", feet + mark)),
+            ("Partner's start", feet + SelfTestChecks.PartnerStart),
         ];
 
     private static string? Aim(SessionState state, Guid track, string name, string? world) =>

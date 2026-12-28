@@ -6,6 +6,5 @@ public enum SelfTestOutcome
 {
     Pass,
     Fail,
-    Skip,
 }
 #endif

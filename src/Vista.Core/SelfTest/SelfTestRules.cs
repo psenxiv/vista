@@ -15,34 +15,8 @@ public static class SelfTestRules
     /// <summary>How far the camera's facing may be from where it was once handed back, in degrees; provisional.</summary>
     public const double RestoreDegrees = 0.1;
 
-    /// <summary>Why a self-test, or a mode change, is refused while one runs.</summary>
+    /// <summary>Why a command is refused while a self-test runs.</summary>
     public const string Running = "Self-test: running; wait for it to end.";
-
-    /// <summary>Why a self-test is refused while logged out.</summary>
-    public const string LoggedOut = "Self-test: log in first.";
-
-    /// <summary>Why a self-test is refused once Vista has stopped.</summary>
-    public const string Stopped = "Self-test: Vista has stopped; reload it first.";
-
-    /// <summary>Why a self-test is refused between areas.</summary>
-    public const string BetweenAreas = "Self-test: wait until you've arrived.";
-
-    /// <summary>Why a self-test can't start now, or null when it can.</summary>
-    public static string? Refusal(
-        bool running,
-        bool loggedIn,
-        bool inCombat,
-        bool betweenAreas,
-        CameraMode mode,
-        bool stopped
-    ) =>
-        running ? Running
-        : !loggedIn ? LoggedOut
-        : stopped ? Stopped
-        : inCombat ? "Self-test: leave combat first."
-        : betweenAreas ? BetweenAreas
-        : mode != CameraMode.Off ? "Self-test: go to Off first."
-        : null;
 
     /// <summary>Check 1: passes when every touch point resolved and installed.</summary>
     public static SelfTestResult TouchPoints(IReadOnlyList<(string Name, bool Passed)> points)
@@ -104,12 +78,12 @@ public static class SelfTestRules
             : SelfTestResult.Pass(check, $"counter {start} then {held} then {released}");
     }
 
-    /// <summary>Check 4: passes when hiding made the game report its UI hidden and restoring made it shown again; skipped when it started hidden. Null is unreadable.</summary>
+    /// <summary>Check 4: passes when hiding made the game report its UI hidden and restoring made it shown again; it must start shown. Null is unreadable.</summary>
     public static SelfTestResult GameUi(bool? shownBefore, bool? shownWhileHidden, bool? shownAfter)
     {
         const string check = "game UI";
         if (shownBefore == false)
-            return SelfTestResult.Skip(check, "the game UI was already hidden");
+            return SelfTestResult.Fail(check, "the game UI was already hidden");
         var seen = $"{Shown(shownBefore)}, then {Shown(shownWhileHidden)}, then {Shown(shownAfter)}";
         return shownBefore == true && shownWhileHidden == false && shownAfter == true
             ? SelfTestResult.Pass(check, seen)
@@ -124,7 +98,7 @@ public static class SelfTestRules
             $"{enabledWhileHeld} of {total} enabled while held, {enabledAfterRelease} after release"
         );
 
-    /// <summary>Check 7: passes when the fault stopped Vista for <paramref name="expectedReason"/>, everything was handed back as it was, and the player was told.</summary>
+    /// <summary>The last check: passes when the fault stopped Vista for <paramref name="expectedReason"/>, everything was handed back as it was, and the player was told.</summary>
     public static SelfTestResult ErrorHandling(SelfTestAfterFault after, string expectedReason)
     {
         const string check = "error handling";

@@ -154,7 +154,10 @@ public class SelfTestDryRunTests
         );
 
     [Fact]
-    public void SkippedSaysNothingCanPlay() =>
-        Assert.Equal(SelfTestResult.Skip("scene dry run", "nothing in the playlist can play"), SelfTestDryRun.Skipped);
+    public void APlaylistWithNothingToPlayFails() =>
+        Assert.Equal(
+            SelfTestResult.Fail("scene dry run", "nothing in the playlist can play"),
+            SelfTestDryRun.NothingToPlay
+        );
 }
 #endif

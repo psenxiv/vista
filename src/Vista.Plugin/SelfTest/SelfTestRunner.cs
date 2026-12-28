@@ -1,5 +1,4 @@
 #if DEBUG
-using Dalamud.Game.ClientState.Conditions;
 using Vista.Core.Camera;
 using Vista.Core.Scenes;
 using Vista.Core.SelfTest;
@@ -28,53 +27,45 @@ internal sealed class SelfTestRunner(
     private const string Reason = "self-test";
 
     private readonly List<SelfTestResult> results = [];
-    private readonly List<SeenCharacter> characters = [];
     private readonly GameSideChecks gameSide = new(game, choreography);
     private IEnumerator<int>? steps;
     private bool stopNotified;
-    private string? cutShort;
+    private bool cutShort;
 
-    // True during the GPose checks, which end with GPose or once the lead or the partner leaves it.
-    private bool onStage;
+    // True once the error handling check is about to stop Vista itself.
+    private bool stopExpected;
 
     // When letting go of everyone counts as failed, once the run is ending.
     private long? endsBy;
 
-    /// <summary>The last run's lines as the window shows them, with any refusal since.</summary>
+    /// <summary>The last run's lines as the window shows them.</summary>
     public List<string> Lines { get; } = [];
 
-    /// <summary>The character chosen to play the lead, or null with nobody to.</summary>
+    /// <summary>The character chosen to play the lead, or null before a run.</summary>
     public GposeCharacter? Lead { get; private set; }
 
-    /// <summary>The character chosen to play the partner, or null for none.</summary>
+    /// <summary>The character chosen to play the partner, or null before a run.</summary>
     public GposeCharacter? Partner { get; private set; }
 
     /// <summary>True from the start line until the end line.</summary>
-    public bool Running => steps is not null;
+    public bool Running => game.SelfTestRunning;
 
-    /// <summary>Starts a run with the characters chosen, or says why it can't under the last run's lines.</summary>
+    /// <summary>What a run with these characters needs, as it stands now.</summary>
+    public IReadOnlyList<SelfTestPrerequisite> Prerequisites(GposeCharacter? lead, GposeCharacter? partner) =>
+        SelfTestPrerequisites.Of(StageReading.Of(game.State, lead, partner));
+
+    /// <summary>Starts a run with the characters chosen, unless one is going or something it needs isn't met.</summary>
     public void Start(GposeCharacter? lead, GposeCharacter? partner)
     {
-        var refusal = SelfTestRules.Refusal(
-            Running,
-            Plugin.ClientState.IsLoggedIn,
-            Plugin.Condition[ConditionFlag.InCombat],
-            Plugin.BetweenAreas,
-            game.State.Mode,
-            game.State.Stopped
-        );
-        if (refusal is not null)
-        {
-            Say(refusal);
+        if (Running || !SelfTestPrerequisites.AllMet(Prerequisites(lead, partner)))
             return;
-        }
 
         Lines.Clear();
         results.Clear();
         (Lead, Partner) = (lead, partner);
         stopNotified = false;
-        cutShort = null;
-        onStage = false;
+        cutShort = false;
+        stopExpected = false;
         endsBy = null;
         game.SelfTestRunning = true;
         var now = DateTime.Now;
@@ -88,12 +79,8 @@ internal sealed class SelfTestRunner(
         steps = Run().GetEnumerator();
     }
 
-    /// <summary>Ends the run at its next step, letting go of everything as a fault does, and reports it cut short by <paramref name="reason"/>.</summary>
-    public void Stop(string reason = "stopped")
-    {
-        if (Running && endsBy is null)
-            cutShort ??= reason;
-    }
+    /// <summary>Cuts the run short, as the player asks.</summary>
+    public void Stop() => CutShort("Stop was pressed");
 
     /// <summary>Makes <paramref name="call"/> into the session or the Timeline as the run's own, which the lock lets through.</summary>
     public void Act(Action call)
@@ -109,8 +96,20 @@ internal sealed class SelfTestRunner(
         }
     }
 
+    /// <summary>Cuts the run short with a failed line giving <paramref name="reason"/>.</summary>
+    private void CutShort(string reason) => CutShort(SelfTestResult.Fail("run", reason));
+
+    /// <summary>Ends the run at its next step, letting go of everything as a fault does, with <paramref name="cause"/> as the failed line that says why.</summary>
+    private void CutShort(SelfTestResult cause)
+    {
+        if (!Running || cutShort || endsBy is not null)
+            return;
+        cutShort = true;
+        Report(cause);
+    }
+
     /// <summary>Adds a check's result to the run, with its line.</summary>
-    public void Report(SelfTestResult result)
+    private void Report(SelfTestResult result)
     {
         results.Add(result);
         Say(result.WindowLine, result.Line);
@@ -158,40 +157,30 @@ internal sealed class SelfTestRunner(
     {
         try
         {
-            WatchStage();
-            if (cutShort is null && steps!.MoveNext() && cutShort is null)
+            Watch();
+            if (!cutShort && steps!.MoveNext() && !cutShort)
                 return true;
         }
         catch (Exception ex)
         {
             Plugin.Log.Error(ex, "[selftest] the run threw");
-            Report(SelfTestResult.Fail("run", $"threw {ex.GetType().Name}: {ex.Message}"));
-            Stop("a check threw");
+            CutShort($"threw {ex.GetType().Name}: {ex.Message}");
         }
 
         return false;
     }
 
-    /// <summary>Cuts the run short during the GPose checks when Vista stops, GPose ends, or the lead or the partner leaves.</summary>
-    private void WatchStage()
+    /// <summary>Cuts the run short when Vista stops, GPose ends, or the lead or the partner leaves.</summary>
+    private void Watch()
     {
-        if (!onStage)
-            return;
-        if (game.State.Stopped)
-            FailStopped();
+        if (game.State.Stopped && !stopExpected)
+            CutShort($"Vista stopped before the checks ended: {game.State.StopReason}");
         else if (!Plugin.ClientState.IsGPosing)
-            Stop("GPose ended");
-        else if (Lead is { } lead && !ActorReading.InGpose(lead))
-            Stop("the lead left GPose");
-        else if (Partner is { } partner && !ActorReading.InGpose(partner))
-            Stop("the partner left GPose");
-    }
-
-    /// <summary>Reports that Vista stopped under the run, and cuts it short.</summary>
-    private void FailStopped()
-    {
-        Report(SelfTestResult.Fail("run", $"Vista stopped before the checks ended: {game.State.StopReason}"));
-        Stop("Vista stopped");
+            CutShort("GPose ended");
+        else if (!ActorReading.InGpose(Lead!))
+            CutShort("the lead left GPose");
+        else if (!ActorReading.InGpose(Partner!))
+            CutShort("the partner left GPose");
     }
 
     /// <summary>Notes that Vista told the player it stopped, for the error handling check.</summary>
@@ -207,20 +196,14 @@ internal sealed class SelfTestRunner(
             MovementLock(),
             GameUiCheck(),
             InputHooks(),
-            DryRun(),
             GposeChecks(),
+            DryRun(),
             ErrorHandling(),
         ];
         foreach (var check in checks)
         {
-            if (cutShort is not null)
+            if (cutShort)
                 yield break;
-            if (game.State.Stopped)
-            {
-                FailStopped();
-                yield break;
-            }
-
             foreach (var frame in check)
                 yield return frame;
         }
@@ -300,12 +283,12 @@ internal sealed class SelfTestRunner(
         Report(SelfTestRules.InputHooks(whileHeld, Plugin.Input.SelfTestHookState().Enabled, total));
     }
 
-    /// <summary>Check 6: plays the open scene's selected playlist once through the Director and the camera hook, checking every frame.</summary>
+    /// <summary>Plays the open scene's selected playlist once through the Director and the camera hook, checking every frame.</summary>
     private IEnumerable<int> DryRun()
     {
         if (SelfTestDryRun.Shot(game.State.PlaylistItems(PlaylistEditing.Selected(game.State.Scene))) is not { } shot)
         {
-            Report(SelfTestDryRun.Skipped);
+            Report(SelfTestDryRun.NothingToPlay);
             yield break;
         }
 
@@ -349,73 +332,39 @@ internal sealed class SelfTestRunner(
         Report(run.Result(finished: ended && written is null));
     }
 
-    /// <summary>The checks run in GPose: sets the stage and runs them, or says why they can't start.</summary>
+    /// <summary>Sets the stage, then checks the game's side on it.</summary>
     private IEnumerable<int> GposeChecks()
     {
-        if (GposeRefusal() is { } refusal)
-        {
-            Say(refusal);
-            yield break;
-        }
-
-        // Neither is null once that has passed.
+        // Both are chosen, or the run couldn't have started.
         var (lead, partner) = (Lead!, Partner!);
-
-        onStage = true;
         foreach (var frame in stage.Set(lead, partner, Act))
             yield return frame;
         // In the same step as the rows were given, so that the Timeline never takes anyone: these checks hold the lead themselves.
         game.Release(Reason);
         if (stage.Refusal is { } unset)
         {
-            Stop(unset);
+            CutShort(unset);
             yield break;
         }
 
-        var ground = gameSide.Ground(lead);
-        Report(ground);
+        var ground = GameSideChecks.Ground(lead);
         if (ground.Outcome == SelfTestOutcome.Fail)
         {
-            Stop("the ground check failed");
+            CutShort(ground);
             yield break;
         }
 
+        Report(ground);
         foreach (var frame in gameSide.Run(lead, Report))
             yield return frame;
         if (gameSide.Refusal is { } refused)
-        {
-            Stop(refused);
-            yield break;
-        }
-
-        foreach (var check in SelfTestChecks.InGpose.SkipWhile(check => check != SelfTestChecks.Playback))
-            Report(SelfTestResult.Skip(check, "not built yet"));
-        onStage = false;
+            CutShort(refused);
     }
 
-    /// <summary>Why the GPose checks can't start now, or null.</summary>
-    private string? GposeRefusal()
-    {
-        GposeCharacters.List(characters);
-        var lead = characters.Find(character => character.Actor.Equals(Lead));
-        var partner = characters.Find(character => character.Actor.Equals(Partner));
-        return SelfTestChecks.Refusal(
-            running: false,
-            Plugin.ClientState.IsLoggedIn,
-            game.State.Stopped,
-            Plugin.BetweenAreas,
-            Plugin.ClientState.IsGPosing,
-            leadPresent: lead.Actor is not null,
-            leadDrawn: lead.Drawn,
-            partnerPresent: partner.Actor is not null,
-            partnerDrawn: partner.Drawn,
-            game.State.LoadRefusal
-        );
-    }
-
-    /// <summary>Check 7: holds everything as Live does, then makes the camera hook's work throw once and watches Vista stop.</summary>
+    /// <summary>The last check: holds everything as Live does, then makes the camera hook's work throw once and watches Vista stop.</summary>
     private IEnumerable<int> ErrorHandling()
     {
+        stopExpected = true;
         var uiBefore = GameUi.Visible;
         var counterBefore = Plugin.Movement.Count;
         game.SelfTestHold();
@@ -477,9 +426,10 @@ internal sealed class SelfTestRunner(
 
         steps = null;
         game.SelfTestRunning = false;
-        if (cutShort is { } reason)
-            Say(SelfTestReport.CutShort(reason));
-        Say(SelfTestReport.Summary(results), SelfTestReport.EndLine(results, game.State.Stopped));
+        Say(SelfTestReport.Summary(results), SelfTestReport.EndLine(results, cutShort, game.State.Stopped));
+        // The log's end line says so itself.
+        if (cutShort)
+            Lines.Add(SelfTestReport.CutShort);
     }
 
     /// <summary>The camera as the hook last left it, field for field, with no rounding.</summary>

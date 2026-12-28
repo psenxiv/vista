@@ -21,10 +21,12 @@ public static class SelfTestReport
             )
         );
 
-    /// <summary>The line closing a run: the marker with the counts, then a note when the run left Vista stopped.</summary>
-    public static string EndLine(IReadOnlyCollection<SelfTestResult> results, bool stopped)
+    /// <summary>The line closing a run: the marker with the counts, then notes when the run was cut short and when it left Vista stopped.</summary>
+    public static string EndLine(IReadOnlyCollection<SelfTestResult> results, bool cutShort, bool stopped)
     {
         var end = $"===== END: {Summary(results)} =====";
+        if (cutShort)
+            end = $"{end} {CutShort}";
         return Line(stopped ? $"{end} Vista has stopped until it's reloaded." : end);
     }
 
@@ -32,16 +34,15 @@ public static class SelfTestReport
     public static string WindowStartLine(string version, DateTime time) =>
         string.Create(CultureInfo.InvariantCulture, $"Self-test, build {version}, {time:HH:mm}");
 
-    /// <summary>The window's last line: how many checks passed, failed and were skipped.</summary>
+    /// <summary>How many checks passed and failed, as the window shows it.</summary>
     public static string Summary(IReadOnlyCollection<SelfTestResult> results)
     {
         var passed = results.Count(r => r.Outcome == SelfTestOutcome.Pass);
         var failed = results.Count(r => r.Outcome == SelfTestOutcome.Fail);
-        var skipped = results.Count(r => r.Outcome == SelfTestOutcome.Skip);
-        return $"{passed} passed, {failed} failed, {skipped} skipped";
+        return $"{passed} passed, {failed} failed";
     }
 
-    /// <summary>The line saying a run ended early and why, untagged.</summary>
-    public static string CutShort(string reason) => $"cut short: {reason}";
+    /// <summary>What follows the counts of a run that ended early; a failed line gives why.</summary>
+    public const string CutShort = "The run was cut short.";
 }
 #endif

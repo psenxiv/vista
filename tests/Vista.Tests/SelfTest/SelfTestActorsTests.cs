@@ -32,7 +32,10 @@ public class SelfTestActorsTests
     public void ThePartnerIsTheOneChosenUnlessTheyAreTheLeadOrGone(string? chosen, string? expected) =>
         Assert.Equal(expected, SelfTestActors.Partner(InGpose, chosen, lead: "Me (202)"));
 
-    private static readonly Vector3 Anchor = new(10f, 0f, 0f);
+    private static readonly Vector3 Feet = new(10f, 0f, 0f);
+
+    /// <summary>The shots' anchor once the scene is at those feet: (1, 0, 3) further.</summary>
+    private static readonly Vector3 ShotAnchor = new(11f, 0f, 3f);
 
     private static int Namesakes(
         string? leadWorld,
@@ -42,16 +45,16 @@ public class SelfTestActorsTests
         string partner = "partner"
     ) =>
         SelfTestActors.Namesakes(
-            [("lead", "Me", leadWorld, Anchor), ("other", name, world, Anchor + new Vector3(0f, 0f, away))],
+            [("lead", "Me", leadWorld, Feet), ("other", name, world, ShotAnchor + new Vector3(0f, 0f, away))],
             "lead",
             partner,
-            Anchor
+            Feet
         );
 
-    // The layout reaches 6 yalms from the anchor.
+    // The lead gets 3.3 yalms from the shots' anchor; 3.29 past it is (1, 0, 6.29) from the feet, 6.37 away.
     [Theory]
-    [InlineData("Home", "Me", "Home", 6f, 1)]
-    [InlineData("Home", "Me", "Home", 6.01f, 0)]
+    [InlineData("Home", "Me", "Home", 3.29f, 1)]
+    [InlineData("Home", "Me", "Home", 3.31f, 0)]
     [InlineData("Home", "Me", "Away", 1f, 0)]
     [InlineData("Home", "Me", null, 1f, 0)]
     [InlineData("Home", "You", "Home", 1f, 0)]

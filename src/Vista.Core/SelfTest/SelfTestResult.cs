@@ -16,9 +16,6 @@ public sealed record SelfTestResult(string Check, SelfTestOutcome Outcome, strin
     /// <summary>A failed check.</summary>
     public static SelfTestResult Fail(string check, string detail) => new(check, SelfTestOutcome.Fail, detail);
 
-    /// <summary>A check that couldn't run in the current state, with the reason.</summary>
-    public static SelfTestResult Skip(string check, string reason) => new(check, SelfTestOutcome.Skip, reason);
-
     /// <summary>A passed check when <paramref name="passed"/>, otherwise a failed one.</summary>
     public static SelfTestResult Of(string check, bool passed, string detail) =>
         passed ? Pass(check, detail) : Fail(check, detail);

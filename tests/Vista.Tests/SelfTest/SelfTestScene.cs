@@ -24,9 +24,6 @@ internal static class SelfTestScene
     /// <summary>Stands in for the partner until one is chosen.</summary>
     internal static readonly ActorCharacter Partner = new("Self-test Partner", 0, CharacterKind.Player, 0, 202);
 
-    /// <summary>Both shots' anchor, from the scene's: the middle of the lead's path, so the lead is always nearer it than the partner.</summary>
-    private static readonly Vector3 ShotAnchor = new(1f, 0f, 3f);
-
     private const float WatchSeconds = 9.5f;
     private const float FollowSeconds = 8.5f;
 
@@ -69,10 +66,10 @@ internal static class SelfTestScene
     /// <summary>Walks 5 yalms, waves, runs 6.3 yalms and sits; looks at the partner once the wave is over, so the wave isn't aimed at them.</summary>
     private static Actor LeadActor()
     {
-        var actor = new Actor(Vector3.Zero, 0f, []) { Label = "Lead" };
-        actor = AddAt(actor, 1.0, new MoveAction(null, new Vector3(4f, 0f, 3f), Gait.Walk));
+        var actor = new Actor(SelfTestChecks.LeadStart, 0f, []) { Label = "Lead" };
+        actor = AddAt(actor, 1.0, new MoveAction(null, SelfTestChecks.LeadMarks[0], Gait.Walk));
         actor = AddAt(actor, 4.5, Wave());
-        actor = AddAt(actor, 10.0, new MoveAction(null, new Vector3(-2.3f, 0f, 3f), Gait.Run));
+        actor = AddAt(actor, 10.0, new MoveAction(null, SelfTestChecks.LeadMarks[1], Gait.Run));
         actor = FlagEditing.AddTarget(actor, 9.0, new TargetRow(SelfTestChecks.PartnerRow)).Actor;
         actor = FlagEditing.AddExpression(actor, 9.5, ChoreographyFixtures.Smile).Actor;
         return FlagEditing.AddSitting(actor, 12.0, ChoreographyFixtures.OnChair with { Height = 0.3f }).Actor;
@@ -81,7 +78,7 @@ internal static class SelfTestScene
     /// <summary>Waves beside the lead's start, then looks at the lead.</summary>
     private static Actor PartnerActor()
     {
-        var actor = new Actor(new Vector3(-3f, 0f, 0f), 0f, []) { Label = "Partner" };
+        var actor = new Actor(SelfTestChecks.PartnerStart, 0f, []) { Label = "Partner" };
         actor = AddAt(actor, 2.0, Wave());
         return FlagEditing.AddTarget(actor, 7.0, new TargetRow(SelfTestChecks.LeadRow)).Actor;
     }
@@ -129,7 +126,7 @@ internal static class SelfTestScene
         {
             Id = id,
             Name = name,
-            Anchor = new Anchor(ShotAnchor, 0f),
+            Anchor = new Anchor(SelfTestChecks.ShotAnchor, 0f),
             AnchorPlaced = true,
         };
 }

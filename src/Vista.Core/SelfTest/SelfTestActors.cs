@@ -14,12 +14,12 @@ public static class SelfTestActors
     public static T? Partner<T>(IReadOnlyList<T> inGpose, T? chosen, T? lead)
         where T : class => chosen is not null && inGpose.Contains(chosen) && !chosen.Equals(lead) ? chosen : null;
 
-    /// <summary>How many characters in the scene's layout around <paramref name="anchor"/> a shot could take for the lead: those with their name and world, or their name alone when the lead has no world, as shots match them. The lead and the partner don't count.</summary>
+    /// <summary>How many characters a shot could take for the lead with the test scene's anchor at <paramref name="feet"/>: those with their name and world, or their name alone when the lead has no world, as shots match them, who are nearer the shots' anchor than the furthest the lead gets from it. The lead and the partner don't count.</summary>
     public static int Namesakes<T>(
         IReadOnlyList<(T Who, string Name, string? World, Vector3 Feet)> inGpose,
         T lead,
-        T partner,
-        Vector3 anchor
+        T? partner,
+        Vector3 feet
     )
         where T : class
     {
@@ -29,7 +29,7 @@ public static class SelfTestActors
             && !character.Who.Equals(partner)
             && character.Name == name
             && (world is null || character.World == world)
-            && Vector3.Distance(character.Feet, anchor) <= SelfTestChecks.LayoutReach
+            && Vector3.Distance(character.Feet, feet + SelfTestChecks.ShotAnchor) < SelfTestChecks.LeadReach
         );
     }
 }

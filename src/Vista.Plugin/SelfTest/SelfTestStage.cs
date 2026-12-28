@@ -1,5 +1,4 @@
 #if DEBUG
-using System.Numerics;
 using Vista.Core.SelfTest;
 using Vista.Core.Session;
 using Vista.Plugin.Choreography;
@@ -22,12 +21,10 @@ internal sealed class SelfTestStage(
 
     private const string Resource = $"Vista.SelfTest.{SelfTestChecks.SceneName}.json";
 
-    private readonly List<SeenCharacter> seen = [];
-
     /// <summary>Why the stage couldn't be set, or null.</summary>
     public string? Refusal { get; private set; }
 
-    /// <summary>How many others in the scene's layout a tracking shot could take for the lead, as of the last stage set.</summary>
+    /// <summary>How many others a tracking shot could take for the lead, as of the last stage set.</summary>
     public int Namesakes { get; private set; }
 
     /// <summary>What a run says when Vista won't take <paramref name="part"/>.</summary>
@@ -85,26 +82,9 @@ internal sealed class SelfTestStage(
             game.Release("self-test", CameraMode.View);
         }
 
-        CountNamesakes(lead, partner, feet);
-        return null;
-    }
-
-    private void CountNamesakes(GposeCharacter lead, GposeCharacter partner, Vector3 anchor)
-    {
-        GposeCharacters.List(seen);
-        var characters = seen.ConvertAll(character =>
-            (
-                character.Actor,
-                character.Actor.Name,
-                CharacterTable.WorldAt(character.Actor.Index),
-                // One whose model isn't drawn has no place where they're seen, only their own.
-                character.Drawn
-                    ? character.Feet
-                    : Plugin.ObjectTable[character.Actor.Index]?.Position ?? anchor
-            )
-        );
-        Namesakes = SelfTestActors.Namesakes(characters, lead, partner, anchor);
+        Namesakes = StageReading.Namesakes(lead, partner, feet);
         Plugin.Log.Information("[selftest] others a shot could take for the lead: {Count}", Namesakes);
+        return null;
     }
 
     /// <summary>Gives <paramref name="row"/> to <paramref name="who"/> as the Inspector's list does. Returns why it was refused, or null.</summary>

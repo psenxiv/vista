@@ -15,6 +15,9 @@ public class SelfTestSceneTests
     /// <summary>The longest the run of the timeline and of the playlist may be, in seconds.</summary>
     private const double LongestSeconds = 60.0;
 
+    /// <summary>How far from the scene's anchor anything in it may be, in yalms.</summary>
+    private const float LayoutReach = 6f;
+
     /// <summary>Seconds between the times sampled.</summary>
     private const double Step = 0.05;
 
@@ -96,7 +99,7 @@ public class SelfTestSceneTests
                 place =>
                 {
                     Assert.Equal(0f, place.Y);
-                    Assert.InRange(place.Length(), 0f, SelfTestChecks.LayoutReach);
+                    Assert.InRange(place.Length(), 0f, LayoutReach);
                 }
             );
         }
@@ -172,7 +175,7 @@ public class SelfTestSceneTests
                 // A character's facing is their rotation turned half round.
                 characters.Update([new LoadedCharacter("Self-test Lead", null, at.Position, at.Rotation + MathF.PI)]);
                 var camera = tracker.Frame(evaluator, track, time, (float)Step)!.Value.Position;
-                Assert.InRange(camera.Length(), 0f, SelfTestChecks.LayoutReach);
+                Assert.InRange(camera.Length(), 0f, LayoutReach);
                 Assert.True(Vector3.Distance(camera, at.Position) > 2f, $"On the lead at {cut + time:0.00} s");
             }
 

@@ -1,7 +1,9 @@
 #if DEBUG
+using System.Numerics;
+
 namespace Vista.Core.SelfTest;
 
-/// <summary>The checks run in GPose, by the names their report lines give, and when they can run.</summary>
+/// <summary>The names the GPose checks' report lines give, and the scene they play: its name, its ids and where things in it are.</summary>
 public static class SelfTestChecks
 {
     /// <summary>The scene the GPose checks play, replaced on every run.</summary>
@@ -13,71 +15,33 @@ public static class SelfTestChecks
     /// <summary>The scene's row for the partner.</summary>
     public const int PartnerRow = 2;
 
-    /// <summary>How far from the scene's anchor anything in it is, in yalms.</summary>
-    public const float LayoutReach = 6f;
-
     /// <summary>The scene's Watch Target shot's track.</summary>
     public static readonly Guid WatchTrack = new("5e1f7e57-0000-0000-0001-000000000000");
 
     /// <summary>The scene's Follow Target shot's track.</summary>
     public static readonly Guid FollowTrack = new("5e1f7e57-0000-0000-0001-000000000001");
 
+    /// <summary>Where the lead starts, from the scene's anchor.</summary>
+    public static readonly Vector3 LeadStart = Vector3.Zero;
+
+    /// <summary>The marks the lead moves to in turn, from the scene's anchor.</summary>
+    public static readonly IReadOnlyList<Vector3> LeadMarks = [new(4f, 0f, 3f), new(-2.3f, 0f, 3f)];
+
+    /// <summary>Where the partner starts and stays, from the scene's anchor.</summary>
+    public static readonly Vector3 PartnerStart = new(-3f, 0f, 0f);
+
+    /// <summary>Both shots' anchor, from the scene's: the middle of the lead's path, so the lead is always nearer it than the partner.</summary>
+    public static readonly Vector3 ShotAnchor = new(1f, 0f, 3f);
+
+    /// <summary>The furthest the lead gets from the shots' anchor on level ground, in yalms; they move in straight lines, so it's at their start or a mark.</summary>
+    public static readonly float LeadReach = LeadMarks
+        .Prepend(LeadStart)
+        .Max(place => Vector3.Distance(place, ShotAnchor));
+
     public const string Ground = "ground";
     public const string Placing = "placing";
     public const string ModelPutBack = "model put back";
     public const string ModelSeen = "model seen";
     public const string LettingGo = "letting go";
-    public const string Playback = "playback";
-    public const string Animations = "animations";
-    public const string Sitting = "sitting";
-    public const string TargetAndExpression = "target and expression";
-    public const string Scrubbing = "scrubbing";
-    public const string WindowClosed = "window closed";
-    public const string LiveWithTheTimeline = "live with the timeline";
-    public const string WatchTarget = "watch target";
-    public const string FollowTarget = "follow target";
-
-    /// <summary>Every GPose check's name, in the order they run.</summary>
-    public static IReadOnlyList<string> InGpose { get; } =
-    [
-        Ground,
-        Placing,
-        ModelPutBack,
-        ModelSeen,
-        LettingGo,
-        Playback,
-        Animations,
-        Sitting,
-        TargetAndExpression,
-        Scrubbing,
-        WindowClosed,
-        LiveWithTheTimeline,
-        WatchTarget,
-        FollowTarget,
-    ];
-
-    /// <summary>Why the GPose checks can't run now, or null when they can; <paramref name="loadRefusal"/> is why the session can't load a scene, or null.</summary>
-    public static string? Refusal(
-        bool running,
-        bool loggedIn,
-        bool stopped,
-        bool betweenAreas,
-        bool inGpose,
-        bool leadPresent,
-        bool leadDrawn,
-        bool partnerPresent,
-        bool partnerDrawn,
-        string? loadRefusal
-    ) =>
-        running ? SelfTestRules.Running
-        : !loggedIn ? SelfTestRules.LoggedOut
-        : stopped ? SelfTestRules.Stopped
-        : betweenAreas ? SelfTestRules.BetweenAreas
-        : !inGpose ? "Self-test: go into GPose first."
-        : !leadPresent ? "Self-test: the lead isn't in GPose."
-        : !leadDrawn ? "Self-test: the lead isn't drawn."
-        : !partnerPresent ? "Self-test: choose a partner who's in GPose."
-        : !partnerDrawn ? "Self-test: the partner isn't drawn."
-        : loadRefusal;
 }
 #endif

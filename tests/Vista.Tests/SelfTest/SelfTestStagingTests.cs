@@ -1,5 +1,6 @@
 #if DEBUG
 using System.Numerics;
+using Vista.Core.Choreography;
 using Vista.Core.SelfTest;
 using Vista.Core.Session;
 using Xunit;
@@ -18,6 +19,13 @@ public class SelfTestStagingTests
         var state = Fixtures.EmptyPlaylistSession();
         Assert.Null(state.LoadScene(SelfTestScene.Build()));
         return state;
+    }
+
+    private static void AreAt(IEnumerable<Vector3> expected, IEnumerable<Vector3> places)
+    {
+        var (wanted, found) = (expected.ToList(), places.ToList());
+        Assert.Equal(wanted.Count, found.Count);
+        Assert.All(wanted.Zip(found), p => Assert.InRange(Vector3.Distance(p.First, p.Second), 0f, Tolerance));
     }
 
     private static SessionState Editing()
@@ -42,9 +50,14 @@ public class SelfTestStagingTests
             ("Lead's mark 2", new Vector3(97.7f, 5f, -17f)),
             ("Partner's start", new Vector3(97f, 5f, -20f)),
         ];
-        var places = SelfTestStaging.Places(state.Scene);
+        var inScene = ChoreographyPlaces
+            .Entries(state.Scene)
+            .Select(entry => entry.Actor)
+            .SelectMany(actor => actor.Actions.OfType<MoveAction>().Select(move => move.Mark).Prepend(actor.Position));
+        AreAt(expected.Select(p => p.At), inScene);
+        var places = SelfTestStaging.Places(Feet);
         Assert.Equal(expected.Select(p => p.Place), places.Select(p => p.Place));
-        Assert.All(expected.Zip(places), p => Assert.InRange(Vector3.Distance(p.First.At, p.Second.At), 0f, Tolerance));
+        AreAt(expected.Select(p => p.At), places.Select(p => p.At));
     }
 
     [Fact]
