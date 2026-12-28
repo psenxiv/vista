@@ -6,12 +6,12 @@ Edit is where you build your shots. You fly a free camera, add points and change
 
 | Key | Does |
 |---|---|
-| {key:FlyForward} {key:FlyLeft} {key:FlyBack} {key:FlyRight} | Fly forward, left, back and right |
-| {key:FlyUp} / {key:FlyDown} | Fly up / down |
-| {key:RollLeft} / {key:RollRight} | Roll left / right |
-| {key:FlyFaster} | Fly faster while held |
-| Mouse | Look in any direction |
-| Mouse wheel | Change fly speed |
+| {key:FlyForward} {key:FlyLeft} {key:FlyBack} {key:FlyRight} | Flies forward, left, back and right. |
+| {key:FlyUp} / {key:FlyDown} | Flies up and down. |
+| {key:RollLeft} / {key:RollRight} | Rolls left and right. |
+| {key:FlyFaster} | Flies faster while held. |
+| Mouse | Looks in any direction. |
+| Mouse wheel | Changes fly speed. |
 
 ## Selecting
 
@@ -30,7 +30,7 @@ The row under the menu bar holds the controls you use most. Everything else is i
 | {icon:Sitemap} | **Show hierarchy** | Shows or hides the [Hierarchy](tracks.md). |
 | {icon:ListOl} | **Show playlist** | Shows or hides the [Playlist](playlist.md). |
 | {icon:Undo} | **Undo** | Undoes your last change outside the Timeline. |
-| {icon:Redo} | **Redo** | Redoes it. |
+| {icon:Redo} | **Redo** | Redoes the last change you undid. |
 | {icon:ChartLine} | **Timing** | Opens the **Timing** window, with the [timing graph](timing-graph.md). |
 | {icon:RulerHorizontal} | **Level camera roll** | Levels the camera's roll ({key:LevelRoll}). |
 | {icon:Camera} | **Camera** | Opens the **Camera** window. See [The Camera window](camera-window.md). |

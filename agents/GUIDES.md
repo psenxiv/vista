@@ -78,6 +78,8 @@ Use these to make a page easy to scan. Anything not listed here shows as plain t
 
 There are no images, no nested lists and no callout boxes.
 
+Never use the single ellipsis character. Write three full stops instead, as FFXIV's text drawing doesn't show it.
+
 ### Icons
 
 Every button in the **Vista** window that shows only an icon should appear on the page as its icon, so the reader can match it to the screen. Write the icon with its name first: "{icon:ChartLine} **Timing** opens the **Timing** window."
@@ -92,10 +94,10 @@ When a section covers several buttons, a table is clearer than prose:
 | | Button | Does |
 |---|---|---|
 | {icon:Undo} | **Undo** | Undoes your last change. |
-| {icon:Redo} | **Redo** | Redoes it. |
+| {icon:Redo} | **Redo** | Redoes the last change you undid. |
 ```
 
-Keep each "Does" cell to one short sentence.
+Keep each "Does" cell to one short sentence. Every row must make sense read alone: say what its own control does, without leaning on another row.
 
 ### Links
 

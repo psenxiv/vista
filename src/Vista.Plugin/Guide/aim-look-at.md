@@ -7,6 +7,6 @@ The spot is the Look At point, shown in the world as a crosshair.
 ## Moving it
 
 1. Click the crosshair in the world. The **Point** window opens, titled **Look At point**.
-2. Drag the gizmo's arrows, or drag **X**, **Y** and **Z** in the window.
+2. Move it with the gizmo, or with **X**, **Y** and **Z** in the window.
 
 The track's points turn to face it as you drag.

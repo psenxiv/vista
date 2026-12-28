@@ -25,7 +25,7 @@ The menu bar along the top of the **Vista** window holds the actions and setting
 | Item | Does |
 |---|---|
 | **Undo** | Undoes your last change outside the Timeline. |
-| **Redo** | Redoes it. |
+| **Redo** | Redoes the last change you undid. |
 | **Add point** | Adds a point at the camera. See [Adding points](tracks-adding-points.md). |
 | **Duplicate point** | Copies each selected point. See [Adding points](tracks-adding-points.md). |
 | **Delete selected points** | Deletes the selected points ({key:DeleteSelectedPoints}). |
@@ -38,11 +38,11 @@ The menu bar along the top of the **Vista** window holds the actions and setting
 | **Hierarchy** | Shows or hides the Hierarchy. |
 | **Playlist** | Shows or hides the Playlist. |
 | **Timing** | Opens or closes the **Timing** window, with the [timing graph](timing-graph.md). |
-| **Camera** | Opens or closes [the Camera window](camera-window.md). |
+| **Camera** | Opens or closes the **Camera** window. See [The Camera window](camera-window.md). |
 | **Switchboard** | Opens or closes the **Switchboard** window. See [Switchboard](switchboard.md). |
 | **Timeline** | Opens or closes the **Timeline** window. See [The Timeline](timeline.md). |
 | **Track names** | Shows or hides the names above track anchors. See [Scenes and anchors](scenes.md). |
-| **Track name size** | Makes those names bigger or smaller. |
+| **Track name size** | Makes the names above track anchors bigger or smaller. |
 | **Camera size** | Makes the camera drawn at each point bigger or smaller. |
 | **Colour path by turn speed** | Colours the path by how fast the camera turns ({key:ColourByTurnSpeed}). See [Aim](aim.md). |
 | **When Live** | Chooses what hides when you play in Live. See [Live](modes-live.md). |
@@ -52,7 +52,7 @@ The menu bar along the top of the **Vista** window holds the actions and setting
 | Item | Does |
 |---|---|
 | **Play / Pause** | Plays or pauses the edited track, or what Live is playing ({key:Play}). |
-| **Go to start** | Goes to the start, and carries on if it was playing ({key:GoToStart}). |
+| **Go to start** | Goes to the start of the track or playlist, and carries on if it was playing ({key:GoToStart}). |
 | **Ghost camera** | Plays the track on a camera outline in the world while you keep your own view. See [Playing a track](tracks-playing.md). |
 | **Playback speed** | Sets how fast the track plays in Edit. See [Playing a track](tracks-playing.md). |
 

@@ -5,7 +5,7 @@ A shape is a track that Vista lays out for you, such as a circle round a spot or
 ## Adding a shape
 
 1. Fly the camera to face where you want the shot.
-2. Click {icon:Plus} **Add track, preset or shape** at the top of the Hierarchy, then choose **Add shape**. The **Add shape** window opens, and the shape appears on the ground ahead of the camera, turned the way the camera faces.
+2. Click {icon:Plus} **Add track, preset or shape**, then choose **Add shape**. The **Add shape** window opens, and the shape appears on the ground ahead of the camera, turned the way the camera faces.
 3. Choose the shape and its settings. Vista draws the shape in the world in a colour of its own.
 4. Move or turn the shape with the gizmo on its anchor. Press {key:GizmoToggle} to switch the gizmo between moving and turning.
 5. Click **Create**.

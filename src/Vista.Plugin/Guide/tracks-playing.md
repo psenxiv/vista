@@ -4,7 +4,7 @@ Play a track to watch its shot. In Edit, playing shows only the track you are ed
 
 | Key | Button | Does |
 |---|---|---|
-| {key:Play} | {icon:Play} **Play** / {icon:Pause} **Pause** | Plays from the scrub bar, or stops. |
+| {key:Play} | {icon:Play} **Play** / {icon:Pause} **Pause** | Plays or pauses the track. |
 | {key:GoToStart} | {icon:StepBackward} **Go to start** | Goes to the start of the track, and carries on if it was playing. |
 
 Flying or changing the track stops playback, and you fly on from that frame.
@@ -17,17 +17,17 @@ While the **Timeline** window is open in GPose, {key:Play} and {key:GoToStart} a
 
 The ghost camera lets you watch a track play from outside it, while you keep your own view. Use it to see how a move travels through the scene.
 
-Turn on **Ghost camera** in the **Preview** menu. When you play the track in Edit, a camera outline flies along it while you keep your own view.
+Turn on **Ghost camera** in the **Preview** menu, then play the track in Edit. A camera outline flies along it.
 
 ## Playback speed
 
-Playback speed slows a track down or speeds it up while you watch it in Edit, so you can study a quick move closely or skim a long one. It doesn't change the shot, and Live always plays at normal speed.
+Playback speed slows a track down or speeds it up while you watch it in Edit. Use it to study a quick move or skim a long one. It doesn't change the shot, and Live always plays at normal speed.
 
 Set it with **Playback speed** in the **Preview** menu.
 
 ## Direction
 
-{icon:ArrowRight} **Select direction** on the track row chooses how the track plays:
+{icon:ArrowRight} **Select direction** chooses how the track plays:
 
 | | Direction | Plays |
 |---|---|---|

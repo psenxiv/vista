@@ -6,7 +6,7 @@ An actor is a character in GPose that you give actions to. Each has a row on the
 
 Every character in GPose shows on the Timeline, dimmed until you give them something, and has a ring at their feet in the world. Select them by their row, their ring, or the character list at the top of the Inspector.
 
-The grip at the far left of an actor's row puts the rows in the order you like. To take an actor off the Timeline, delete their actions, then select them and {icon:Trash} **Delete action**.
+{icon:GripVertical} on an actor's row puts the rows in the order you like. To take an actor off the Timeline, delete their actions, then select them and click {icon:Trash} **Delete action**.
 
 Vista directs the characters already in GPose. To add more, spawn them with a plugin such as Brio or Ktisis.
 
@@ -23,7 +23,7 @@ A flag marks where an actor starts: where they stood when you first selected the
 
 A target is who an actor looks at and aims their emotes at: another actor, any character in GPose, the camera, or no one. Under an actor's actions, a row of flags sets who they target from each flag on.
 
-Their head and eyes follow the target, and an emote aimed at a character turns them to face that character, like a thrown snowball. **Target** in the Inspector sets the target from the playhead on, or changes the selected flag's.
+Their head and eyes follow the target. An emote aimed at a character, like a thrown snowball, turns them to face that character. **Target** in the Inspector sets the target from the playhead on, or changes the selected flag's.
 
 ## Expressions
 
@@ -33,7 +33,9 @@ An expression is a face an actor holds, such as a smile or a smirk. Under an act
 
 ## Sitting
 
-An actor can sit in a chair or on the ground, and stand up again. Under an actor's actions, a row of flags sets whether they sit from each flag on. An actor's emotes play seated while they sit. An emote with no seated version, or a walk or a turn, stands them up for as long as it lasts. A {icon:Chair} on an emote in the search, or on its block on the Timeline, means it plays seated.
+An actor can sit in a chair or on the ground, and stand up again. Under an actor's actions, a row of flags sets whether they sit from each flag on.
+
+An actor's emotes play seated while they sit. An emote with no seated version, or a walk or a turn, stands them up for as long as it lasts. A {icon:Chair} on an emote in the search, or on its block on the Timeline, means it plays seated.
 
 **Sitting** in the Inspector sets it from the playhead on, or changes the selected flag's. While the actor sits, the Inspector also shows these, for the sit at the playhead or for the selected flag.
 
@@ -43,7 +45,7 @@ An actor can sit in a chair or on the ground, and stand up again. Under an actor
 | **Seat height** | For a chair, raises or lowers the seat. |
 | **Seat depth** | For a chair, moves the seat back or forward from where the actor stands. |
 
-A selected sitting flag for a chair shows the chair in the world, with a line to where the actor stands, and the chair's gizmo sets its height and depth.
+A selected sitting flag for a chair shows the chair in the world, with a line to where the actor stands. The chair's gizmo sets its height and depth.
 
 ## Next time
 

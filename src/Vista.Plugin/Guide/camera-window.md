@@ -1,16 +1,18 @@
 # The Camera window
 
-The **Camera** window shows the free camera's numbers in Edit, and lets you type exact values. {icon:Camera} **Camera** on the top row opens it.
+The **Camera** window shows the free camera's numbers in Edit, and lets you type exact values. {icon:Camera} **Camera** opens it.
 
-- {icon:ArrowsAlt} **Position**: **X**, **Y** and **Z**.
-- **Pitch**, **Yaw** and **Roll**: the camera's rotation, in degrees.
-- **FoV**: the field of view, in degrees. Smaller zooms in.
+| | Field | Sets |
+|---|---|---|
+| {icon:ArrowsAlt} | **Position** | Where the camera is in the world. |
+| | **Pitch**, **Yaw** and **Roll** | Which way the camera faces and how far it rolls, in degrees. |
+| | **FoV** | The field of view, in degrees. Smaller zooms in. |
 
 These move the camera, not your track, so they can't be undone.
 
 ## Moving along your view
 
-The buttons at the top left choose what the position fields do:
+These buttons choose what the position fields do:
 
 | | Button | Fields |
 |---|---|---|

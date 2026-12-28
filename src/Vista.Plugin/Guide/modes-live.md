@@ -31,7 +31,7 @@ In GPose, Live plays the actors of the selected timeline with the playlist. See 
 
 ## Hiding the UI
 
-{icon:Eye} **When Live** chooses what hides when you play, and its icon shows the choice. Press {key:RestoreGameUi} to bring it back.
+{icon:Eye} **When Live** chooses what hides when you play. Press {key:RestoreGameUi} to bring it back.
 
 | | Choice | Does |
 |---|---|---|

@@ -1,10 +1,10 @@
 # Keys and easing
 
-Change the shape of the line in the timing graph to make the camera ease into a move, stop at a point, or reach a point at an exact moment.
+Change the shape of the line in the timing graph to change how the camera moves. It can ease into a move, stop at a point, or reach a point at an exact moment.
 
 ## Easing a leg
 
-Click the line between two keys to select that leg, then choose its easing from the drop-down:
+A key is where the camera reaches a point. Click the line between two keys to select that leg, then choose its easing:
 
 | Easing | The camera |
 |---|---|
@@ -27,7 +27,7 @@ Click a key to select it, then choose how the line passes through it:
 
 ## Dragging
 
-- Drag a key left or right to change when the camera reaches it. The legs on either side adjust.
+- Drag a key to change when the camera reaches it. The legs on either side adjust.
 - Hold `Ctrl` as you start dragging to move every later key with it, making the track longer or shorter.
 - Drag a hold's end dot to change the hold's length.
 - Drag a selected key's handles to make the line steeper or flatter there.

@@ -4,11 +4,7 @@ With **Watch Target**, the camera moves along the track as usual but keeps turni
 
 ## Choosing the character
 
-Choosing **Watch Target** opens the **Watch Target** window.
-
-1. Click **Choose a character**.
-2. Pick a name from the characters nearby.
-3. Click **Done**.
+Choosing **Watch Target** opens the **Watch Target** window. **Choose a character** picks who the camera watches, from the characters nearby.
 
 ## Settings
 

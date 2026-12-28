@@ -11,11 +11,11 @@ The Hierarchy is the panel on the left of the **Vista** window. It lists the sce
 | | Control | Does |
 |---|---|---|
 | {icon:Plus} | **Add track, preset or shape** | Adds a new track, a [preset](presets.md) or a [shape](shapes.md). |
-| {icon:Anchor} | **Select scene anchor** | See [Scenes and anchors](scenes.md). |
+| {icon:Anchor} | **Select scene anchor** | Selects the scene anchor. See [Scenes and anchors](scenes.md). |
 | | Click a name | Edits that track. |
 | | Double-click a name | Edits that track and flies the camera to its first point. |
 | {icon:Eye} | **Hide** / **Show** | Hides or shows the track in the world. |
-| {icon:Anchor} | **Select track anchor** | See [Scenes and anchors](scenes.md). |
+| {icon:Anchor} | **Select track anchor** | Selects the track's anchor. See [Scenes and anchors](scenes.md). |
 
 Right-click a name to rename, duplicate or delete the track, and more.
 
@@ -25,11 +25,11 @@ To select or move several, see [Selecting several](tracks-selecting.md).
 
 The row above the points holds the track's settings:
 
-| | Button | See |
+| | Button | Does |
 |---|---|---|
-| {icon:Crosshairs} | **Select aim** | [Aim](aim.md) |
-| {icon:ArrowRight} | **Select direction** | [Playing a track](tracks-playing.md) |
-| {icon:Repeat} | **Loop** | [Playing a track](tracks-playing.md) |
-| {icon:TachometerAlt} {icon:Stopwatch} | **Track speed**, **Track duration** | [Timing](timing.md) |
-| {icon:Plus} | **Add point** | [Adding points](tracks-adding-points.md) |
+| {icon:Crosshairs} | **Select aim** | Chooses what the camera looks at. See [Aim](aim.md). |
+| {icon:ArrowRight} | **Select direction** | Chooses which way the track plays. See [Playing a track](tracks-playing.md). |
+| {icon:Repeat} | **Loop** | Plays the track over and over. See [Playing a track](tracks-playing.md). |
+| {icon:TachometerAlt} {icon:Stopwatch} | **Track speed**, **Track duration** | Set how fast the camera travels and how long the track takes. See [Timing](timing.md). |
+| {icon:Plus} | **Add point** | Adds a point at the end of the track. See [Adding points](tracks-adding-points.md). |
 | {icon:Trash} | **Clear track** | Removes every point and resets the track's settings. |

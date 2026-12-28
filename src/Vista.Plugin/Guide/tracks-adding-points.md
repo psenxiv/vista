@@ -8,7 +8,7 @@ Fly the camera to where you want a point, aim it, then add the point. It records
 | {key:AddAfterSelected} | **Add after selected** | Adds a point after the selected one. |
 | {key:OverwriteSelected} | **Overwrite selected** | Replaces the selected point with the camera, keeping its timing. |
 
-{icon:Plus} **Add point** on the track row adds to the end, and {icon:CaretDown} **More ways to add** beside it has all three.
+{icon:Plus} **Add point** adds to the end, and {icon:CaretDown} **More ways to add** has all three.
 
 ## The points table
 
@@ -20,7 +20,7 @@ The table in the middle of the **Vista** window lists the track's points. The nu
 
 {icon:Link} **Link to camera** on a row moves the camera to the point and ties the point to it. Fly, and the point goes with you. **Unlink from camera** leaves it where you stopped.
 
-The timing columns are covered in [Legs and holds](timing-legs-and-holds.md).
+For the timing columns, see [Legs and holds](timing-legs-and-holds.md).
 
 ## Duplicating points
 

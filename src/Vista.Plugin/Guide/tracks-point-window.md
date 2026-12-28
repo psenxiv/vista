@@ -4,21 +4,23 @@ The **Point** window opens when you select a point, and shows its numbers. It al
 
 ## The gizmo
 
-A gizmo appears on the selected point in the world. Drag its handles to move or turn the point. The buttons at the top left choose what it does:
+A gizmo appears on the selected point in the world, to move or turn it. These buttons choose what it does:
 
 | | Button | Does |
 |---|---|---|
-| {icon:Globe} | **Move (world)** | Arrows along the world's axes. |
-| {icon:Cube} | **Move (local)** | Arrows along the point's own facing. |
-| {icon:SyncAlt} | **Rotate** | Rings to turn and roll the point. |
+| {icon:Globe} | **Move (world)** | Moves the point along the world's axes. |
+| {icon:Cube} | **Move (local)** | Moves the point along its own facing. |
+| {icon:SyncAlt} | **Rotate** | Turns and rolls the point. |
 
 Press {key:GizmoToggle} to switch between moving and rotating.
 
 ## The fields
 
-- {icon:ArrowsAlt} **Position**: **X**, **Y** and **Z**.
-- {icon:SyncAlt} **Rotation**: **Pitch**, **Yaw** and **Roll**, in degrees.
-- **FoV**: the field of view, in degrees. Smaller zooms in.
+| | Field | Sets |
+|---|---|---|
+| {icon:ArrowsAlt} | **Position** | Where the point is in the world. |
+| {icon:SyncAlt} | **Rotation** | Which way the point faces and how far it rolls, in degrees. |
+| | **FoV** | The field of view, in degrees. Smaller zooms in. |
 
 {icon:History} **Reset to the camera's field of view** copies the camera's FoV to the point.
 

@@ -2,7 +2,7 @@
 
 Aim decides which way the camera points as it moves along a track. The points set where the camera goes, and the aim sets what it looks at. Roll and field of view come from the points.
 
-Click {icon:Crosshairs} **Select aim** on the track row to choose:
+Click {icon:Crosshairs} **Select aim** to choose:
 
 | Aim | The camera looks |
 |---|---|
@@ -18,7 +18,7 @@ With **Direction of travel**, the menu also shows **Look ahead**: how far ahead 
 
 ## Changing a point's aim
 
-With **Recorded aim**, change a point's aim with **Pitch** and **Yaw** in the [Point window](tracks-point-window.md), or with the gizmo's rotate rings.
+With **Recorded aim**, change a point's aim with **Pitch** and **Yaw** in the [Point window](tracks-point-window.md), or with the gizmo set to {icon:SyncAlt} **Rotate**.
 
 ## Seeing where it turns
 

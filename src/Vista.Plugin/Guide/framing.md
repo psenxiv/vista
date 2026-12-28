@@ -4,7 +4,7 @@ Framing guides are lines and masks drawn over the game to help you line up a sho
 
 ## The frame
 
-**Aspect ratio** is the shape your video will be. Choose one and Vista outlines that part of the screen and darkens the rest, so you can see what will be left once you crop your recording.
+**Aspect ratio** is the shape of your video. Choose one and Vista outlines that part of the screen and darkens the rest. The outline shows what is left once you crop your recording.
 
 | Choice | For |
 |---|---|

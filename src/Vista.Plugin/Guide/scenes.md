@@ -14,8 +14,8 @@ Vista adds anchors on the ground for you when you add a point, a preset or a sha
 ## Moving an anchor
 
 1. Select it: click it in the world, or click {icon:Anchor} beside the Scene heading or on the track's row in the Hierarchy.
-2. Drag the gizmo's arrows to move it.
-3. To turn it, click {icon:SyncAlt} **Rotate** in the **Point** window or press {key:GizmoToggle}, then drag the ring.
+2. Move it with the gizmo that appears on it.
+3. To turn it, set the gizmo to {icon:SyncAlt} **Rotate** in the **Point** window, or press {key:GizmoToggle}.
 
 Hold `Alt` while you drag the gizmo to move the anchor alone, leaving everything attached where it is. Use it to turn a scene or track around a different spot.
 
