@@ -7,6 +7,21 @@ public static class SelfTestChecks
     /// <summary>The scene the GPose checks play, replaced on every run.</summary>
     public const string SceneName = "Vista - Self Test";
 
+    /// <summary>The scene's row for the lead.</summary>
+    public const int LeadRow = 1;
+
+    /// <summary>The scene's row for the partner.</summary>
+    public const int PartnerRow = 2;
+
+    /// <summary>How far from the scene's anchor anything in it is, in yalms.</summary>
+    public const float LayoutReach = 6f;
+
+    /// <summary>The scene's Watch Target shot's track.</summary>
+    public static readonly Guid WatchTrack = new("5e1f7e57-0000-0000-0001-000000000000");
+
+    /// <summary>The scene's Follow Target shot's track.</summary>
+    public static readonly Guid FollowTrack = new("5e1f7e57-0000-0000-0001-000000000001");
+
     public const string Ground = "ground";
     public const string Placing = "placing";
     public const string ModelPutBack = "model put back";
@@ -54,6 +69,8 @@ public static class SelfTestChecks
         bool inGpose,
         bool leadPresent,
         bool leadDrawn,
+        bool partnerPresent,
+        bool partnerDrawn,
         string? loadRefusal
     ) =>
         running ? SelfTestRules.Running
@@ -63,6 +80,8 @@ public static class SelfTestChecks
         : !inGpose ? "Self-test: go into GPose first."
         : !leadPresent ? "Self-test: the lead isn't in GPose."
         : !leadDrawn ? "Self-test: the lead isn't drawn."
+        : !partnerPresent ? "Self-test: choose a partner who's in GPose."
+        : !partnerDrawn ? "Self-test: the partner isn't drawn."
         : loadRefusal;
 }
 #endif

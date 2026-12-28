@@ -11,6 +11,7 @@ public readonly record struct ActorRead(
     float ModelFacing,
     Vector3 DrawOffset,
     byte Mode,
+    byte ModeParam,
     ushort Timeline
 );
 #endif

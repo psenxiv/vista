@@ -74,7 +74,7 @@ public static class SelfTestStageRules
                 return SelfTestResult.Fail(check, $"{place}: {NotRead}");
             var off = Vector3.Distance(asked, read.Position);
             var turned = MathF.Abs(Angles.Delta(askedRotation, read.Rotation));
-            var model = Vector3.Distance(read.Position + Turned(read.DrawOffset, read.Rotation), read.ModelPosition);
+            var model = Vector3.Distance(ModelOn(read), read.ModelPosition);
             var wrong =
                 TooFar("actor", off, PlaceDistance)
                 ?? TooTurned("actor", turned, PlaceRadians)
@@ -165,11 +165,19 @@ public static class SelfTestStageRules
             ?? TooTurned("model", MathF.Abs(Angles.Delta(was.ModelFacing, now.ModelFacing)), PlaceRadians)
             ?? TooFar("draw offset", Vector3.Distance(was.DrawOffset, now.DrawOffset), PlaceDistance)
             ?? (was.Mode == now.Mode ? null : $"mode {now.Mode}, was {was.Mode}")
+            ?? (
+                was.ModeParam == now.ModeParam
+                    ? null
+                    : $"mode {now.Mode}'s parameter {now.ModeParam}, was {was.ModeParam}"
+            )
             ?? (was.Timeline == now.Timeline ? null : $"animation {now.Timeline}, was {was.Timeline}");
         return wrong is null
             ? SelfTestResult.Pass(check, "place, facing, model, draw offset, mode and animation as they were")
             : SelfTestResult.Fail(check, wrong);
     }
+
+    /// <summary>Where <paramref name="read"/>'s model belongs: on the actor, less its draw offset.</summary>
+    public static Vector3 ModelOn(ActorRead read) => read.Position + Turned(read.DrawOffset, read.Rotation);
 
     /// <summary>How far the ground is below or above the lead's feet.</summary>
     private static string Drop(float feet, float ground, string format) =>

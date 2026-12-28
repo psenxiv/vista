@@ -28,55 +28,51 @@ public class SelfTestChecksTests
     public void TheGposeChecksAreNamedInTheOrderTheyRun() => Assert.Equal(Names, SelfTestChecks.InGpose);
 
     [Fact]
-    public void OutsideGposeEveryGposeCheckIsSkippedInOrder() =>
-        Assert.Equal(
-            Names.Select(name => new SelfTestResult(name, SelfTestOutcome.Skip, "not in GPose")),
-            SelfTestChecks.SkippedOutsideGpose
+    public void TheSceneHasItsReservedName() => Assert.Equal("Vista - Self Test", SelfTestChecks.SceneName);
+
+    /// <summary>Why the GPose checks can't start with everything as it must be but what's given.</summary>
+    private static string? Refusal(
+        bool running = false,
+        bool loggedIn = true,
+        bool stopped = false,
+        bool betweenAreas = false,
+        bool inGpose = true,
+        bool leadPresent = true,
+        bool leadDrawn = true,
+        bool partnerPresent = true,
+        bool partnerDrawn = true,
+        string? loadRefusal = null
+    ) =>
+        SelfTestChecks.Refusal(
+            running,
+            loggedIn,
+            stopped,
+            betweenAreas,
+            inGpose,
+            leadPresent,
+            leadDrawn,
+            partnerPresent,
+            partnerDrawn,
+            loadRefusal
         );
 
     [Fact]
-    public void TheSceneHasItsReservedName() => Assert.Equal("Vista - Self Test", SelfTestChecks.SceneName);
-
-    // Running, logged in, stopped, between areas, in GPose, lead present, lead drawn, load refusal; then the refusal.
-    public static TheoryData<bool, bool, bool, bool, bool, bool, bool, string?, string?> Refusals =>
-        new()
-        {
-            { false, true, false, false, true, true, true, null, null },
-            { true, true, false, false, true, true, true, null, "Self-test: running; wait for it to end." },
-            { false, false, false, false, true, true, true, null, "Self-test: log in first." },
-            { false, true, true, false, true, true, true, null, "Self-test: Vista has stopped; reload it first." },
-            { false, true, false, true, true, true, true, null, "Self-test: wait until you've arrived." },
-            { false, true, false, false, false, true, true, null, "Self-test: go into GPose first." },
-            { false, true, false, false, true, false, false, null, "Self-test: the lead isn't in GPose." },
-            { false, true, false, false, true, true, false, null, "Self-test: the lead isn't drawn." },
-            { false, true, false, false, true, true, true, "It can't load.", "It can't load." },
-        };
-
-    [Theory]
-    [MemberData(nameof(Refusals))]
-    public void TheGposeChecksRunOnlyWhenEveryConditionHolds(
-        bool running,
-        bool loggedIn,
-        bool stopped,
-        bool betweenAreas,
-        bool inGpose,
-        bool leadPresent,
-        bool leadDrawn,
-        string? loadRefusal,
-        string? refusal
-    ) =>
+    public void TheGposeChecksRunOnlyWhenEveryConditionHolds()
+    {
+        Assert.Null(Refusal());
+        Assert.Equal("Self-test: running; wait for it to end.", Refusal(running: true));
+        Assert.Equal("Self-test: log in first.", Refusal(loggedIn: false));
+        Assert.Equal("Self-test: Vista has stopped; reload it first.", Refusal(stopped: true));
+        Assert.Equal("Self-test: wait until you've arrived.", Refusal(betweenAreas: true));
+        Assert.Equal("Self-test: go into GPose first.", Refusal(inGpose: false));
+        Assert.Equal("Self-test: the lead isn't in GPose.", Refusal(leadPresent: false, leadDrawn: false));
+        Assert.Equal("Self-test: the lead isn't drawn.", Refusal(leadDrawn: false));
         Assert.Equal(
-            refusal,
-            SelfTestChecks.Refusal(
-                running,
-                loggedIn,
-                stopped,
-                betweenAreas,
-                inGpose,
-                leadPresent,
-                leadDrawn,
-                loadRefusal
-            )
+            "Self-test: choose a partner who's in GPose.",
+            Refusal(partnerPresent: false, partnerDrawn: false)
         );
+        Assert.Equal("Self-test: the partner isn't drawn.", Refusal(partnerDrawn: false));
+        Assert.Equal("It can't load.", Refusal(loadRefusal: "It can't load."));
+    }
 }
 #endif

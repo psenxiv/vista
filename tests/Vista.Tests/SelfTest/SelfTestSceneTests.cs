@@ -1,6 +1,8 @@
+#if DEBUG
 using System.Numerics;
 using Vista.Core.Choreography;
 using Vista.Core.Scenes;
+using Vista.Core.SelfTest;
 using Vista.Core.Tracks;
 using Vista.Core.Tracks.Aiming;
 using Xunit;
@@ -10,9 +12,6 @@ namespace Vista.Tests.SelfTest;
 
 public class SelfTestSceneTests
 {
-    /// <summary>How far from the scene's anchor anything may be, in yalms.</summary>
-    private const float Reach = 6f;
-
     /// <summary>The longest the run of the timeline and of the playlist may be, in seconds.</summary>
     private const double LongestSeconds = 60.0;
 
@@ -40,7 +39,7 @@ public class SelfTestSceneTests
     {
         var actors = Assert.Single(Read().Choreographies).Actors;
 
-        Assert.Equal([SelfTestScene.LeadRow, SelfTestScene.PartnerRow], actors.Select(a => a.Id));
+        Assert.Equal([SelfTestChecks.LeadRow, SelfTestChecks.PartnerRow], actors.Select(a => a.Id));
         Assert.Equal(["Lead", "Partner"], actors.Select(a => a.Actor.Label));
         Assert.Equal(["Self-test Lead", "Self-test Partner"], actors.Select(a => a.Who.Name));
         Assert.All(actors, a => Assert.Equal((0, CharacterKind.Player), (a.Who.World, a.Who.Kind)));
@@ -97,7 +96,7 @@ public class SelfTestSceneTests
                 place =>
                 {
                     Assert.Equal(0f, place.Y);
-                    Assert.InRange(place.Length(), 0f, Reach);
+                    Assert.InRange(place.Length(), 0f, SelfTestChecks.LayoutReach);
                 }
             );
         }
@@ -147,7 +146,7 @@ public class SelfTestSceneTests
 
         Assert.False(scene.Switchboard.Enabled);
         var playlist = Assert.Single(scene.Playlists);
-        Assert.Equal([SelfTestScene.WatchTrack, SelfTestScene.FollowTrack], playlist.Entries.Select(e => e.TrackId));
+        Assert.Equal([SelfTestChecks.WatchTrack, SelfTestChecks.FollowTrack], playlist.Entries.Select(e => e.TrackId));
         Assert.Equal(playlist.Id, scene.Choreographies[0].PlaylistId);
         Assert.Equal([AimMode.WatchTarget, AimMode.FollowTarget], scene.Tracks.Select(t => t.Aim));
         Assert.All(
@@ -173,7 +172,7 @@ public class SelfTestSceneTests
                 // A character's facing is their rotation turned half round.
                 characters.Update([new LoadedCharacter("Self-test Lead", null, at.Position, at.Rotation + MathF.PI)]);
                 var camera = tracker.Frame(evaluator, track, time, (float)Step)!.Value.Position;
-                Assert.InRange(camera.Length(), 0f, Reach);
+                Assert.InRange(camera.Length(), 0f, SelfTestChecks.LayoutReach);
                 Assert.True(Vector3.Distance(camera, at.Position) > 2f, $"On the lead at {cut + time:0.00} s");
             }
 
@@ -195,9 +194,10 @@ public class SelfTestSceneTests
     private static (ActorSchedule Lead, ActorSchedule Partner) Rows(Scene scene)
     {
         var rows = Restored(scene);
-        return (rows.Find(SelfTestScene.LeadRow)!.Schedule, rows.Find(SelfTestScene.PartnerRow)!.Schedule);
+        return (rows.Find(SelfTestChecks.LeadRow)!.Schedule, rows.Find(SelfTestChecks.PartnerRow)!.Schedule);
     }
 
     private static IEnumerable<double> Times(double end) =>
         Enumerable.Range(0, (int)(end / Step) + 1).Select(i => i * Step);
 }
+#endif

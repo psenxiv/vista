@@ -17,11 +17,12 @@ public class SelfTestStageRulesTests
         0.5f,
         Vector3.Zero,
         1,
+        0,
         3
     );
 
     /// <summary>A character at the origin facing 0, their model on them.</summary>
-    private static readonly ActorRead AtOrigin = new(Vector3.Zero, 0f, Vector3.Zero, 0f, Vector3.Zero, 1, 3);
+    private static readonly ActorRead AtOrigin = new(Vector3.Zero, 0f, Vector3.Zero, 0f, Vector3.Zero, 1, 0, 3);
 
     private static void Passes(string check, string detail, SelfTestResult result) =>
         Assert.Equal(new SelfTestResult(check, SelfTestOutcome.Pass, detail), result);
@@ -274,6 +275,7 @@ public class SelfTestStageRulesTests
                     0.01f,
                     new Vector3(0f, 0f, 0.01f),
                     1,
+                    0,
                     3
                 )
             )
@@ -285,7 +287,8 @@ public class SelfTestStageRulesTests
         get
         {
             var animation = AtOrigin with { Timeline = 13 };
-            var mode = animation with { Mode = 11 };
+            var parameter = animation with { ModeParam = 2 };
+            var mode = parameter with { Mode = 11 };
             var offset = mode with { DrawOffset = new Vector3(0.011f, 0f, 0f) };
             var modelFacing = offset with { ModelFacing = 0.011f };
             var model = modelFacing with { ModelPosition = new Vector3(0f, 0.051f, 0f) };
@@ -294,6 +297,7 @@ public class SelfTestStageRulesTests
             return new()
             {
                 { animation, "animation 13, was 3" },
+                { parameter, "mode 1's parameter 2, was 0" },
                 { mode, "mode 11, was 1" },
                 { offset, "draw offset 0.011 y off, expected within 0.01 y" },
                 { modelFacing, "model turned 0.011 rad off, expected within 0.01 rad" },
