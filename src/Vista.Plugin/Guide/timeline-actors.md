@@ -41,7 +41,7 @@ An actor can sit in a chair or on the ground, and stand up again.
 
 An actor's emotes play seated while they sit. An emote with no seated version, or a walk or a turn, stands them up for as long as it lasts. A {icon:Chair} on an emote in the search, or on its block on the Timeline, means it plays seated.
 
-While the actor sits, the Inspector also shows these.
+The Inspector also shows these, for the sit at the playhead or for a selected sitting flag.
 
 | Control | Does |
 |---|---|

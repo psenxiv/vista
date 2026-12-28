@@ -7,8 +7,9 @@
 - Added a highlight in the points table for the leg that's playing.
 - Added a warning when a scene can't be saved automatically.
 - Added a search to the Timeline's Target list.
-- Added each action's start time to its title in the Timeline.
-- Added the reason a Timeline actor is missing, and who can take their actions.
+- Added an action's start time to the Timeline, shown when you select or drag it.
+- Added a warning to Timeline actors with a problem, and a list of who can take a missing actor's actions.
+- Added a list of the selected actions to the Timeline's Inspector when there are several.
 - Changed the slowest track speed to allow much longer pans.
 - Changed the Timeline's fields to apply as they're dragged.
 - Changed the Timeline's Inspector to keep Target, Expression and Sitting in one place.
