@@ -19,7 +19,10 @@ public sealed record ShapeSettings(
     public static ShapeSettings Default(ShapeKind kind) =>
         new(
             kind,
-            ShapeAim.LookAt,
+            // Look At keeps upright, so it turns the picture round each time a loop passes under or over its middle.
+            kind == ShapeKind.Loop
+                ? ShapeAim.Travel
+                : ShapeAim.LookAt,
             ShapeLimits.PointRange(kind).Default,
             ShapeLimits.DefaultHeight,
             ShapeLimits.DefaultRadius(kind),

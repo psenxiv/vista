@@ -61,12 +61,12 @@ public class ShapeTrackTests
         Assert.Equal(shows, ShapeTrack.ShowsSpot(aim));
 
     [Theory]
-    [InlineData(ShapeKind.Circle)]
-    [InlineData(ShapeKind.Spiral)]
-    [InlineData(ShapeKind.Square)]
-    [InlineData(ShapeKind.Loop)]
-    public void ANewShapeAimsWithLookAt(ShapeKind kind) =>
-        Assert.Equal(ShapeAim.LookAt, ShapeSettings.Default(kind).Aim);
+    [InlineData(ShapeKind.Circle, ShapeAim.LookAt)]
+    [InlineData(ShapeKind.Spiral, ShapeAim.LookAt)]
+    [InlineData(ShapeKind.Square, ShapeAim.LookAt)]
+    [InlineData(ShapeKind.Loop, ShapeAim.Travel)]
+    public void EachKindStartsWithItsOwnAim(ShapeKind kind, ShapeAim aim) =>
+        Assert.Equal(aim, ShapeSettings.Default(kind).Aim);
 
     [Fact]
     public void ASpiralPointLooksUpToTheMiddle()
