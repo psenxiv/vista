@@ -11,7 +11,7 @@ internal static class PromptDialog
     /// <summary>The width of a prompt's two buttons.</summary>
     public const float ButtonWidth = 127f;
 
-    private static readonly PressEdge Escape = new();
+    private static readonly PromptEscape Escape = new();
     private static int drawnFrame = -1;
     private static bool escapePressed;
 
@@ -37,16 +37,17 @@ internal static class PromptDialog
     /// <summary>A prompt's Cancel button; true when it or Escape is pressed.</summary>
     public static bool Cancelled() => ImGui.Button("Cancel", new Vector2(ButtonWidth, 0f)) || escapePressed;
 
-    /// <summary>Reads Escape's physical key, as ImGui only has it while a text field does; one already down as the prompt opens is ignored.</summary>
+    /// <summary>Reads Escape from ImGui while a text field has the keyboard, and otherwise from the physical key, which ImGui doesn't get.</summary>
     private static void ReadEscape()
     {
         var frame = ImGui.GetFrameCount();
+        // Dalamud goes by the same flag to give a key to ImGui and keep it from the game.
         escapePressed = Escape.Read(
             PhysicalKeys.IsDown(HotkeyKeys.Virtual(Key.Escape)),
-            listening: drawnFrame == frame - 1
+            opening: drawnFrame != frame - 1,
+            typing: ImGui.GetIO().WantTextInput,
+            typed: ImGui.IsKeyPressed(ImGuiKey.Escape)
         );
-        // PhysicalKeys reads nothing while the game's window is inactive, but a field in a window outside it still gets the key.
-        escapePressed |= ImGui.IsKeyPressed(ImGuiKey.Escape, repeat: false);
         drawnFrame = frame;
     }
 }
