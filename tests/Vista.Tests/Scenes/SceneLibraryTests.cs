@@ -631,6 +631,37 @@ public sealed class SceneLibraryTests : IDisposable
     }
 
     [Fact]
+    public void AFailingAutosaveIsReportedOnceUntilASaveSucceeds()
+    {
+        Save("Dawn", "Crane");
+        library.Open("Dawn");
+        temp.BlockSaving("Dawn");
+        RenameFirstTrack("Jib");
+
+        // Each change is due SaveDebounce.DelaySeconds (1 s) after it is first seen: 10 + 1 = 11 s.
+        Assert.Null(library.Tick(10.0));
+        Assert.StartsWith("Could not save Dawn:", library.Tick(11.0));
+        Assert.Null(library.Tick(11.1));
+
+        // Another change waits its own second, 20 + 1 = 21 s, then fails the same way.
+        RenameFirstTrack("Dolly");
+        Assert.Null(library.Tick(20.0));
+        Assert.Null(library.Tick(21.0));
+        Assert.Equal("Crane", FirstTrackIn(temp, "Dawn"));
+
+        // The failed save is still being retried, so it goes through as soon as it can.
+        temp.UnblockSaving("Dawn");
+        Assert.Null(library.Tick(21.1));
+        Assert.Equal("Dolly", FirstTrackIn(temp, "Dawn"));
+
+        // 30 + 1 = 31 s.
+        temp.BlockSaving("Dawn");
+        RenameFirstTrack("Slider");
+        Assert.Null(library.Tick(30.0));
+        Assert.StartsWith("Could not save Dawn:", library.Tick(31.0));
+    }
+
+    [Fact]
     public void LoadingCountsTheSessionsSceneAsSaved()
     {
         var scene = Named("Crane");

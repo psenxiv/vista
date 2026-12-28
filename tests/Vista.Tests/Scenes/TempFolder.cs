@@ -43,6 +43,9 @@ internal sealed class TempFolder : IDisposable
     /// <summary>Puts a folder where a save of scene file <paramref name="name"/> writes its temporary copy, so the save fails.</summary>
     internal void BlockSaving(string name) => Directory.CreateDirectory(ScenePath(name) + SceneFolder.TempSuffix);
 
+    /// <summary>Lets scene file <paramref name="name"/> be saved again after <see cref="BlockSaving"/>.</summary>
+    internal void UnblockSaving(string name) => Directory.Delete(ScenePath(name) + SceneFolder.TempSuffix);
+
     /// <summary>Puts a file where the backups folder should be, so no backup can be written.</summary>
     internal void BlockBackups() => File.WriteAllText(Folder.BackupsDir, "");
 

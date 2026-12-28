@@ -20,7 +20,6 @@ internal sealed class SceneFiles
     private readonly UnreadableNotices unreadableNotices = new();
     private readonly Queue<string> unreadable = new();
     private SceneLibrary? library;
-    private string? tickRefusal;
 
     public SceneFiles(Configuration config, GameSession game)
     {
@@ -126,15 +125,13 @@ internal sealed class SceneFiles
             Plugin.Log.Warning("[scenes] {Refusal}", refusal);
     }
 
-    /// <summary>Saves the open scene once it has been still long enough. Call once a frame; a failing save retries each frame but reports once.</summary>
+    /// <summary>Saves the open scene once it has been still long enough. Call once a frame; a failing save retries each frame but warns the player once.</summary>
     public void Tick()
     {
-        if (library is null)
+        if (library?.Tick(clock.Elapsed.TotalSeconds) is not { } refusal)
             return;
-        var refusal = library.Tick(clock.Elapsed.TotalSeconds);
-        if (refusal != tickRefusal && refusal is not null)
-            Logged(refusal);
-        tickRefusal = refusal;
+        Warn(refusal);
+        Checked(refusal);
     }
 
     /// <summary>Saves track <paramref name="trackId"/> as the preset <paramref name="name"/>, replacing one of that name.</summary>
@@ -322,7 +319,7 @@ internal sealed class SceneFiles
         return refusal;
     }
 
-    /// <summary>Logs a refusal no caller reports, from loading or saving on its own, and asks for Setup when the folder has gone.</summary>
+    /// <summary>Logs a refusal no caller reports, from opening the last scene or adding the demo, and asks for Setup when the folder has gone.</summary>
     private void Logged(string? refusal)
     {
         if (refusal is not null)

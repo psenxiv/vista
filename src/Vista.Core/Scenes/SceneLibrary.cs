@@ -10,6 +10,7 @@ public sealed class SceneLibrary
     private readonly Func<Scene, string?> load;
     private readonly Func<string?> loadRefusal;
     private readonly UnreadableNotices notices;
+    private readonly FailureNotices autosaveFailures = new();
     private SaveDebounce? debounce;
     private Scene? saved;
 
@@ -229,8 +230,11 @@ public sealed class SceneLibrary
         return ReferenceEquals(current, saved) ? null : Save(CurrentName, current);
     }
 
-    /// <summary>Saves the open scene once it has been unchanged for SaveDebounce.DelaySeconds after a change, at time <paramref name="now"/> in seconds. Returns why it was refused, or null.</summary>
-    public string? Tick(double now) => debounce is not null && debounce.Due(scene(), now) ? SaveNow() : null;
+    /// <summary>Saves the open scene once it has been unchanged for SaveDebounce.DelaySeconds after a change, at time <paramref name="now"/> in seconds; a refused save is tried again on every call. Returns why it was refused, once until the reason changes or a save succeeds, or null.</summary>
+    public string? Tick(double now) =>
+        debounce is not null && debounce.Due(scene(), now) && SaveNow() is { } refusal
+            ? autosaveFailures.Failed(refusal)
+            : null;
 
     private string? Create(string name)
     {
@@ -279,6 +283,7 @@ public sealed class SceneLibrary
         {
             saved = toSave;
             debounce?.Saved(toSave);
+            autosaveFailures.Cleared();
         }
 
         return null;
