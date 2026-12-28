@@ -67,6 +67,7 @@ internal sealed class ShapeWindow : Window
     private readonly Vector3?[] spots = new Vector3?[Kinds.Length];
     private ShapeKind kind = ShapeKind.Circle;
     private (Anchor Anchor, float Fov)? placed;
+    private uint placedArea;
     private (ShapeSettings Settings, Anchor Anchor, float Fov, Vector3? Spot, Scene Scene, Track Track)? shown;
     private float labelWidth;
 
@@ -101,7 +102,9 @@ internal sealed class ShapeWindow : Window
                 + (ImGui.GetStyle().FramePadding.X * 2f)
         );
 
-        if (placed is null)
+        var allowed = SceneActions.Allowed(SceneAction.AddShape, targetsOpenScene: false, game.State.Mode);
+        // A place in another area means nothing here.
+        if (allowed && (placed is null || placedArea != Plugin.ClientState.TerritoryType))
             PlaceAhead();
         if (layer.TakeShapeDrag() is { } drag && placed is { } held)
         {
@@ -115,7 +118,6 @@ internal sealed class ShapeWindow : Window
         var s = DrawSettings(settings[(int)kind], controlWidth);
         settings[(int)kind] = s;
 
-        var allowed = SceneActions.Allowed(SceneAction.AddShape, targetsOpenScene: false, game.State.Mode);
         layer.ShapePreview = allowed && placed is { } at ? Preview(s, at.Anchor, at.Fov, spots[(int)kind]) : null;
 
         ImGui.Separator();
@@ -138,6 +140,7 @@ internal sealed class ShapeWindow : Window
     /// <summary>Places the shape ahead of the camera as it is now, or holds no place when the camera can't be read.</summary>
     private void PlaceAhead()
     {
+        placedArea = Plugin.ClientState.TerritoryType;
         placed = game.CameraPoint() is { } camera
             ? (
                 ShapeTrack.Place(
