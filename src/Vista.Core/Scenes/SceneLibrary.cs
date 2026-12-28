@@ -75,6 +75,18 @@ public sealed class SceneLibrary
     public string? Switch(string name) =>
         string.Equals(name, CurrentName, StringComparison.OrdinalIgnoreCase) ? null : SaveNow() ?? Load(name);
 
+#if DEBUG
+    /// <summary>Writes <paramref name="replacement"/> as <paramref name="name"/> over any scene there and opens it; the open scene is saved first, or dropped unsaved when it's the one replaced (ignoring case). Returns why it was refused, or null.</summary>
+    public string? Replace(string name, Scene replacement)
+    {
+        // Checked before writing: refused afterwards, the old copy would stay open and be saved over the new file.
+        if (loadRefusal() is { } refusal)
+            return refusal;
+        var open = string.Equals(name, CurrentName, StringComparison.OrdinalIgnoreCase);
+        return (open ? null : SaveNow()) ?? Save(name, replacement) ?? Adopt(name, replacement);
+    }
+#endif
+
     /// <summary>Saves the open scene and opens a new empty one called <paramref name="name"/>. Returns why it was refused, or null.</summary>
     public string? New(string name)
     {

@@ -1284,4 +1284,108 @@ public sealed class SceneLibraryTests : IDisposable
 
         Assert.Equal(first, temp.Folder.LoadScene("Dawn").SelectedPlaylistId);
     }
+
+#if DEBUG
+    [Fact]
+    public void ReplacingAnotherSceneSavesTheOpenOneThenOpensTheReplacement()
+    {
+        Save("Dawn", "Crane");
+        Save("Test", "Old");
+        library.Open("Dawn");
+        RenameFirstTrack("Jib");
+
+        Assert.Null(library.Replace("Test", Named("New")));
+
+        Assert.Equal("Jib", FirstTrackIn(temp, "Dawn"));
+        Assert.Equal("New", FirstTrackIn(temp, "Test"));
+        Assert.Equal("Test", library.CurrentName);
+        Assert.Equal("New", EditedTrackName);
+    }
+
+    [Fact]
+    public void ReplacingWithANameNoSceneHasMakesTheFile()
+    {
+        Save("Dawn", "Crane");
+        library.Open("Dawn");
+
+        Assert.Null(library.Replace("Test", Named("New")));
+
+        Assert.Equal(["Dawn.json", "Test.json"], temp.SceneFiles());
+        Assert.Equal("Test", library.CurrentName);
+        Assert.Equal("New", FirstTrackIn(temp, "Test"));
+    }
+
+    [Theory]
+    [InlineData("Test")]
+    [InlineData("TEST")]
+    public void ReplacingTheOpenSceneDropsItsEditsAndAutosaveWritesNothing(string name)
+    {
+        Save("Test", "Old");
+        library.Open("Test");
+        RenameFirstTrack("Edited");
+        Assert.Null(library.Tick(10.0));
+
+        Assert.Null(library.Replace(name, Named("New")));
+
+        Assert.Equal("New", EditedTrackName);
+        Assert.False(state.CanUndo);
+        Assert.Equal("New", FirstTrackIn(temp, name));
+
+        // Marked on disk, so any write would show; an edit is due SaveDebounce.DelaySeconds (1 s) after it's seen.
+        File.WriteAllText(temp.ScenePath(name), "untouched");
+        Assert.Null(library.Tick(11.0));
+        Assert.Null(library.Tick(12.5));
+        Assert.Null(library.SaveNow());
+        Assert.Equal("untouched", File.ReadAllText(temp.ScenePath(name)));
+    }
+
+    [Fact]
+    public void AnEditAfterReplacingIsSavedToTheReplacement()
+    {
+        Save("Test", "Old");
+        library.Open("Test");
+        Assert.Null(library.Replace("Test", Named("New")));
+
+        RenameFirstTrack("Staged");
+        Assert.Null(library.SaveNow());
+
+        Assert.Equal("Staged", FirstTrackIn(temp, "Test"));
+    }
+
+    [Theory]
+    [InlineData("Dawn")]
+    [InlineData("Dusk")]
+    public void ReplacingWhileTheSessionCantLoadWritesNothing(string name)
+    {
+        Save("Dawn", "Crane");
+        Save("Dusk", "Dolly");
+        library.Open("Dawn");
+        LiveTwoPoints(state);
+
+        Assert.Equal("A scene can't be loaded while Live.", library.Replace(name, Named("New")));
+
+        // Dawn has unsaved points, which aren't saved either.
+        Assert.Equal(2, state.Scene.Tracks[0].Points.Count);
+        Assert.Equal("Dawn", library.CurrentName);
+        Assert.Equal("Crane", FirstTrackIn(temp, "Dawn"));
+        Assert.Empty(temp.Folder.LoadScene("Dawn").Tracks[0].Points);
+        Assert.Equal("Dolly", FirstTrackIn(temp, "Dusk"));
+    }
+
+    [Fact]
+    public void ReplacingIsRefusedWhenTheOpenSceneCantBeSaved()
+    {
+        Save("Dawn", "Crane");
+        Save("Test", "Old");
+        library.Open("Dawn");
+        RenameFirstTrack("Jib");
+        temp.BlockSaving("Dawn");
+
+        Assert.StartsWith("Could not save Dawn:", library.Replace("Test", Named("New")));
+
+        Assert.Equal("Dawn", library.CurrentName);
+        Assert.Equal("Jib", EditedTrackName);
+        Assert.Equal("Old", FirstTrackIn(temp, "Test"));
+    }
+#endif
 }
