@@ -1,6 +1,6 @@
 # Changelog
 
-## X.Y.Z.N
+## 0.19.0.1
 
 - Added ready-made shapes for new tracks, such as circles and loops.
 - Added a size setting for the cameras drawn at each point.
