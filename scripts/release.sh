@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tags the current version for a channel and pushes the tag, which runs the Release workflow.
+# Tags the current version for a channel, pushes the tag, and follows the Release workflow it starts to its result.
 # scripts/release.sh prod   -> prod-vX.Y.Z.N, a release for everyone
 # scripts/release.sh test   -> test-vX.Y.Z.N, a build for opted-in testers
 # A release with a test build tags that build's commit, so both tags name the same source.
@@ -9,6 +9,11 @@ cd "$ROOT"
 channel="${1:?usage: release.sh prod|test}"
 if [ "$channel" != prod ] && [ "$channel" != test ]; then
   fail "Channel must be prod or test, got $channel"
+fi
+
+# The pre-push hook checks every commit that reaches origin and asks before a release tag goes; without it nothing would.
+if [ ! -x "$(git rev-parse --git-path hooks/pre-push)" ]; then
+  fail "The pre-push hook isn't installed."
 fi
 
 # The tree must be clean, on main, and in step with origin.
@@ -42,12 +47,40 @@ if ! git show "$target:CHANGELOG.md" | grep -qx "## $v"; then
   fail "CHANGELOG.md has no '## $v' section; make bump names the pending one."
 fi
 
-"$ROOT/scripts/verify.sh" --check
-
-read -r -p "Push $tag on $(git log -1 --format='%h %s' "$target") and publish it? [y/N] " answer
-if [ "$answer" != y ]; then
-  fail "Stopped."
-fi
+# The hook asks before the tag goes; a tag that wasn't pushed is taken back so the next run can make it again.
+echo "Tagging $(git log -1 --format='%h %s' "$target") as $tag."
 git tag "$tag" "$target"
-git push origin "$tag"
-echo "Pushed $tag. Watch it at https://github.com/psenxiv/vista/actions"
+if ! git push origin "$tag"; then
+  git tag -d "$tag" > /dev/null
+  fail "Stopped; $tag wasn't pushed."
+fi
+
+# Follows the run as the repository's owner, whichever account gh has active.
+repo="$(git remote get-url origin | sed -E 's#^.*[:/]([^/]+/[^/]+)$#\1#; s#\.git$##')"
+actions="https://github.com/$repo/actions"
+if ! GH_TOKEN="$(gh auth token --user "${repo%%/*}" 2> /dev/null)"; then
+  echo "Pushed $tag. gh isn't signed in as ${repo%%/*}, so watch it at $actions"
+  exit 0
+fi
+export GH_TOKEN
+
+run=""
+for _ in {1..30}; do
+  run="$(gh run list -R "$repo" --workflow release.yml --branch "$tag" --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)"
+  if [ -n "$run" ]; then
+    break
+  fi
+  sleep 2
+done
+if [ -z "$run" ]; then
+  fail "Pushed $tag, but its run didn't appear within a minute; watch it at $actions"
+fi
+
+if ! gh run watch "$run" -R "$repo" --compact --exit-status; then
+  gh run view "$run" -R "$repo" --log-failed || true
+  fail "$tag failed: $actions/runs/$run"
+fi
+
+# The run ends by committing repo.json to main.
+git pull -q --ff-only origin main
+echo "Published $tag."
